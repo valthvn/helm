@@ -53,3 +53,6 @@ node_modules/
 .pnpm-store/
 
 /packages/ssh/.ssh-launcher-test-*/
+
+# Local Helm analysis workspace (2.1 GB, never committed).
+katana-analysis/

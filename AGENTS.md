@@ -159,3 +159,17 @@ Read the matching doc before changing code in that area; code review enforces th
 - No continuously repainting animations; they peg the GPU on high-refresh displays.
 - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs for Helm are tracked as GitHub issues in `valthvn/helm` (via the `gh` CLI; `origin` = `valthvn/helm`, `upstream` = `krl-gr/upcomputer`; PRs as a request surface: no). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default triage vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: `GLOSSARY.md` at the repo root and `docs/adr/` for architecture decisions. See `docs/agents/domain.md`.
