@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Mobile Android APK release
 run-name: ${{ format('Android APK {0}', inputs.tag || inputs.version || inputs.ref || github.ref_name) }}
 
@@ -9,32 +11,7 @@ run-name: ${{ format('Android APK {0}', inputs.tag || inputs.version || inputs.r
 # Needs secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (key alias
 # `upcomputer`) and the UpComputer Connect variables of the production
 # environment. See docs/operations/upcomputer-mobile-beta.md.
-on:
-  workflow_dispatch:
-    inputs:
-      ref:
-        description: Commit or branch to build (default the dispatched branch)
-        required: false
-        type: string
-      version:
-        description: App version, such as 0.0.42 (default apps/desktop's version)
-        required: false
-        type: string
-      tag:
-        description: Release tag to attach the APK to (empty attaches nothing)
-        required: false
-        type: string
-  workflow_call:
-    inputs:
-      ref:
-        required: true
-        type: string
-      version:
-        required: true
-        type: string
-      tag:
-        required: true
-        type: string
+on: workflow_dispatch
 
 permissions:
   contents: read

@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Mobile Fingerprint Label
 
 # Trusted half of mobile-fingerprint-check.yml. That workflow runs PR code
@@ -8,10 +10,7 @@ name: Mobile Fingerprint Label
 # A PR can edit the check workflow it runs under, so the recorded result is
 # untrusted data: it is validated, and at worst a PR mislabels itself.
 
-on:
-  workflow_run:
-    workflows: [Mobile Fingerprint Check]
-    types: [completed]
+on: workflow_dispatch
 
 permissions:
   contents: read

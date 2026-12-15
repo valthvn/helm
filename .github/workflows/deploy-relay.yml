@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Deploy UpComputer Connect relay
 
 # UpComputer Connect is optional. The deploy job runs only once the relay is
@@ -12,18 +14,7 @@ name: Deploy UpComputer Connect relay
 # deploy: upstream's relay changes go to production only by a manual run of
 # this workflow on main, after their config is in place.
 
-on:
-  push:
-    branches:
-      - main
-  # Redeploys main after a variable or secret change. Alchemy redeploys the
-  # Worker when a value it reads changes, so force is rarely needed.
-  workflow_dispatch:
-    inputs:
-      force:
-        description: Redeploy every resource, including ones with no detected changes.
-        type: boolean
-        default: false
+on: workflow_dispatch
 
 permissions:
   contents: read

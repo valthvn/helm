@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Desktop macOS Preview
 
 # Untrusted half of the macOS preview. This runs PR code (including fork PRs)
@@ -14,9 +16,7 @@ name: Desktop macOS Preview
 # Closing the PR is handled by the publish workflow too, since deleting the
 # download needs a write token.
 
-on:
-  pull_request:
-    types: [labeled]
+on: workflow_dispatch
 
 permissions:
   contents: read

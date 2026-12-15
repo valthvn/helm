@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Mobile EAS Production
 
 # Production builds and OTA updates run from CI (Linux) — never from a laptop.
@@ -19,56 +21,7 @@ name: Mobile EAS Production
 # batch to avoid a store build per PR.
 # workflow_dispatch remains as a manual override for both modes (e.g. to
 # retry an errored build or force an OTA).
-on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: "build (+ auto-submit to TestFlight / Google Play) or update (OTA)"
-        required: true
-        type: choice
-        default: build
-        options:
-          - build
-          - update
-      profile:
-        description: "production: store release; testflight: iOS 3.0.0 beta"
-        required: true
-        type: choice
-        default: production
-        options:
-          - production
-          - testflight
-      platform:
-        description: "Target platform"
-        required: true
-        type: choice
-        default: all
-        options:
-          - ios
-          - android
-          - all
-      version:
-        description: "Optional build version override (blank uses profile default; store overrides are committed)"
-        required: false
-        type: string
-      message:
-        description: "OTA update message (mode=update only)"
-        required: false
-        type: string
-  push:
-    branches: [main]
-    paths:
-      - apps/mobile/**
-      - packages/client-runtime/**
-      - packages/contracts/**
-      - packages/shared/**
-      - assets/**
-      - scripts/**
-      - patches/**
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - .github/workflows/mobile-eas-production.yml
-      - .github/workflows/mobile-eas-production-build.yml
+on: workflow_dispatch
 
 permissions:
   contents: read

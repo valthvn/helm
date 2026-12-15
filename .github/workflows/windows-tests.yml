@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 # On-demand Windows test lane. Manual only: nothing in the suite passes on
 # Windows yet, so this exists to give contributors (and agents) a cloud Windows
 # box to iterate against. Once the suite is green here, fold it into ci.yml.
@@ -8,17 +10,7 @@
 #   gh run watch && gh run view --log-failed
 name: Windows Tests
 
-on:
-  workflow_dispatch:
-    inputs:
-      package:
-        description: "Workspace directory to test, e.g. apps/server or packages/shared. Empty runs every package except apps/server."
-        type: string
-        default: ""
-      files:
-        description: "Space-separated test files relative to the package directory. Empty runs the package's whole suite. Requires package."
-        type: string
-        default: ""
+on: workflow_dispatch
 
 permissions:
   contents: read

@@ -1,8 +1,8 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: PR Size
 
-on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+on: workflow_dispatch
 
 permissions:
   contents: read

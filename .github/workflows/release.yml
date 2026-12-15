@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Core Release
 
 # Stable Core releases are the published product: manually dispatched X.Y.Z
@@ -23,25 +25,7 @@ name: Core Release
 #
 # The npm CLI is not published: v2 publishes it from per-platform CLI archives,
 # which this release does not build yet.
-on:
-  # Scheduled nightlies are paused. To re-enable them, restore this trigger
-  # (it only fires from the default branch). Manual nightly dispatch still works.
-  # schedule:
-  #   - cron: "0 */3 * * *"
-  workflow_dispatch:
-    inputs:
-      channel:
-        description: "Release channel"
-        required: false
-        default: stable
-        type: choice
-        options:
-          - stable
-          - nightly
-      version:
-        description: "Core release version; published as core-vX.Y.Z"
-        required: false
-        type: string
+on: workflow_dispatch
 
 permissions:
   contents: read

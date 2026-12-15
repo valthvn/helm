@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Mobile iOS TestFlight
 run-name: ${{ format('iPhone TestFlight {0}', inputs.version || inputs.ref || github.ref_name) }}
 
@@ -13,34 +15,7 @@ run-name: ${{ format('iPhone TestFlight {0}', inputs.version || inputs.ref || gi
 # When something on Apple's side is missing, the app is still built unsigned
 # and the run fails with the missing pieces in its summary.
 # See docs/operations/upcomputer-mobile-beta.md.
-on:
-  workflow_dispatch:
-    inputs:
-      ref:
-        description: Commit or branch to build (default the dispatched branch)
-        required: false
-        type: string
-      version:
-        description: App version, such as 0.0.42 (default apps/desktop's version)
-        required: false
-        type: string
-      upload:
-        description: Upload the build to TestFlight
-        required: false
-        default: true
-        type: boolean
-  workflow_call:
-    inputs:
-      ref:
-        required: true
-        type: string
-      version:
-        required: true
-        type: string
-      upload:
-        required: false
-        default: true
-        type: boolean
+on: workflow_dispatch
 
 permissions:
   contents: read

@@ -1,9 +1,8 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Thread Transfer Report
 
-on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+on: workflow_dispatch
 
 permissions:
   contents: read

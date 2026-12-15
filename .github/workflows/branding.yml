@@ -7,15 +7,15 @@ on:
   push:
     branches:
       - main
-      - next/v2
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   check_branding:
-    name: Check Up.computer branding
+    name: Check Helm branding
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

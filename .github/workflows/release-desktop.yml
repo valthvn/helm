@@ -1,3 +1,5 @@
+# Disabled for Helm: upstream Up.computer workflow (kept for upstream sync).
+
 name: Release desktop build
 
 # One desktop platform/arch build, called once per target from release.yml so
@@ -6,119 +8,8 @@ name: Release desktop build
 # produced; this job only packages it, builds the native helpers, and, where
 # `cli_archive` is set, the self-contained CLI archive for its platform.
 
-on:
-  workflow_call:
-    secrets:
-      CSC_LINK:
-        required: false
-      CSC_KEY_PASSWORD:
-        required: false
-      APPLE_API_KEY:
-        required: false
-      APPLE_API_KEY_ID:
-        required: false
-      APPLE_API_ISSUER:
-        required: false
-      MACOS_PROVISIONING_PROFILE:
-        required: false
-      AZURE_TENANT_ID:
-        required: false
-      AZURE_CLIENT_ID:
-        required: false
-      AZURE_CLIENT_SECRET:
-        required: false
-      AZURE_TRUSTED_SIGNING_ENDPOINT:
-        required: false
-      AZURE_TRUSTED_SIGNING_ACCOUNT_NAME:
-        required: false
-      AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME:
-        required: false
-      AZURE_TRUSTED_SIGNING_PUBLISHER_NAME:
-        required: false
-    inputs:
-      label:
-        required: true
-        type: string
-      runner:
-        required: true
-        type: string
-      platform:
-        required: true
-        type: string
-      target:
-        required: true
-        type: string
-      arch:
-        required: true
-        type: string
-      rust_target:
-        required: true
-        type: string
-      resource_key:
-        required: true
-        type: string
-      # Whether the job also builds the self-contained CLI archive for its own
-      # platform/arch, on this runner, and smoke-tests it here. Every archive
-      # is built on hardware of its own architecture.
-      cli_archive:
-        required: false
-        default: false
-        type: boolean
-      # Whether the job opens the packaged app against a seeded database and
-      # opens a thread before uploading it. Linux AppImage or macOS DMG.
-      launch_check:
-        required: false
-        default: false
-        type: boolean
-      # Whether the JS bundle came from a pull request. This job holds the
-      # signing secrets, so packaging then skips every step that runs the bundle.
-      untrusted_bundle:
-        required: false
-        default: false
-        type: boolean
-      # A runner of the target's own platform and architecture, for a `runner`
-      # that cannot execute the target. The build job skips everything that
-      # runs the packaged binaries, and a second job runs it there.
-      verify_runner:
-        required: false
-        default: ""
-        type: string
-      # Whether this job saves the workspace pnpm store. Release's two Macs
-      # install the same store on the same runner type, so only one saves it.
-      save_pnpm_store:
-        required: false
-        default: true
-        type: boolean
-      version:
-        required: true
-        type: string
-      ref:
-        required: true
-        type: string
-      release_channel:
-        required: true
-        type: string
-      # Whether a `relay-client-tracing-config` artifact from the production
-      # relay state is expected. PR previews carry no tracing config.
-      relay_client_tracing:
-        required: false
-        default: true
-        type: boolean
-      clerk_publishable_key:
-        required: true
-        type: string
-      clerk_jwt_template:
-        required: true
-        type: string
-      clerk_cli_oauth_client_id:
-        required: true
-        type: string
-      relay_url:
-        required: true
-        type: string
+on: workflow_dispatch
 
-# electron-builder leaves the default arch (x64) out of the unpacked app's
-# directory name.
 env:
   UNPACKED_DIR: ${{ inputs.platform }}-${{ inputs.arch != 'x64' && format('{0}-', inputs.arch) || '' }}unpacked
 
