@@ -3199,7 +3199,7 @@ export default function ChatView(props: ChatViewProps) {
         : serverConfig === null
           ? gt("Side chats are not ready yet. Try again in a moment.")
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt("Update this environment's Up.computer server to use side chats.")
+            ? gt("Update this environment's Helm server to use side chats.")
             : sideChatsOffered && !isServerThread
               ? gt("Side chats start after the first message.")
               : sideChat.available &&
@@ -3869,7 +3869,7 @@ export default function ChatView(props: ChatViewProps) {
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
             />
-            {/* UpComputer: isolate keeps the right-edge minimap's z-index under the docked details card.
+            {/* Helm: isolate keeps the right-edge minimap's z-index under the docked details card.
                 The top padding starts the timeline below the banners (ChatBannerLane). */}
             <div
               {...conversationArea}

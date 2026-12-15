@@ -92,8 +92,8 @@ describe("resolveMcpGate", () => {
   });
 
   it.each([
-    ["no UpComputer Connect sign-in", { ...open, signedIn: false }, "sign-in"],
-    ["no permission to read UpComputer Connect", { ...open, canReadRelay: false }, "no-relay-read"],
+    ["no Helm Connect sign-in", { ...open, signedIn: false }, "sign-in"],
+    ["no permission to read Helm Connect", { ...open, canReadRelay: false }, "no-relay-read"],
     ["a server without approval codes", { ...open, approvalCodes: false }, "update"],
     ["no tunnel", { ...open, linkState: { ...tunnel, managedTunnelActive: false } }, "turn-on"],
     ["a removed link", { ...open, linkState: { ...tunnel, linkRevoked: true } }, "turn-on"],
@@ -113,22 +113,18 @@ describe("resolveMcpGate", () => {
       "turn-on",
     ],
     [
-      "a saved machine UpComputer Connect does not list",
+      "a saved machine Helm Connect does not list",
       { ...saved, relay: { status: "listed", endpoint: undefined } },
       "turn-on",
     ],
+    ["Helm Connect's list still loading", { ...saved, relay: { status: "loading" } }, "checking"],
     [
-      "UpComputer Connect's list still loading",
-      { ...saved, relay: { status: "loading" } },
-      "checking",
-    ],
-    [
-      "a disconnected saved machine while UpComputer Connect's list refreshes",
+      "a disconnected saved machine while Helm Connect's list refreshes",
       { ...saved, connected: false, relay: { status: "loading" } },
       "checking",
     ],
     [
-      "no tunnel, before UpComputer Connect's list loads",
+      "no tunnel, before Helm Connect's list loads",
       {
         ...saved,
         linkState: { ...tunnel, managedTunnelActive: false },
@@ -147,7 +143,7 @@ describe("resolveMcpGate", () => {
           cause: "no_connector",
           reason: "Cloudflare has no live connection from this machine for the tunnel.",
           hint: null,
-          fix: "Restart Up.computer.",
+          fix: "Restart Helm.",
         },
       },
       "offline",

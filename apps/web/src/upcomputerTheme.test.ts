@@ -61,10 +61,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Up.computer theme", () => {
+describe("Helm theme", () => {
   it("is a built-in with a reserved id, alongside the upstream library", () => {
     expect(getThemeDefinition(UPCOMPUTER_THEME.id)).toBe(UPCOMPUTER_THEME);
-    expect(UPCOMPUTER_THEME.label).toBe("Up.computer");
+    expect(UPCOMPUTER_THEME.label).toBe("Helm");
     expect(isKnownThemePreference(UPCOMPUTER_THEME.id)).toBe(true);
     expect(isReservedThemeId(UPCOMPUTER_THEME.id)).toBe(true);
     // Mobile renders BUILT_IN_THEME_IDS, which this theme stays out of.

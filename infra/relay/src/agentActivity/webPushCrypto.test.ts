@@ -73,7 +73,7 @@ describe("VAPID", () => {
       signingKey: await importVapidSigningKey(subtle, { publicKey, privateKey }),
       publicKey,
       endpoint: "https://web.push.apple.com/QGuQyavXutnMH1jBXAIxBg?x=1",
-      subject: "mailto:push@up.computer",
+      subject: "mailto:push@github.com/valthvn/helm",
       expiresAtSeconds: 1_800_000_000,
     });
 
@@ -88,7 +88,7 @@ describe("VAPID", () => {
     expect(JSON.parse(new TextDecoder().decode(bytes(jwtClaims!)))).toEqual({
       aud: "https://web.push.apple.com",
       exp: 1_800_000_000,
-      sub: "mailto:push@up.computer",
+      sub: "mailto:push@github.com/valthvn/helm",
     });
     await expect(
       subtle.verify(

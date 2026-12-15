@@ -22,7 +22,7 @@ const status = {
   installed: true,
   current: true,
   unitPath: "/home/me/.config/systemd/user/t3code.service",
-  logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+  logPath: "/home/me/.helm/userdata/logs/boot-service.log",
 } as const;
 
 const newerServiceStatus = { ...status, current: false, installedVersion: "999.0.0" };
@@ -142,7 +142,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
         baseDir,
       ]).pipe(
         Effect.andThen(
-          Effect.all([TestConsole.logLines, resolveHostCliCommand("up", ["--base-dir", baseDir])]),
+          Effect.all([
+            TestConsole.logLines,
+            resolveHostCliCommand("remote", ["--base-dir", baseDir]),
+          ]),
         ),
         Effect.provideService(HostProcess.Environment, {}),
         Effect.provide(
@@ -185,7 +188,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
           ),
         ),
       );
-      expect(output).toContain("Up.computer home could not be determined, so it was not restarted");
+      expect(output).toContain("Helm home could not be determined, so it was not restarted");
       expect(output).toContain(status.unitPath);
     }),
   );
@@ -318,8 +321,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-cli-test-" });
       const { service, uninstalls } = makeTestService({
         ...status,
-        installedBaseDir: input.otherHome ? "/home/me/.t3" : baseDir,
-        ...(input.otherHome ? { otherBaseDir: "/home/me/.t3" } : {}),
+        installedBaseDir: input.otherHome ? "/home/me/.helm" : baseDir,
+        ...(input.otherHome ? { otherBaseDir: "/home/me/.helm" } : {}),
       });
       vi.spyOn(BootService, "layer").mockReturnValue(
         Layer.succeed(
@@ -349,7 +352,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
         ),
       );
       expect(uninstalls).toEqual(input.removed);
-      expect(output).toContain(input.otherHome ? "--base-dir '/home/me/.t3'" : "Removed");
+      expect(output).toContain(input.otherHome ? "--base-dir '/home/me/.helm'" : "Removed");
     }),
   );
 });

@@ -560,7 +560,7 @@ export const make = Effect.gen(function* () {
             severity: "warning",
             title: "Remote access isn't working",
             message:
-              "UpComputer Connect is on but can't reach the internet from this computer, so other devices can't connect. Check your network or firewall. Up.computer keeps retrying.",
+              "Helm Connect is on but can't reach the internet from this computer, so other devices can't connect. Check your network or firewall. Helm keeps retrying.",
           }),
     ),
   );

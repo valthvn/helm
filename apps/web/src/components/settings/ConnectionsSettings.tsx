@@ -1102,7 +1102,7 @@ function ConnectionsSettingsContent({
         {desktopWslState.enabled ? (
           <SettingsRow
             title={gt("WSL only")}
-            description={gt("Run only the WSL backend. Up.computer restarts when this changes.")}
+            description={gt("Run only the WSL backend. Helm restarts when this changes.")}
             className="bg-muted/20 pl-7 sm:pl-8"
             control={
               <Switch
@@ -1511,10 +1511,10 @@ function ConnectionsSettingsContent({
                 <AlertDialogDescription>
                   {pendingDesktopServerExposureMode === "network-accessible"
                     ? gt(
-                        "Let your other devices connect to Up.computer over the network. Pair devices to give them access. Up.computer will restart.",
+                        "Let your other devices connect to Helm over the network. Pair devices to give them access. Helm will restart.",
                       )
                     : gt(
-                        "Devices connected over your local network will disconnect. Existing tunnels, such as UpComputer Connect or Tailscale HTTPS, keep working. Up.computer will restart.",
+                        "Devices connected over your local network will disconnect. Existing tunnels, such as Helm Connect or Tailscale HTTPS, keep working. Helm will restart.",
                       )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -1574,14 +1574,14 @@ function ConnectionsSettingsContent({
                   {pendingWslChange?.kind === "disable"
                     ? pendingWslChange.wasWslOnly
                       ? gt(
-                          "Up.computer will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.",
+                          "Helm will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.",
                         )
                       : gt(
-                          "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in Up.computer until you re-enable WSL.",
+                          "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in Helm until you re-enable WSL.",
                         )
                     : pendingWslChange?.kind === "distro"
                       ? gt(
-                          "Up.computer will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.",
+                          "Helm will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.",
                         )
                       : pendingWslChange?.kind === "enable"
                         ? gt(
@@ -1589,10 +1589,10 @@ function ConnectionsSettingsContent({
                           )
                         : pendingWslChange?.nextValue
                           ? gt(
-                              "Up.computer will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.",
+                              "Helm will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.",
                             )
                           : gt(
-                              "Up.computer will restart and bring the Windows backend back up alongside WSL.",
+                              "Helm will restart and bring the Windows backend back up alongside WSL.",
                             )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -1681,7 +1681,7 @@ function ConnectionsSettingsContent({
                   <T>Disable Tailscale HTTPS?</T>
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  <T>Up.computer will restart the local backend without Tailscale Serve.</T>
+                  <T>Helm will restart the local backend without Tailscale Serve.</T>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -1722,7 +1722,7 @@ function ConnectionsSettingsContent({
                 </DialogTitle>
                 <DialogDescription>
                   <T>
-                    Up.computer will restart the local backend with Tailscale Serve enabled and ask
+                    Helm will restart the local backend with Tailscale Serve enabled and ask
                     Tailscale to proxy HTTPS traffic to this backend.
                   </T>
                 </DialogDescription>

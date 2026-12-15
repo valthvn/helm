@@ -14,7 +14,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-const SCRATCH_ROOT = "/home/user/.t3/scratch";
+const SCRATCH_ROOT = "/home/user/.helm/scratch";
 
 const state = vi.hoisted(() => ({
   workspaceRoot: "",
@@ -424,7 +424,7 @@ it("lists the t3.json actions on disk when the actions menu opens again after th
 });
 
 it("updates the draft base branch instead of checking out a previous worktree when forceNewWorktree is set", async () => {
-  const worktreePath = "/work/repo/.t3/worktrees/prev";
+  const worktreePath = "/work/repo/.helm/worktrees/prev";
   const draftId = DraftId.make("multi-model-draft");
   using fixture = setup({
     workspaceRoot: "/work/repo",

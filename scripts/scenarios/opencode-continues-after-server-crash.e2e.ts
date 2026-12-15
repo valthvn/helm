@@ -9,7 +9,7 @@ import { makeState, runPromise, test, WEB } from "./t3.ts";
 
 const MODEL = { providerID: "opencode", modelID: "big-pickle" };
 
-// `opencode serve` as Up.computer starts it: it prints its URL, keeps sessions in memory, answers
+// `opencode serve` as Helm starts it: it prints its URL, keeps sessions in memory, answers
 // each prompt with REPLY_<n>, and records its pid so the scenario can kill it mid-session.
 const FAKE_OPENCODE = `
 const http = require("node:http");

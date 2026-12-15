@@ -2,7 +2,7 @@ import posthog from "posthog-js";
 
 const posthogProjectKey = import.meta.env.PUBLIC_POSTHOG_KEY?.trim();
 const posthogHost = import.meta.env.PUBLIC_POSTHOG_HOST?.trim() || "https://us.i.posthog.com";
-const isProductionSite = window.location.hostname === "up.computer";
+const isProductionSite = window.location.hostname === "helm.valthvn.dev";
 const globalPrivacyControl = (navigator as Navigator & { globalPrivacyControl?: boolean })
   .globalPrivacyControl;
 const analyticsOptOut = navigator.doNotTrack === "1" || globalPrivacyControl === true;

@@ -855,7 +855,7 @@ describe("Pi orchestration guidance", () => {
   };
 
   it("appends the orchestration block unless the session omits it", async () => {
-    assert.include(await (await startHook({}))(), "Up.computer orchestration");
+    assert.include(await (await startHook({}))(), "Helm orchestration");
     await withInstructionsFile(async (path) => {
       await NodeFSP.writeFile(path, "# User instructions\n");
       const systemPrompt = await startHook({
@@ -898,7 +898,7 @@ describe("Pi orchestration guidance", () => {
     await withInstructionsFile(async (userPath) => {
       const turnPath = NodePath.join(NodePath.dirname(userPath), "pi-t3-turn-instructions-a.md");
       await NodeFSP.writeFile(userPath, "# User instructions");
-      await NodeFSP.writeFile(turnPath, "[UpComputer onboarding note: once]");
+      await NodeFSP.writeFile(turnPath, "[Helm onboarding note: once]");
 
       const systemPrompt = await startHook({
         [T3_PI_ORCHESTRATION_INSTRUCTIONS_ENV]: "omit",
@@ -907,12 +907,12 @@ describe("Pi orchestration guidance", () => {
       });
       assert.equal(
         await systemPrompt(),
-        "base\n\n# User instructions\n\n[UpComputer onboarding note: once]",
+        "base\n\n# User instructions\n\n[Helm onboarding note: once]",
       );
       // Consumed once: a second prompt sees only the persistent user instructions.
       assert.equal(await systemPrompt(), "base\n\n# User instructions");
 
-      await NodeFSP.writeFile(turnPath, "[UpComputer onboarding note: sections]");
+      await NodeFSP.writeFile(turnPath, "[Helm onboarding note: sections]");
       const bridge = await loadMcpBridge({
         modern: true,
         env: {
@@ -929,7 +929,7 @@ describe("Pi orchestration guidance", () => {
         { ui: { notify: () => undefined } },
       );
       assert.equal(sections.t3_code_user_instructions, "# User instructions");
-      assert.equal(sections.t3_code_turn_instructions, "[UpComputer onboarding note: sections]");
+      assert.equal(sections.t3_code_turn_instructions, "[Helm onboarding note: sections]");
 
       await start!(
         { systemPrompt: "base", systemPromptOptions: { sections } },

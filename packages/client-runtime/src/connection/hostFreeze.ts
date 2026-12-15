@@ -36,6 +36,6 @@ export function hostFreezeNotice(
               },
             ),
           )
-        : resolve(msg("Up.computer on {host} was too busy to answer.", { host: hostLabel })),
+        : resolve(msg("Helm on {host} was too busy to answer.", { host: hostLabel })),
   };
 }

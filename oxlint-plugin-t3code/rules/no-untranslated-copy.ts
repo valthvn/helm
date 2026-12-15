@@ -112,7 +112,10 @@ const PROPER_NOUNS = [
   "T3 Code",
   "T3 Connect",
   "T3 Chat",
-  // Up.computer's names for the same products (docs/branding.md).
+  // Helm's names for the same products (docs/branding.md).
+  "Helm",
+  "Helm Connect",
+  "Helm Local Test",
   "Up.computer",
   "UpComputer Connect",
   "GitHub",

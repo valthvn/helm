@@ -23,15 +23,15 @@ const helpText = (args: ReadonlyArray<string>) =>
     ),
   );
 
-describe("up --help", () => {
+describe("helm --help", () => {
   it.effect.each([
     { args: ["--help"] },
     { args: ["remote", "--help"] },
     { args: ["connect", "--help"] },
-  ])("names Up.computer, not T3: up $args", ({ args }) =>
+  ])("names Helm, not T3: helm $args", ({ args }) =>
     Effect.gen(function* () {
       const text = yield* helpText(args);
-      assert.include(text, "up");
+      assert.include(text, "helm");
       // Environment variable names such as T3CODE_HOME are real config names and stay.
       assert.notMatch(text, /\bT3\b|\bt3\b/);
       if (args[0] === "--help") assert.notMatch(text, /^\s*triage\b/m);

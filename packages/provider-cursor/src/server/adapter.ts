@@ -356,7 +356,7 @@ export function makeCursorAgentOptions(input: {
   const policy = cursorRuntimeAgentPolicy(input.runtimePolicy, input.platform);
   return {
     model: cursorSdkModelSelection(input.modelSelection, input.models, input.sdkModels),
-    name: `Up.computer ${input.threadId}`,
+    name: `Helm ${input.threadId}`,
     mode: input.runtimePolicy.interactionMode === "plan" ? "plan" : "agent",
     ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
     local: {
@@ -393,7 +393,7 @@ function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
   return [
     ...(servers.includes(T3_MCP_SERVER)
       ? [
-          "Your Cursor team's MCP policy blocks Up.computer's MCP server, so Cursor runs in this thread without Up.computer tools such as delegation, thread tools, and device control. A Cursor team admin can allow the t3-code server.",
+          "Your Cursor team's MCP policy blocks Helm's MCP server, so Cursor runs in this thread without Helm tools such as delegation, thread tools, and device control. A Cursor team admin can allow the t3-code server.",
         ]
       : []),
     ...(others.length === 0

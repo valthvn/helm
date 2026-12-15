@@ -26,7 +26,7 @@ describe("mcpToolPresentation", () => {
     (serverName) => {
       expect(mcpToolPresentation({ serverName, toolName: "task_update" }).toolSource).toEqual({
         key: `mcp:${serverName}`,
-        name: "Up.computer",
+        name: "Helm",
         kind: "integration",
       });
     },

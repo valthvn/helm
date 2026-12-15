@@ -1601,9 +1601,7 @@ describe("OrchestratorMcpService provider resolution", () => {
     version: input.enabled === false ? null : "test",
     status: input.enabled === false ? "disabled" : "ready",
     auth: { status: input.enabled === false ? "unknown" : "authenticated" },
-    ...(input.enabled === false
-      ? { message: "Provider is disabled in Up.computer settings." }
-      : {}),
+    ...(input.enabled === false ? { message: "Provider is disabled in Helm settings." } : {}),
     checkedAt: "2026-09-13T00:00:00.000Z",
     models:
       input.model === undefined

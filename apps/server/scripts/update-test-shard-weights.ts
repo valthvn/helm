@@ -70,7 +70,7 @@ export function shardWeights(reports: ReadonlyArray<VitestJsonReport>): Record<s
 }
 
 // Record CI's Linux shard reports (several runs give medians); without arguments, run locally:
-//   gh run download <run-id> -R krl-gr/upcomputer -p 'server-test-report-*' -D <dir>
+//   gh run download <run-id> -R valthvn/helm -p 'server-test-report-*' -D <dir>
 //   node apps/server/scripts/update-test-shard-weights.ts <dir>/*/*.json
 if (import.meta.main) {
   const reportPaths = process.argv.slice(2);

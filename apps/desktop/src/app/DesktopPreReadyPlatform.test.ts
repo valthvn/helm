@@ -134,7 +134,7 @@ describe("DesktopPreReadyPlatform", () => {
     let desktopEntry = previousEntry;
     let iconInstalled = false;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
-    const iconPath = "/xdg/icons/computer.up.upcomputer.desktop.png";
+    const iconPath = "/xdg/icons/dev.valthvn.helm.desktop.png";
     const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     readFileSyncMock.mockImplementation((path: string) => {
       if (path === iconSource) return iconBytes;
@@ -144,8 +144,7 @@ describe("DesktopPreReadyPlatform", () => {
       desktopName = name;
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
-      if (path === "/xdg/applications/computer.up.upcomputer.desktop")
-        desktopEntry = String(contents);
+      if (path === "/xdg/applications/dev.valthvn.helm.desktop") desktopEntry = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -168,14 +167,11 @@ describe("DesktopPreReadyPlatform", () => {
           ),
         );
         const identity = yield* Effect.promise(() => portalIdentity);
-        assert.equal(identity.desktopName, "computer.up.upcomputer.desktop");
+        assert.equal(identity.desktopName, "dev.valthvn.helm.desktop");
         assert.include(identity.desktopEntry ?? "", "Exec=/Applications/current.AppImage %U");
-        assert.include(identity.desktopEntry ?? "", "Name=Up.computer (Alpha)");
-        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/upcomputer;");
-        assert.include(
-          identity.desktopEntry ?? "",
-          "Icon=/xdg/icons/computer.up.upcomputer.desktop.png",
-        );
+        assert.include(identity.desktopEntry ?? "", "Name=Helm (Alpha)");
+        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/helm;");
+        assert.include(identity.desktopEntry ?? "", "Icon=/xdg/icons/dev.valthvn.helm.desktop.png");
         assert.equal(
           copyFileSyncMock.mock.calls.length,
           0,
@@ -194,10 +190,8 @@ describe("DesktopPreReadyPlatform", () => {
     ({ relaunchedByUpdater, restored }) => {
       vi.stubEnv("VITE_DEV_SERVER_URL", "");
       getSwitchValueMock.mockReturnValue("");
-      const entryPath = "/xdg/applications/computer.up.upcomputer.desktop";
-      const files = new Map([
-        [entryPath, "Exec=/Applications/Up.computer-0.1.8-x86_64.AppImage %U\n"],
-      ]);
+      const entryPath = "/xdg/applications/dev.valthvn.helm.desktop";
+      const files = new Map([[entryPath, "Exec=/Applications/Helm-0.1.8-x86_64.AppImage %U\n"]]);
       readFileSyncMock.mockImplementation((path: string) => files.get(path) ?? "{}");
       writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
         files.set(path, String(contents));
@@ -211,7 +205,7 @@ describe("DesktopPreReadyPlatform", () => {
               Layer.provide(
                 DesktopConfig.layerTest({
                   XDG_DATA_HOME: "/xdg",
-                  APPIMAGE: "/Applications/Up.computer-x86_64.AppImage",
+                  APPIMAGE: "/Applications/Helm-x86_64.AppImage",
                   APPIMAGE_SILENT_INSTALL: relaunchedByUpdater,
                 }),
               ),
@@ -219,11 +213,9 @@ describe("DesktopPreReadyPlatform", () => {
           );
           assert.deepEqual(
             symlinkSyncMock.mock.calls,
-            restored
-              ? [["Up.computer-x86_64.AppImage", "/Applications/Up.computer-0.1.8-x86_64.AppImage"]]
-              : [],
+            restored ? [["Helm-x86_64.AppImage", "/Applications/Helm-0.1.8-x86_64.AppImage"]] : [],
           );
-          assert.include(files.get(entryPath), "Exec=/Applications/Up.computer-x86_64.AppImage %U");
+          assert.include(files.get(entryPath), "Exec=/Applications/Helm-x86_64.AppImage %U");
         }),
       ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
     },
@@ -242,15 +234,15 @@ describe("DesktopPreReadyPlatform", () => {
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
-                T3CODE_DESKTOP_LAUNCHER_PATH: " /opt/Up.computer/upcomputer ",
+                T3CODE_DESKTOP_LAUNCHER_PATH: " /opt/Helm/upcomputer ",
               }),
             ),
           ),
         );
         const entry = writeFileSyncMock.mock.calls.find(
-          ([path]) => path === "/xdg/applications/computer.up.upcomputer.desktop",
+          ([path]) => path === "/xdg/applications/dev.valthvn.helm.desktop",
         )?.[1];
-        assert.include(entry, "Exec=/opt/Up.computer/upcomputer %U");
+        assert.include(entry, "Exec=/opt/Helm/upcomputer %U");
       }),
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });

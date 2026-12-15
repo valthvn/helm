@@ -195,7 +195,7 @@ function withDryRunNotice(
   const notice =
     context.interactionMode === "plan"
       ? "Plan mode: nothing was saved. Switch the chat out of Plan mode to create or change tasks."
-      : "Nothing was saved: this caller can only read tasks. Ask in an Up.computer chat to make changes.";
+      : "Nothing was saved: this caller can only read tasks. Ask in a Helm chat to make changes.";
   return { ...result, text: json({ notice, ...parsed }) };
 }
 

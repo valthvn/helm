@@ -47,14 +47,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
           return yield* describeRunningServer(statePath, current);
         });
 
-      assert.include(yield* describeRunningServer(statePath, installed), "No Up.computer server");
+      assert.include(yield* describeRunningServer(statePath, installed), "No Helm server");
       assert.include(yield* running(installed), "loaded this policy.");
       assert.include(
         yield* running(yield* loaded("Other Corp")),
         "loaded Other Corp's policy from /etc/t3code/policy.json",
       );
-      assert.include(yield* running(null), "loaded no policy. Restart Up.computer");
-      assert.include(yield* running(installed, null), "Restart Up.computer to apply");
+      assert.include(yield* running(null), "loaded no policy. Restart Helm");
+      assert.include(yield* running(installed, null), "Restart Helm to apply");
       assert.include(yield* running(null, null), "runs without a policy, as installed");
       assert.include(yield* running(undefined), "does not report which policy it loaded");
     }),

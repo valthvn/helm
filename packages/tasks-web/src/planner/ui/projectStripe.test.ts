@@ -38,12 +38,9 @@ test("a project's stripe and tint take its badge color: the icon's color, else t
     plannerProjectColor(project("Site", { kind: "lucide", name: "rocket", color: "teal" })),
     "teal",
   );
-  const derived = deriveProjectIdentity("UpComputer").color;
-  NodeAssert.equal(plannerProjectColor(project("UpComputer")), derived);
-  NodeAssert.equal(
-    plannerProjectColor(project("UpComputer", { kind: "emoji", emoji: "🚀" })),
-    derived,
-  );
+  const derived = deriveProjectIdentity("Helm").color;
+  NodeAssert.equal(plannerProjectColor(project("Helm")), derived);
+  NodeAssert.equal(plannerProjectColor(project("Helm", { kind: "emoji", emoji: "🚀" })), derived);
   NodeAssert.match(
     projectStripeClassName(project("Site", { kind: "monogram", text: "ST", color: "rose" })),
     /\btext-rose-600\b/,

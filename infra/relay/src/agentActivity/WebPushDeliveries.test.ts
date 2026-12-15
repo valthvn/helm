@@ -73,7 +73,7 @@ const enabledConfig = {
   webPush: {
     publicKey: "public",
     privateKey: Redacted.make("private"),
-    subject: "mailto:push@up.computer",
+    subject: "mailto:push@github.com/valthvn/helm",
   },
 } satisfies RelayConfiguration.RelayConfiguration["Service"];
 

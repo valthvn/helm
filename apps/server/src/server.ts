@@ -1310,14 +1310,12 @@ const layerMakeServer = Layer.unwrap(
             const recoverManagedTunnel = (config: RelayManagedEndpointRuntimeConfig) =>
               runManagedTunnelRecovery(config).pipe(
                 Effect.tap((recovered) =>
-                  recovered
-                    ? Effect.logInfo("UpComputer Connect managed tunnel recovered")
-                    : Effect.void,
+                  recovered ? Effect.logInfo("Helm Connect managed tunnel recovered") : Effect.void,
                 ),
                 Effect.catchCause((cause) =>
                   Cause.hasInterrupts(cause)
                     ? Effect.interrupt
-                    : Effect.logWarning("Failed to recover the UpComputer Connect managed tunnel", {
+                    : Effect.logWarning("Failed to recover the Helm Connect managed tunnel", {
                         cause,
                       }),
                 ),
@@ -1351,7 +1349,7 @@ const layerMakeServer = Layer.unwrap(
             const wantsCliLink = hasCloudPublicConfig
               ? yield* CloudCliState.readCliDesiredCloudLink.pipe(
                   Effect.catch((cause) =>
-                    Effect.logWarning("Failed to read the desired UpComputer Connect link", {
+                    Effect.logWarning("Failed to read the desired Helm Connect link", {
                       cause,
                     }).pipe(Effect.as(false)),
                   ),
@@ -1361,7 +1359,7 @@ const layerMakeServer = Layer.unwrap(
             const desiredCliLinkMode = wantsCliLink
               ? yield* CloudCliState.readCliDesiredLinkMode.pipe(
                   Effect.catch((cause) =>
-                    Effect.logWarning("Failed to read the desired UpComputer Connect link mode", {
+                    Effect.logWarning("Failed to read the desired Helm Connect link mode", {
                       cause,
                     }).pipe(Effect.as("managed" as const)),
                   ),
@@ -1373,7 +1371,7 @@ const layerMakeServer = Layer.unwrap(
                 ? false
                 : yield* cloudLink.startManagedTunnelIfOriginConfirmed(localOrigin).pipe(
                     Effect.catch((cause) =>
-                      Effect.logWarning("Failed to start the confirmed UpComputer Connect tunnel", {
+                      Effect.logWarning("Failed to start the confirmed Helm Connect tunnel", {
                         cause,
                       }).pipe(Effect.as(false)),
                     ),
@@ -1386,12 +1384,12 @@ const layerMakeServer = Layer.unwrap(
                 Effect.tap((started) =>
                   started
                     ? Effect.logWarning(
-                        "UpComputer Connect started the stored tunnel without relay confirmation",
+                        "Helm Connect started the stored tunnel without relay confirmation",
                       )
                     : Effect.void,
                 ),
                 Effect.catch((cause) =>
-                  Effect.logWarning("Failed to start the stored UpComputer Connect tunnel", {
+                  Effect.logWarning("Failed to start the stored Helm Connect tunnel", {
                     cause,
                   }),
                 ),
@@ -1408,18 +1406,15 @@ const layerMakeServer = Layer.unwrap(
             ).pipe(
               Effect.tap((result) =>
                 result.status === "ready"
-                  ? Effect.logInfo("UpComputer Connect managed tunnel recovery registered")
+                  ? Effect.logInfo("Helm Connect managed tunnel recovery registered")
                   : Effect.void,
               ),
               Effect.catchCause((cause) =>
                 Cause.hasInterrupts(cause)
                   ? Effect.interrupt
-                  : Effect.logWarning(
-                      "Failed to register UpComputer Connect managed tunnel recovery",
-                      {
-                        cause,
-                      },
-                    ).pipe(Effect.as({ status: "unavailable" as const })),
+                  : Effect.logWarning("Failed to register Helm Connect managed tunnel recovery", {
+                      cause,
+                    }).pipe(Effect.as({ status: "unavailable" as const })),
               ),
             );
             // Jitter registrations so update waves do not hit the relay simultaneously.
@@ -1448,22 +1443,19 @@ const layerMakeServer = Layer.unwrap(
                   (reconcile) =>
                     retryDesiredLinkReconcile(reconcile, CloudLink.shouldRetryCloudLink, (cause) =>
                       Effect.logWarning(
-                        "UpComputer Connect relay is still unavailable; retrying the desired link in the background",
+                        "Helm Connect relay is still unavailable; retrying the desired link in the background",
                         { cause },
                       ),
                     ),
                   Effect.tap((mode) =>
                     mode === null
                       ? Effect.void
-                      : Effect.logInfo("UpComputer Connect desired link reconciled on startup"),
+                      : Effect.logInfo("Helm Connect desired link reconciled on startup"),
                   ),
                   Effect.catch((cause) =>
-                    Effect.logWarning(
-                      "Failed to reconcile UpComputer Connect desired link on startup",
-                      {
-                        cause,
-                      },
-                    ).pipe(Effect.as(null)),
+                    Effect.logWarning("Failed to reconcile Helm Connect desired link on startup", {
+                      cause,
+                    }).pipe(Effect.as(null)),
                   ),
                 );
               if (reconciledMode === "managed") {

@@ -35,9 +35,9 @@ export const layer = Layer.effectDiscard(
           id: "app:unclean-exit",
           area: "app",
           severity: "warning",
-          title: "Up.computer closed unexpectedly",
+          title: "Helm closed unexpectedly",
           message:
-            "Up.computer closed unexpectedly last time, so running agents were stopped. Open a thread and send a message to continue.",
+            "Helm closed unexpectedly last time, so running agents were stopped. Open a thread and send a message to continue.",
         });
       }
     }

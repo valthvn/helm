@@ -164,8 +164,8 @@ describe("links", () => {
   });
 
   it.each([
-    "https://up.computer",
-    "HTTP://up.computer",
+    "https://github.com/valthvn/helm",
+    "HTTP://github.com/valthvn/helm",
     "mailto:a@b.c",
     "#notes",
     "/docs",
@@ -187,7 +187,7 @@ describe("links", () => {
     const { schema } = editor.view.state;
     const pasted = document.createElement("div");
     pasted.innerHTML =
-      '<p><a href=" JaVaScRiPt:window.__xss=1">pasted</a> <a href="https://up.computer">ok</a></p>';
+      '<p><a href=" JaVaScRiPt:window.__xss=1">pasted</a> <a href="https://github.com/valthvn/helm">ok</a></p>';
     const doc = DOMParser.fromSchema(schema).parse(pasted);
     // A mark that reached the document some other way still renders without its href.
     const forged = schema.text("forged", [schema.marks.link!.create({ href: "javascript:1" })]);
@@ -197,12 +197,12 @@ describe("links", () => {
     );
 
     const hrefs = [...editor.root.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["https://up.computer", null]);
+    expect(hrefs).toEqual(["https://github.com/valthvn/helm", null]);
     expect(editor.text()).toContain("pasted");
   });
 
   it("keeps a click on a link from navigating the app, and opens web links read-only", async () => {
-    const editor = await open("[site](https://up.computer) and [notes](#notes)", {
+    const editor = await open("[site](https://github.com/valthvn/helm) and [notes](#notes)", {
       editable: false,
     });
     const [site, notes] = [...editor.root.querySelectorAll("a")];
@@ -213,11 +213,11 @@ describe("links", () => {
 
     expect(clickSite.defaultPrevented).toBe(true);
     expect(clickNotes.defaultPrevented).toBe(true);
-    expect(editor.onOpenLink.mock.calls).toEqual([["https://up.computer"]]);
+    expect(editor.onOpenLink.mock.calls).toEqual([["https://github.com/valthvn/helm"]]);
   });
 
   it("opens a link only on Cmd+click while editing", async () => {
-    const editor = await open("[site](https://up.computer)");
+    const editor = await open("[site](https://github.com/valthvn/helm)");
     const link = editor.root.querySelector("a")!;
     const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
     link.dispatchEvent(plain);
@@ -225,6 +225,6 @@ describe("links", () => {
     expect(editor.onOpenLink).not.toHaveBeenCalled();
 
     link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
-    expect(editor.onOpenLink).toHaveBeenCalledWith("https://up.computer");
+    expect(editor.onOpenLink).toHaveBeenCalledWith("https://github.com/valthvn/helm");
   });
 });

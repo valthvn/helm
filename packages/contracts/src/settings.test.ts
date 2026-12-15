@@ -481,10 +481,10 @@ it("validates remote device hosts and rejects ambiguous host ids", () => {
   expect(() => decodeDeviceHostSettings({ deviceHosts: [{ ...host, port: 0 }] })).toThrow();
 });
 
-it("defaults existing settings to the upcomputer static prefix", () => {
+it("defaults existing settings to the helm static prefix", () => {
   expect(decodeServerSettings({})).toMatchObject({
     branchNamingMode: "static",
-    branchNamePrefix: "upcomputer",
+    branchNamePrefix: "helm",
     branchNameInstructions: "",
   });
 });

@@ -125,7 +125,7 @@ export function connectionStatusText(
       }
       return reason
         ? resolve(
-            msg("Up.computer can't reach this computer right now ({reason}). It keeps trying.", {
+            msg("Helm can't reach this computer right now ({reason}). It keeps trying.", {
               reason,
             }),
           )

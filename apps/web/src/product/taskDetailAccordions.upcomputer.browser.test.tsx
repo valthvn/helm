@@ -31,7 +31,7 @@ function makeLargeMarkdown(sections: number): string {
     parts.push(
       `## Section ${index}`,
       "",
-      `Requirement ${index} with **bold text**, \`symbol_${index}\`, and a [link](https://up.computer/docs/${index}).`,
+      `Requirement ${index} with **bold text**, \`symbol_${index}\`, and a [link](https://github.com/valthvn/helm/docs/${index}).`,
       "",
       `- [ ] First checklist item ${index}`,
       `- [x] Completed checklist item ${index}`,

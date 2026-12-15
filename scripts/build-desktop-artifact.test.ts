@@ -545,15 +545,15 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.deepStrictEqual(release.publish, [
         {
           provider: "github",
-          owner: "krl-gr",
-          repo: "upcomputer",
+          owner: "valthvn",
+          repo: "helm",
           releaseType: "release",
         },
       ]);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "krl-gr/upcomputer" } }),
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "valthvn/helm" } }),
         ),
       ),
     ),
@@ -602,8 +602,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
 
-      // Up.computer: the executable and WM class are `upcomputer` (docs/branding.md).
-      assert.nestedPropertyVal(linux, "linux.desktop.entry.StartupWMClass", "upcomputer");
+      // Helm: the executable and WM class are `helm` (docs/branding.md).
+      assert.nestedPropertyVal(linux, "linux.desktop.entry.StartupWMClass", "helm");
     }),
   );
 
@@ -1640,7 +1640,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     });
 
     assert.deepStrictEqual(configuration, {
-      appId: "computer.up.upcomputer",
+      appId: "dev.valthvn.helm",
       teamId: "ABC1234567",
       rpDomains: ["example.clerk.accounts.dev"],
       provisioningProfilePath: "/tmp/t3code.provisionprofile",
@@ -1663,7 +1663,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "clerk.example.com",
       "example.clerk.accounts.dev",
     ]);
-    assert.include(entitlements, "<string>ABC1234567.computer.up.upcomputer</string>");
+    assert.include(entitlements, "<string>ABC1234567.dev.valthvn.helm</string>");
     assert.include(entitlements, "<string>webcredentials:clerk.example.com</string>");
     assert.include(entitlements, "<string>webcredentials:example.clerk.accounts.dev</string>");
     assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
@@ -1842,7 +1842,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "Example Dev (ABCDE12345)",
       );
       const localTestMac = localTest.mac as Record<string, unknown>;
-      assert.equal(localTest.appId, "computer.up.upcomputer.localtest");
+      assert.equal(localTest.appId, "dev.valthvn.helm.localtest");
       assert.match(String(localTestMac.sign), /[\\/]scripts[\\/]sign-macos\.ts$/);
       assert.equal(localTestMac.identity, "Example Dev (ABCDE12345)");
       assert.isFalse(localTestMac.notarize);

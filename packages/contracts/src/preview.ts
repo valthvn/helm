@@ -358,7 +358,7 @@ export class PreviewStopLocalServerError extends Schema.TaggedError<PreviewStopL
       case "not-found":
         return "This server is no longer running.";
       case "shared-group":
-        return "This server shares a process group with Up.computer, an agent, or a terminal shell, so it can't be stopped on its own.";
+        return "This server shares a process group with Helm, an agent, or a terminal shell, so it can't be stopped on its own.";
       case "unsupported":
         return "Stopping servers is not supported on this environment's platform.";
       case "signal-failed":

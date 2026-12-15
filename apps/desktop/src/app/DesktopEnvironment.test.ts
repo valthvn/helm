@@ -13,9 +13,9 @@ const defaultInput = {
   platform: "darwin",
   processArch: "arm64",
   appVersion: "0.0.22",
-  appPath: "/Applications/Up.computer.app/Contents/Resources/app.asar",
+  appPath: "/Applications/Helm.app/Contents/Resources/app.asar",
   isPackaged: false,
-  resourcesPath: "/Applications/Up.computer.app/Contents/Resources",
+  resourcesPath: "/Applications/Helm.app/Contents/Resources",
   runningUnderArm64Translation: false,
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
@@ -68,8 +68,8 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.upcomputer/dev");
-      assert.equal(production.stateDir, "/Users/alice/.upcomputer/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.helm/dev");
+      assert.equal(production.stateDir, "/Users/alice/.helm/userdata");
     }),
   );
 });

@@ -15,7 +15,7 @@ export const UPCOMPUTER_THEME_ID = "upcomputer";
  */
 export const UPCOMPUTER_THEME: ThemeDefinition = {
   id: UPCOMPUTER_THEME_ID,
-  label: "Up.computer",
+  label: "Helm",
   appearance: "light",
   colors: {
     canvas: "oklch(0.997025 0 0)",

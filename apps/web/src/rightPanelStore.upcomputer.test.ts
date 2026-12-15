@@ -34,7 +34,7 @@ beforeEach(() => {
   });
 });
 
-describe("thread details card under the UpComputer product", () => {
+describe("thread details card under the Helm product", () => {
   it("is closed in every thread until the user opens it in one", () => {
     expect(visibility(refA)).toEqual({ inlineOpen: false, popoverOpen: false });
     useRightPanelStore.getState().toggleThreadPanel(refA, "inline");

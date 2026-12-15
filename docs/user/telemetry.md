@@ -1,21 +1,21 @@
 # Product usage data and diagnostics
 
-Up.computer sends lightweight product usage events and relay connection traces to keep the app
+Helm sends lightweight product usage events and relay connection traces to keep the app
 reliable and fast. Prompts, responses, file contents, and credentials are never included (unless
 you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
 ## Product usage events
 
-The Up.computer server sends product usage events to PostHog, associated with a hashed random
+The Helm server sends product usage events to PostHog, associated with a hashed random
 identifier for the installation. To count how many installations one person uses, the server also
-sends a hashed identifier for your UpComputer Connect account when you are signed in to one, and a
+sends a hashed identifier for your Helm Connect account when you are signed in to one, and a
 random identifier for each device that connects. Usage data never includes identifiers from
-your provider accounts, such as your OpenAI or Claude account, and Up.computer never reads them
+your provider accounts, such as your OpenAI or Claude account, and Helm never reads them
 for it. Events include the
 provider, model (a model that is not in the provider's public catalog is reported only as
 custom), reasoning effort, permission mode, turn result and, for a failed turn, a
 category of why (such as a usage limit), duration, release channel, and main-agent token totals
-when available. They also say whether the agent could connect to Up.computer's tools and how
+when available. They also say whether the agent could connect to Helm's tools and how
 many of your own MCP servers failed, without their names or addresses. During setup they also
 include which welcome steps you reached, which agent you tried to install or sign in to, and
 whether each agent CLI is installed (with its version) and signed in. In the app they include
@@ -45,7 +45,7 @@ output. Child-agent token use is excluded from the totals.
 
 ## Relay connection diagnostics
 
-Up.computer also sends relay connection traces to Axiom to diagnose UpComputer Connect connectivity.
+Helm also sends relay connection traces to Axiom to diagnose Helm Connect connectivity.
 Traces carry connection timings, request paths, environment and thread identifiers, and error
 types. They omit machine addresses, query strings, log lines, error messages, and stack frames.
 
@@ -56,52 +56,51 @@ relay traces stop at once, events waiting to be sent are dropped, and nothing an
 change. The choice is kept across restarts and updates. Turning it back on resumes with the same
 installation identifier.
 
-You can also set `UPCOMPUTER_TELEMETRY_ENABLED=false` (or `T3CODE_TELEMETRY_ENABLED=false`) or
-`DO_NOT_TRACK=1` in the server's environment before starting it. `DO_NOT_TRACK=1` wins over a
+You can also set `HELM_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` in the server's environment before starting it. `DO_NOT_TRACK=1` wins over a
 variable that turns telemetry on. The desktop app reads these from your shell profile (for
 example `~/.zshrc`) on macOS and Linux, so export them there and restart the app. On Windows, set
-them as user environment variables. Relay tracing also stops when `T3CODE_OTEL_SDK_DISABLED` or
+them as user environment variables. Relay tracing also stops when `HELM_OTEL_SDK_DISABLED` or
 `OTEL_SDK_DISABLED` turns OpenTelemetry export off.
 
 On a CI runner (detected from variables such as `CI`, `GITHUB_ACTIONS`, `GITLAB_CI` or
 `JENKINS_URL`), the server sends no product events or relay traces unless
-`T3CODE_TELEMETRY_ENABLED=true`.
+`HELM_TELEMETRY_ENABLED=true`.
 
 An administrator can turn product events and relay tracing off with a
 [managed policy](./managed-policy.md#other-capabilities). The variables and the policy win over
 the Settings switch, which then shows as off and cannot be changed.
 
-A browser opened from an Up.computer server sends relay traces only while connected and allowed by
+A browser opened from a Helm server sends relay traces only while connected and allowed by
 that server. The hosted web app sends relay traces when configured.
 
 ## Agent feedback
 
-Agents can report Up.computer bugs or missing capabilities. Choose how in
+Agents can report Helm bugs or missing capabilities. Choose how in
 **Settings > Labs > Agent feedback**:
 
-- **Off** (default): the feedback tools and `up feedback` are turned off.
+- **Off** (default): the feedback tools and `helm feedback` are turned off.
 - **When I ask**: an agent sends a report only when you ask, shown as a card you approve before
   anything leaves your machine.
 - **Automatic**: also sends small automatic reports (the kind of problem and the tool or command
-  name only, no text or conversation) when an agent hits a failure in an Up.computer tool, and
-  turns on `up feedback` reports from the command line (up to 10 an hour).
+  name only, no text or conversation) when an agent hits a failure in a Helm tool, and
+  turns on `helm feedback` reports from the command line (up to 10 an hour).
 
 The approval card shows exactly what is sent: what was expected, what happened, any workaround,
 an outline of the turn with no text, and, only if you choose **Include the conversation**, up to
 16 KB of it. File paths, usernames, hostnames, git remotes and secret-like strings are removed
 before the report is saved, and each report goes out on its own under a one-off random ID, not
 linked to your installation. To see the reports kept on your computer, run
-`up feedback list [--json]`.
+`helm feedback list [--json]`.
 
 ## Surveys
 
-After you have used Up.computer for a week, on at least three different days, the notifications
-button may show a short survey from the Up.computer team. It asks at most once a month, and the
+After you have used Helm for a week, on at least three different days, the notifications
+button may show a short survey from the Helm team. It asks at most once a month, and the
 questions come with the app, so nothing is fetched to show it. With product events on, your
 answers are sent as you go: the card's answer when you pick it, your answers so far each time
 you press **Continue** or **Skip**, and the rest when you press **Send**. With product events
 off, nothing is sent until you press **Send**. Then the answers go out alone, under a random
-identifier, with nothing about your installation, and Up.computer asks the analytics service
+identifier, with nothing about your installation, and Helm asks the analytics service
 not to keep your IP address or work out your location from it. Close the card to dismiss the
 survey; it does not come back. A managed policy that turns usage data off also turns
 surveys off.
@@ -121,7 +120,7 @@ policy that turns usage data off also turns feedback off.
 
 ## Mark a team or test device
 
-If you work on Up.computer or test it, open **Settings > General > Diagnostics**, select the
+If you work on Helm or test it, open **Settings > General > Diagnostics**, select the
 environment, and turn on **Internal device** under **Product usage data**. Its events are then
 marked as internal, so they can be left out of product numbers. The setting is kept across
 updates. Turn it off the same way.
@@ -132,4 +131,4 @@ updates. Turn it off the same way.
 
 Open **Settings → Maintenance → Diagnostics** (per environment) and enter OTLP HTTP endpoints (e.g. `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to verify connectivity.
 
-`T3CODE_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` env vars override saved settings (use `T3CODE_OTLP_HEADERS` / `T3CODE_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents for auth and protobuf).
+`HELM_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` env vars override saved settings (use `HELM_OTLP_HEADERS` / `HELM_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents for auth and protobuf).

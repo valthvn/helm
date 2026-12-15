@@ -263,14 +263,14 @@ export const watchManagedTunnelOrigin = Effect.fn("ManagedTunnelOrigin.watch")(f
       continue;
     }
     yield* Effect.logWarning(
-      "UpComputer Connect routes this server's tunnel to another origin; registering this server again",
+      "Helm Connect routes this server's tunnel to another origin; registering this server again",
       { ingressOrigin: ingressOrigin ?? "unparseable", localOrigin },
     );
     yield* options.register.pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)
           ? Effect.interrupt
-          : Effect.logWarning("Failed to register this server's UpComputer Connect origin again", {
+          : Effect.logWarning("Failed to register this server's Helm Connect origin again", {
               cause,
             }),
       ),

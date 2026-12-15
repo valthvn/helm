@@ -105,7 +105,7 @@ export function SidebarThreadHeader({
           </Button>
         ) : null}
       </div>
-      {/* The UpComputer surface moves these actions into its sidebar sections. */}
+      {/* The Helm surface moves these actions into its sidebar sections. */}
       {productSurface("sidebarProjects") === "upstream" ? (
         <div className="flex shrink-0 items-center">
           {hasProjects ? projectScope : null}

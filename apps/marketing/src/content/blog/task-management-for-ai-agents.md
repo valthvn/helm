@@ -5,7 +5,7 @@ date: 2026-11-04
 draft: false
 ---
 
-Task management should be the agents' job because agents already produce everything a task board needs, and they don't skip the bookkeeping. When a chat creates the tasks and worker agents pick them up, update their status, hand them off and review each other's work, the board stays accurate without you touching it. You spend your time deciding what to build. A board built for people assumes a person moves the cards. A board built for agents assumes the agents do, and you read it whenever you want. That's how the task system in Up.computer works.
+Task management should be the agents' job because agents already produce everything a task board needs, and they don't skip the bookkeeping. When a chat creates the tasks and worker agents pick them up, update their status, hand them off and review each other's work, the board stays accurate without you touching it. You spend your time deciding what to build. A board built for people assumes a person moves the cards. A board built for agents assumes the agents do, and you read it whenever you want. That's how the task system in Helm works.
 
 ## The extra work of a board built for people
 
@@ -15,7 +15,7 @@ Plenty of people already skip the first part and create tickets from a chat inst
 
 ## What it looks like when agents run the board
 
-Here is a typical flow in Up.computer with two agents, a developer and a reviewer:
+Here is a typical flow in Helm with two agents, a developer and a reviewer:
 
 1. **You describe a change in a chat.** The chat asks what it needs to know.
 2. **The chat creates a task.** The description is self-contained: goal, context, constraints, how to verify, what to report. If it's not clear which agent should take it, the chat shows you the options, recommends one and lets you choose.
@@ -56,4 +56,4 @@ A few decisions make this work:
 
 ## How to try it
 
-[Download Up.computer](/download), sign in to at least one agent CLI and open a chat. Use Claude Code or Codex for that chat: those two can create and read tasks today, while worker agents can run on any supported CLI. Describe a piece of work. After your first request, the chat offers to agree on a process with you, creates the agents you want, and writes the process into the shared instructions. From then on, you talk and the agents keep the board.
+[Download Helm](/download), sign in to at least one agent CLI and open a chat. Use Claude Code or Codex for that chat: those two can create and read tasks today, while worker agents can run on any supported CLI. Describe a piece of work. After your first request, the chat offers to agree on a process with you, creates the agents you want, and writes the process into the shared instructions. From then on, you talk and the agents keep the board.

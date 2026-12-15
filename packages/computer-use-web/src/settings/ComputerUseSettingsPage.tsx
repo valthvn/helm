@@ -191,7 +191,7 @@ function ComputerUseSettingsPage() {
         {toolsMissing ? (
           <span className="text-orange-600 dark:text-orange-300">
             {gt(
-              "This Open Computer Use version lacks {count, plural, one {# required tool} other {# required tools}}. Update Up.computer.",
+              "This Open Computer Use version lacks {count, plural, one {# required tool} other {# required tools}}. Update Helm.",
               { count: computerUse.missingRequiredTools.length },
             )}
           </span>

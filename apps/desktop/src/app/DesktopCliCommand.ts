@@ -23,7 +23,7 @@ import { makeComponentLogger } from "./DesktopObservability.ts";
 
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-command");
 
-// Settings → Install `up` command (upstream's `t3`), like VS Code's "Install 'code' command".
+// Settings → Install `helm` command (upstream's `t3`), like VS Code's "Install 'code' command".
 // The app's launcher (see DesktopCliShim) lives in the T3 home and is off PATH
 // by default. Installing links it into a folder on the user's PATH, or on
 // Windows adds the launcher's folder to the user's PATH. Removing undoes only
@@ -113,7 +113,7 @@ export const make = Effect.gen(function* () {
   const isOurLink = Effect.fn("DesktopCliCommand.isOurLink")(
     function* (link: string) {
       yield* fs.readLink(link);
-      // The launcher is a few KB; never read a large binary another `up` links to.
+      // The launcher is a few KB; never read a large binary another `helm` links to.
       const info = yield* fs.stat(link);
       if (info.type !== "File" || Number(info.size) > 16_384) return false;
       const content = yield* fs.readFileString(link);
@@ -177,7 +177,7 @@ export const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => false),
   );
 
-  /** The `up` a new shell runs, by PATH order, or none. */
+  /** The `helm` a new shell runs, by PATH order, or none. */
   const firstOnPath = Effect.gen(function* () {
     for (const directory of pathEntries(env.PATH, ":")) {
       const candidate = path.join(directory, DesktopCliShim.COMMAND_NAME);
@@ -186,7 +186,7 @@ export const make = Effect.gen(function* () {
     return Option.none<string>();
   });
 
-  /** The `up` a new shell runs when it is not this app's, on Unix. */
+  /** The `helm` a new shell runs when it is not this app's, on Unix. */
   const foreignFirstOnPath = Effect.gen(function* () {
     if (windows) return Option.none<string>();
     const first = yield* firstOnPath;
@@ -295,20 +295,20 @@ export const make = Effect.gen(function* () {
     Effect.provideService(FileSystem.FileSystem, fs),
     Effect.flatMap(
       Option.match({
-        onNone: () => Effect.fail(fail(`Could not set up the up launcher at ${launcher}.`)),
+        onNone: () => Effect.fail(fail(`Could not set up the Helm launcher at ${launcher}.`)),
         onSome: () => Effect.void,
       }),
     ),
   );
 
   const install: DesktopCliCommand["Service"]["install"] = Effect.gen(function* () {
-    if (!environment.isPackaged) return yield* fail("The up command needs an installed app.");
+    if (!environment.isPackaged) return yield* fail("The Helm command needs an installed app.");
     yield* ensureLauncher;
     if (windows) {
       // PATH would split the folder at the `;`, leaving two wrong entries behind.
       if (binDirectory.includes(";")) {
         return yield* fail(
-          `Up.computer cannot put ${binDirectory} on PATH because it has a ";". Run ${launcher} directly.`,
+          `Helm cannot put ${binDirectory} on PATH because it has a ";". Run ${launcher} directly.`,
         );
       }
       const entries = pathEntries(yield* readUserPath, ";");
@@ -316,7 +316,7 @@ export const make = Effect.gen(function* () {
         yield* writeUserPath([...entries, binDirectory].join(";"));
         yield* fs
           .writeFileString(ownedPathMarker, `${binDirectory}\n`)
-          .pipe(Effect.mapError(() => fail("Added up to your PATH but could not record it.")));
+          .pipe(Effect.mapError(() => fail("Added Helm to your PATH but could not record it.")));
       }
       return yield* state;
     }
@@ -326,12 +326,12 @@ export const make = Effect.gen(function* () {
       const target = yield* fs.readLink(replaced).pipe(Effect.option);
       if (Option.getOrUndefined(target) === launcher) return yield* state;
     }
-    // A link behind another `up` never runs, so installing one would only hide the problem.
+    // A link behind another `helm` never runs, so installing one would only hide the problem.
     const shadowedBy = yield* foreignFirstOnPath;
     // Our own link into another T3 home runs first too; it is the one this install updates.
     if (Option.isSome(shadowedBy) && shadowedBy.value !== replaced) {
       return yield* fail(
-        `Another up at ${shadowedBy.value} runs first in a new terminal. Remove it, or run the launcher directly at ${launcher}.`,
+        `Another helm at ${shadowedBy.value} runs first in a new terminal. Remove it, or run the launcher directly at ${launcher}.`,
       );
     }
     // An old link of ours is updated where it is, so a t3 that works now keeps working. It is
@@ -375,7 +375,7 @@ export const make = Effect.gen(function* () {
       return yield* state;
     }
     return yield* fail(
-      `Another up command is already in ~/.local/bin and ~/bin, or neither is writable. Run the launcher directly at ${launcher}.`,
+      `Another helm command is already in ~/.local/bin and ~/bin, or neither is writable. Run the launcher directly at ${launcher}.`,
     );
   }).pipe(Effect.withSpan("desktop.cliCommand.install"));
 
@@ -405,24 +405,24 @@ export const make = Effect.gen(function* () {
   const addToPath: DesktopCliCommand["Service"]["addToPath"] = Effect.gen(function* () {
     const installed = yield* installedAt;
     if (Option.isNone(installed) || !(yield* leadsHere(installed.value))) {
-      return yield* fail("Install the up command first.");
+      return yield* fail("Install the helm command first.");
     }
     const setup = startupLine(installed.value);
-    if (setup === undefined) return yield* fail("Up.computer cannot add up to this shell's PATH.");
+    if (setup === undefined) return yield* fail("Helm cannot add helm to this shell's PATH.");
     const shadowedBy = yield* foreignFirstOnPath;
     if (Option.isSome(shadowedBy)) {
       return yield* fail(
-        `Another up at ${shadowedBy.value} runs first; Up.computer leaves it in place.`,
+        `Another helm at ${shadowedBy.value} runs first; Helm leaves it in place.`,
       );
     }
     if (!(yield* folderOnPath(installed.value)) && !(yield* hasLine(setup))) {
       yield* fs.makeDirectory(path.dirname(setup.path), { recursive: true }).pipe(
         Effect.andThen(
-          fs.writeFileString(setup.path, `\n# Added by Up.computer\n${setup.line}\n`, {
+          fs.writeFileString(setup.path, `\n# Added by Helm\n${setup.line}\n`, {
             flag: "a",
           }),
         ),
-        Effect.mapError(() => fail(`Could not add up to ${setup.file}.`)),
+        Effect.mapError(() => fail(`Could not add helm to ${setup.file}.`)),
       );
     }
     return yield* state;
@@ -434,14 +434,14 @@ export const make = Effect.gen(function* () {
       // Mark first so a failed or removed install is never retried behind the user's back.
       yield* fs.writeFileString(firstLaunchMarker, "");
       if (!freshInstall) {
-        return yield* logInfo("left the up command to Settings on an existing install");
+        return yield* logInfo("left the helm command to Settings on an existing install");
       }
       // Another T3 home's app owns the existing link; only Install in Settings may take it over.
       const existing = Option.getOrUndefined(yield* installedAt);
       if (existing !== undefined) {
         const target = yield* fs.readLink(existing).pipe(Effect.option);
         if (Option.getOrUndefined(target) !== launcher) {
-          return yield* logInfo("left another Up.computer app's up command in place", {
+          return yield* logInfo("left another Helm app's helm command in place", {
             existing,
           });
         }
@@ -456,12 +456,14 @@ export const make = Effect.gen(function* () {
           const present =
             (yield* exists(other)) || Option.isSome(yield* fs.readLink(other).pipe(Effect.option));
           if (present && (windows || !(yield* isOurLink(other)))) {
-            return yield* logInfo("left the up command to Settings beside another up", { other });
+            return yield* logInfo("left the helm command to Settings beside another helm", {
+              other,
+            });
           }
         }
       }
       const installed = yield* install;
-      yield* logInfo("installed the up command on first launch", {
+      yield* logInfo("installed the helm command on first launch", {
         installedPath: installed.installedPath,
         onPath: installed.onPath,
       });
@@ -469,7 +471,7 @@ export const make = Effect.gen(function* () {
   ).pipe(
     // Our own messages are short and name only paths; anything else is logged as a category.
     Effect.catch((error) =>
-      logWarning("did not install the up command on first launch", {
+      logWarning("did not install the helm command on first launch", {
         reason: error._tag === "DesktopCliCommandError" ? error.message : "state-write-failed",
       }),
     ),

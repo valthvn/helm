@@ -849,7 +849,7 @@ it.layer(layerTest)("LegacyV1ThreadImporter", (it) => {
   );
 });
 
-it.layer(layerTest)("LegacyV1ThreadImporter with UpComputer V1 columns", (it) => {
+it.layer(layerTest)("LegacyV1ThreadImporter with Helm V1 columns", (it) => {
   it.effect("carries hidden runs, Ask mode, linked projects and Pi sessions", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

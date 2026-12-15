@@ -358,7 +358,7 @@ describe("CodexAdapterV2 runtime policy", () => {
     () =>
       Effect.gen(function* () {
         const note =
-          "[UpComputer onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
+          "[Helm onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
         const params = yield* CodexAdapterV2.buildCodexTurnStartParams({
           nativeThreadId: "native-imported-rollout",
           codexInput: [{ type: "text", text: "Can you continue from here?" }],
@@ -411,7 +411,7 @@ describe("CodexAdapterV2 runtime policy", () => {
       });
 
       assert.isUndefined(params.additionalContext?.t3_code_orchestration);
-      assert.include(params.additionalContext?.t3_code_tools?.value ?? "", "Up.computer browser");
+      assert.include(params.additionalContext?.t3_code_tools?.value ?? "", "Helm browser");
       assert.isDefined(params.additionalContext?.t3_code_runtime);
     }),
   );
@@ -1478,7 +1478,7 @@ describe("CodexAdapterV2 session initialize", () => {
       assert.instanceOf(failure.cause, ProviderSetupError);
       assert.equal(
         failure.cause.message,
-        "Codex 0.144.3 does not work with this Up.computer release. Update Codex to >=0.159.0, then retry.",
+        "Codex 0.144.3 does not work with this Helm release. Update Codex to >=0.159.0, then retry.",
       );
     }).pipe(
       Effect.scoped,
@@ -1982,7 +1982,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     { serverName: "deploys", asked: true, expected: { own: false } },
     { serverName: "t3-code", asked: false, expected: { own: false } },
   ] as const)(
-    "shows an approval from $serverName (asked by Up.computer: $asked) as Up.computer's own: $expected.own",
+    "shows an approval from $serverName (asked by Helm: $asked) as Helm's own: $expected.own",
     ({ serverName, asked, expected }) =>
       Effect.gen(function* () {
         const nativeThreadId = "own-approval-thread";
@@ -2101,7 +2101,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   );
 
   it.effect.each(["plan", "default"] as const)(
-    "shows what Up.computer's own tool asks to the person in a Full access turn (%s mode)",
+    "shows what Helm's own tool asks to the person in a Full access turn (%s mode)",
     (interactionMode) =>
       Effect.gen(function* () {
         const nativeThreadId = "own-approval-full-access-thread";
@@ -2176,7 +2176,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const request = yield* Effect.raceFirst(
           Queue.take(pending),
           harness.firstTerminal.pipe(
-            Effect.andThen(Effect.die("Up.computer's own request was answered without the person")),
+            Effect.andThen(Effect.die("Helm's own request was answered without the person")),
           ),
         );
         const card = harness.events.findLast(
@@ -5461,7 +5461,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       const nativeThreadId = "onboarding-compact-thread";
       const nativeTurnId = "onboarding-compact-turn";
       const onboardingNote =
-        "[UpComputer onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
+        "[Helm onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
       const params = yield* CodexAdapterV2.buildCodexTurnStartParams({
         nativeThreadId,
         codexInput: [{ type: "text", text: "continue" }],
@@ -5793,7 +5793,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                   item: {
                     type: itemType,
                     id,
-                    ...(itemType === "webSearch" ? { query: "Up.computer", action: null } : {}),
+                    ...(itemType === "webSearch" ? { query: "Helm", action: null } : {}),
                   },
                   ...timestamps,
                 },
@@ -5880,7 +5880,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.equal(unfinished[0]?.id, unfinished[1]?.id);
         assert.deepEqual(unfinished[1]?.startedAt, DateTime.makeUnsafe(1782622443000));
         if (unfinished[1]?.type === "web_search") {
-          assert.deepEqual(unfinished[1].patterns, ["Up.computer"]);
+          assert.deepEqual(unfinished[1].patterns, ["Helm"]);
           assert.deepEqual(
             harness.events.flatMap((event) =>
               event.type === "node.updated" &&

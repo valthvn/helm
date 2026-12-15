@@ -532,7 +532,7 @@ const ACTOR_LABELS = {
   person: msg("Person", { $context: "who changed a task: a person" }),
   "agent-run": msg("Worker run"),
   thread: msg("Chat agent"),
-  server: msg("Server", { $context: "who changed a task: the Up.computer server" }),
+  server: msg("Server", { $context: "who changed a task: the Helm server" }),
 } as const satisfies Record<TaskActor["type"], string>;
 
 type WorkerOfRun = (runId: string) => string | null;

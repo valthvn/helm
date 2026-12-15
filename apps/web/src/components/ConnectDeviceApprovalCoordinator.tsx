@@ -118,13 +118,13 @@ function NewConnectDeviceToast({
           ? m(
               msg("{device} connected through {product}. Not you? Review it.", {
                 device: describeConnectDeviceClient(first),
-                product: "UpComputer Connect",
+                product: "Helm Connect",
               }),
             )
           : m(
               msg(
                 "{count, plural, one {{count} device} other {{count} devices}} connected through {product}. Not you? Review them.",
-                { count: unseen.length, product: "UpComputer Connect" },
+                { count: unseen.length, product: "Helm Connect" },
               ),
             ),
       timeout: 0,

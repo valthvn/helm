@@ -12,7 +12,7 @@ export const FEEDBACK_SURVEY: UserSurvey = {
     {
       id: "working",
       type: "single_choice",
-      question: "Hi 👋 Is Up.computer working well for you?",
+      question: "Hi 👋 Is Helm working well for you?",
       optional: false,
       choices: [{ label: "All good" }, { label: "Something's off" }],
     },

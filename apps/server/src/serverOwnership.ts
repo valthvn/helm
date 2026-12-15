@@ -48,7 +48,7 @@ export class ServerAlreadyRunningError extends Schema.TaggedError<ServerAlreadyR
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `An Up.computer server already owns ${this.stateDir}. Stop that server, or use a separate Up.computer home and pair with it, then retry. No server was stopped. server-owner.sqlite is the ownership lock; do not delete it while a server is running.`;
+    return `A Helm server already owns ${this.stateDir}. Stop that server, or use a separate Helm home and pair with it, then retry. No server was stopped. server-owner.sqlite is the ownership lock; do not delete it while a server is running.`;
   }
 }
 
@@ -59,7 +59,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `An Up.computer background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`up update\` and let it restart (or run \`up service restart\` if the update is already installed). If the older launcher cannot update, run \`up service uninstall\`, then reinstall with \`up service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`npx t3@latest\` if \`t3\` is not installed or is outdated. Then retry. No server was stopped.`;
+    return `A Helm background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`helm update\` and let it restart (or run \`helm service restart\` if the update is already installed). If the older launcher cannot update, run \`helm service uninstall\`, then reinstall with \`helm service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`npx t3@latest\` if \`helm\` is not installed or is outdated. Then retry. No server was stopped.`;
   }
 }
 
@@ -299,7 +299,7 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
         current.ino !== lock.identity.ino;
     }
     yield* Effect.logError(
-      `Server ownership lock at ${lockPath} was deleted or replaced. Another server may now share this Up.computer home. Stop any other server using this home, then restart this server. Do not delete server-owner.sqlite while a server is running.`,
+      `Server ownership lock at ${lockPath} was deleted or replaced. Another server may now share this Helm home. Stop any other server using this home, then restart this server. Do not delete server-owner.sqlite while a server is running.`,
     );
   }).pipe(Effect.forkScoped);
 

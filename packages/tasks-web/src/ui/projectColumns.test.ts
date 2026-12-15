@@ -61,14 +61,14 @@ async function loadModules(context: { onTestFinished: (fn: () => Promise<void>) 
 const favicon = {
   environmentId: "local",
   workspaceRoot: "/repo/upcomputer",
-  title: "UpComputer",
+  title: "Helm",
   faviconPath: null,
   projectIcon: { kind: "monogram", text: "UC", color: "pink" },
 };
 const project = {
   environmentId: "local",
   id: "project-1",
-  name: "UpComputer",
+  name: "Helm",
   workspaceRoot: "/repo/upcomputer",
   favicon,
 };
@@ -112,10 +112,10 @@ test("Agents show the project as an icon, a global agent as All projects, none f
       ),
     );
 
-  const projectRow = row({ agent: agent("project-1", "UpComputer"), showProject: true });
-  NodeAssert.match(projectRow, /aria-label="UpComputer"[^>]*data-project-icon="project"/);
+  const projectRow = row({ agent: agent("project-1", "Helm"), showProject: true });
+  NodeAssert.match(projectRow, /aria-label="Helm"[^>]*data-project-icon="project"/);
   NodeAssert.match(projectRow, />UC</, "the project's own monogram");
-  NodeAssert.doesNotMatch(projectRow, />UpComputer</, "no project name text");
+  NodeAssert.doesNotMatch(projectRow, />Helm</, "no project name text");
   NodeAssert.ok(
     projectRow.indexOf("data-project-icon=") < projectRow.indexOf(">Reviewer<"),
     "the project icon is the first column",
@@ -127,7 +127,7 @@ test("Agents show the project as an icon, a global agent as All projects, none f
   NodeAssert.match(globalRow, /data-icon="all-projects"/, "the sidebar's All projects icon");
 
   NodeAssert.doesNotMatch(
-    row({ agent: agent("project-1", "UpComputer"), showProject: false }),
+    row({ agent: agent("project-1", "Helm"), showProject: false }),
     /data-project-icon=/,
   );
 });
@@ -147,7 +147,7 @@ test("the project select lists each project once, in the sidebar's order and ico
   const groups = [
     group("t3code", "pingdotgg/t3code", "T3"),
     group("scratch", "Scratch", "SC"),
-    group("upcomputer", "UpComputer", "UC"),
+    group("upcomputer", "Helm", "UC"),
   ];
   // The select's No project: the sidebar's own pick of the Scratch project.
   const scratch = sidebarRows.primaryScratchProject({
@@ -158,7 +158,7 @@ test("the project select lists each project once, in the sidebar's order and ico
   const options = select.projectFilterOptions({ projectGroups: groups, scratch } as never);
   NodeAssert.deepEqual(
     options.map((option) => option.label),
-    ["All projects", "No project", "pingdotgg/t3code", "UpComputer"],
+    ["All projects", "No project", "pingdotgg/t3code", "Helm"],
   );
   NodeAssert.equal(new Set(options.map((option) => option.value)).size, options.length);
   const iconType = (index: number) => (options[index]!.icon as { type: unknown }).type;
@@ -177,7 +177,7 @@ test("the project select lists each project once, in the sidebar's order and ico
     );
   const chosen = trigger("upcomputer");
   NodeAssert.match(chosen, /aria-label="Filter by project"/);
-  NodeAssert.match(chosen, />UC<[\s\S]*>UpComputer</);
+  NodeAssert.match(chosen, />UC<[\s\S]*>Helm</);
   NodeAssert.match(trigger(null), /data-icon="all-projects"[\s\S]*>All projects</);
   NodeAssert.match(trigger("deleted-project"), />All projects</);
 });

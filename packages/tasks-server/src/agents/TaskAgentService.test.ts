@@ -366,8 +366,7 @@ async function firstTurn(input: {
             streamDomainEvents: Stream.never,
           } as never),
           Layer.succeed(ProjectStoreV2, {
-            getShell: (projectId: string) =>
-              Effect.succeedSome({ id: projectId, title: "UpComputer" }),
+            getShell: (projectId: string) => Effect.succeedSome({ id: projectId, title: "Helm" }),
           } as never),
           deterministicCrypto(),
         ),
@@ -392,13 +391,13 @@ test("a run prompt gets the global taskExecution plus its project's, from real s
   const turn = await firstTurn({
     taskExecution: [
       { projectId: null, text: "Global execution rule." },
-      { projectId: "project-1", text: "Run the UpComputer checks." },
+      { projectId: "project-1", text: "Run the Helm checks." },
       { projectId: "project-other", text: "Other project rule." },
     ],
   });
   NodeAssert.ok(
     turn?.includes(
-      'Task execution guidance:\nGlobal execution rule.\n\nProject "UpComputer":\nRun the UpComputer checks.\n\nAssigned task:',
+      'Task execution guidance:\nGlobal execution rule.\n\nProject "Helm":\nRun the Helm checks.\n\nAssigned task:',
     ),
     turn,
   );

@@ -25,7 +25,7 @@ To create one by hand, click **+** on the Automations list. Set:
 - A name and a project.
 - **Schedule**: **Daily**, **Weekly** (pick the days), **Monthly** (pick the day of the month), or
   **Custom** with a cron expression. Then a time and a time zone, which defaults to your computer's.
-- **Missed run**: what to do when the computer was asleep or Up.computer was closed at the
+- **Missed run**: what to do when the computer was asleep or Helm was closed at the
   scheduled time. **Run once after a missed window** catches up with one run. **Skip missed windows
   entirely** waits for the next time.
 - **Skip if open**: don't create a new task while an earlier task from this automation is still

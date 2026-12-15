@@ -5,8 +5,8 @@ background. It takes a few minutes.
 
 ## Install
 
-Download the desktop app from [up.computer/download](https://up.computer/download/). There are
-builds for macOS, Windows and Linux. See [Install Up.computer](./install.md) for the command line
+Download the desktop app from [github.com/valthvn/helm/releases/latest](https://github.com/valthvn/helm/releases/latest). There are
+builds for macOS, Windows and Linux. See [Install Helm](./install.md) for the command line
 and other options.
 
 ## Your first agent

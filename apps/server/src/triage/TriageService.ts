@@ -16,7 +16,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { buildTriageAppPrompt, type TriageSourceClone } from "./triagePrompt.ts";
 import { triageSourceCacheDir, writeTriageSession } from "./triageSession.ts";
 
-const UPCOMPUTER_REPOSITORY_URL = "https://github.com/krl-gr/upcomputer";
+const UPCOMPUTER_REPOSITORY_URL = "https://github.com/valthvn/helm";
 
 /** Stable releases are tagged `core-v<version>`; nightlies and older releases `v<version>`. */
 const releaseTags = (version: string) => [`core-v${version}`, `v${version}`];
@@ -46,7 +46,7 @@ const describeClient = (client: AuthClientPresentationMetadata) =>
     client.appVersion === undefined ? undefined : `version ${client.appVersion}`,
     client.os === undefined ? undefined : `on ${client.os}`,
     client.browser === undefined ? undefined : `in ${client.browser}`,
-    client.webDeployment === "hosted" ? "(app.up.computer)" : undefined,
+    client.webDeployment === "hosted" ? "(github.com/valthvn/helm)" : undefined,
   ]
     .filter((part) => part !== undefined)
     .join(" ");

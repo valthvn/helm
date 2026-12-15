@@ -92,7 +92,7 @@ export const buildInitialGrokProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok is disabled in Up.computer settings.",
+        message: "Grok is disabled in Helm settings.",
       },
     });
   }
@@ -419,7 +419,7 @@ export const checkGrokProviderStatus = Effect.fn("checkGrokProviderStatus")(func
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok is disabled in Up.computer settings.",
+        message: "Grok is disabled in Helm settings.",
       },
     });
   }
@@ -454,7 +454,7 @@ export const checkGrokProviderStatus = Effect.fn("checkGrokProviderStatus")(func
         status: "error",
         auth: { status: "unknown" },
         message: isCommandMissingCause(error)
-          ? "Grok isn't installed on this computer, or Up.computer can't find it. Install it, or set its path in Settings."
+          ? "Grok isn't installed on this computer, or Helm can't find it. Install it, or set its path in Settings."
           : "Grok is installed but couldn't be started. Reinstall or update it, then refresh.",
       },
     });

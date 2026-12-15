@@ -541,7 +541,7 @@ export const TASK_TOOL_SPECS: ReadonlyArray<TaskToolSpec> = [
     type: "function",
     mutation: "write",
     name: "bot_create",
-    description: `Create a bot, as the user does with + next to Bots: a personal assistant with one permanent chat, its own memory, and a place under Bots in the sidebar. It also takes background tasks tagged bot:<id>. Use it when the user asks for a bot; for an agent that only picks up tasks by tag and status, use agent_create. Call task_context with include ["providers"] first and pass a model the bot suits. The instructions say what the bot does and how. Returns the bot with its id and chat (threadId). ${INSTRUCTIONS_WRITE_ACCESS}`,
+    description: `Create a bot, as the user does with + next to Bots: a personal assistant with one permanent chat, its own memory, and a place under Bots in the sidebar. It also takes background tasks tagged bot:<id>. Use it when the user asks for a bot; for an agent that only picks helm tasks by tag and status, use agent_create. Call task_context with include ["providers"] first and pass a model the bot suits. The instructions say what the bot does and how. Returns the bot with its id and chat (threadId). ${INSTRUCTIONS_WRITE_ACCESS}`,
     inputSchema: object({ id, name: id, instructions: id, ...botFields }, ["name", "instructions"]),
   },
   {
@@ -710,7 +710,7 @@ export const TASK_TOOL_SPECS: ReadonlyArray<TaskToolSpec> = [
     mutation: "read",
     name: "instruction_updates_get",
     description:
-      "Read the instruction updates: changes a new version of Up.computer made to its default instructions, task statuses and workflow, which this install applies or keeps (Settings → Instructions). Returns the mode (ask, or auto: applies an update by itself only when it changes no text the user edited), the install's workflowVersion, the saved statusGroupOrder and statusGroupOpen of the Tasks list, and each update's id, title, state (pending, dismissed: still pending with its notification hidden, applied, kept), editedFields (global instructions the user edited that it would change), mentions (the user's own texts that name a status it renames) and waitsFor (a pending earlier update whose text it builds on: apply that one first). With id: also that update's brief, with both versions of every text and the steps to apply it.",
+      "Read the instruction updates: changes a new version of Helm made to its default instructions, task statuses and workflow, which this install applies or keeps (Settings → Instructions). Returns the mode (ask, or auto: applies an update by itself only when it changes no text the user edited), the install's workflowVersion, the saved statusGroupOrder and statusGroupOpen of the Tasks list, and each update's id, title, state (pending, dismissed: still pending with its notification hidden, applied, kept), editedFields (global instructions the user edited that it would change), mentions (the user's own texts that name a status it renames) and waitsFor (a pending earlier update whose text it builds on: apply that one first). With id: also that update's brief, with both versions of every text and the steps to apply it.",
     inputSchema: object({ id }),
   },
   {

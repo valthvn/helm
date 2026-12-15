@@ -200,8 +200,8 @@ describe("resolveUserMessagePresentation", () => {
     ).toEqual({ text: "Why?", attribution: "guest", scheduledTaskId: undefined, guestName: "Sam" });
   });
 
-  it("attributes older server-sent restart continuations to Up.computer, not another agent", () => {
-    const text = "Note: the Up.computer server restarted.";
+  it("attributes older server-sent restart continuations to Helm, not another agent", () => {
+    const text = "Note: the Helm server restarted.";
     expect(
       resolveUserMessagePresentation({
         role: "user",

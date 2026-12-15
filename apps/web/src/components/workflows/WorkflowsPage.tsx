@@ -224,7 +224,7 @@ export function WorkflowsPage() {
               >
                 <SelectTrigger
                   size="sm"
-                  aria-label={gt("Environment", { $context: "an Up.computer server to pick" })}
+                  aria-label={gt("Environment", { $context: "a Helm server to pick" })}
                 >
                   <SelectValue>
                     {away ??

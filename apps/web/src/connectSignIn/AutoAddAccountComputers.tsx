@@ -119,7 +119,7 @@ export function AutoAddAccountComputers({
       toastManager.add({
         type: "success",
         title: gt("Environment added"),
-        description: gt("Connecting to {label} through UpComputer Connect.", { label }),
+        description: gt("Connecting to {label} through Helm Connect.", { label }),
       });
       return;
     }
@@ -130,9 +130,7 @@ export function AutoAddAccountComputers({
       type: "error",
       title: gt("Could not add {label}", { label }),
       description:
-        cause instanceof Error
-          ? cause.message
-          : gt("Could not connect through UpComputer Connect."),
+        cause instanceof Error ? cause.message : gt("Could not connect through Helm Connect."),
     });
   });
   const addNewComputers = useEffectEvent(

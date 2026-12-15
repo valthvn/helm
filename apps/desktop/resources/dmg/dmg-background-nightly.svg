@@ -50,10 +50,10 @@
   <path d="M-86.2 293C136.6 220 307.6 304 520.4 256S803.6 191 1016.3 257" stroke="url(#veil)" stroke-width="146" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M-86.2 306C162.4 252 320.6 298 527.6 272S794.9 242 1016.3 280" stroke="url(#silk)" stroke-width="86" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M-86.2 266C162.4 212 320.6 258 527.6 232S794.9 202 1016.3 240" stroke="#C7F2F1" stroke-width="0.8" fill="none" opacity="0.42" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Up.computer name in place of upstream's T3 wordmark. -->
-  <text x="32" y="44" fill="#edf0ff" font-family="Helvetica" font-size="20" font-weight="700">Up.computer</text>
+  <!-- Helm name in place of upstream's T3 wordmark. -->
+  <text x="32" y="44" fill="#edf0ff" font-family="Helvetica" font-size="20" font-weight="700">Helm</text>
   <text x="888" y="38" fill="#C3C8E5" font-family="Helvetica" font-size="9" font-weight="400" text-anchor="end">NIGHTLY</text>
-  <text x="460" y="104" fill="#edf0ff" font-family="Helvetica" font-size="23" font-weight="700" text-anchor="middle">Drag Up.computer into Applications.</text>
+  <text x="460" y="104" fill="#edf0ff" font-family="Helvetica" font-size="23" font-weight="700" text-anchor="middle">Drag Helm into Applications.</text>
   <path d="M410 204Q460 179 510 204M498 190L510 204L491 209" stroke="#ECEDFF" stroke-width="2.2" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="460" y="367" fill="#D0CFE6" font-family="Helvetica" font-size="12" font-weight="400" text-anchor="middle">Once copied, open it from Applications.</text>
 </svg>

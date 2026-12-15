@@ -146,7 +146,7 @@ it.effect("an Inbox whose folder is missing moves back, keeping its id", () => {
     assert.equal(projects[0]!.workspaceRoot, unmounted);
 
     // A database copied from a dev home points at that home's folder, now gone.
-    projects[0]!.workspaceRoot = NodePath.join(chosen, ".upcomputer", INBOX_FOLDER);
+    projects[0]!.workspaceRoot = NodePath.join(chosen, ".helm", INBOX_FOLDER);
     NodeFS.rmSync(inboxFolder, { recursive: true });
     assert.equal(yield* inbox.ensure, id);
     assert.equal(projects[0]!.workspaceRoot, inboxFolder);

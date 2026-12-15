@@ -27,7 +27,7 @@ const structuredData = {
   datePublished: date.toISOString(),
   dateModified: (updated ?? date).toISOString(),
   author: { "@type": "Person", name: author },
-  publisher: { "@type": "Organization", name: "Up.computer", url: `${SITE_URL}/` },
+  publisher: { "@type": "Organization", name: "Helm", url: `${SITE_URL}/` },
   mainEntityOfPage: url,
   url,
   image: `${SITE_URL}/og-image.jpg`,
@@ -36,7 +36,7 @@ const structuredData = {
 
 <Layout
   backdrop="raised"
-  title={`${title} · Up.computer`}
+  title={`${title} · Helm`}
   description={description}
   ogType="article"
   publishedTime={date}
@@ -54,7 +54,7 @@ const structuredData = {
 
     <aside class="post-cta">
       <p>
-        Up.computer is a free, open-source desktop app for running the agent CLIs you already use.
+        Helm is a free, open-source desktop app for running the agent CLIs you already use.
       </p>
       <div class="post-cta-actions">
         <a

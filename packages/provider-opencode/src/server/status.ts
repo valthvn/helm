@@ -136,7 +136,7 @@ function formatOpenCodeProbeError(input: {
       message:
         detail !== undefined && /\btoo old\b/i.test(detail)
           ? detail
-          : "Up.computer couldn't reach the OpenCode server set in Settings. Check its address and that it's running, then refresh.",
+          : "Helm couldn't reach the OpenCode server set in Settings. Check its address and that it's running, then refresh.",
     };
   }
 
@@ -144,7 +144,7 @@ function formatOpenCodeProbeError(input: {
     return {
       installed: false,
       message:
-        "OpenCode isn't installed on this computer, or Up.computer can't find it. Install it, or set its path in Settings.",
+        "OpenCode isn't installed on this computer, or Helm can't find it. Install it, or set its path in Settings.",
     };
   }
 
@@ -606,8 +606,8 @@ export const makePendingOpenCodeProvider = Effect.fn(
         auth: { status: "unknown" },
         message:
           openCodeSettings.serverUrl.trim().length > 0
-            ? "OpenCode is disabled in Up.computer settings. A server URL is configured."
-            : "OpenCode is disabled in Up.computer settings.",
+            ? "OpenCode is disabled in Helm settings. A server URL is configured."
+            : "OpenCode is disabled in Helm settings.",
       },
     });
   }
@@ -1169,8 +1169,8 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
         status: "warning",
         auth: { status: "unknown" },
         message: isExternalServer
-          ? "OpenCode is disabled in Up.computer settings. A server URL is configured."
-          : "OpenCode is disabled in Up.computer settings.",
+          ? "OpenCode is disabled in Helm settings. A server URL is configured."
+          : "OpenCode is disabled in Helm settings.",
       },
     });
   }

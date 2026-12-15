@@ -1,24 +1,29 @@
-# Up.computer
+# Helm
 
-[![Latest release](https://img.shields.io/github/v/release/krl-gr/upcomputer?label=release)](https://github.com/krl-gr/upcomputer/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/krl-gr/upcomputer/total)](https://github.com/krl-gr/upcomputer/releases)
-[![License: MIT](https://img.shields.io/github/license/krl-gr/upcomputer)](./LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/valthvn/helm?label=release)](https://github.com/valthvn/helm/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/valthvn/helm/total)](https://github.com/valthvn/helm/releases)
+[![License: MIT](https://img.shields.io/github/license/valthvn/helm)](./LICENSE)
 
-One desktop app for Claude Code, Codex and other coding agents. Chat, turn ideas into tasks, and let
-workers do them in the background. Free, open source, and runs on your own subscriptions.
+Helm is a desktop app for Claude Code, Codex and other coding agents, forked from Up.computer and
+T3 Code. Chat, turn ideas into tasks, and let workers do them in the background. Free, open
+source, and runs on your own subscriptions.
 
-![Up.computer with bots in the sidebar, a new chat and the planner with today's tasks](./assets/readme/app-light.png)
+Helm is an unofficial fork. It is not affiliated with or endorsed by Up.computer's maintainers or
+T3 Tools, Inc. See [Relationship To Up.computer And T3 Code](#relationship-to-upcomputer-and-t3-code).
+
+![Helm with bots in the sidebar, a new chat and the planner with today's tasks](./assets/readme/app-light.png)
 
 <p>
   <img src="./assets/readme/app-dark.png" width="49%" alt="Dark theme with bots, threads and the week in the planner">
   <img src="./assets/readme/app-themes.png" width="49%" alt="A chat that changed the app's theme to Solarized on request">
 </p>
 
-[Website](https://up.computer) · [Download](https://up.computer/download/) ·
-[Blog](https://up.computer/blog/) · [Docs](./docs/README.md) ·
+[Repository](https://github.com/valthvn/helm) ·
+[Releases](https://github.com/valthvn/helm/releases) ·
+[Docs](./docs/README.md) ·
 [Getting started](./docs/user/getting-started.md) · [FAQ](./docs/user/faq.md)
 
-## Why Up.computer
+## Why Helm
 
 - **Your agents in one place.** Claude Code, Codex, Cursor, OpenCode and more run side by side.
   Pick the agent and model for each chat, and switch between them from one sidebar.
@@ -32,11 +37,11 @@ workers do them in the background. Free, open source, and runs on your own subsc
 
 ## Install
 
-Download the app from [up.computer/download](https://up.computer/download/) or the
-[latest release](https://github.com/krl-gr/upcomputer/releases/latest). There are builds for macOS
-(Apple Silicon and Intel), Windows and Linux. The macOS builds are signed and notarized. The
-Windows installer is not signed yet, so SmartScreen warns you on first launch: select
-**More info**, then **Run anyway**. The app updates itself from GitHub releases.
+Download a build from the [latest release](https://github.com/valthvn/helm/releases/latest), if one
+is published, or build from source below. There is no separate Helm website or hosted download yet.
+macOS, Windows and Linux artifact definitions follow Up.computer and T3 Code; signing and
+notarization depend on credentials the fork maintainer configures. The app updates itself from
+Helm's GitHub releases when a release feed is configured.
 
 **No subscription needed to start.** If no agent is set up on your computer, the desktop app
 installs OpenCode on first launch and uses a free OpenCode Zen model, with no account. If you
@@ -60,7 +65,8 @@ To use your own agents, set up the ones you want:
 
 Codex and Claude are on by default. Turn the others on in **Settings → Providers**.
 
-Homebrew, winget and AUR are not official install paths yet.
+Homebrew, winget and AUR are not official install paths yet. The desktop app installs its bundled
+CLI as `helm`; Up.computer's standalone install scripts are not published for Helm yet.
 
 ## What It Does
 
@@ -73,15 +79,16 @@ Homebrew, winget and AUR are not official install paths yet.
 - **Bots.** A permanent chat with long-lived memory that can do work itself or hand it to workers.
 - **The planner.** Your own tasks and routines, next to the workers' tasks.
 - **Computer use.** Agents get a managed browser and can see and control the desktop.
-- **Remote access.** Reach your computer from another computer or a browser with UpComputer
-  Connect, your local network or Tailscale. See [Remote access](./docs/user/remote-access.md).
+- **Remote access.** Reach your computer from another computer or a browser with Helm Connect,
+  your local network or Tailscale. Helm Connect is not deployed by default; see
+  [Remote access](./docs/user/remote-access.md).
 
-Up.computer sends basic product usage events, never prompts, replies or file contents. See
-[Product usage data](./docs/user/telemetry.md) to turn them off.
+Product usage telemetry is off by default in Helm. Up.computer's PostHog project key was removed.
+See [Product usage data](./docs/user/telemetry.md).
 
 ## Feedback
 
-Found a bug or have an idea? Open an [issue on GitHub](https://github.com/krl-gr/upcomputer/issues).
+Found a bug or have an idea? Open an [issue on GitHub](https://github.com/valthvn/helm/issues).
 Large feature work should start with an issue before a pull request.
 
 ## Run From Source
@@ -104,7 +111,7 @@ worktrees, ports and test data.
 - `apps/desktop`: Electron desktop shell and release integration.
 - `apps/server`: Node.js server that runs agent sessions and serves the web app.
 - `apps/web`: React/Vite app for the main product UI.
-- `apps/marketing`: Astro marketing and download site.
+- `apps/marketing`: Astro marketing and download site (upstream copy, not the Helm site).
 - `packages/contracts`: Shared Effect Schema contracts for provider events, the WebSocket
   protocol, settings and sessions.
 - `packages/shared`: Runtime utilities shared by server and clients.
@@ -117,23 +124,26 @@ worktrees, ports and test data.
 - `packages/computer-use-*`: Browser automation and computer use.
 - `docs`: User and operations docs.
 
-Not shipped by Up.computer yet:
+Not shipped by Helm yet:
 
-- `apps/mobile`: React Native client from upstream.
-- `infra/relay`: Connect relay from upstream.
+- `apps/mobile`: React Native client carrying Helm's mobile identity, kept for future builds.
+- `infra/relay`: Connect relay from upstream, not deployed under Helm accounts.
+- Up.computer's hosted services, telemetry and standalone install scripts.
 
-## Relationship To T3 Code
+## Relationship To Up.computer And T3 Code
 
-Up.computer is a fork of the open-source [T3 Code](https://github.com/pingdotgg/t3code). It keeps
-upstream's runtime, provider orchestration, contracts and desktop plumbing close to upstream, and
-builds its own product, UI and workflow layer on top.
+Helm is an unofficial fork of [Up.computer](https://github.com/krl-gr/upcomputer), which is itself
+a fork of the open-source [T3 Code](https://github.com/pingdotgg/t3code). Helm keeps upstream's
+runtime, provider orchestration, contracts and desktop plumbing close to upstream, and builds on
+the product layer from both projects.
 
-Up.computer is an unofficial project, not affiliated with or endorsed by T3 Tools, Inc. The T3 Code
-name and branding belong to them; see [TRADEMARK.md](./TRADEMARK.md).
+Helm is not affiliated with or endorsed by T3 Tools, Inc. or the Up.computer maintainers. The
+T3 Code name and branding belong to T3 Tools, Inc.; the Up.computer name and branding belong to
+its maintainers. See [TRADEMARK.md](./TRADEMARK.md).
 
-Internal names stay T3 Code's so upstream merges stay cheap: the `@t3tools/*` package scope,
-`T3CODE_*` environment variables, the `t3` CLI name and the pairing protocol. The app identity,
-protocol links, updates and data folders use Up.computer names. See
+Internal names stay upstream's so syncs stay cheap: the `@t3tools/*` package scope, `T3CODE_*`
+environment variables, the `t3` npm package and the pairing protocol. User-visible copy, the app
+identity, protocol links, updates and data folders use Helm names. See
 [docs/branding.md](./docs/branding.md).
 
 ## Contributing
@@ -145,16 +155,17 @@ larger product, UI or architecture change, open an issue first. Read
 
 ## Security
 
-Do not report security problems in public issues. Email **support@up.computer** instead.
+Do not report security problems in public issues. Email **support@valthvn.dev** instead. See
+[.github/SECURITY.md](./.github/SECURITY.md).
 
 ## License And Brand
 
-The source code is MIT licensed. See [LICENSE](./LICENSE). Release builds also bundle third-party
-components under their own licenses, listed in the app under
-**Settings → General → Open source licenses**.
+The source code is MIT licensed. See [LICENSE](./LICENSE) and the upstream copyright notices it
+preserves. Release builds also bundle third-party components under their own licenses, listed in
+the app under **Settings → General → Open source licenses**.
 
-The MIT license does not grant rights to the Up.computer name, logo or visual identity. You may use
-the name to refer to this project, but not in a way that suggests endorsement or an official build
-without permission.
+The MIT license does not grant rights to the Helm name, wheel logo or visual identity, or to
+upstream T3 Code and Up.computer marks. You may use the Helm name to refer to this fork, but not in
+a way that suggests endorsement or an official T3 Code or Up.computer build.
 
-Licensing, privacy, security or support questions: **support@up.computer**.
+Licensing, privacy, security or support questions: **support@valthvn.dev**.

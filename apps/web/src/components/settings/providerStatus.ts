@@ -87,7 +87,7 @@ export function getProviderSummary(
       headline: resolve(msg("Disabled", { $context: "provider status" })),
       detail:
         provider.message ??
-        resolve(msg("This provider is installed but disabled for new sessions in Up.computer.")),
+        resolve(msg("This provider is installed but disabled for new sessions in Helm.")),
     };
   }
   // UpComputer: the placeholder before the first check says nothing about the provider yet.

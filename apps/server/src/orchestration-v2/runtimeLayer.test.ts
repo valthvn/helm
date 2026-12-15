@@ -8079,7 +8079,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           notification: {
             source: { kind: "system" as const },
             outcome: "updated" as const,
-            summary: "Up.computer restarted and resumed this turn",
+            summary: "Helm restarted and resumed this turn",
             detail: "Continue where you left off.",
           },
           attachments: [],
@@ -8100,7 +8100,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           continuationItems.flatMap((item) =>
             item.type === "notification" ? [[item.summary, item.detail]] : [],
           ),
-          ["Up.computer restarted and resumed this turn", "Continue where you left off."],
+          ["Helm restarted and resumed this turn", "Continue where you left off."],
         );
         yield* orchestrator.dispatch({
           ...command,
@@ -8201,7 +8201,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`restart-${status}-${kind}-continuation`),
           threadId,
           messageId: MessageId.make(`restart-${status}-${kind}-continuation`),
-          text: "Note: the Up.computer server restarted.",
+          text: "Note: the Helm server restarted.",
           attachments: [],
           modelSelection,
           dispatchMode: { type: "start_immediately" },

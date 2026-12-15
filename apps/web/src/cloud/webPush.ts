@@ -186,7 +186,7 @@ const requireClerkToken = (session: ManagedRelaySession) =>
   session.readClerkToken().pipe(
     Effect.filterOrFail(
       (token): token is string => Boolean(token),
-      () => new ManagedRelaySessionError({ message: "Sign in to UpComputer Connect first." }),
+      () => new ManagedRelaySessionError({ message: "Sign in to Helm Connect first." }),
     ),
   );
 

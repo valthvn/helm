@@ -47,12 +47,12 @@ const shortHash = (value: string) =>
 // The label says the cut is the excerpt's, so a bot never reads the message as truncated.
 const clip = (text: string, length: number) =>
   text.length > length
-    ? `${text.slice(0, length)}\n[Up.computer shortened this message for the excerpt: ${text.length - length} more characters not shown. The original message is complete.]`
+    ? `${text.slice(0, length)}\n[Helm shortened this message for the excerpt: ${text.length - length} more characters not shown. The original message is complete.]`
     : text;
 const asError = (cause: unknown) =>
   cause instanceof TaskError
     ? cause
-    : new TaskError({ message: "Up.computer couldn't send the message to the bot.", cause });
+    : new TaskError({ message: "Helm couldn't send the message to the bot.", cause });
 
 /** What the origin shows when the bot's run ended; null while it may still answer. */
 export function mentionReply(

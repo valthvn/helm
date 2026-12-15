@@ -968,13 +968,11 @@ export const make = Effect.gen(function* () {
       switch (startupState) {
         case "waiting-for-link":
           yield* Effect.logInfo(
-            "agent activity publishing standby; waiting for UpComputer Connect link reconciliation",
+            "agent activity publishing standby; waiting for Helm Connect link reconciliation",
           );
           break;
         case "disabled":
-          yield* Effect.logInfo(
-            "agent activity publishing disabled by UpComputer Connect configuration",
-          );
+          yield* Effect.logInfo("agent activity publishing disabled by Helm Connect configuration");
           break;
         case "enabled":
           yield* Effect.logInfo("agent activity publishing enabled", {

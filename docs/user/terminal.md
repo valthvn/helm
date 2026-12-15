@@ -1,15 +1,15 @@
 # Terminal
 
-Up.computer includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
+Helm includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
 
 ## Choose a shell
 
-Set `T3CODE_TERMINAL_SHELL` in the Up.computer server's environment to an executable name or full path (no quotes or arguments) to override the platform default shell for new terminals. This does not affect agent commands or project setup/settle scripts.
+Set `HELM_TERMINAL_SHELL` in the Helm server's environment to an executable name or full path (no quotes or arguments) to override the platform default shell for new terminals. This does not affect agent commands or project setup/settle scripts.
 
-Example for Git Bash on Windows (PowerShell, then fully quit and reopen Up.computer):
+Example for Git Bash on Windows (PowerShell, then fully quit and reopen Helm):
 
 ```powershell
-[Environment]::SetEnvironmentVariable('T3CODE_TERMINAL_SHELL', 'C:\Program Files\Git\bin\bash.exe', 'User')
+[Environment]::SetEnvironmentVariable('HELM_TERMINAL_SHELL', 'C:\Program Files\Git\bin\bash.exe', 'User')
 ```
 
 > Note: Use `bin\bash.exe`, not `git-bash.exe`. Remove with `$null` to restore the default.
@@ -29,4 +29,4 @@ On iOS/iPadOS, long-press the terminal to paste or choose **Select Text**.
 
 ## fish shell
 
-Up.computer launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the environment that launches Up.computer.
+Helm launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the environment that launches Helm.

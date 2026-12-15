@@ -328,7 +328,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
         reason: "configuration",
         detail: m(
           msg(
-            "{label} runs Up.computer {serverVersion}, but this desktop is {appVersion}, and that server could not accept its pairing. Restart the Up.computer server on {label} so it runs {appVersion}, then retry.",
+            "{label} runs Helm {serverVersion}, but this desktop is {appVersion}, and that server could not accept its pairing. Restart the Helm server on {label} so it runs {appVersion}, then retry.",
             {
               label: descriptor.label,
               serverVersion: descriptor.serverVersion,
@@ -430,7 +430,7 @@ const layerCapabilities = Layer.effectContext(
         if (session === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("Sign in to UpComputer Connect to connect this environment.")),
+            detail: m(msg("Sign in to Helm Connect to connect this environment.")),
           });
         }
         const token = yield* session.readClerkToken().pipe(
@@ -445,7 +445,7 @@ const layerCapabilities = Layer.effectContext(
         if (token === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("The UpComputer Connect session is unavailable.")),
+            detail: m(msg("The Helm Connect session is unavailable.")),
           });
         }
         return token;

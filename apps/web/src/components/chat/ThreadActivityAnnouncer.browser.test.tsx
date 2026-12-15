@@ -129,9 +129,9 @@ describe("ThreadActivityAnnouncer", () => {
 
     expect(heard).toEqual([
       ["Working", ""],
-      ["Working", "Up.computer: Checking the repo"],
-      ["Needs approval", "Up.computer: Checking the repo"],
-      ["Needs approval", "Up.computer: Checking the repo"],
+      ["Working", "Helm: Checking the repo"],
+      ["Needs approval", "Helm: Checking the repo"],
+      ["Needs approval", "Helm: Checking the repo"],
       ["Needs approval", "Running rg"],
     ]);
   });
@@ -151,9 +151,7 @@ describe("ThreadActivityAnnouncer", () => {
       }),
     );
 
-    await expect
-      .element(detail)
-      .toHaveTextContent("Up.computer: Checking the repo. Needs approval");
+    await expect.element(detail).toHaveTextContent("Helm: Checking the repo. Needs approval");
     await expect.element(status).toHaveTextContent("Working");
   });
 });

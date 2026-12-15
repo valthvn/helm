@@ -913,7 +913,7 @@ describe("CursorAdapterV2", () => {
         deletedAt: null,
       };
       const note =
-        "[UpComputer onboarding note: this is the user's first conversation. Make the onboarding offer once.]";
+        "[Helm onboarding note: this is the user's first conversation. Make the onboarding offer once.]";
       yield* runtime.startTurn({
         threadId,
         providerThread,
@@ -1232,9 +1232,9 @@ describe("CursorAdapterV2", () => {
 
         assert.include(sentMessages[0], "Implement the task.");
         if (orchestrationInstructions) {
-          assert.include(sentMessages[0], "Up.computer orchestration");
+          assert.include(sentMessages[0], "Helm orchestration");
         } else {
-          assert.notInclude(sentMessages[0], "Up.computer orchestration");
+          assert.notInclude(sentMessages[0], "Helm orchestration");
         }
       }).pipe(
         Effect.scoped,
@@ -1597,8 +1597,8 @@ describe("CursorAdapterV2", () => {
         ).length;
         const sent = sentMessages.at(-1)!;
         return {
-          orchestration: sent.includes("## Up.computer orchestration"),
-          devices: sent.includes("## Up.computer devices"),
+          orchestration: sent.includes("## Helm orchestration"),
+          devices: sent.includes("## Helm devices"),
           runtime: sent.includes("<runtime_info>"),
         };
       });

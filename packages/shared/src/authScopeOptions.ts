@@ -104,13 +104,13 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthRelayWriteScope,
     title: msg("Manage relay"),
-    description: msg("Update relay preferences or unlink UpComputer Connect."),
+    description: msg("Update relay preferences or unlink Helm Connect."),
   },
   {
     scope: AuthRelayConfigureScope,
     title: msg("Configure relay (admin)"),
     description: msg(
-      "Set up or replace UpComputer Connect, including its trusted pairing credential issuer.",
+      "Set up or replace Helm Connect, including its trusted pairing credential issuer.",
     ),
   },
 ];

@@ -103,9 +103,7 @@ describe("CloudLinkRow", () => {
     server.managedTunnelActive = true;
     await using screen = await render(<AccessRow environmentId={environmentId} />);
 
-    await expect
-      .element(screen.getByRole("switch", { name: "Enable UpComputer Connect" }))
-      .toBeChecked();
+    await expect.element(screen.getByRole("switch", { name: "Enable Helm Connect" })).toBeChecked();
     expect(server.started).toBe(2);
   });
 
@@ -119,7 +117,7 @@ describe("CloudLinkRow", () => {
     await using screen = await render(
       <AccessRow environmentId={EnvironmentId.make("still-reading")} />,
     );
-    const toggle = screen.getByRole("switch", { name: "Enable UpComputer Connect" });
+    const toggle = screen.getByRole("switch", { name: "Enable Helm Connect" });
     await expect.element(toggle).toBeDisabled();
 
     answer();

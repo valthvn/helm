@@ -1,6 +1,6 @@
 ---
 import HorizonBackdrop from "../components/HorizonBackdrop.astro";
-import { getBlogPosts } from "../lib/blog";
+import { SITE_URL, getBlogPosts } from "../lib/blog";
 import { GITHUB_REPOSITORY_URL } from "../lib/site";
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
 }
 
 const {
-  title = "Up.computer · Visual workspace for AI agents",
+  title = "Helm · Visual workspace for AI agents",
   description = "Bring the agent CLIs you already use into one free, open-source desktop workspace.",
   structuredData,
   backdrop = "dim",
@@ -28,7 +28,7 @@ const {
   publishedTime,
   modifiedTime,
 } = Astro.props;
-const canonicalUrl = new URL(Astro.url.pathname, "https://up.computer");
+const canonicalUrl = new URL(Astro.url.pathname, SITE_URL);
 const socialImageUrl = new URL("/og-image.jpg", canonicalUrl);
 // Link to the blog only once it has a post to show (drafts count in `astro dev`).
 const showBlogLink = (await getBlogPosts()).length > 0;
@@ -43,7 +43,7 @@ const showBlogLink = (await getBlogPosts()).length > 0;
     <meta property="og:type" content={ogType} />
     {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
     {modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
-    <meta property="og:site_name" content="Up.computer" />
+    <meta property="og:site_name" content="Helm" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
@@ -51,12 +51,12 @@ const showBlogLink = (await getBlogPosts()).length > 0;
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The Up.computer app over a horizon at dusk" />
+    <meta property="og:image:alt" content="The Helm app over a horizon at dusk" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialImageUrl} />
-    <meta name="twitter:image:alt" content="The Up.computer app over a horizon at dusk" />
+    <meta name="twitter:image:alt" content="The Helm app over a horizon at dusk" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -87,7 +87,7 @@ const showBlogLink = (await getBlogPosts()).length > 0;
       )}
       <nav class="nav">
         <div class="nav-inner">
-          <a href="/" class="nav-brand" aria-label="Up.computer home">
+          <a href="/" class="nav-brand" aria-label="Helm home">
             <img class="nav-brand-icon" src="/icon.webp" alt="" width="32" height="32" />
           </a>
           <div class="nav-right">
@@ -119,7 +119,7 @@ const showBlogLink = (await getBlogPosts()).length > 0;
         <div class="footer-inner">
           <div class="footer-brand">
             <img src="/icon.webp" alt="" />
-            <span>&copy; {new Date().getFullYear()} Up.computer</span>
+            <span>&copy; {new Date().getFullYear()} Helm. Unofficial fork of Up.computer.</span>
           </div>
           <div class="footer-links">
             <a

@@ -1,5 +1,6 @@
 import { readHashParams } from "./remote.ts";
 import { UPCOMPUTER_SITE_URL } from "./upcomputerIdentity.ts";
+import { appendUrlPath } from "./url.ts";
 
 const CONNECT_AUTH_STATE_PARAM = "state";
 const CONNECT_AUTH_CHALLENGE_PARAM = "challenge";
@@ -25,7 +26,7 @@ export function buildConnectAuthorizeRequestUrl(input: {
   readonly challenge: string;
   readonly loopbackPort: number;
 }): string {
-  const url = new URL(CONNECT_AUTHORIZE_PATH, input.hostedAppUrl);
+  const url = appendUrlPath(input.hostedAppUrl, CONNECT_AUTHORIZE_PATH);
   url.hash = new URLSearchParams([
     [CONNECT_AUTH_STATE_PARAM, input.state],
     [CONNECT_AUTH_CHALLENGE_PARAM, input.challenge],

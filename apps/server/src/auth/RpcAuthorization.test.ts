@@ -550,7 +550,7 @@ describe("settings mutation authorization", () => {
   );
 
   it.effect(
-    "does not let a settings grant manage providers or turn off UpComputer Connect device approval",
+    "does not let a settings grant manage providers or turn off Helm Connect device approval",
     () =>
       Effect.gen(function* () {
         let handled = false;

@@ -183,25 +183,22 @@ function UpdateRow({
                 : mode === "auto" && status.touchesEditedText
                   ? keptFrom !== undefined
                     ? gt(
-                        "Up.computer {release} · Builds on “{update}”, which you kept, so it waits for you",
+                        "Helm {release} · Builds on “{update}”, which you kept, so it waits for you",
                         {
                           release: entry.release,
                           update: instructionUpdateCopy(gt, keptFrom).title,
                         },
                       )
-                    : gt("Up.computer {release} · Changes text you edited, so it waits for you", {
+                    : gt("Helm {release} · Changes text you edited, so it waits for you", {
                         release: entry.release,
                       })
                   : mode === "auto" && waitsFor !== undefined
-                    ? gt(
-                        "Up.computer {release} · Applies automatically once “{update}” is applied",
-                        {
-                          release: entry.release,
-                          update: instructionUpdateCopy(gt, waitsFor).title,
-                        },
-                      )
+                    ? gt("Helm {release} · Applies automatically once “{update}” is applied", {
+                        release: entry.release,
+                        update: instructionUpdateCopy(gt, waitsFor).title,
+                      })
                     : gt(
-                        "Up.computer {release} · {count, plural, one {{count} change} other {{count} changes}} · Not applied",
+                        "Helm {release} · {count, plural, one {{count} change} other {{count} changes}} · Not applied",
                         { release: entry.release, count: entry.changes.length },
                       )}
             </span>
@@ -288,10 +285,10 @@ export function InstructionUpdatesSection({
         description={
           mode === "ask"
             ? gt(
-                "A new version of Up.computer can change its default instructions and task statuses. Nothing changes until you decide.",
+                "A new version of Helm can change its default instructions and task statuses. Nothing changes until you decide.",
               )
             : gt(
-                "A new version of Up.computer can change its default instructions and task statuses. Text you edited is never replaced: those updates still wait for you.",
+                "A new version of Helm can change its default instructions and task statuses. Text you edited is never replaced: those updates still wait for you.",
               )
         }
         control={

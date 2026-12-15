@@ -649,14 +649,14 @@ describe("no-agent screen", () => {
 describe("firstRunWorkspaceProjects", () => {
   const primaryId = EnvironmentId.make("primary");
   const remoteId = EnvironmentId.make("remote");
-  const scratch = { environmentId: primaryId, workspaceRoot: "/Users/me/.upcomputer/scratch/" };
+  const scratch = { environmentId: primaryId, workspaceRoot: "/Users/me/.helm/scratch/" };
   const repo = { environmentId: primaryId, workspaceRoot: "/Users/me/code/app" };
   const remoteScratch = { ...scratch, environmentId: remoteId };
 
   it("leaves out the scratch project home opens for a new user, and only that one", () => {
     const primary = {
       environmentId: primaryId,
-      scratchWorkspaceRoot: "/Users/me/.upcomputer/scratch",
+      scratchWorkspaceRoot: "/Users/me/.helm/scratch",
     };
     expect(firstRunWorkspaceProjects([scratch], primary)).toEqual([]);
     expect(firstRunWorkspaceProjects([scratch, repo, remoteScratch], primary)).toEqual([

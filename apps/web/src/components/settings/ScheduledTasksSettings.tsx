@@ -1689,7 +1689,7 @@ function ScheduledTaskEditorForm({
       reportFailure(
         gt("Once is not available here"),
         gt(
-          "This environment runs an older Up.computer. Update it to schedule a one-time prompt, or pick another schedule.",
+          "This environment runs an older Helm. Update it to schedule a one-time prompt, or pick another schedule.",
         ),
       );
       return;

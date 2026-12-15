@@ -36,8 +36,8 @@ const makeEnvironment = (path: Path.Path, overrides: Record<string, unknown> = {
     platform: "linux",
     isPackaged: true,
     isDevelopment: false,
-    displayName: "Up.computer (Alpha)",
-    linuxDesktopEntryName: "computer.up.upcomputer.desktop",
+    displayName: "Helm (Alpha)",
+    linuxDesktopEntryName: "dev.valthvn.helm.desktop",
     linuxApplicationsDir: "/home/alice/.local/share/applications",
     desktopLauncherPath: Option.none(),
     appImagePath: Option.some("/home/alice/Applications/T3-Code.AppImage"),
@@ -186,21 +186,21 @@ const emptyRecording = (): RecordedRegistration => ({
 describe("DesktopLinuxUrlHandler", () => {
   it("renders a scheme-handler desktop entry with freedesktop Exec quoting", () => {
     const entry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-      displayName: "Up.computer (Nightly)",
+      displayName: "Helm (Nightly)",
       execTarget: '/home/al ice/Apps/T3 "100%" $HOME\\x.AppImage',
-      scheme: "upcomputer",
+      scheme: "helm",
       iconPath: "/home/al ice/icons/T3\\x.png",
     });
 
     assert.include(entry, "[Desktop Entry]");
-    assert.include(entry, "Name=Up.computer (Nightly)");
+    assert.include(entry, "Name=Helm (Nightly)");
     assert.include(
       entry,
       'Exec="/home/al ice/Apps/T3 \\\\"100%%\\\\" \\\\$HOME\\\\\\\\x.AppImage" %U',
     );
     assert.include(entry, "NoDisplay=true");
     assert.notInclude(entry, "StartupWMClass=");
-    assert.include(entry, "MimeType=x-scheme-handler/upcomputer;");
+    assert.include(entry, "MimeType=x-scheme-handler/helm;");
     assert.include(entry, "Icon=/home/al ice/icons/T3\\\\x.png");
   });
 
@@ -219,7 +219,7 @@ describe("DesktopLinuxUrlHandler", () => {
     for (const dir of ["/home/alice/Applications", '/home/al ice/My "100%" $Apps\\x']) {
       const previous = dir + "/" + from;
       const previousEntry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-        displayName: "Up.computer (Beta)",
+        displayName: "Helm (Beta)",
         execTarget: previous,
         scheme: "t3code",
       });
@@ -245,13 +245,13 @@ describe("DesktopLinuxUrlHandler", () => {
         assert.equal(recorded.files.length, 1);
         assert.equal(
           recorded.files[0]?.path,
-          "/home/alice/.local/share/applications/computer.up.upcomputer.desktop",
+          "/home/alice/.local/share/applications/dev.valthvn.helm.desktop",
         );
         assert.include(
           recorded.files[0]?.content,
           "Exec=/home/alice/Applications/T3-Code.AppImage %U",
         );
-        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/upcomputer;");
+        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/helm;");
         assert.deepEqual(recorded.commands, [
           {
             command: "update-desktop-database",
@@ -259,7 +259,7 @@ describe("DesktopLinuxUrlHandler", () => {
           },
           {
             command: "xdg-mime",
-            args: ["default", "computer.up.upcomputer.desktop", "x-scheme-handler/upcomputer"],
+            args: ["default", "dev.valthvn.helm.desktop", "x-scheme-handler/helm"],
           },
         ]);
       });
@@ -275,10 +275,10 @@ describe("DesktopLinuxUrlHandler", () => {
       assert.include(
         recorded.files[0]?.content,
         DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "Up.computer (Alpha)",
+          displayName: "Helm (Alpha)",
           execTarget: process.execPath,
-          scheme: "upcomputer",
-          iconPath: "/home/alice/.local/share/icons/computer.up.upcomputer.desktop.png",
+          scheme: "helm",
+          iconPath: "/home/alice/.local/share/icons/dev.valthvn.helm.desktop.png",
         }),
       );
     });
@@ -289,10 +289,10 @@ describe("DesktopLinuxUrlHandler", () => {
 
     return Effect.gen(function* () {
       yield* runRegister(recorded, {
-        environment: { desktopLauncherPath: Option.some("/opt/Up.computer/upcomputer") },
+        environment: { desktopLauncherPath: Option.some("/opt/Helm/helm") },
       });
 
-      assert.include(recorded.files[0]?.content, "Exec=/opt/Up.computer/upcomputer %U");
+      assert.include(recorded.files[0]?.content, "Exec=/opt/Helm/helm %U");
     });
   });
 
@@ -302,10 +302,10 @@ describe("DesktopLinuxUrlHandler", () => {
     return Effect.gen(function* () {
       yield* runRegister(recorded, {
         existingEntry: DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "Up.computer (Alpha)",
+          displayName: "Helm (Alpha)",
           execTarget: "/home/alice/Applications/T3-Code.AppImage",
-          scheme: "upcomputer",
-          iconPath: "/home/alice/.local/share/icons/computer.up.upcomputer.desktop.png",
+          scheme: "helm",
+          iconPath: "/home/alice/.local/share/icons/dev.valthvn.helm.desktop.png",
         }),
       });
 
@@ -318,7 +318,7 @@ describe("DesktopLinuxUrlHandler", () => {
         },
         {
           command: "xdg-mime",
-          args: ["default", "computer.up.upcomputer.desktop", "x-scheme-handler/upcomputer"],
+          args: ["default", "dev.valthvn.helm.desktop", "x-scheme-handler/helm"],
         },
       ]);
     });
@@ -326,14 +326,14 @@ describe("DesktopLinuxUrlHandler", () => {
 
   it.effect("installs a persistent icon even when the desktop entry is already current", () => {
     const recorded = emptyRecording();
-    const iconPath = "/home/alice/.local/share/icons/computer.up.upcomputer.desktop.png";
+    const iconPath = "/home/alice/.local/share/icons/dev.valthvn.helm.desktop.png";
     return Effect.gen(function* () {
       yield* runRegister(recorded, {
         iconSource: "/tmp/.mount_T3/resources/icon.png",
         existingEntry: DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "Up.computer (Alpha)",
+          displayName: "Helm (Alpha)",
           execTarget: "/home/alice/Applications/T3-Code.AppImage",
-          scheme: "upcomputer",
+          scheme: "helm",
           iconPath,
         }),
       });
@@ -373,14 +373,14 @@ describe("DesktopLinuxUrlHandler", () => {
       yield* runRegister(unpackaged, {
         environment: {
           isPackaged: false,
-          linuxDesktopEntryName: "computer.up.upcomputer.Development.desktop",
+          linuxDesktopEntryName: "dev.valthvn.helm.Development.desktop",
         },
       });
 
       assert.deepEqual(nonLinux.files, []);
       assert.equal(
         unpackaged.files[0]?.path,
-        "/home/alice/.local/share/applications/computer.up.upcomputer.Development.desktop",
+        "/home/alice/.local/share/applications/dev.valthvn.helm.Development.desktop",
       );
       assert.deepEqual(unpackaged.commands, []);
     });
@@ -400,7 +400,7 @@ describe("DesktopLinuxUrlHandler", () => {
           module: "FileSystem",
           method: "writeFileString",
           description: "read-only filesystem",
-          pathOrDescriptor: "/home/alice/.local/share/applications/computer.up.upcomputer.desktop",
+          pathOrDescriptor: "/home/alice/.local/share/applications/dev.valthvn.helm.desktop",
         }),
       });
 
@@ -616,16 +616,16 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
       yield* registerWithRealFileSystem(run);
       // Up.computer's app id is lowercase, so its two spellings are one icon.
       assert.deepEqual([...(yield* fileSystem.readDirectory(fixture.appsDir))].sort(), [
-        "computer.up.upcomputer.png",
+        "dev.valthvn.helm.png",
       ]);
-      for (const name of ["computer.up.upcomputer"]) {
+      for (const name of ["dev.valthvn.helm"]) {
         const target = path.join(fixture.appsDir, `${name}.png`);
         assert.deepEqual([...(yield* fileSystem.readFile(target))], [...icon]);
         yield* fileSystem.utimes(target, fixture.pastSeconds, fixture.pastSeconds);
       }
 
       yield* registerWithRealFileSystem(run);
-      for (const name of ["computer.up.upcomputer"]) {
+      for (const name of ["dev.valthvn.helm"]) {
         const info = yield* fileSystem.stat(path.join(fixture.appsDir, `${name}.png`));
         assert.equal(Option.getOrThrow(info.mtime).getTime(), fixture.pastSeconds * 1000);
       }
@@ -640,7 +640,7 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
       const path = yield* Path.Path;
       const fixture = yield* themeIconFixture(new Uint8Array([1, 2, 3]));
       yield* fixture.seedCache;
-      const stale = path.join(fixture.appsDir, "computer.up.upcomputer.png");
+      const stale = path.join(fixture.appsDir, "dev.valthvn.helm.png");
       yield* fileSystem.writeFile(stale, new Uint8Array([3, 2, 1]));
       yield* fileSystem.utimes(stale, fixture.pastSeconds, fixture.pastSeconds);
       const run: ThemeIconRun = {
@@ -676,9 +676,7 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
 
       yield* registerWithRealFileSystem(run);
 
-      assert.isTrue(
-        yield* fileSystem.exists(path.join(fixture.appsDir, "computer.up.upcomputer.png")),
-      );
+      assert.isTrue(yield* fileSystem.exists(path.join(fixture.appsDir, "dev.valthvn.helm.png")));
       assert.equal(iconCacheRuns(run), 1);
     }),
   );

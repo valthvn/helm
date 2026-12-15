@@ -2960,7 +2960,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: resolveDesktopAppId(version),
     productName: resolveDesktopProductName(version),
-    artifactName: "Up.computer-${version}-${arch}.${ext}",
+    artifactName: "Helm-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -3032,23 +3032,22 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
         NSLocalNetworkUsageDescription:
-          "Up.computer connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
-        NSCalendarsUsageDescription:
-          "Commands you run in Up.computer may need access to your calendars.",
+          "Helm connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
+        NSCalendarsUsageDescription: "Commands you run in Helm may need access to your calendars.",
         NSCalendarsFullAccessUsageDescription:
-          "Commands you run in Up.computer may need to read and write your calendar events.",
+          "Commands you run in Helm may need to read and write your calendar events.",
         NSCalendarsWriteOnlyAccessUsageDescription:
-          "Commands you run in Up.computer may need to add events to your calendars.",
+          "Commands you run in Helm may need to add events to your calendars.",
         NSScreenCaptureUsageDescription:
-          "Up.computer captures the active window when you use the window capture shortcut.",
+          "Helm captures the active window when you use the window capture shortcut.",
         NSCameraUsageDescription:
-          "Up.computer lets commands run by terminals and coding agents use the camera.",
+          "Helm lets commands run by terminals and coding agents use the camera.",
         NSMicrophoneUsageDescription:
-          "Up.computer lets commands run by terminals and coding agents use the microphone.",
+          "Helm lets commands run by terminals and coding agents use the microphone.",
         NSAppleEventsUsageDescription:
-          "Up.computer lets commands run by terminals and coding agents control other apps.",
+          "Helm lets commands run by terminals and coding agents control other apps.",
         NSSpeechRecognitionUsageDescription:
-          "Up.computer transcribes your dictation on this Mac when you choose Apple Speech.",
+          "Helm transcribes your dictation on this Mac when you choose Apple Speech.",
         // macOS lists an app under Default web browser only when it opens web
         // pages as documents as well as http and https links (see protocols).
         CFBundleDocumentTypes: [
@@ -3111,7 +3110,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       maintainer: `${UPCOMPUTER_PUBLISHER_NAME} <${UPCOMPUTER_SUPPORT_EMAIL}>`,
       // electron-builder turns these into MimeType=x-scheme-handler/<scheme>;
       // in the .desktop entry (Exec already gets %U), so browsers can hand
-      // upcomputer:// OAuth callbacks to the app.
+      // helm:// OAuth callbacks to the app.
       protocols: resolveDesktopProtocols(version),
       desktop: {
         entry: {
@@ -3123,9 +3122,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     if (buildConfig.publish) {
       buildConfig.appImage = {
         artifactName:
-          updateChannel === "nightly"
-            ? "Up.computer-Nightly-${arch}.${ext}"
-            : "Up.computer-${arch}.${ext}",
+          updateChannel === "nightly" ? "Helm-Nightly-${arch}.${ext}" : "Helm-${arch}.${ext}",
       };
     }
     buildConfig.deb = {
@@ -4065,7 +4062,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     );
   }
 
-  // Up.computer signs like V1 unless a passkey provisioning profile is configured.
+  // Helm signs like V1 unless a passkey provisioning profile is configured.
   const releaseEnv = loadRepoEnv({ repoRoot });
   const configuredMacPasskeySigning =
     options.platform === "mac" && options.signed && hasMacPasskeySigningConfiguration(releaseEnv)
@@ -4134,7 +4131,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
     private: true,
     packageManager: rootPackageJson.packageManager,
-    description: "Up.computer desktop build",
+    description: "Helm desktop build",
     license: "MIT",
     homepage: UPCOMPUTER_SITE_URL,
     author: UPCOMPUTER_PUBLISHER_NAME,
@@ -4472,7 +4469,7 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
     Flag.optional,
   ),
 }).pipe(
-  Command.withDescription("Build a desktop artifact for T3 Code."),
+  Command.withDescription("Build a desktop artifact for Helm."),
   Command.withHandler((input) => Effect.flatMap(resolveBuildOptions(input), buildDesktopArtifact)),
 );
 

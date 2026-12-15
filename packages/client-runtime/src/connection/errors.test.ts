@@ -32,7 +32,7 @@ describe("mapManagedRelayError", () => {
     expect(mapped).toMatchObject({
       reason: "timeout",
       detail:
-        "That computer didn't answer in time. Make sure it's on, awake and running Up.computer, then try again.",
+        "That computer didn't answer in time. Make sure it's on, awake and running Helm, then try again.",
       traceId: "trace-server-timeout",
     });
   });
@@ -56,14 +56,13 @@ describe("mapManagedRelayError", () => {
     expect(mapConnectRefusal("managed_endpoint_allocation_not_ready")).toMatchObject({
       _tag: "ConnectionTransientError",
       reason: "endpoint-unavailable",
-      detail:
-        "That computer's UpComputer Connect access is still being set up. Try again in a minute.",
+      detail: "That computer's Helm Connect access is still being set up. Try again in a minute.",
       traceId: "trace-connect-refused",
     });
     expect(mapConnectRefusal("endpoint_provider_not_managed")).toMatchObject({
       _tag: "ConnectionBlockedError",
       reason: "permission",
-      detail: expect.stringContaining("turn UpComputer Connect on"),
+      detail: expect.stringContaining("turn Helm Connect on"),
     });
     expect(mapConnectRefusal(undefined)).toMatchObject({
       _tag: "ConnectionBlockedError",
@@ -88,7 +87,7 @@ describe("mapManagedRelayError", () => {
     expect(mapped).toMatchObject({
       _tag: "ConnectionBlockedError",
       reason: "authentication",
-      detail: `UpComputer Connect didn't accept this device's sign-in. ${DPOP_UNKNOWN_HINT}`,
+      detail: `Helm Connect didn't accept this device's sign-in. ${DPOP_UNKNOWN_HINT}`,
       traceId: "trace-1",
     });
   });

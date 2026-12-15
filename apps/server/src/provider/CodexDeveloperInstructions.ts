@@ -21,7 +21,7 @@ const codexCodeModeToolName = (tool: string) =>
   `tools.mcp__${CODEX_T3_MCP_SERVER.replace(/[^A-Za-z0-9_]/g, "_")}__${tool}`;
 
 const toolCallHintInstructions = (hints: ReadonlyArray<ToolCallHint>) =>
-  `In Codex code mode, call these Up.computer tools in exec directly, without an ALL_TOOLS lookup: ${hints
+  `In Codex code mode, call these Helm tools in exec directly, without an ALL_TOOLS lookup: ${hints
     .map(({ name, args }) => `\`${codexCodeModeToolName(name)}(${args})\``)
     .join(", ")}.`;
 

@@ -1,8 +1,9 @@
 # Upstream sync
 
-Up.computer is upstream T3 Code (`pingdotgg/t3code`, remote `upstream`) with our product on top. A
-sync merges `upstream/main` into a `sync/upstream-<date>` branch, fixes what broke, and lands on
-`main` through a pull request.
+Helm is an unofficial fork of Up.computer (`krl-gr/upcomputer`, remote `upstream`), which itself is a
+fork of T3 Code (`pingdotgg/t3code`). A sync merges `upstream/main` into a
+`sync/upstream-<date>` branch, resolves conflicts, fixes what broke, and lands on `main` through a
+pull request.
 
 ## Cadence
 
@@ -25,17 +26,17 @@ change a lot at once (a test purge, a comment rewrite), one merge commit per sta
 
 ## Conflict policy
 
-| Area                                                                               | Take                                                                                                                                |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Our own packages and folders (`tasks-*`, `computer-use-*`, product surfaces, bots) | Ours.                                                                                                                               |
-| Lines that differ only by branding                                                 | Upstream's, then `apply-branding`.                                                                                                  |
-| Upstream copy rewrites (tool descriptions, agent instructions, comments)           | Upstream's, keeping our product changes in it.                                                                                      |
-| Our product hooks inside upstream files                                            | Upstream's code with our hook re-placed, also when upstream moves the code to a new file.                                           |
-| `release.yml`, `ci.yml`, `deploy-relay.yml`, marketing site, telemetry key         | Ours; port only the upstream fixes we want.                                                                                         |
-| Other upstream workflows                                                           | Upstream's, verbatim. One that would run here gets a `github.repository == 'pingdotgg/t3code'` guard rather than a deletion.        |
-| Mobile (`apps/mobile`)                                                             | Upstream's, plus our iOS identity layer (`docs/branding.md`).                                                                       |
-| Upstream deletes a test file we changed                                            | The deletion; our cases move to a `*.upcomputer.test.ts` file of ours.                                                              |
-| Upstream's new lint or Effect diagnostics fail our code                            | Fix it, or put the file on the UpComputer burn-down list in `vite.config.ts` and our effect counts in `scripts/effect-budget.json`. |
+| Area                                                                               | Take                                                                                                                                          |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Our own packages and folders (`tasks-*`, `computer-use-*`, product surfaces, bots) | Ours.                                                                                                                                         |
+| Lines that differ only by branding                                                 | Upstream's, then `apply-branding`.                                                                                                            |
+| Upstream copy rewrites (tool descriptions, agent instructions, comments)           | Upstream's, keeping our product changes in it.                                                                                                |
+| Our product hooks inside upstream files                                            | Upstream's code with our hook re-placed, also when upstream moves the code to a new file.                                                     |
+| `release.yml`, `ci.yml`, `deploy-relay.yml`, marketing site, telemetry key         | Helm's; port only the upstream fixes we want. The workflows were left untouched by the initial branding pass; see [Branding](../branding.md). |
+| Other upstream workflows                                                           | Upstream's, verbatim or disabled for Helm. Never let an upstream workflow deploy or release from this fork without a Helm guard.              |
+| Mobile (`apps/mobile`)                                                             | Upstream's, plus our iOS identity layer (`docs/branding.md`).                                                                                 |
+| Upstream deletes a test file we changed                                            | The deletion; our cases move to a `*.upcomputer.test.ts` file of ours.                                                                        |
+| Upstream's new lint or Effect diagnostics fail our code                            | Fix it, or put the file on the Helm burn-down list in `vite.config.ts` and our effect counts in `scripts/effect-budget.json`.                 |
 
 Keep our tests in our own `*.upcomputer.test.ts` files and our code in our own folders: those never
 conflict.

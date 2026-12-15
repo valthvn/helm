@@ -139,19 +139,22 @@ function validateHostedAppUrl(value: string) {
       (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]");
     if (
       (url.protocol !== "https:" && !isLoopbackHttp) ||
-      url.pathname !== "/" ||
+      url.username ||
+      url.password ||
       url.search !== "" ||
       url.hash !== ""
     ) {
-      throw new Error("invalid hosted app origin");
+      throw new Error("invalid hosted app url");
     }
-    return Effect.succeed(url.origin);
+    const basePath = url.pathname.replace(/\/+$/u, "");
+    return Effect.succeed(basePath === "" ? url.origin : `${url.origin}${basePath}`);
   } catch {
     return Effect.fail(
       new Config.ConfigError(
         new Schema.SchemaError(
           new SchemaIssue.InvalidValue({
-            message: "Hosted app URL must be an absolute HTTPS origin (or HTTP loopback origin).",
+            message:
+              "Hosted app URL must be an absolute HTTPS URL (or HTTP loopback URL) with no query or fragment.",
           }),
         ),
       ),

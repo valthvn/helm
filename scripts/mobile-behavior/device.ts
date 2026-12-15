@@ -29,9 +29,9 @@ export class DeviceError extends Schema.TaggedError<DeviceError>()("DeviceError"
   message: Schema.String,
 }) {}
 
-// UpComputer: the development build's bundle id and scheme (apps/mobile/app.config.upcomputer.ts).
-export const APP_ID = "computer.up.upcomputer.mobile.dev";
-export const SCHEME = "upcomputer-dev";
+// Helm: the development build's bundle id and scheme (apps/mobile/app.config.upcomputer.ts).
+export const APP_ID = "dev.valthvn.helm.mobile.dev";
+export const SCHEME = "helm-dev";
 
 export interface ProbeState {
   readonly route: {

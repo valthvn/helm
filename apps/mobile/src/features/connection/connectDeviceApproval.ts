@@ -41,7 +41,7 @@ export function connectDeviceApprovalPrompts(input: {
           {
             device: describeConnectDevice(device),
             environment: input.environmentLabel,
-            product: "UpComputer Connect",
+            product: "Helm Connect",
             code: verificationCode,
           },
         ),

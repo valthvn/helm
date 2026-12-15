@@ -88,7 +88,7 @@ function WorkspaceRootTitle(props: {
           ) : (
             <CompactBrandTitle
               accessibilityLabel={gt("{product}, {title}", {
-                product: "Up.computer",
+                product: "Helm",
                 title: tabTitle,
               })}
               fit

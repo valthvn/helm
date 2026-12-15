@@ -1,4 +1,4 @@
-// This file mostly exists because we want dev mode to say "Up.computer (Dev)" instead of "electron"
+// This file mostly exists because we want dev mode to say "Helm (Dev)" instead of "electron"
 
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -15,26 +15,21 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-// Up.computer identity; scripts/check-branding.ts keeps these equal to
+// Helm identity; scripts/check-branding.ts keeps these equal to
 // packages/shared/src/upcomputerIdentity.ts.
-const APP_DISPLAY_NAME = isDevelopment ? "Up.computer (Dev)" : "Up.computer (Alpha)";
+const APP_DISPLAY_NAME = isDevelopment ? "Helm (Dev)" : "Helm (Alpha)";
 const APP_BUNDLE_ID = isDevelopment
-  ? `computer.up.upcomputer.dev.${devBundleIdSuffix || "local"}`
-  : "computer.up.upcomputer";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["upcomputer-dev"] : ["upcomputer"];
+  ? `dev.valthvn.helm.dev.${devBundleIdSuffix || "local"}`
+  : "dev.valthvn.helm";
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["helm-dev"] : ["helm"];
 const LAUNCHER_VERSION = 20;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",
   "dev",
-  "upcomputer-blueprint-macos-1024.png",
+  "helm-blueprint-macos-1024.png",
 );
-const productionMacIconPngPath = NodePath.join(
-  repoRoot,
-  "assets",
-  "prod",
-  "upcomputer-macos-1024.png",
-);
+const productionMacIconPngPath = NodePath.join(repoRoot, "assets", "prod", "helm-macos-1024.png");
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
 
@@ -277,9 +272,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
     NSScreenCaptureUsageDescription:
-      "Up.computer captures the active window when you use the snapshot shortcut.",
-    NSDocumentsFolderUsageDescription:
-      "Up.computer reads project files you open in the desktop app.",
+      "Helm captures the active window when you use the snapshot shortcut.",
+    NSDocumentsFolderUsageDescription: "Helm reads project files you open in the desktop app.",
   };
 }
 

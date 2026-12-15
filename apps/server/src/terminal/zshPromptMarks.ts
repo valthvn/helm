@@ -6,7 +6,7 @@ import * as Path from "effect/Path";
 const ZSH_USER_ZDOTDIR_ENV_KEY = "T3CODE_ZSH_ZDOTDIR";
 
 /** zsh reads `$ZDOTDIR/.zshenv` first; this one marks the prompt and hands startup back. */
-const ZSH_PROMPT_MARKS_ZSHENV = String.raw`# Up.computer starts zsh terminals here. It marks the prompt with OSC 133, so the
+const ZSH_PROMPT_MARKS_ZSHENV = String.raw`# Helm starts zsh terminals here. It marks the prompt with OSC 133, so the
 # terminal knows where the prompt begins when a resize makes zsh redraw it, then lets
 # the user's own startup files run. The app rewrites this file.
 

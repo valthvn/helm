@@ -54,6 +54,6 @@ Some aggregators, like Cursor, use the same trick providers do: most users don't
 
 So we pick an aggregator only to compare models: a well-known one, now and then.
 
-Whichever you pick, subscription or API, provider or aggregator, you can use it in the Up.computer app. We don't resell tokens, we just add an interface to what you want to use.
+Whichever you pick, subscription or API, provider or aggregator, you can use it in the Helm app. We don't resell tokens, we just add an interface to what you want to use.
 
 New to AI tools? Start with [A short history of AI tools, and which one to use for what](/blog/short-history-of-ai-tools/).

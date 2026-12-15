@@ -218,7 +218,7 @@ const succeeded = (overrides: Partial<ProviderInstallState>): ProviderInstallSta
   totalBytes: null,
   version: "1.19.3",
   installedVersion: "1.19.3",
-  executablePath: "/home/.t3/tools/opencode/1.19.3/opencode",
+  executablePath: "/home/.helm/tools/opencode/1.19.3/opencode",
   source: "managed",
   canRemove: false,
   message: null,
@@ -229,7 +229,7 @@ const activate = (
   settings?: Parameters<typeof ServerSettings.layerTest>[0],
 ) =>
   Effect.gen(function* () {
-    yield* OpenCodeInstallation.activateOpenCodeInstance(installed, "/home/.t3/tools/opencode");
+    yield* OpenCodeInstallation.activateOpenCodeInstance(installed, "/home/.helm/tools/opencode");
     const service = yield* ServerSettings.ServerSettingsService;
     return (yield* service.getSettings).providerInstances[openCodeId];
   }).pipe(Effect.provide(ServerSettings.layerTest(settings)));
@@ -239,7 +239,7 @@ it.effect("turns on OpenCode with the managed runtime as its binary path", () =>
     expect(yield* activate(succeeded({}))).toMatchObject({
       driver: "opencode",
       enabled: true,
-      config: { binaryPath: "/home/.t3/tools/opencode/1.19.3/opencode" },
+      config: { binaryPath: "/home/.helm/tools/opencode/1.19.3/opencode" },
     });
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );

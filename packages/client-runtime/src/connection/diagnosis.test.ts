@@ -54,9 +54,9 @@ const results = (state: SupervisorConnectionState, via?: "relay" | "direct") =>
   diagnose(state, via)?.hops.map((hop) => `${hop.hop}:${hop.result}`);
 
 describe("presentConnectionDiagnosis", () => {
-  it("tells a working tunnel apart from Up.computer not answering", () => {
+  it("tells a working tunnel apart from Helm not answering", () => {
     expect(diagnose(backoff(unavailable("origin_unreachable")))?.headline).toBe(
-      "Tunnel works, but Up.computer on Mac mini did not answer",
+      "Tunnel works, but Helm on Mac mini did not answer",
     );
     expect(results(backoff(unavailable("origin_unreachable")), "direct")).toEqual([
       "device:ok",
@@ -78,17 +78,15 @@ describe("presentConnectionDiagnosis", () => {
       );
 
     expect(diagnose(backoff(invalidAnswer()))?.headline).toBe(
-      "Up.computer on Mac mini sent an unexpected answer",
+      "Helm on Mac mini sent an unexpected answer",
     );
 
     const staleKey = invalidAnswer("key_mismatch");
     // The host can re-link itself, so the client keeps retrying.
     expect(staleKey._tag).toBe("ConnectionTransientError");
     const diagnosis = diagnose(backoff(staleKey));
-    expect(diagnosis?.headline).toBe("Mac mini needs to reconnect to UpComputer Connect");
-    expect(diagnosis?.steps.join(" ")).toContain(
-      "on Mac mini and turn UpComputer Connect off and on",
-    );
+    expect(diagnosis?.headline).toBe("Mac mini needs to reconnect to Helm Connect");
+    expect(diagnosis?.steps.join(" ")).toContain("on Mac mini and turn Helm Connect off and on");
     expect(results(backoff(staleKey))).toEqual([
       "device:ok",
       "relay:ok",
@@ -113,7 +111,7 @@ describe("presentConnectionDiagnosis", () => {
     expect(diagnosis?.steps.join(" ")).not.toContain("On Mac mini");
   });
 
-  it("stops at UpComputer Connect when this device cannot reach the relay", () => {
+  it("stops at Helm Connect when this device cannot reach the relay", () => {
     const failure = mapManagedRelayError(
       new ManagedRelayRequestFailedError({
         action: "connect relay environment",
@@ -121,7 +119,7 @@ describe("presentConnectionDiagnosis", () => {
         cause: new TypeError("Failed to fetch"),
       }),
     );
-    expect(diagnose(backoff(failure))?.headline).toBe("This device can't reach UpComputer Connect");
+    expect(diagnose(backoff(failure))?.headline).toBe("This device can't reach Helm Connect");
     expect(results(backoff(failure))).toEqual([
       "device:ok",
       "relay:failed",
@@ -130,7 +128,7 @@ describe("presentConnectionDiagnosis", () => {
     ]);
   });
 
-  it("does not blame this device's network when UpComputer Connect answered with an error", () => {
+  it("does not blame this device's network when Helm Connect answered with an error", () => {
     const failure = mapManagedRelayError(
       new ManagedRelayRequestFailedError({
         action: "connect relay environment",
@@ -139,7 +137,7 @@ describe("presentConnectionDiagnosis", () => {
       }),
     );
     const diagnosis = diagnose(backoff(failure));
-    expect(diagnosis?.headline).toBe("UpComputer Connect returned an error");
+    expect(diagnosis?.headline).toBe("Helm Connect returned an error");
     expect(diagnosis?.steps.join(" ")).not.toContain("this device");
   });
 
@@ -166,10 +164,10 @@ describe("presentConnectionDiagnosis", () => {
     expect(origin?.hops.map((hop) => hop.hop)).toEqual(["device", "relay", "tunnel", "server"]);
   });
 
-  it("blames this device, not the host, while its own UpComputer Connect sign-in loads", () => {
+  it("blames this device, not the host, while its own Helm Connect sign-in loads", () => {
     const failure = new ConnectionTransientError({
       reason: "session-pending",
-      detail: "Waiting for the UpComputer Connect sign-in to load.",
+      detail: "Waiting for the Helm Connect sign-in to load.",
     });
     const diagnosis = diagnose(backoff(failure));
     expect(diagnosis?.headline).not.toContain("did not answer");
@@ -196,10 +194,10 @@ describe("presentConnectionDiagnosis", () => {
       ),
     );
     expect(diagnosis?.headline).toBe("Mac mini is waiting for someone to approve this device");
-    expect(diagnosis?.steps.join(" ")).toContain("up auth connect-device approve K7QM-2XFD");
+    expect(diagnosis?.steps.join(" ")).toContain("helm auth connect-device approve K7QM-2XFD");
   });
 
-  it("tells a host that refused this device's login to sign in again, not to start Up.computer", () => {
+  it("tells a host that refused this device's login to sign in again, not to start Helm", () => {
     const failure = mapRemoteEnvironmentError(
       new EnvironmentAuthInvalidError({
         code: "auth_invalid",
@@ -208,7 +206,7 @@ describe("presentConnectionDiagnosis", () => {
       }),
     );
     const steps = diagnose(backoff(failure), "direct")?.steps.join(" ");
-    expect(steps).not.toContain("Make sure Up.computer is running");
+    expect(steps).not.toContain("Make sure Helm is running");
     expect(steps).toMatch(/pair|sign in/i);
   });
 

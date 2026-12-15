@@ -1,5 +1,5 @@
 /**
- * Up.computer: the first start on an UpComputer V1 home moves its data onto v2
+ * The first start on an Up.computer V1 home moves its data onto v2
  * (see `apps/server/src/upcomputerCutover/V1Cutover.ts`). The server does the
  * work before it listens, so the desktop shows "Upgrading your data…" until
  * the v2 database exists, and turns a failed cutover into a choice to try
@@ -87,7 +87,7 @@ const askToRetry = Effect.fn("desktop.v1Upgrade.askToRetry")(function* (detail: 
   while (true) {
     const { response } = yield* dialog.showMessageBox({
       type: "error",
-      message: "Up.computer could not upgrade your data",
+      message: "Helm could not upgrade your data",
       detail,
       buttons: ["Try Again", "Copy Details", "Quit"],
       defaultId: 0,

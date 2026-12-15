@@ -200,7 +200,7 @@ function detailedProps(thread: DetailedRowProps["thread"]): DetailedRowProps {
     environmentLabel: null,
     environmentMachine: "laptop",
     project: null,
-    projectDisplayName: "UpComputer",
+    projectDisplayName: "Helm",
     providerEntryByInstanceId: new Map(),
     timestampFormat: "locale",
     isRenaming: false,

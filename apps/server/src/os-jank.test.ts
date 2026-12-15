@@ -34,14 +34,14 @@ vi.mock("node:child_process", { spy: true });
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 effectIt.layer(NodeServices.layer)((it) => {
-  it.effect("defaults the server home to Up.computer's ~/.upcomputer", () =>
+  it.effect("defaults the server home to Helm's ~/.helm", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
       assert.equal(
         yield* resolveBaseDir(undefined).pipe(
           Effect.provideService(HostProcess.HomeDirectory, "/home/tester"),
         ),
-        path.join("/home/tester", ".upcomputer"),
+        path.join("/home/tester", ".helm"),
       );
     }),
   );

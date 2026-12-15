@@ -1,11 +1,15 @@
-# UpComputer Connect setup
+# Helm Connect setup
 
-UpComputer Connect lets a phone or another device reach the backend of Up.computer Desktop. It is
-upstream's T3 Connect, run as upstream ships it: the relay (a Cloudflare Worker in `infra/relay`)
-and Clerk accounts. Only the user-visible name, the domains, and the account settings are ours.
-Nothing is deployed yet. This is the checklist for the first deploy under our own accounts.
+Helm Connect lets a phone or another device reach the backend of Helm Desktop. It is upstream's
+T3 Connect, run as upstream ships it: the relay (a Cloudflare Worker in `infra/relay`) and Clerk
+accounts. Only the user-visible name, the domains and the account settings are Helm's.
 
-Read upstream's guides first; this page lists only what differs for Up.computer:
+**Status:** nothing is deployed for Helm yet, and no Helm-owned relay, tunnel or hosted-app domain
+exists. This page is a checklist for a later deploy under the fork maintainer's own accounts. Any
+zone, account id or domain below is a placeholder from the Up.computer setup and must be replaced
+before running anything.
+
+Read upstream's guides first; this page lists only what differs for Helm:
 
 - [Connect setup](./02_connect-setup.md): public build config, CLI OAuth, JWT template, desktop OAuth
   redirects, passkeys, sign-up restrictions.
@@ -15,44 +19,43 @@ Read upstream's guides first; this page lists only what differs for Up.computer:
 
 ## What stays upstream
 
-Up.computer keeps upstream's protocol so upstream clients, such as the Swift iOS client, keep
-working against our relay and environments:
+Helm keeps upstream's protocol so upstream clients, such as the Swift iOS client, keep working
+against the relay and environments:
 
-| What                              | Value                                                  |
-| --------------------------------- | ------------------------------------------------------ |
-| Environment descriptor path       | `/.well-known/t3/environment`                          |
-| Bootstrap token type              | `urn:t3:params:oauth:token-type:environment-bootstrap` |
-| Relay DPoP `client_id` for mobile | `t3-mobile`                                            |
-| Relay and environment JWT `typ`   | upstream's values, unchanged                           |
-| Relay stack and resource names    | `T3CodeRelay`, `t3-code-relay-*` (database excepted)   |
-| Build and runtime variable names  | `T3CODE_*` (`UPCOMPUTER_*` aliases also work)          |
+| What                              | Value                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| Environment descriptor path       | `/.well-known/t3/environment`                                           |
+| Bootstrap token type              | `urn:t3:params:oauth:token-type:environment-bootstrap`                  |
+| Relay DPoP `client_id` for mobile | `t3-mobile`                                                             |
+| Relay and environment JWT `typ`   | upstream's values, unchanged                                            |
+| Relay stack and resource names    | `T3CodeRelay`, `t3-code-relay-*` (database excepted)                    |
+| Runtime variable names            | `T3CODE_*` (internal; `HELM_*` aliases, legacy `UPCOMPUTER_*` fallback) |
 
-V1 renamed these (`upcomputer-*+jwt`, `/.well-known/upcomputer/environment`). v2 does not.
+## What is Helm's
 
-What is ours:
-
-| What                            | Value                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Product name in the UI and CLI  | UpComputer Connect                                                                                     |
-| Push and Live Activity title    | `Up.computer`                                                                                          |
-| Desktop renderer origins        | `upcomputer://app`, `upcomputer-dev://app`                                                             |
-| macOS bundle ID (passkeys)      | `computer.up.upcomputer`                                                                               |
-| Clerk JWT template and audience | `t3-relay` template, `t3-code-relay` audience (same as upstream; already set up in our Clerk instance) |
-| API and tunnel zones            | `up.computer` (relay at `relay.up.computer`), `upconnect.dev`                                          |
-| Hosted app URL                  | `https://up.computer` (`DEFAULT_HOSTED_APP_URL`)                                                       |
+| What                            | Value                                                            |
+| ------------------------------- | ---------------------------------------------------------------- |
+| Product name in the UI and CLI  | Helm Connect                                                     |
+| Push and Live Activity title    | `Helm`                                                           |
+| Desktop renderer origins        | `helm://app`, `helm-dev://app`                                   |
+| macOS bundle ID (passkeys)      | `dev.valthvn.helm`                                               |
+| Clerk JWT template and audience | `t3-relay` template, `t3-code-relay` audience (same as upstream) |
+| API and tunnel zones            | Not registered yet; placeholders below                           |
+| Hosted app URL                  | `https://github.com/valthvn/helm` (`DEFAULT_HOSTED_APP_URL`)     |
 
 ## 0. Decide names first
 
-Write these down before creating accounts. Several of them are baked into deployed resources.
+Helm has no Cloudflare, Clerk, Apple or Google accounts configured for Connect. Pick names under
+the fork maintainer's accounts and write them down before creating resources.
 
-| Decision                   | Value used in this doc    | Notes                                                                                        |
-| -------------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| API zone                   | `up.computer`             | The relay is served at `https://relay.up.computer` for the `prod` stage.                     |
-| Tunnel zone                | `upconnect.dev`           | Each linked environment gets a hostname below it. Use a separate registrable domain.         |
-| Clerk JWT template name    | `t3-relay`                | Clients request Clerk tokens from this template.                                             |
-| Clerk JWT audience (`aud`) | `t3-code-relay`           | The relay rejects Clerk tokens with any other audience.                                      |
-| iOS bundle ID              | `<ios-bundle-id>`         | Also the APNs topic.                                                                         |
-| PlanetScale database       | `upcomputerrelay`, `PS_5` | One ARM node in `eu-central` (Frankfurt), $5/month. A local edit to `infra/relay/src/db.ts`. |
+| Decision                   | Placeholder               | Notes                                                                                |
+| -------------------------- | ------------------------- | ------------------------------------------------------------------------------------ |
+| API zone                   | `<helm-api-zone>`         | The relay is served at a hostname below this zone for the `prod` stage.              |
+| Tunnel zone                | `<helm-tunnel-zone>`      | Each linked environment gets a hostname below it. Use a separate registrable domain. |
+| Clerk JWT template name    | `t3-relay`                | Clients request Clerk tokens from this template.                                     |
+| Clerk JWT audience (`aud`) | `t3-code-relay`           | The relay rejects Clerk tokens with any other audience.                              |
+| iOS bundle ID              | `dev.valthvn.helm.mobile` | Also the APNs topic when a mobile build is published.                                |
+| PlanetScale database       | `<relay-database>`        | Create under the maintainer's own organization.                                      |
 
 Use a tunnel zone that serves nothing else. Tunnel hostnames route to code running on users'
 machines, so they must not share cookies or an origin with the API zone, the website or Clerk.
@@ -60,94 +63,99 @@ machines, so they must not share cookies or an origin with the API zone, the web
 ## 1. Accounts
 
 Create the Cloudflare, PlanetScale (Postgres), Axiom and Clerk production accounts as the
-[relay README](../../infra/relay/README.md#deployment) describes. Up.computer specifics:
+[relay README](../../infra/relay/README.md#deployment) describes. Helm specifics:
 
-- **Cloudflare**: account `b823638a401eee95b6263c88ca5b5572` with both zones. The relay starts on
+- **Cloudflare**: use the maintainer's own account and both zones. Replace every Up.computer
+  account id, token and zone in the workflow variables with Helm's values. The relay starts on
   Workers Free; switch to Workers Paid if the Worker hits CPU limit errors (1102).
-  - Activate **Zero Trust** (the Free plan is enough) once for the account. Without it the API still
-    creates each environment's tunnel, but Cloudflare rejects `cloudflared`'s connection
+  - Activate **Zero Trust** once for the account. Without it the API still creates each
+    environment's tunnel, but Cloudflare rejects `cloudflared`'s connection
     (`register_connection` returns `server_error`), the tunnel stays inactive and clients see error 1033.
-  - The deploy token needs, besides Workers, Queues, Hyperdrive, DNS and Tunnel access: Account
-    **Secrets Store: Edit** (Alchemy's state store), Account **Account API Tokens: Edit** (the
-    relay mints the Worker's own tunnel token and the source maps upload token) and Account
-    **Workers R2 Storage: Edit** (the mobile source maps bucket). Without R2 access the plan fails
-    with `Unauthorized: Authentication error` (code 10000) while it looks up the bucket.
-    **Cloudflare Pages: Read** lets agents read site build logs.
-- **PlanetScale**: organization `gurianovks`. The first deploy creates the database.
+  - The deploy token needs Workers, Queues, Hyperdrive, DNS and Tunnel access, plus Account
+    **Secrets Store: Edit**, Account **Account API Tokens: Edit** and Account **Workers R2 Storage:
+    Edit** for Alchemy's state store, relay-owned tunnel tokens, source maps and mobile source maps.
+  - **Cloudflare Pages: Read** lets agents read site build logs.
+- **PlanetScale**: create the organization and database under Helm's account.
 - **Clerk JWT template**: name `t3-relay`, claims `{ "aud": "t3-code-relay" }`.
-- **Clerk desktop redirects**: add `upcomputer://app/` and `upcomputer-dev://app/` to the SSO
-  redirect allowlist, and `upcomputer://app` (production) to the Backend API `allowed_origins`.
-  Preserve existing entries.
-- **Clerk CLI OAuth application**: as upstream describes. The release workflow requires its client ID,
-  and the desktop backend enables Connect only when it is set.
-- **Desktop passkeys** (optional): an explicit macOS App ID `computer.up.upcomputer` with Associated
-  Domains, a provisioning profile for it, and the same Team ID and bundle ID under Clerk's Native API
-  settings. Without the profile, release builds are signed as V1 was and passkeys stay off.
+- **Clerk desktop redirects**: add `helm://app/` and `helm-dev://app/` to the SSO redirect
+  allowlist, and `helm://app` (production) to the Backend API `allowed_origins`. Preserve existing
+  entries.
+- **Clerk CLI OAuth application**: as upstream describes. The release workflow requires its client
+  ID, and the desktop backend enables Connect only when it is set.
+- **Desktop passkeys** (optional): an explicit macOS App ID `dev.valthvn.helm` with Associated
+  Domains, a provisioning profile for it, and the same Team ID and bundle ID under Clerk's Native
+  API settings. Without the profile, release builds are signed with the configured signing identity
+  and passkeys stay off.
 - **APNs**: a team-scoped key (Sandbox & Production) from developer.apple.com, stored as the
   `APNS_KEY_P8` and `APNS_KEY_ID` repository secrets. The relay sends no APNs until
   `APNS_ENABLED=true`.
-- **FCM** (Android push): a Firebase project with the Android app `computer.up.upcomputer.mobile`.
-  Its service account key is the `FCM_SERVICE_ACCOUNT_JSON` repository secret (relay), and its
+- **FCM** (Android push): a Firebase project with the Android app `dev.valthvn.helm.mobile`. Its
+  service account key is the `FCM_SERVICE_ACCOUNT_JSON` repository secret (relay), and its
   `google-services.json` the `GOOGLE_SERVICES_JSON` repository secret (Android builds, through
-  `T3CODE_ANDROID_GOOGLE_SERVICES_FILE`). The file covers only the production package, so dev and
+  `HELM_ANDROID_GOOGLE_SERVICES_FILE`). The file covers only the production package, so dev and
   preview Android builds get FCM only once their packages are added to the Firebase project.
 - **Web push** needs no account, only a VAPID key pair. See [section 7](#7-web-push).
 
 ## 2. GitHub configuration
 
-Both workflows run in the `production` GitHub environment. The deploy and release jobs start only
-when `RELAY_API_ZONE_NAME` or `RELAY_DOMAIN` is set, and a job-level condition cannot read
-environment-scoped variables. Set that switch as a **repository** variable, and set it last.
+The existing workflows still carry Up.computer's names and values because Helm intentionally left
+`.github/workflows` untouched in the branding pass. `deploy-relay.yml` is named **Deploy
+UpComputer Connect relay** and `release.yml` references upstream package filters; review both
+before enabling any deploy. Both run in the `production` GitHub environment. The deploy and release
+jobs start only when `RELAY_API_ZONE_NAME` or `RELAY_DOMAIN` is set, and a job-level condition
+cannot read environment-scoped variables. Set that switch as a **repository** variable only after
+every other value is Helm's.
 
-| Name                         | Kind                          | Read by                           | Value                                |
-| ---------------------------- | ----------------------------- | --------------------------------- | ------------------------------------ |
-| `RELAY_API_ZONE_NAME`        | Repository variable           | `deploy-relay.yml`, `release.yml` | `up.computer`                        |
-| `RELAY_DOMAIN`               | Repository variable, optional | `deploy-relay.yml`, `release.yml` | Only to override `relay.up.computer` |
-| `RELAY_TUNNEL_ZONE_NAME`     | `production` variable         | `deploy-relay.yml`                | `upconnect.dev`                      |
-| `RELAY_TUNNEL_CLEANUP_MODE`  | `production` variable         | `deploy-relay.yml`                | `off`, `dry-run` or `enabled`        |
-| `CLOUDFLARE_ACCOUNT_ID`      | `production` variable         | `deploy-relay.yml`, `release.yml` | `b823638a401eee95b6263c88ca5b5572`   |
-| `PLANETSCALE_ORGANIZATION`   | `production` variable         | `deploy-relay.yml`                | `gurianovks`                         |
-| `AXIOM_ORG_ID`               | `production` variable         | `deploy-relay.yml`                | Axiom organization ID                |
-| `CLERK_PUBLISHABLE_KEY`      | `production` variable         | `deploy-relay.yml`, `release.yml` | `pk_live_...`                        |
-| `CLERK_JWT_AUDIENCE`         | `production` variable         | `deploy-relay.yml`                | `t3-code-relay`                      |
-| `CLERK_JWT_TEMPLATE`         | `production` variable         | `release.yml`                     | `t3-relay`                           |
-| `CLERK_CLI_OAUTH_CLIENT_ID`  | `production` variable         | `release.yml`                     | Clerk OAuth application client ID    |
-| `APNS_ENABLED`               | `production` variable         | `deploy-relay.yml`                | `true` once APNs keys exist          |
-| `APNS_*`                     | `production` variables, opt.  | `deploy-relay.yml`                | Default: Up.computer team and app    |
-| `WEB_PUSH_ENABLED`           | `production` variable, later  | `deploy-relay.yml`, `release.yml` | `true` once the VAPID keys are set   |
-| `WEB_PUSH_VAPID_PUBLIC_KEY`  | `production` variable, later  | `deploy-relay.yml`, `release.yml` | See [section 7](#7-web-push)         |
-| `WEB_PUSH_SUBJECT`           | `production` variable, later  | `deploy-relay.yml`                | `mailto:` or `https:` contact        |
-| `CLOUDFLARE_API_TOKEN`       | `production` secret           | `deploy-relay.yml`, `release.yml` | Deploy token                         |
-| `PLANETSCALE_API_TOKEN_ID`   | `production` secret           | `deploy-relay.yml`                | Service token ID                     |
-| `PLANETSCALE_API_TOKEN`      | `production` secret           | `deploy-relay.yml`                | Service token value                  |
-| `AXIOM_TOKEN`                | `production` secret           | `deploy-relay.yml`                | Axiom personal access token          |
-| `CLERK_SECRET_KEY`           | `production` secret           | `deploy-relay.yml`                | `sk_live_...`                        |
-| `APNS_KEY_P8`, `APNS_KEY_ID` | Repository secrets            | `deploy-relay.yml`                | Full `.p8` text and its Key ID       |
-| `WEB_PUSH_VAPID_PRIVATE_KEY` | `production` secret, later    | `deploy-relay.yml`                | See [section 7](#7-web-push)         |
-| `FCM_SERVICE_ACCOUNT_JSON`   | Repository secret             | `deploy-relay.yml`                | Firebase service account JSON        |
-| `GOOGLE_SERVICES_JSON`       | Repository secret             | Android release build             | Firebase `google-services.json`      |
+| Name                         | Kind                          | Read by                           | Value                                       |
+| ---------------------------- | ----------------------------- | --------------------------------- | ------------------------------------------- |
+| `RELAY_API_ZONE_NAME`        | Repository variable           | `deploy-relay.yml`, `release.yml` | `<helm-api-zone>`                           |
+| `RELAY_DOMAIN`               | Repository variable, optional | `deploy-relay.yml`, `release.yml` | Only to override the default relay hostname |
+| `RELAY_TUNNEL_ZONE_NAME`     | `production` variable         | `deploy-relay.yml`                | `<helm-tunnel-zone>`                        |
+| `RELAY_TUNNEL_CLEANUP_MODE`  | `production` variable         | `deploy-relay.yml`                | `off`, `dry-run` or `enabled`               |
+| `CLOUDFLARE_ACCOUNT_ID`      | `production` variable         | `deploy-relay.yml`, `release.yml` | Maintainer's Cloudflare account id          |
+| `PLANETSCALE_ORGANIZATION`   | `production` variable         | `deploy-relay.yml`                | Maintainer's PlanetScale organization       |
+| `AXIOM_ORG_ID`               | `production` variable         | `deploy-relay.yml`                | Maintainer's Axiom organization id          |
+| `CLERK_PUBLISHABLE_KEY`      | `production` variable         | `deploy-relay.yml`, `release.yml` | `pk_live_...`                               |
+| `CLERK_JWT_AUDIENCE`         | `production` variable         | `deploy-relay.yml`                | `t3-code-relay`                             |
+| `CLERK_JWT_TEMPLATE`         | `production` variable         | `release.yml`                     | `t3-relay`                                  |
+| `CLERK_CLI_OAUTH_CLIENT_ID`  | `production` variable         | `release.yml`                     | Clerk OAuth application client ID           |
+| `APNS_ENABLED`               | `production` variable         | `deploy-relay.yml`                | `true` once APNs keys exist                 |
+| `APNS_*`                     | `production` variables, opt.  | `deploy-relay.yml`                | Default: Helm team and app                  |
+| `WEB_PUSH_ENABLED`           | `production` variable, later  | `deploy-relay.yml`, `release.yml` | `true` once the VAPID keys are set          |
+| `WEB_PUSH_VAPID_PUBLIC_KEY`  | `production` variable, later  | `deploy-relay.yml`, `release.yml` | See [section 7](#7-web-push)                |
+| `WEB_PUSH_SUBJECT`           | `production` variable, later  | `deploy-relay.yml`                | `mailto:` or `https:` contact               |
+| `CLOUDFLARE_API_TOKEN`       | `production` secret           | `deploy-relay.yml`, `release.yml` | Deploy token                                |
+| `PLANETSCALE_API_TOKEN_ID`   | `production` secret           | `deploy-relay.yml`                | Service token ID                            |
+| `PLANETSCALE_API_TOKEN`      | `production` secret           | `deploy-relay.yml`                | Service token value                         |
+| `AXIOM_TOKEN`                | `production` secret           | `deploy-relay.yml`                | Axiom personal access token                 |
+| `CLERK_SECRET_KEY`           | `production` secret           | `deploy-relay.yml`                | `sk_live_...`                               |
+| `APNS_KEY_P8`, `APNS_KEY_ID` | Repository secrets            | `deploy-relay.yml`                | Full `.p8` text and its Key ID              |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | `production` secret, later    | `deploy-relay.yml`                | See [section 7](#7-web-push)                |
+| `FCM_SERVICE_ACCOUNT_JSON`   | Repository secret             | `deploy-relay.yml`                | Firebase service account JSON               |
+| `GOOGLE_SERVICES_JSON`       | Repository secret             | Android release build             | Firebase `google-services.json`             |
 
-`deploy-relay.yml` deploys the Alchemy `prod` stage on every push to `main` of `krl-gr/upcomputer`
-once the switch is set, on GitHub-hosted runners. `release.yml` reads the relay's public client
-config and the client tracing token from the deployed stack state, so deploy the relay before the
-first release with Connect.
+`deploy-relay.yml` deploys the Alchemy `prod` stage on every push to `main` of `valthvn/helm` once
+the switch is set, on GitHub-hosted runners. `release.yml` reads the relay's public client config
+and the client tracing token from the deployed stack state, so deploy the relay before the first
+release with Connect.
 
 ## 3. Build-time public config
 
 These values are public identifiers, not secrets. Release builds inject them; source builds read
 them from the process environment, then the repository-root `.env.local`, then `.env` (see
-`.env.example`). Each name also works with an `UPCOMPUTER_` prefix instead of `T3CODE_`.
+`.env.example`). Each name works with the user-facing `HELM_` prefix or internal `T3CODE_` prefix;
+legacy `UPCOMPUTER_` names still fall back in `packages/shared/src/upcomputerEnv.ts`.
 
-| Name                                      | Used by                   | Value                       |
-| ----------------------------------------- | ------------------------- | --------------------------- |
-| `T3CODE_RELAY_URL`                        | Desktop backend, CLI, web | `https://relay.up.computer` |
-| `T3CODE_CLERK_PUBLISHABLE_KEY`            | Desktop backend, CLI, web | `pk_live_...`               |
-| `T3CODE_CLERK_JWT_TEMPLATE`               | Web and desktop renderer  | `t3-relay`                  |
-| `T3CODE_CLERK_CLI_OAUTH_CLIENT_ID`        | Desktop backend, CLI      | Clerk OAuth client ID       |
-| `T3CODE_RELAY_CLIENT_OTLP_TRACES_URL`     | Optional, client tracing  | From the relay stack output |
-| `T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET` | Optional, client tracing  | From the relay stack output |
-| `T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN`   | Optional, client tracing  | From the relay stack output |
-| `T3CODE_WEB_PUSH_VAPID_PUBLIC_KEY`        | Optional, web push        | `WEB_PUSH_VAPID_PUBLIC_KEY` |
+| Name                                    | Used by                   | Value                             |
+| --------------------------------------- | ------------------------- | --------------------------------- |
+| `HELM_RELAY_URL`                        | Desktop backend, CLI, web | Not set until a relay is deployed |
+| `HELM_CLERK_PUBLISHABLE_KEY`            | Desktop backend, CLI, web | `pk_live_...`                     |
+| `HELM_CLERK_JWT_TEMPLATE`               | Web and desktop renderer  | `t3-relay`                        |
+| `HELM_CLERK_CLI_OAUTH_CLIENT_ID`        | Desktop backend, CLI      | Clerk OAuth client ID             |
+| `HELM_RELAY_CLIENT_OTLP_TRACES_URL`     | Optional, client tracing  | From the relay stack output       |
+| `HELM_RELAY_CLIENT_OTLP_TRACES_DATASET` | Optional, client tracing  | From the relay stack output       |
+| `HELM_RELAY_CLIENT_OTLP_TRACES_TOKEN`   | Optional, client tracing  | From the relay stack output       |
+| `HELM_WEB_PUSH_VAPID_PUBLIC_KEY`        | Optional, web push        | `WEB_PUSH_VAPID_PUBLIC_KEY`       |
 
 The web UI shows Connect only when the relay URL, publishable key and JWT template are all set. The
 desktop backend and CLI enable it only when the relay URL, publishable key and CLI OAuth client ID
@@ -159,16 +167,15 @@ repository-root `.env`.
 1. Create the accounts and tokens in section 1.
 2. Set every value in section 2 except the switch (`RELAY_API_ZONE_NAME`).
 3. Optional dry run from a trusted machine: copy `infra/relay/.env.example` to `infra/relay/.env`,
-   set our values (JWT audience `t3-code-relay`), and run
+   set Helm's values (JWT audience `t3-code-relay`), and run
    `vp run --filter t3code-relay deploy -- --stage prod --dry-run`.
 4. Set `RELAY_API_ZONE_NAME` as a repository variable and push to `main` (or re-run the workflow).
    Watch **Deploy UpComputer Connect relay**.
-5. Verify: `curl -fsS https://relay.up.computer/health` succeeds, the commit has the status
-   **Relay deploy / production**, and requests appear in the Axiom view
-   `t3-code-relay-recent-spans-prod`.
+5. Verify: `curl -fsS https://<relay-host>/health` succeeds, the commit has the status **Relay
+   deploy / production**, and requests appear in the Axiom view `t3-code-relay-recent-spans-prod`.
 6. Build the desktop app with the public config from section 3 (or run a Core release), sign in,
    and enable Connect under **Settings** > **Connections**. A second signed-in device should
-   connect to the environment through a hostname under `upconnect.dev`.
+   connect to the environment through a hostname under `<helm-tunnel-zone>`.
 
 ## 5. Privacy
 
@@ -185,9 +192,10 @@ repository-root `.env`.
 
 ## 6. What an iOS client needs
 
-Upstream's iOS client speaks the same protocol. It needs our relay URL, Clerk publishable key and
-JWT template `t3-relay`, registration under Clerk **Native applications**, and an APNs
-bundle ID equal to `APNS_BUNDLE_ID`.
+Upstream's iOS client speaks the same protocol. It needs the deployed relay URL, Clerk publishable
+key and JWT template `t3-relay`, registration under Clerk **Native applications**, and an APNs
+bundle ID equal to `APNS_BUNDLE_ID`. Helm's own mobile config uses `dev.valthvn.helm.mobile` but no
+Helm mobile build is published yet.
 
 ## 7. Web push
 
@@ -206,7 +214,7 @@ builds carry no web push key, so the web app shows no option for it.
    UpComputer Connect relay** from `main`). A wrong key or subject fails the deploy with the variable
    name; the private key value is never printed.
 4. Run a release. `release.yml` passes the public key into the desktop and hosted web builds as
-   `T3CODE_WEB_PUSH_VAPID_PUBLIC_KEY` only while `WEB_PUSH_ENABLED=true`.
+   `HELM_WEB_PUSH_VAPID_PUBLIC_KEY` only while `WEB_PUSH_ENABLED=true`.
 
 Keep the key pair. Replacing it invalidates every browser subscription: each device has to turn
 notifications on again. To stop web push, set `WEB_PUSH_ENABLED=false`, redeploy the relay, and

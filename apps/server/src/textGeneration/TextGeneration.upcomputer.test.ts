@@ -68,7 +68,7 @@ const makeStubRegistry = (
   };
 };
 
-describe("TextGeneration.make in Up.computer", () => {
+describe("TextGeneration.make in Helm", () => {
   it.effect("titles a thread with a ready provider when the unchosen Codex is not installed", () =>
     Effect.gen(function* () {
       const withSnapshot = (

@@ -55,7 +55,7 @@ export function environmentMismatchError(input: {
     reason: "configuration",
     ...translatableDetail(
       msg(
-        "This address now runs a different Up.computer install ({actual}, not {expected}). Remove this connection and add it again.",
+        "This address now runs a different Helm install ({actual}, not {expected}). Remove this connection and add it again.",
         { actual: input.actual, expected: input.expected },
       ),
     ),
@@ -299,7 +299,7 @@ export function mapRemoteEnvironmentError(
         reason: "configuration",
         ...translatableDetail(
           msg(
-            "nothing is answering at that address. Check the address, and that Up.computer is running there",
+            "nothing is answering at that address. Check the address, and that Helm is running there",
           ),
         ),
         traceId: error.traceId,

@@ -88,7 +88,7 @@ function makeFakeBrowserWindow() {
     copyImageAt: vi.fn(),
     focus: vi.fn(),
     isDestroyed: vi.fn(() => false),
-    getURL: vi.fn(() => "upcomputer-dev://app/"),
+    getURL: vi.fn(() => "helm-dev://app/"),
     getZoomLevel: vi.fn(() => zoomLevel),
     getZoomFactor: vi.fn(() => 1.2 ** zoomLevel),
     setZoomLevel: vi.fn((level: number) => {
@@ -1630,7 +1630,7 @@ describe("DesktopWindow", () => {
         if (!willNavigate) {
           return yield* Effect.die("will-navigate listener was not registered");
         }
-        // The app's own dev scheme: upcomputer-dev in Up.computer, t3code-dev upstream.
+        // The app's own dev scheme is helm-dev.
         const scheme = getDesktopScheme(true);
         for (const [url, expectedPrevented] of [
           [`${scheme}://app/threads?id=1#latest`, false],
@@ -1877,7 +1877,7 @@ describe("DesktopWindow", () => {
         createCount,
         mainWindow,
         onReveal: () => {
-          foreground = "Up.computer";
+          foreground = "Helm";
           operations.push("reveal");
         },
       });
@@ -1890,7 +1890,7 @@ describe("DesktopWindow", () => {
         operations.length = 0;
         foreground = "Discord";
         yield* desktopWindow.dispatchSnapShotEvent({ type: "started", id: captureOne });
-        assert.equal(foreground, "Up.computer");
+        assert.equal(foreground, "Helm");
         foreground = "Explorer";
         yield* desktopWindow.dispatchSnapShotEvent({ type: "ready", id: captureOne });
         yield* desktopWindow.dispatchSnapShotEvent({ type: "failed", id: captureTwo });

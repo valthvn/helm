@@ -72,100 +72,90 @@ const seedUpComputerV1 = Effect.gen(function* () {
     VALUES ('task-1', '0000000000100000', 'project', 'Kept task', '', 'To Do', 'user', 'null', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`;
 });
 
-it.effect(
-  "opens a copied UpComputer V1 database on upstream's schema and imports its threads",
-  () => {
-    const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "upcomputer-v1-v2-"));
-    const sourcePath = NodePath.join(directory, "state.sqlite");
-    const destinationPath = NodePath.join(directory, "statev2.sqlite");
-    return Effect.gen(function* () {
-      yield* seedUpComputerV1.pipe(
-        Effect.provide(NodeSqliteClient.layer({ filename: sourcePath })),
-      );
-      const original = NodeFS.readFileSync(sourcePath);
-      const config = yield* ServerConfig.ServerConfig;
-      // initializeV2Database copies V1, then the migrations run on the copy.
-      const databaseLayer = SqlitePersistence.layerConfig.pipe(
-        Layer.provide(ServerConfig.layer({ ...config, dbPath: destinationPath })),
-      );
-      const stores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
-        Layer.provideMerge(databaseLayer),
-      );
-      const importer = LegacyV1ThreadImporter.layer.pipe(
-        Layer.provideMerge(Layer.mergeAll(stores, EventSink.layer.pipe(Layer.provide(stores)))),
-      );
-      yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        const ledger = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+it.effect("opens a copied Helm V1 database on upstream's schema and imports its threads", () => {
+  const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "upcomputer-v1-v2-"));
+  const sourcePath = NodePath.join(directory, "state.sqlite");
+  const destinationPath = NodePath.join(directory, "statev2.sqlite");
+  return Effect.gen(function* () {
+    yield* seedUpComputerV1.pipe(Effect.provide(NodeSqliteClient.layer({ filename: sourcePath })));
+    const original = NodeFS.readFileSync(sourcePath);
+    const config = yield* ServerConfig.ServerConfig;
+    // initializeV2Database copies V1, then the migrations run on the copy.
+    const databaseLayer = SqlitePersistence.layerConfig.pipe(
+      Layer.provide(ServerConfig.layer({ ...config, dbPath: destinationPath })),
+    );
+    const stores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
+      Layer.provideMerge(databaseLayer),
+    );
+    const importer = LegacyV1ThreadImporter.layer.pipe(
+      Layer.provideMerge(Layer.mergeAll(stores, EventSink.layer.pipe(Layer.provide(stores)))),
+    );
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const ledger = yield* sql<{ readonly migration_id: number; readonly name: string }>`
         SELECT migration_id, name FROM effect_sql_migrations
         WHERE migration_id BETWEEN 33 AND 37 ORDER BY migration_id
       `;
-        assert.deepEqual(
-          ledger.map((row) => `${row.migration_id}:${row.name}`),
-          [
-            "33:ProjectionThreadsSettled",
-            "34:ProjectionThreadsSnoozed",
-            "35:ProjectionThreadTitleRegeneration",
-            "36:ProjectionThreadsPinned",
-            "37:ProjectionTurnsKeysetIndex",
-          ],
-        );
-        const latest = yield* sql<{ readonly id: number }>`
+      assert.deepEqual(
+        ledger.map((row) => `${row.migration_id}:${row.name}`),
+        [
+          "33:ProjectionThreadsSettled",
+          "34:ProjectionThreadsSnoozed",
+          "35:ProjectionThreadTitleRegeneration",
+          "36:ProjectionThreadsPinned",
+          "37:ProjectionTurnsKeysetIndex",
+        ],
+      );
+      const latest = yield* sql<{ readonly id: number }>`
         SELECT MAX(migration_id) AS id FROM effect_sql_migrations
       `;
-        assert.equal(latest[0]?.id, migrationEntries.at(-1)?.[0]);
+      assert.equal(latest[0]?.id, migrationEntries.at(-1)?.[0]);
 
-        const legacy = yield* LegacyV1ThreadImporter.LegacyV1ThreadImporter;
-        yield* legacy.reconcileShells;
-        yield* legacy.ensureTranscript(threadId);
-        const projections = yield* ProjectionStore.ProjectionStoreV2;
-        const transcript = yield* projections.getThreadProjection(threadId);
-        assert.deepEqual(
-          transcript.messages.map((message) => message.text),
-          ["Text 0", "Text 1", "Text 2", "Text 3"],
-        );
+      const legacy = yield* LegacyV1ThreadImporter.LegacyV1ThreadImporter;
+      yield* legacy.reconcileShells;
+      yield* legacy.ensureTranscript(threadId);
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const transcript = yield* projections.getThreadProjection(threadId);
+      assert.deepEqual(
+        transcript.messages.map((message) => message.text),
+        ["Text 0", "Text 1", "Text 2", "Text 3"],
+      );
 
-        // The task feature finds its ledger current and its rows untouched.
-        assert.deepEqual(
-          yield* runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]),
-          [],
-        );
-        const tasks = yield* sql<{ readonly id: string; readonly title: string }>`
+      // The task feature finds its ledger current and its rows untouched.
+      assert.deepEqual(yield* runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]), []);
+      const tasks = yield* sql<{ readonly id: string; readonly title: string }>`
         SELECT id, title FROM tasks
       `;
-        assert.deepEqual(tasks, [{ id: "task-1", title: "Kept task" }]);
-        // V1's own columns stay for the importer extensions that read them later.
-        const hidden = yield* sql<{ readonly sidebar_visible: number }>`
+      assert.deepEqual(tasks, [{ id: "task-1", title: "Kept task" }]);
+      // V1's own columns stay for the importer extensions that read them later.
+      const hidden = yield* sql<{ readonly sidebar_visible: number }>`
         SELECT sidebar_visible FROM projection_threads WHERE thread_id = ${threadId}
       `;
-        assert.equal(hidden[0]?.sidebar_visible, 0);
-      }).pipe(Effect.provide(importer));
+      assert.equal(hidden[0]?.sidebar_visible, 0);
+    }).pipe(Effect.provide(importer));
 
-      assert.deepEqual(NodeFS.readFileSync(sourcePath), original);
-      const v1 = new NodeSqlite.DatabaseSync(sourcePath, { readOnly: true });
-      try {
-        assert.equal(
-          v1.prepare("SELECT name FROM effect_sql_migrations WHERE migration_id = 33").get()?.name,
-          "ProjectionThreadContext",
-        );
-      } finally {
-        v1.close();
-      }
-    }).pipe(
-      Effect.provide(
-        ServerConfig.layerTest(directory, directory).pipe(
-          Layer.provideMerge(NodeServices.layer),
-          Layer.provideMerge(NodeCrypto.layerDigest),
-        ),
+    assert.deepEqual(NodeFS.readFileSync(sourcePath), original);
+    const v1 = new NodeSqlite.DatabaseSync(sourcePath, { readOnly: true });
+    try {
+      assert.equal(
+        v1.prepare("SELECT name FROM effect_sql_migrations WHERE migration_id = 33").get()?.name,
+        "ProjectionThreadContext",
+      );
+    } finally {
+      v1.close();
+    }
+  }).pipe(
+    Effect.provide(
+      ServerConfig.layerTest(directory, directory).pipe(
+        Layer.provideMerge(NodeServices.layer),
+        Layer.provideMerge(NodeCrypto.layerDigest),
       ),
-      Effect.ensuring(
-        Effect.sync(() => NodeFS.rmSync(directory, { recursive: true, force: true })),
-      ),
-    );
-  },
-);
+    ),
+    Effect.ensuring(Effect.sync(() => NodeFS.rmSync(directory, { recursive: true, force: true }))),
+  );
+});
 
-it.effect("refuses an UpComputer V1 ledger it does not recognize", () =>
+it.effect("refuses an Helm V1 ledger it does not recognize", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* runMigrations({ toMigrationInclusive: 32 });

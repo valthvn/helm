@@ -28,12 +28,12 @@ import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onb
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string> = {
   registered: msg(
     "It stays on your {connect} account and keeps its host space. Deregister it under {account} → {connect} to free it.",
-    { connect: "UpComputer Connect", account: "Up.computer Account" },
+    { connect: "Helm Connect", account: "Helm Account" },
   ),
-  unregistered: msg("It's no longer on your {connect} account.", { connect: "UpComputer Connect" }),
+  unregistered: msg("It's no longer on your {connect} account.", { connect: "Helm Connect" }),
   unknown: msg(
     "This doesn't change your {connect} account. To deregister it there, use {account} → {connect}.",
-    { connect: "UpComputer Connect", account: "Up.computer Account" },
+    { connect: "Helm Connect", account: "Helm Account" },
   ),
 };
 
@@ -202,7 +202,7 @@ export function useRemoteConnections() {
         environmentId,
       );
       const openAccount = {
-        text: m(msg("Open {account}", { account: "Up.computer Account" })),
+        text: m(msg("Open {account}", { account: "Helm Account" })),
         onPress: () => navigation.navigate("SettingsAuth"),
       };
       const cancel = { text: m(msg("Cancel")), style: "cancel" } as const;

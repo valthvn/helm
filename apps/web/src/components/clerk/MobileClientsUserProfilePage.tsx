@@ -111,8 +111,8 @@ function EmptyMobileClients() {
         </EmptyTitle>
         <EmptyDescription>
           <T>
-            Install Up.computer on your phone and sign in to UpComputer Connect to get push
-            notifications and Live Activities.
+            Install Helm on your phone and sign in to Helm Connect to get push notifications and
+            Live Activities.
           </T>
         </EmptyDescription>
       </EmptyHeader>

@@ -37,7 +37,7 @@ export class DesktopAppSshUnsupportedError extends Schema.TaggedError<DesktopApp
   {},
 ) {
   override get message(): string {
-    return "`up app` only controls a desktop app on the same machine. It cannot run over SSH.";
+    return "`helm app` only controls a desktop app on the same machine. It cannot run over SSH.";
   }
 }
 
@@ -46,7 +46,7 @@ export class DesktopAppPlatformUnsupportedError extends Schema.TaggedError<Deskt
   { platform: Schema.String },
 ) {
   override get message(): string {
-    return `\`up app\` is not supported on ${this.platform}.`;
+    return `\`helm app\` is not supported on ${this.platform}.`;
   }
 }
 
@@ -60,7 +60,7 @@ export class DesktopAppUnreachableError extends Schema.TaggedError<DesktopAppUnr
   },
 ) {
   override get message(): string {
-    return "Could not reach the Up.computer desktop app. Start or update the desktop app on this machine, then run `up app` again. A running Up.computer server is not enough.";
+    return "Could not reach the Helm desktop app. Start or update the desktop app on this machine, then run `helm app` again. A running Helm server is not enough.";
   }
 }
 
@@ -74,7 +74,7 @@ export class DesktopAppRequestFailedError extends Schema.TaggedError<DesktopAppR
   },
 ) {
   override get message(): string {
-    return `Up.computer could not open ${this.workspaceRoot} (${this.code}).`;
+    return `Helm could not open ${this.workspaceRoot} (${this.code}).`;
   }
 }
 
@@ -266,7 +266,7 @@ const runAppCommand = Effect.fn("cli.app")(function* (flags: {
     });
   }
 
-  yield* Console.log(`Opened ${workspaceRoot} in Up.computer.`);
+  yield* Console.log(`Opened ${workspaceRoot} in Helm.`);
 });
 
 export const appCommand = Command.make("app", {
@@ -276,6 +276,6 @@ export const appCommand = Command.make("app", {
     Argument.optional,
   ),
 }).pipe(
-  Command.withDescription("Open a project in the running Up.computer desktop app."),
+  Command.withDescription("Open a project in the running Helm desktop app."),
   Command.withHandler(runAppCommand),
 );

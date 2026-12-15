@@ -102,14 +102,14 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((notice, ans
       unseen.length === 1
         ? m(
             msg(
-              "{device} connected through {product}. If this was not you, remove it in Settings → Access in Up.computer on that computer.",
-              { device: firstDevice, product: "UpComputer Connect" },
+              "{device} connected through {product}. If this was not you, remove it in Settings → Access in Helm on that computer.",
+              { device: firstDevice, product: "Helm Connect" },
             ),
           )
         : m(
             msg(
-              "{count, plural, one {{count} device} other {{count} devices}} connected through {product}. If this was not you, remove them in Settings → Access in Up.computer on that computer.",
-              { count: unseen.length, product: "UpComputer Connect" },
+              "{count, plural, one {{count} device} other {{count} devices}} connected through {product}. If this was not you, remove them in Settings → Access in Helm on that computer.",
+              { count: unseen.length, product: "Helm Connect" },
             ),
           ),
       [

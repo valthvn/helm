@@ -228,7 +228,7 @@ const makeHarness = Effect.fn("TestRemoteAuthorization.makeHarness")(function* (
           ClientCapabilities.ClientPresentation,
           ClientCapabilities.ClientPresentation.of({
             metadata: {
-              label: "Up.computer Test",
+              label: "Helm Test",
               deviceType: "mobile",
               os: "test",
             },
@@ -646,7 +646,7 @@ describe("RemoteEnvironmentAuthorization", () => {
     }),
   );
 
-  it.effect("uses the UpComputer Connect token on a learned direct address without the relay", () =>
+  it.effect("uses the Helm Connect token on a learned direct address without the relay", () =>
     Effect.gen(function* () {
       const cached = new TokenStore.RemoteDpopAccessToken({
         environmentId: ENVIRONMENT_ID,
@@ -710,7 +710,7 @@ describe("RemoteEnvironmentAuthorization", () => {
       }).pipe(Effect.provide(harness.layer));
 
       expect(error).toMatchObject({ hop: "server", via: "direct" });
-      expect(error.detail).not.toContain("UpComputer Connect");
+      expect(error.detail).not.toContain("Helm Connect");
     }),
   );
 
@@ -855,7 +855,7 @@ describe("RemoteEnvironmentAuthorization", () => {
         for (const [, init] of exchanges) {
           expect(Object.fromEntries(tokenFields(init))).toMatchObject({
             subject_token: BOOTSTRAP.credential,
-            client_label: "Up.computer Test",
+            client_label: "Helm Test",
             client_device_type: "mobile",
             client_os: "test",
           });

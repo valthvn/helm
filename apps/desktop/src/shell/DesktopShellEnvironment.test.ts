@@ -742,11 +742,11 @@ describe("DesktopShellEnvironment", () => {
           envOutput({
             PATH: "/opt/homebrew/bin:/usr/bin",
             T3CODE_TELEMETRY_ENABLED: "true",
-            UPCOMPUTER_TELEMETRY_ENABLED: "false",
+            HELM_TELEMETRY_ENABLED: "false",
           }),
       });
 
-      // The server reads T3CODE_TELEMETRY_ENABLED, and the Up.computer name wins.
+      // The server reads T3CODE_TELEMETRY_ENABLED, and the Helm name wins.
       assert.equal(env.T3CODE_TELEMETRY_ENABLED, "false");
     }),
   );
@@ -1191,7 +1191,7 @@ describe("DesktopShellEnvironment", () => {
     }),
   );
 
-  it.effect("applies a saved Windows UPCOMPUTER_ telemetry opt-out", () =>
+  it.effect("applies a saved Windows HELM_ telemetry opt-out", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { PATH: "C:\\Windows\\System32" };
 
@@ -1200,8 +1200,8 @@ describe("DesktopShellEnvironment", () => {
         platform: "win32",
         handler: (command) =>
           command._tag === "StandardCommand" &&
-          String(command.args.at(-1)).includes("UPCOMPUTER_TELEMETRY_ENABLED")
-            ? envOutput({ PATH: "C:\\Windows\\System32", UPCOMPUTER_TELEMETRY_ENABLED: "false" })
+          String(command.args.at(-1)).includes("HELM_TELEMETRY_ENABLED")
+            ? envOutput({ PATH: "C:\\Windows\\System32", HELM_TELEMETRY_ENABLED: "false" })
             : envOutput({ PATH: "C:\\Windows\\System32" }),
       });
 

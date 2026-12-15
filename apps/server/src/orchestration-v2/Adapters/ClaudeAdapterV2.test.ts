@@ -993,7 +993,7 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
     assert.equal(systemPrompt.preset, "claude_code");
     assert.include(systemPrompt.append ?? "", "Use `delegate_task`");
     assert.include(systemPrompt.append ?? "", "call `t3_background_wait`");
-    assert.notInclude(systemPrompt.append ?? "", "## Up.computer devices");
+    assert.notInclude(systemPrompt.append ?? "", "## Helm devices");
     const logged = ClaudeAdapterV2.loggedClaudeQueryOptions(options);
     assert.equal(logged.hasMcpServers, true);
     assert.notInclude(JSON.stringify(logged), "secret-claude-token");
@@ -1034,8 +1034,8 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
 
     const withBlock = appendFor(true);
     const withoutBlock = appendFor(false);
-    assert.include(withBlock.append, "Up.computer orchestration");
-    assert.notInclude(withoutBlock.append, "Up.computer orchestration");
+    assert.include(withBlock.append, "Helm orchestration");
+    assert.notInclude(withoutBlock.append, "Helm orchestration");
     assert.isTrue(withoutBlock.hasMcpServers);
     // The system prompt is fixed per process, so a change must open a new query.
     assert.notEqual(withBlock.key, withoutBlock.key);
@@ -1086,8 +1086,8 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
   });
 
   it("leaves the device block out without device access or without T3 tools", () => {
-    assert.notInclude(append({ mcp: true, deviceToolsAvailable: false }), "## Up.computer devices");
-    assert.notInclude(append({ mcp: false, deviceToolsAvailable: true }), "## Up.computer devices");
+    assert.notInclude(append({ mcp: true, deviceToolsAvailable: false }), "## Helm devices");
+    assert.notInclude(append({ mcp: false, deviceToolsAvailable: true }), "## Helm devices");
   });
 
   it("gives the agent feedback line only to a session with T3 tools", () => {
@@ -8998,7 +8998,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       }).pipe(Effect.scoped, Effect.provide(testLayer)),
     );
 
-    it.effect("shows what Up.computer's own tool asks without naming a server", () =>
+    it.effect("shows what Helm's own tool asks without naming a server", () =>
       Effect.gen(function* () {
         const { harness, elicit, awaitCard } = yield* startElicitationTurn();
         const sessions = yield* McpProviderSessions.McpProviderSessions;
@@ -9024,9 +9024,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.notProperty(cards().at(-1), "appName");
 
         // Asked by a server T3 Code did not register: its name is shown, as for any server.
-        yield* elicit({ ...own, serverName: "deploys", displayName: "Up.computer" });
+        yield* elicit({ ...own, serverName: "deploys", displayName: "Helm" });
         yield* awaitCard(2);
-        assert.deepInclude(cards().at(-1), { prompt: message, appName: "Up.computer" });
+        assert.deepInclude(cards().at(-1), { prompt: message, appName: "Helm" });
         assert.notProperty(cards().at(-1), "pushHooks");
 
         // Under T3 Code's name, but nothing T3 Code asked this thread.
@@ -9037,7 +9037,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       }).pipe(Effect.scoped, Effect.provide(testLayer)),
     );
 
-    it.effect("asks the person every time Up.computer's own tool asks", () =>
+    it.effect("asks the person every time Helm's own tool asks", () =>
       Effect.gen(function* () {
         const { harness, elicit, awaitCard } = yield* startElicitationTurn();
         const sessions = yield* McpProviderSessions.McpProviderSessions;
@@ -28483,7 +28483,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         Effect.gen(function* () {
           const harness = yield* makeWakeHarness;
           const note =
-            "[UpComputer onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
+            "[Helm onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
           yield* harness.runtime.startTurn({
             ...makeClaudeTestTurnInput({
               threadId: harness.threadId,
@@ -28498,7 +28498,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           const offered = harness.offeredMessages.at(-1)?.message.content;
           assert.isString(offered);
           assert.include(offered, "Can you continue from here?");
-          assert.notInclude(offered, "UpComputer onboarding note");
+          assert.notInclude(offered, "Helm onboarding note");
           const submit = () =>
             Effect.promise(() =>
               Promise.all(

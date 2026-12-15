@@ -523,7 +523,7 @@ export class TerminalCwdStatError extends Schema.TaggedError<TerminalCwdStatErro
   },
 ) {
   override get message() {
-    return `Up.computer couldn't open ${this.cwd} for the terminal. Check that the folder exists and you can read it.`;
+    return `Helm couldn't open ${this.cwd} for the terminal. Check that the folder exists and you can read it.`;
   }
 }
 

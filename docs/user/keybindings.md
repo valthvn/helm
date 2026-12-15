@@ -45,7 +45,7 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
 
 ## Edit the configuration file
 
-Keybindings are stored on the environment's machine at `~/.upcomputer/userdata/keybindings.json` as a JSON array:
+Keybindings are stored on the environment's machine at `~/.helm/userdata/keybindings.json` as a JSON array:
 
 ```json
 [

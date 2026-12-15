@@ -1,59 +1,60 @@
-# Install Up.computer
+# Install Helm
 
-Up.computer runs coding agents on your computer and lets you control them from its
+Helm runs coding agents on your computer and lets you control them from its
 desktop or web app. Set up the machine where the agents will work first.
 
 ## Requirements
 
 You need at least one installed, authenticated coding agent (provider) before starting a thread.
-You can launch Up.computer first and set up providers from **Settings → Providers**.
+You can launch Helm first and set up providers from **Settings → Providers**.
 
 ## Command line
 
-The `up` command comes with the desktop app (see [below](#the-up-command)); a
+The `helm` command comes with the desktop app (see [below](#the-helm-command)); a
 standalone download is not published yet.
 
-| Task                                             | Command                                                                 |
-| ------------------------------------------------ | ----------------------------------------------------------------------- |
-| Start the server and open the web app            | `up` (or `up ./my-project`)                                             |
-| Start the server without a browser               | `up serve`                                                              |
-| Use it from your other devices                   | `up remote` ([Remote access](./remote-access.md))                       |
-| Keep it running in the background (macOS, Linux) | `up service install` ([Background service](./background-service.md))    |
-| Reclaim database space                           | `up doctor` ([Details](./background-service.md#reclaim-database-space)) |
+| Task                                             | Command                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| Start the server and open the web app            | `helm` (or `helm ./my-project`)                                           |
+| Start the server without a browser               | `helm serve`                                                              |
+| Use it from your other devices                   | `helm remote` ([Remote access](./remote-access.md))                       |
+| Keep it running in the background (macOS, Linux) | `helm service install` ([Background service](./background-service.md))    |
+| Reclaim database space                           | `helm doctor` ([Details](./background-service.md#reclaim-database-space)) |
 
-If `up` reports a server is already running, connect with `up pair` or pass a separate
-`--base-dir`. Run `up --help` for all commands.
+If `helm` reports a server is already running, connect with `helm pair` or pass a separate
+`--base-dir`. Run `helm --help` for all commands.
 
 ## Desktop app
 
-Download Up.computer for macOS, Windows or Linux from
-[up.computer](https://up.computer/download) or from
-[GitHub Releases](https://github.com/krl-gr/upcomputer/releases). On Debian and
-Ubuntu, install the `.deb` with `sudo apt install ./Up.computer-*.deb`.
+Download Helm for macOS, Windows or Linux from
+[github.com/valthvn/helm](https://github.com/valthvn/helm/releases/latest) or from
+[GitHub Releases](https://github.com/valthvn/helm/releases). On Debian and
+Ubuntu, install the `.deb` with `sudo apt install ./Helm-*.deb`.
 
 The desktop app updates itself. The `.deb` asks for your password to install
 each update. If your desktop has no password prompt, the update fails. Download
 the new `.deb` and install it the same way.
 
-### The `up` command
+### The `helm` command
 
-The desktop app includes the `up` command-line tool. To run it from any
+The desktop app includes the `helm` command-line tool. To run it from any
 terminal, open **Settings → About** and choose **Install** next to
-**up command**. On macOS and Linux it adds an `up` link to a folder on your
+**helm command**. On macOS and Linux it adds an `helm` link to a folder on your
 `PATH`; on Windows it adds the app's command folder to your `PATH`. Open a new
 terminal afterwards. **Remove** takes it off again.
 
-- **Open a folder in the running desktop app**: Run `up app` (or `up app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar. Browsers do not share folder paths, so in the web app use **Add project** instead.
+- **Open a folder in the running desktop app**: Run `helm app` (or `helm app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar. Browsers do not share folder paths, so in the web app use **Add project** instead.
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Up.computer manages its own server runtime inside WSL automatically.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Helm manages its own server runtime inside WSL automatically.
 
 ## Mobile app
 
-Up.computer has no mobile app of its own yet. The mobile app of the upstream project,
-[pingdotgg/t3code](https://github.com/pingdotgg/t3code), can connect to an Up.computer
-server through a pairing URL; see [remote access](./remote-access.md).
+Helm's mobile app is not published to the app stores yet. You can build it from source in
+[`apps/mobile`](../../apps/mobile/README.md). Until then, the mobile app of the upstream
+[pingdotgg/t3code](https://github.com/pingdotgg/t3code) project can connect to a Helm server
+through a pairing URL; see [remote access](./remote-access.md).
 
 ## Providers
 
@@ -79,33 +80,33 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 
 ### Provider check timeouts
 
-If a working CLI times out during Up.computer's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out during Helm's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 up serve
+HELM_CODEX_PROBE_TIMEOUT_MS=60000 HELM_CLAUDE_PROBE_TIMEOUT_MS=60000 helm serve
 ```
 
-| Provider     | Environment variable                   |
-| ------------ | -------------------------------------- |
-| Codex        | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude       | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Cursor       | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity  | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Grok         | `T3CODE_GROK_PROBE_TIMEOUT_MS`         |
-| Kiro         | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
-| fx           | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
-| Pi           | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code    | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
-| OpenCode     | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
-| ACP Registry | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider     | Environment variable                 |
+| ------------ | ------------------------------------ |
+| Codex        | `HELM_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude       | `HELM_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Cursor       | `HELM_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity  | `HELM_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Grok         | `HELM_GROK_PROBE_TIMEOUT_MS`         |
+| Kiro         | `HELM_KIRO_PROBE_TIMEOUT_MS`         |
+| fx           | `HELM_FX_PROBE_TIMEOUT_MS`           |
+| Pi           | `HELM_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code    | `HELM_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode     | `HELM_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry | `HELM_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 ## Next steps
 
 - [Getting started](./getting-started.md): your first chat, task and worker.
-- [User guide index](./README.md): overview of how Up.computer works.
+- [User guide index](./README.md): overview of how Helm works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
 - [Running in the background](./background-service.md): keep a host available.
-- [Updating Up.computer](./updating.md): keep apps, servers, and providers up to date.
-- [Managed policy](./managed-policy.md): configure Up.computer for everyone on a machine.
+- [Updating Helm](./updating.md): keep apps, servers, and providers up to date.
+- [Managed policy](./managed-policy.md): configure Helm for everyone on a machine.

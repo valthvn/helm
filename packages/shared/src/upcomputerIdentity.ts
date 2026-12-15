@@ -1,51 +1,50 @@
 /**
- * The Up.computer product identity.
+ * The Helm product identity.
  *
- * Installed V1 apps auto-update into this build and keep their macOS
- * permissions, keychain items and data only while these values stay exactly
- * as V1 shipped them. `scripts/check-branding.ts` fails when one of them, or a
- * place that should read them, regresses to the upstream T3 Code value after a
- * merge. See `docs/branding.md`.
+ * These values name the app for users and the OS, and identify its state,
+ * protocols and release feed. `scripts/check-branding.ts` fails when one of
+ * them, or a place that should read them, regresses to an upstream value after
+ * a merge. See `docs/branding.md`.
  */
 
 /** User-visible product name. Window titles append a stage label. */
-export const UPCOMPUTER_PRODUCT_NAME = "Up.computer";
+export const UPCOMPUTER_PRODUCT_NAME = "Helm";
 
 /** macOS bundle id, Windows AppUserModelID and electron-builder `appId`. */
-export const UPCOMPUTER_APP_ID = "computer.up.upcomputer";
+export const UPCOMPUTER_APP_ID = "dev.valthvn.helm";
 
 /** Packaged stable product name; also the macOS keychain and app bundle name. */
-export const UPCOMPUTER_DESKTOP_PRODUCT_NAME = "Up.computer (Alpha)";
-export const UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME = "Up.computer (Nightly)";
+export const UPCOMPUTER_DESKTOP_PRODUCT_NAME = "Helm (Alpha)";
+export const UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME = "Helm (Nightly)";
 
 /** Electron profile folders under the OS app-data directory. */
-export const UPCOMPUTER_USER_DATA_DIR_NAME = "Up.computer";
-export const UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME = "Up.computer (Dev)";
+export const UPCOMPUTER_USER_DATA_DIR_NAME = "Helm";
+export const UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME = "Helm (Dev)";
 
-export const UPCOMPUTER_PROTOCOL_SCHEME = "upcomputer";
-export const UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME = "upcomputer-dev";
+export const UPCOMPUTER_PROTOCOL_SCHEME = "helm";
+export const UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME = "helm-dev";
 
 /** Packaged executable, npm-style package name and electron-updater cache name. */
-export const UPCOMPUTER_EXECUTABLE_NAME = "upcomputer";
-export const UPCOMPUTER_PUBLISHER_NAME = "Up.computer";
+export const UPCOMPUTER_EXECUTABLE_NAME = "helm";
+export const UPCOMPUTER_PUBLISHER_NAME = "Helm";
 
 /** Base data directory under the user's home; worktrees use the same name locally. */
-export const UPCOMPUTER_HOME_DIRECTORY_NAME = ".upcomputer";
+export const UPCOMPUTER_HOME_DIRECTORY_NAME = ".helm";
 
 /** GitHub repository whose releases carry the desktop update feed. */
-export const UPCOMPUTER_UPDATE_REPOSITORY = "krl-gr/upcomputer";
-export const UPCOMPUTER_SITE_URL = "https://up.computer";
+export const UPCOMPUTER_UPDATE_REPOSITORY = "valthvn/helm";
+export const UPCOMPUTER_SITE_URL = "https://github.com/valthvn/helm";
 /** The hosted web app; prompt links point here so any browser can open them. */
-export const UPCOMPUTER_HOSTED_APP_URL = "https://app.up.computer";
-export const UPCOMPUTER_SUPPORT_EMAIL = "support@up.computer";
+export const UPCOMPUTER_HOSTED_APP_URL = "https://github.com/valthvn/helm";
+export const UPCOMPUTER_SUPPORT_EMAIL = "support@valthvn.dev";
 
 /**
  * A packaged, opt-in local QA build (`X.Y.Z-localtest.N`). It never shares
  * the Alpha app's state, bundle id or update feed.
  */
-export const UPCOMPUTER_LOCAL_TEST_APP_NAME = "UpComputer Local Test";
-export const UPCOMPUTER_LOCAL_TEST_APP_ID = "computer.up.upcomputer.localtest";
-export const UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME = ".upcomputer-local-test";
+export const UPCOMPUTER_LOCAL_TEST_APP_NAME = "Helm Local Test";
+export const UPCOMPUTER_LOCAL_TEST_APP_ID = "dev.valthvn.helm.localtest";
+export const UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME = ".helm-local-test";
 
 function isUpcomputerLocalTestVersion(version: string): boolean {
   return /^\d+\.\d+\.\d+-localtest\.\d+$/.test(version);
@@ -56,9 +55,9 @@ function isUpcomputerLocalTestVersion(version: string): boolean {
  * data. Like the local test build it has its own state, bundle id and no
  * update feed, so it can run next to Alpha and Local Test.
  */
-const UPCOMPUTER_DEMO_APP_NAME = "Up.computer Demo";
-const UPCOMPUTER_DEMO_APP_ID = "computer.up.upcomputer.demo";
-const UPCOMPUTER_DEMO_HOME_DIRECTORY_NAME = ".upcomputer-demo";
+const UPCOMPUTER_DEMO_APP_NAME = "Helm Demo";
+const UPCOMPUTER_DEMO_APP_ID = "dev.valthvn.helm.demo";
+const UPCOMPUTER_DEMO_HOME_DIRECTORY_NAME = ".helm-demo";
 
 function isUpcomputerDemoVersion(version: string): boolean {
   return /^\d+\.\d+\.\d+-demo\.\d+$/.test(version);
@@ -67,7 +66,7 @@ function isUpcomputerDemoVersion(version: string): boolean {
 /**
  * The separate identity of a local build (local test or demo): app and
  * Electron profile name, bundle id and home directory. `undefined` for
- * Alpha, nightly and dev builds, which keep the V1 identity.
+ * Alpha, nightly and dev builds, which use the main identity.
  */
 export interface UpcomputerLocalBuildIdentity {
   readonly appName: string;

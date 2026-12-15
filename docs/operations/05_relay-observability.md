@@ -1,5 +1,10 @@
 # Relay observability
 
+> **Helm status:** Helm has no deployed relay. This runbook covers upstream's relay stack in
+> `infra/relay`, which Helm runs as is. Axiom datasets, dashboards, alerts, the Alchemy stack name and
+> the upstream mobile binary name below are upstream's identifiers. Replace `<relay-host>` with the
+> Helm relay hostname once a Helm relay is deployed.
+
 The relay Alchemy stack (`infra/relay`) provisions stage-scoped Axiom datasets (`t3-code-relay-traces-<stage>`, `t3-code-mobile-logs-<stage>`, `t3-code-mobile-metrics-<stage>`), scoped write-only ingest tokens, the `t3-code-mobile-sourcemaps-<stage>` R2 bucket, and health dashboards (`t3-code-relay-health`, `t3-code-mobile-health`).
 
 Prefer Axiom dashboards and APL queries over tailing the Cloudflare Worker. Scripted queries use account-level `AXIOM_TOKEN` + `AXIOM_ORG_ID` (runtime ingest tokens are write-only). Effect HTTP attributes live under `attributes.http.*`, and relay custom annotations live under `attributes.custom`.
@@ -11,7 +16,7 @@ Threshold monitors in [`infra/relay/src/monitoring.ts`](../../infra/relay/src/mo
 - **Links / tunnel recovery failing / Cloudflare 429s:** Check "Link failures by reason" and Cloudflare API status on `t3-code-relay-health`. Sustained 429s indicate Cloudflare API rate limiting or a recovery loop; slow Postgres points at DB/Hyperdrive.
 - **Environments unreachable:** Check Cloudflare Tunnel status and recent relay deploys before blaming hosts.
 - **Push delivery failing:** Inspect `relay.apns_deliveries.process_signed_job` or `relay.fcm.process` errors—an expired APNs key or FCM service account fails every job.
-- **Traffic dropped:** Check `https://relay.t3.codes/health` first.
+- **Traffic dropped:** Check `https://<relay-host>/health` first.
 - **Tunnel cleanup stopped / deletions failing:** Check `relay.managed_endpoint_reaper.sweep` spans and Cloudflare API errors. To pause cleanup during an incident, set `RELAY_TUNNEL_CLEANUP_MODE=off` and redeploy the relay (see [Managed tunnel cleanup rollout](./03_release.md#managed-tunnel-cleanup-rollout)).
 - **Account deletions failing:** A Clerk account deletion keeps failing. `select * from relay_account_deletions where completed_at is null order by attempts desc` shows which, and the failed `relay.account_deletion.delete_account` span under each `relay.account_deletion.process_pending` sweep names the stage (usually Cloudflare tunnel teardown). The row stays and retries every 5 minutes until it succeeds.
 
@@ -28,11 +33,11 @@ The mobile app sends `expo-observe` telemetry to the relay (`/v1/mobile/observe`
   | summarize count() by ['attributes.exception.type'], ['attributes.exception.message']
   ```
 
-- **Symbolicating iOS native crashes:** Download the build's dSYM archive from R2 at `ios/dsym/<easBuildId>.zip` and resolve offsets (`T3Code + <offset>`):
+- **Symbolicating iOS native crashes:** Download the build's dSYM archive from R2 at `ios/dsym/<easBuildId>.zip` and resolve offsets (`Helm + <offset>`):
 
   ```sh
   unzip <easBuildId>.zip
-  atos -arch arm64 -o T3Code.app.dSYM/Contents/Resources/DWARF/T3Code -l 0x100000000 \
+  atos -arch arm64 -o Helm.app.dSYM/Contents/Resources/DWARF/Helm -l 0x100000000 \
     $(printf '0x%x' $((0x100000000 + <offset>)))
   ```
 

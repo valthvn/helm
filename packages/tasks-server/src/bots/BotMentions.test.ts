@@ -225,7 +225,7 @@ it.effect("posts the bot's reply in bot A's chat as a notification, so A does no
       assert.notInclude(note, "Line 40 of the plan.");
       assert.include(
         note,
-        `[Up.computer shortened this message for the excerpt: ${longReply.length - 600} more characters not shown. The original message is complete.]`,
+        `[Helm shortened this message for the excerpt: ${longReply.length - 600} more characters not shown. The original message is complete.]`,
       );
 
       // Bot B is busy: its run waits in the queue, then answers.

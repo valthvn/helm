@@ -120,7 +120,7 @@ it.effect(
       );
       assert.equal(
         unauthenticated.message,
-        "No published preview release was found. If it's behind auth, run `up update --channel preview --github-token $(gh auth token)`.",
+        "No published preview release was found. If it's behind auth, run `helm update --channel preview --github-token $(gh auth token)`.",
       );
 
       const rejected = yield* resolveNewestVersion("preview", "bad-token").pipe(
@@ -187,7 +187,7 @@ it.effect("reads the newest version from the update feed file a mirror publishes
   }),
 );
 
-it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
+it.layer(NodeServices.layer)("helm update under a managed policy", (it) => {
   const runWithPolicy = (
     updates: ManagedUpdatesPolicy,
     input: { readonly channel?: "stable" | "nightly"; readonly requestedVersion?: string } = {},
@@ -222,7 +222,7 @@ it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
   it.effect("refuses to update when updates are off", () =>
     Effect.gen(function* () {
       const error = yield* runWithPolicy({ mode: "off" });
-      assert.equal(error.message, "Example Corp manages Up.computer updates.");
+      assert.equal(error.message, "Example Corp manages Helm updates.");
     }),
   );
 
@@ -239,7 +239,7 @@ it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
       for (const error of [byChannel, byVersion]) {
         assert.equal(
           error.message,
-          "Example Corp manages Up.computer updates. Only stable releases can be installed.",
+          "Example Corp manages Helm updates. Only stable releases can be installed.",
         );
       }
     }),
@@ -264,7 +264,7 @@ it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("up update launcher", (it) => {
+it.layer(NodeServices.layer)("helm update launcher", (it) => {
   it.effect("replaces a legacy symlink with a script that execs the new version", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -505,7 +505,7 @@ it.layer(NodeServices.layer)("up update launcher", (it) => {
   );
 
   it.effect.each(["recording", "repointing"] as const)(
-    "never leaves a repointed launcher unrecorded when up update dies while %s",
+    "never leaves a repointed launcher unrecorded when helm update dies while %s",
     (step) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -520,11 +520,11 @@ it.layer(NodeServices.layer)("up update launcher", (it) => {
             ...fs,
             writeFileString: (path, data, options) =>
               step === "recording" && path === launchersFile
-                ? Effect.die("up update was killed")
+                ? Effect.die("helm update was killed")
                 : fs.writeFileString(path, data, options),
             rename: (from, to) =>
               step === "repointing" && to === launcher
-                ? Effect.die("up update was killed")
+                ? Effect.die("helm update was killed")
                 : fs.rename(from, to),
           }),
           Effect.exit,
@@ -626,13 +626,13 @@ const withoutTerminals = Effect.acquireRelease(
     }),
 );
 
-it.layer(NodeServices.layer)("up update with a background service", (it) => {
+it.layer(NodeServices.layer)("helm update with a background service", (it) => {
   it.effect("names the version a service with a pending restart still runs", () =>
     Effect.gen(function* () {
       yield* withoutTerminals;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "up update " });
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "helm update " });
       const version = packageJson.version;
       const runtime = pinnedRuntimePaths(path, baseDir, version, "linux");
       yield* fs.makeDirectory(runtime.versionDir, { recursive: true });
@@ -699,7 +699,7 @@ it.layer(NodeServices.layer)("up update with a background service", (it) => {
 
       assert.include(
         output,
-        `Background service still running the version before ${version}. Run \`up service restart\` when you are ready to switch it to ${version}.`,
+        `Background service still running the version before ${version}. Run \`helm service restart\` when you are ready to switch it to ${version}.`,
       );
       // The home holds a space, so the printed command is quoted to paste into a shell.
       assert.include(output, `  Run '${runtime.entryPath}'`);
@@ -710,7 +710,7 @@ it.layer(NodeServices.layer)("up update with a background service", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("up update with a service whose home it cannot read", (it) => {
+it.layer(NodeServices.layer)("helm update with a service whose home it cannot read", (it) => {
   it.effect("says the service's home could not be determined, not that it serves another", () =>
     Effect.gen(function* () {
       yield* withoutTerminals;
@@ -776,10 +776,10 @@ it.layer(NodeServices.layer)("up update with a service whose home it cannot read
         ),
       );
 
-      assert.notInclude(output, "another Up.computer home");
+      assert.notInclude(output, "another Helm home");
       assert.include(
         output,
-        `A background service definition was found, but its Up.computer home could not be determined, so it was left unchanged. Check ${unitPath}.`,
+        `A background service definition was found, but its Helm home could not be determined, so it was left unchanged. Check ${unitPath}.`,
       );
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
@@ -788,7 +788,7 @@ it.layer(NodeServices.layer)("up update with a service whose home it cannot read
   );
 });
 
-it.layer(NodeServices.layer)("up update checks the database before switching", (it) => {
+it.layer(NodeServices.layer)("helm update checks the database before switching", (it) => {
   const preflightOutput = (stdout: string, code = 0) => ({
     stdout,
     stderr: code === 0 ? "" : "Unknown command: __service-preflight",
@@ -827,7 +827,7 @@ it.layer(NodeServices.layer)("up update checks the database before switching", (
       launcherProtocol: 3,
       preflight: preflightOutput("", 1),
       failure:
-        "t3@0.0.1 could not confirm it supports this database (its check exited with code 1), so up did not switch to it.",
+        "t3@0.0.1 could not confirm it supports this database (its check exited with code 1), so Helm did not switch to it.",
     },
     {
       // Newer builds keep accepting the current launcher protocol, which may drop 3.
@@ -965,7 +965,7 @@ it.layer(NodeServices.layer)("up update checks the database before switching", (
 
       assert.equal(
         error.message,
-        "No release archive was found for t3@99.0.0. If it's behind auth, run `up update 99.0.0 --yes --github-token $(gh auth token)`.",
+        "No release archive was found for t3@99.0.0. If it's behind auth, run `helm update 99.0.0 --yes --github-token $(gh auth token)`.",
       );
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),

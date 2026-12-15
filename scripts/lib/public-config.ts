@@ -31,7 +31,7 @@ export function loadRepoEnv({
   readonly baseEnv?: Environment;
   readonly repoRoot?: string;
 } = {}): Record<string, string | undefined> {
-  // Each source maps its own UPCOMPUTER_ names, so precedence between sources holds.
+  // Each source maps its own HELM_ names, so precedence between sources holds.
   const rootEnv = applyUpcomputerEnvAliases(readEnvFile(NodePath.join(repoRoot, ".env")));
   const localEnv = applyUpcomputerEnvAliases(readEnvFile(NodePath.join(repoRoot, ".env.local")));
   const processEnv = applyUpcomputerEnvAliases({ ...baseEnv });

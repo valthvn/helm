@@ -39,7 +39,7 @@ const runStep = Effect.fn("browserSetup.runStep")(function* (
   }
 });
 
-/** Under sudo, an unspecified home uses the invoking user's ~/.t3. */
+/** Under sudo, an unspecified home uses the invoking user's ~/.helm. */
 const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Option.Option<string>) {
   const env = yield* HostProcess.Environment;
   const raw = Option.getOrUndefined(explicit) ?? env.T3CODE_HOME;
@@ -52,7 +52,7 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
     .pipe(Effect.orElseSucceed(() => ""));
   const home = entry.trim().split(":")[5];
   const path = yield* Path.Path;
-  return home ? path.join(home, ".t3") : yield* resolveBaseDir(undefined);
+  return home ? path.join(home, ".helm") : yield* resolveBaseDir(undefined);
 });
 
 const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {
@@ -105,14 +105,12 @@ const FONT_PACKAGES = ["fontconfig", "fonts-liberation"];
 
 const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe(
   Command.withDescription(
-    "Set up this Linux host for Up.computer's browser: allow Chrome's sandbox and install its libraries and fonts.",
+    "Set up this Linux host for Helm's browser: allow Chrome's sandbox and install its libraries and fonts.",
   ),
   Command.withHandler(({ baseDir }) =>
     Effect.gen(function* () {
       if ((yield* HostProcess.Platform) !== "linux") {
-        return yield* Console.log(
-          "Nothing to set up: Up.computer's browser runs as is on this system.",
-        );
+        return yield* Console.log("Nothing to set up: Helm's browser runs as is on this system.");
       }
       const fs = yield* FileSystem.FileSystem;
       const isRoot = (yield* HostProcess.UserId) === 0;
@@ -148,8 +146,8 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
         return yield* Console.log(
           rootWarning ??
             (Option.isSome(browser)
-              ? "This host is ready for Up.computer's browser."
-              : "Chrome's sandbox is allowed here. Up.computer's browser installs on first use; if it then reports missing libraries, run this again.") +
+              ? "This host is ready for Helm's browser."
+              : "Chrome's sandbox is allowed here. Helm's browser installs on first use; if it then reports missing libraries, run this again.") +
               reloadHint,
         );
       }
@@ -157,17 +155,17 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
       if (!isRoot) {
         if (needsProfile) {
           yield* Console.log(
-            `This host blocks the sandbox Up.computer's browser runs in. Setup installs an AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows it.`,
+            `This host blocks the sandbox Helm's browser runs in. Setup installs an AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows it.`,
           );
         }
         if (missing.length > 0) {
           yield* Console.log(
-            `Up.computer's browser is missing ${missing.join(", ")}; setup installs them.`,
+            `Helm's browser is missing ${missing.join(", ")}; setup installs them.`,
           );
         }
         if (needsFonts) {
           yield* Console.log(
-            "Up.computer's browser needs fontconfig and system fonts; setup installs them.",
+            "Helm's browser needs fontconfig and system fonts; setup installs them.",
           );
         }
         return yield* Console.log(`\nThis needs root. Run:\n\n  ${setupCommand}\n`);
@@ -200,20 +198,20 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
         ]);
         yield* Console.log(
           profileOnDisk
-            ? `Reloaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for Up.computer's browser.`
-            : `Wrote and loaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for Up.computer's browser.`,
+            ? `Reloaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for Helm's browser.`
+            : `Wrote and loaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for Helm's browser.`,
         );
       }
 
       if ((missing.length > 0 || needsFonts) && !hasApt) {
         if (missing.length > 0) {
           yield* Console.log(
-            `Up.computer's browser is missing ${missing.join(", ")}. Install them with your package manager, then run this again.`,
+            `Helm's browser is missing ${missing.join(", ")}. Install them with your package manager, then run this again.`,
           );
         }
         if (needsFonts) {
           yield* Console.log(
-            "Up.computer's browser needs fontconfig and system fonts. Install them with your package manager, then run this again.",
+            "Helm's browser needs fontconfig and system fonts. Install them with your package manager, then run this again.",
           );
         }
         return;
@@ -248,16 +246,16 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
           );
         }
         yield* Console.log(
-          "Installed the browser's fonts. Restart the Up.computer server if browser tabs were already open.",
+          "Installed the browser's fonts. Restart the Helm server if browser tabs were already open.",
         );
       }
 
-      yield* Console.log(rootWarning ?? "This host is ready for Up.computer's browser.");
+      yield* Console.log(rootWarning ?? "This host is ready for Helm's browser.");
     }),
   ),
 );
 
 export const browserCommand = Command.make("browser").pipe(
-  Command.withDescription("Manage Up.computer's headless browser on this host."),
+  Command.withDescription("Manage Helm's headless browser on this host."),
   Command.withSubcommands([browserSetupCommand]),
 );

@@ -2,7 +2,7 @@ import { applyUpcomputerEnvAliases } from "@t3tools/shared/upcomputerEnv";
 import { resolveUpcomputerLocalBuildIdentity } from "@t3tools/shared/upcomputerIdentity";
 
 /**
- * Applies the Up.computer process environment before anything reads it.
+ * Applies the Helm process environment before anything reads it.
  * `main.ts` imports `UpcomputerStartupEnvironmentEffect.ts` first so this runs
  * ahead of every other module, including Finder launches with no shell env.
  */

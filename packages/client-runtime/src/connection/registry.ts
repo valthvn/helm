@@ -1085,7 +1085,7 @@ export const make = Effect.gen(function* () {
         if (hasRelayRoute(entry)) {
           return yield* new ConnectionBlockedError({
             reason: "unsupported",
-            ...translatableDetail(msg("UpComputer Connect environments cannot be renamed here.")),
+            ...translatableDetail(msg("Helm Connect environments cannot be renamed here.")),
           });
         }
         const routes = connectionRoutes(entry);

@@ -201,7 +201,7 @@ export function taskAgentRunRecoveryHints(version: TaskWorkflowVersion): {
 }
 
 const RUN_CUT_OFF_REASON =
-  "Up.computer closed or restarted while this run was starting or finishing, so it ended early. Retry to run it again.";
+  "Helm closed or restarted while this run was starting or finishing, so it ended early. Retry to run it again.";
 
 /** A short reason from a failure cause, only when it is already readable. */
 function readableCauseReason(cause: unknown): string | undefined {

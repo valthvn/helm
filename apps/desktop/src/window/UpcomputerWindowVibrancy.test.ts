@@ -5,7 +5,7 @@ import {
   upcomputerWindowVibrancyOptions,
 } from "./UpcomputerWindowVibrancy.ts";
 
-describe("Up.computer window vibrancy", () => {
+describe("Helm window vibrancy", () => {
   it("creates the macOS window transparent over the active sidebar material", () => {
     expect(upcomputerWindowVibrancyOptions("darwin")).toEqual({
       backgroundColor: "#00000000",

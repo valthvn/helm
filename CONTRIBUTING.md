@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for wanting to help. Up.computer has one maintainer, so this page says what is easy for me
-to review and what is not.
+Thanks for wanting to help. Helm is an unofficial fork of Up.computer and T3 Code, and this page
+says what is easy to review and what is not.
 
 ## Developer setup
 
@@ -11,7 +11,7 @@ development commands, tests, and platform-specific desktop packaging prerequisit
 ## Report a bug
 
 Bug reports are welcome. Open an issue with the **Bug report** form on
-[GitHub](https://github.com/krl-gr/upcomputer/issues).
+[GitHub](https://github.com/valthvn/helm/issues).
 
 - Search existing issues first.
 - Keep each report to one problem.
@@ -76,5 +76,5 @@ first. Once that is done, you are welcome to open it again or ask me to reopen i
 
 ## Security issues
 
-Do not report security problems in a public issue. Email **support@up.computer** instead. See
+Do not report security problems in a public issue. Email **support@valthvn.dev** instead. See
 [SECURITY.md](.github/SECURITY.md) for what to include.

@@ -95,7 +95,7 @@ const asError = (cause: unknown) =>
     ? cause
     : Schema.isSchemaError(cause)
       ? new TaskError({ message: "Some of the bot's settings aren't valid.", cause })
-      : new TaskError({ message: "Up.computer couldn't read or save the bot's data.", cause });
+      : new TaskError({ message: "Helm couldn't read or save the bot's data.", cause });
 /** The error and the causes under it, for a Details disclosure. */
 const rawText = (cause: unknown) => {
   const lines: Array<string> = [];
@@ -124,7 +124,7 @@ const cannotAdopt = (reason: string, fix: string) =>
 // tasks report back here through the chat being their source thread. agent_search lists the
 // bot too, so the text names it and keeps "another task agent" apart from its own work.
 const delegation = (bot: Bot) =>
-  `You are the bot ${bot.agent.name}, agent id ${bot.agent.id}. agent_search and task_context list you as an agent too, but you are not "another agent". Work that needs more than a quick answer goes one of two ways:\n- Another task agent: when the user asks for another agent, or another agent suits the work, call task_context first and follow the user's task guidance it returns. Pick a suitable enabled agent other than you and task_create a task with its trigger status and tags. If none fits, create one with agent_create and leave runtimeMode out so it runs with full access, unless the user asked for another mode; then create the task.\n- Your own background work: bot_assign, or a To Do task with your own tag bot:${bot.agent.id}. You do that work yourself in a separate background run. Tell the user plainly that you are doing it yourself, never that another agent does it.\nWhen the user asks for a new bot, create it with bot_create, not agent_create: a bot has its own permanent chat and memory and is listed under Bots; a worker from agent_create has no chat and only picks up tasks by tag and status.\nTasks created from this chat report back here; follow each one and tell the user its result when it finishes.\n`;
+  `You are the bot ${bot.agent.name}, agent id ${bot.agent.id}. agent_search and task_context list you as an agent too, but you are not "another agent". Work that needs more than a quick answer goes one of two ways:\n- Another task agent: when the user asks for another agent, or another agent suits the work, call task_context first and follow the user's task guidance it returns. Pick a suitable enabled agent other than you and task_create a task with its trigger status and tags. If none fits, create one with agent_create and leave runtimeMode out so it runs with full access, unless the user asked for another mode; then create the task.\n- Your own background work: bot_assign, or a To Do task with your own tag bot:${bot.agent.id}. You do that work yourself in a separate background run. Tell the user plainly that you are doing it yourself, never that another agent does it.\nWhen the user asks for a new bot, create it with bot_create, not agent_create: a bot has its own permanent chat and memory and is listed under Bots; a worker from agent_create has no chat and only picks helm tasks by tag and status.\nTasks created from this chat report back here; follow each one and tell the user its result when it finishes.\n`;
 const MEMORY_LIMIT = 200;
 /** A bot's status reads this many of the active runs its chat's tasks have. */
 const ACTIVE_RUNS_SHOWN = 20;
@@ -870,7 +870,7 @@ const make = Effect.gen(function* () {
     // The agent keeps its own memory: nothing is captured, sent or offered. The changed
     // fingerprint resends the block once after a switch, which voids earlier snapshots.
     if (bot.memoryMode === "agent") {
-      const header = `${identity}Up.computer keeps no memory for this bot: you manage your own memory. Disregard any Up.computer memory snapshot or update earlier in this conversation. Do not rewrite your instructions or settings automatically.`;
+      const header = `${identity}Helm keeps no memory for this bot: you manage your own memory. Disregard any Helm memory snapshot or update earlier in this conversation. Do not rewrite your instructions or settings automatically.`;
       const fingerprint = shortHash(header);
       const marker = encodeMarker({ fingerprint, at: yield* now, seen: [] });
       const text = `<upcomputer_bot>\n${header}\n</upcomputer_bot>`;
@@ -1067,7 +1067,7 @@ const make = Effect.gen(function* () {
                       restoreNotice(row.agentId),
                       Schema.isSchemaError(cause)
                         ? "its saved settings are damaged"
-                        : "Up.computer couldn't create it",
+                        : "Helm couldn't create it",
                       cause,
                     ),
                   ),
@@ -1244,7 +1244,7 @@ const make = Effect.gen(function* () {
         const bot = yield* get(agentId);
         if (bot.memoryMode === "agent")
           return yield* fail(
-            `${bot.agent.name} manages its own memory. Switch its memory to Up.computer memory first.`,
+            `${bot.agent.name} manages its own memory. Switch its memory to Helm memory first.`,
           );
         yield* threads.sendToThread({
           projectId: (yield* threads.getThreadRecords(bot.threadId, [])).thread.projectId,

@@ -4,7 +4,7 @@ import { UPCOMPUTER_PROTOCOL_SCHEME } from "@t3tools/shared/upcomputerIdentity";
 import { rebrandLine } from "../../scripts/lib/branding.ts";
 
 /**
- * Up.computer's identity on top of upstream's finished Expo config, so
+ * Helm's identity on top of upstream's finished Expo config, so
  * app.config.ts keeps upstream's text. See docs/branding.md.
  */
 
@@ -12,18 +12,18 @@ type AppVariant = "development" | "preview" | "production";
 
 const UPSTREAM_BUNDLE_IDENTIFIER = "com.t3tools.t3code";
 // Proposed, not confirmed: an App Store or TestFlight record fixes it for good.
-// Kept apart from the desktop's computer.up.upcomputer so an iPhone app running
-// on a Mac never shares the desktop app's bundle id, keychain or URL scheme.
-export const UPCOMPUTER_MOBILE_BUNDLE_IDENTIFIER = "computer.up.upcomputer.mobile";
+// Kept in the desktop app's dev.valthvn.helm family, with a distinct mobile
+// suffix so an iPhone app running on a Mac never shares the desktop's state.
+export const UPCOMPUTER_MOBILE_BUNDLE_IDENTIFIER = "dev.valthvn.helm.mobile";
 
-// Cut from the iOS icon (assets/prod/upcomputer-ios-1024.png): its body gradient is the background,
-// its disc the foreground, centred so round launcher masks keep it whole. Dev and preview builds
-// keep the disc on upstream's blueprint and nightly backgrounds, so they stand apart on a phone.
+// Cut from the iOS icon (assets/prod/helm-ios-1024.png): the ship-wheel mark is
+// centred so round launcher masks keep it whole. Dev and preview builds use the
+// blueprint-blue artwork so they stand apart on a phone.
 const ANDROID_SHARED_ASSETS = {
-  adaptiveForeground: "./assets/upcomputer/android-icon-foreground.png",
-  monochrome: "./assets/upcomputer/android-icon-monochrome.png",
-  notificationIcon: "./assets/upcomputer/android-notification-icon.png",
-  notificationColor: "#322F2F",
+  adaptiveForeground: "./assets/helm/android-icon-foreground.png",
+  monochrome: "./assets/helm/android-icon-monochrome.png",
+  notificationIcon: "./assets/helm/android-notification-icon.png",
+  notificationColor: "#E9B24C",
 } as const;
 
 const ANDROID_VARIANT_ASSETS: Record<
@@ -31,19 +31,19 @@ const ANDROID_VARIANT_ASSETS: Record<
   { readonly background: string; readonly backgroundColor: string; readonly splashIcon: string }
 > = {
   development: {
-    background: "./assets/upcomputer/android-icon-background-dev.png",
-    backgroundColor: "#347FF8",
-    splashIcon: "./assets/upcomputer/android-splash-icon-dev.png",
+    background: "./assets/helm/android-icon-background-dev.png",
+    backgroundColor: "#2A67EE",
+    splashIcon: "./assets/helm/android-splash-icon-dev.png",
   },
   preview: {
-    background: "./assets/upcomputer/android-icon-background-preview.png",
-    backgroundColor: "#111533",
-    splashIcon: "./assets/upcomputer/android-splash-icon-preview.png",
+    background: "./assets/helm/android-icon-background-preview.png",
+    backgroundColor: "#163DA6",
+    splashIcon: "./assets/helm/android-splash-icon-preview.png",
   },
   production: {
-    background: "./assets/upcomputer/android-icon-background.png",
-    backgroundColor: "#322F2F",
-    splashIcon: "./assets/upcomputer/android-splash-icon.png",
+    background: "./assets/helm/android-icon-background.png",
+    backgroundColor: "#10263D",
+    splashIcon: "./assets/helm/android-splash-icon.png",
   },
 };
 
@@ -70,7 +70,7 @@ function rebrand(value: unknown): unknown {
 type Plugin = NonNullable<ExpoConfig["plugins"]>[number];
 
 // Our Clerk instance has no Apple sign-in.
-// Secure store's default Face ID text names the Xcode target, "Upcomputer".
+// Secure store's default Face ID text names the Xcode target, so override it.
 // The Android notification, shortcut and splash artwork replaces upstream's.
 function pluginOptions(variant: AppVariant): Record<string, Record<string, unknown>> {
   const android = ANDROID_VARIANT_ASSETS[variant];
@@ -90,7 +90,7 @@ function pluginOptions(variant: AppVariant): Record<string, Record<string, unkno
       },
     },
     "expo-secure-store": {
-      faceIDPermission: "Allow Up.computer to access your Face ID biometric data.",
+      faceIDPermission: "Allow Helm to access your Face ID biometric data.",
     },
     // Android 12+ masks the middle two thirds of the 288dp canvas, like a launcher icon.
     "expo-splash-screen": {
@@ -150,6 +150,7 @@ export function applyUpcomputerAppConfig(
 
   return {
     ...branded,
+    slug: "helm",
     scheme: SCHEMES[variant],
     updates: { enabled: false },
     ios: {

@@ -373,7 +373,7 @@ export const isProviderTurnStartRunStateMissingError = Schema.is(
 const RESUME_PROMPT = "Continue where you left off.";
 
 const START_GAVE_UP_MESSAGE =
-  "Up.computer could not start this turn. Send the message again; if it keeps failing, check the server logs.";
+  "Helm could not start this turn. Send the message again; if it keeps failing, check the server logs.";
 
 const startFailureMessage = (error: Error): string => {
   const nestedCause = "cause" in error ? error.cause : undefined;
@@ -1113,7 +1113,7 @@ export const layer: Layer.Layer<
               retryable: refusal === undefined,
               message:
                 refusal?.message ??
-                "Up.computer couldn't prepare this message for the agent. Send it again.",
+                "Helm couldn't prepare this message for the agent. Send it again.",
               detail: refusal?.detail ?? reason,
             }),
           },

@@ -121,7 +121,7 @@ const needsRestart = (before: Routes, after: Routes) =>
   after.lan !== before.lan || (after.connect && !before.connect);
 
 const CHOICES = {
-  connect: { title: "UpComputer Connect", description: "Creates a tunnel to control your PC." },
+  connect: { title: "Helm Connect", description: "Creates a tunnel to control your PC." },
   lan: { title: "Local network", description: "LAN and tailnet. Pairing code required." },
 } satisfies Record<Route, { readonly title: string; readonly description: string }>;
 
@@ -148,7 +148,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
   // This home's access settings reach no service, so only the service is shown.
   if (service.otherBaseDir !== undefined) {
     return [
-      `  ${"Service".padEnd(15)}installed for another Up.computer home · ${service.otherBaseDir}`,
+      `  ${"Service".padEnd(15)}installed for another Helm home · ${service.otherBaseDir}`,
       "",
       `Pass \`${BootService.formatBootServiceBaseDirOption(service.otherBaseDir)}\` to manage it.`,
     ].join("\n");
@@ -166,9 +166,9 @@ const formatSetup = (setup: Setup, hints: Hints) => {
       ? []
       : [
           [
-            "UpComputer Connect",
+            "Helm Connect",
             setup.connect
-              ? "on · your Up.computer account"
+              ? "on · your Helm account"
               : setup.connectRevoked
                 ? `off · link revoked. Run \`${hints.connect}\`.`
                 : "off",
@@ -202,15 +202,15 @@ const formatSetup = (setup: Setup, hints: Hints) => {
 const formatNextSteps = (routes: Routes, serviceInstalled: boolean, hints: Hints) =>
   [
     ...(routes.connect
-      ? ["On your other device, sign in to UpComputer Connect with the same account."]
+      ? ["On your other device, sign in to Helm Connect with the same account."]
       : []),
     ...(routes.lan ? [`Run \`${hints.pair}\`. Use the code on your other device.`] : []),
     ...(routes.connect || routes.lan
       ? []
       : [
           serviceInstalled
-            ? "Remote access is off. Up.computer still runs here in the background."
-            : `Remote access is off. Run \`${hints.run}\` to use Up.computer here.`,
+            ? "Remote access is off. Helm still runs here in the background."
+            : `Remote access is off. Run \`${hints.run}\` to use Helm here.`,
         ]),
   ].join("\n");
 
@@ -241,7 +241,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
   if (before.connect === null && Option.getOrElse(flags.connect, () => false)) {
     return yield* new CliError.UserError({
       cause: "connect",
-      userMessage: "UpComputer Connect is unavailable in this build.",
+      userMessage: "Helm Connect is unavailable in this build.",
     });
   }
 
@@ -277,7 +277,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
       cause: "routes",
       userMessage: `No terminal. Choose access with ${
         before.connect === null ? "--lan" : "--connect or --lan"
-      }, or use --yes for the default. See \`up remote --help\`.`,
+      }, or use --yes for the default. See \`helm remote --help\`.`,
     });
   }
   if (routes.connect && !current.connect) yield* requireConnectAllowed;
@@ -314,7 +314,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     const confirmed = yield* Prompt.run(
       Prompt.Confirm({
         message: update
-          ? "Update and restart Up.computer? Running agent turns will stop."
+          ? "Update and restart Helm? Running agent turns will stop."
           : "Apply changes and restart? Running agent turns will stop.",
         initial: true,
       }),
@@ -329,7 +329,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     });
     if (linked === null) return;
     yield* Console.log(
-      `✓ Signed in to UpComputer Connect${linked.identity ? ` as ${linked.identity}` : ""}`,
+      `✓ Signed in to Helm Connect${linked.identity ? ` as ${linked.identity}` : ""}`,
     );
   }
   // A running server unlinks live; when that fails, only a restart stops its tunnel.
@@ -389,7 +389,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
       yield* Console.log(`Keeping installed service version t3@${installedVersion}.`);
     }
     if (update && !interactive) {
-      yield* Console.log("Updating Up.computer. Running agent turns will stop.");
+      yield* Console.log("Updating Helm. Running agent turns will stop.");
     }
     const result = newer
       ? ({ changed: false } as const)
@@ -418,16 +418,16 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
         (yield* Prompt.run(
           Prompt.Confirm({
             message:
-              "The running service still has UpComputer Connect on. Restart it? Running agent turns will stop.",
+              "The running service still has Helm Connect on. Restart it? Running agent turns will stop.",
             initial: true,
           }),
         ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) })));
       if (!confirmed) {
         const { command } = yield* resolveHostCliCommand("service restart", baseDirArgs);
-        yield* Console.log(`Run \`${command}\` to turn UpComputer Connect off.`);
+        yield* Console.log(`Run \`${command}\` to turn Helm Connect off.`);
       } else {
         if (!interactive && !stopped) {
-          yield* Console.log("Restarting Up.computer. Running agent turns will stop.");
+          yield* Console.log("Restarting Helm. Running agent turns will stop.");
         }
         const outcome = yield* service.restart.pipe(Effect.tapError(() => rollBack));
         if (outcome === "queued") {
@@ -435,7 +435,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
         }
         if (outcome === "skipped") {
           yield* Console.log(
-            "The installed service was not restarted. Run `up service status` to see why.",
+            "The installed service was not restarted. Run `helm service status` to see why.",
           );
         }
         started = outcome === "restarted";
@@ -459,7 +459,7 @@ export const upCommand = Command.make("remote", {
   ...projectLocationFlags,
   connect: Flag.Boolean("connect").pipe(
     Flag.withDescription(
-      "Allow access through UpComputer Connect with your Up.computer account. Turn off with --no-connect.",
+      "Allow access through Helm Connect with your Helm account. Turn off with --no-connect.",
     ),
     Flag.optional,
   ),
@@ -471,26 +471,26 @@ export const upCommand = Command.make("remote", {
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withDescription(
-      "Ask nothing. Keep the access settings; a new machine gets UpComputer Connect. A restart stops running agent turns.",
+      "Ask nothing. Keep the access settings; a new machine gets Helm Connect. A restart stops running agent turns.",
     ),
     Flag.withDefault(false),
   ),
   headless: headlessFlag,
 }).pipe(
-  Command.withShortDescription("Set up remote access and the Up.computer background service."),
+  Command.withShortDescription("Set up remote access and the Helm background service."),
   Command.withDescription(
-    "Set up remote access and the Up.computer background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+    "Set up remote access and the Helm background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
   ),
   Command.withExamples([
-    { command: "up remote", description: "Choose remote access." },
+    { command: "helm remote", description: "Choose remote access." },
     {
-      command: "up remote --connect",
-      description: "Turn on UpComputer Connect. Keep other settings.",
+      command: "helm remote --connect",
+      description: "Turn on Helm Connect. Keep other settings.",
     },
-    { command: "up remote --lan", description: "Allow LAN access with pairing codes." },
-    { command: "up remote --no-lan", description: "Stop LAN access." },
-    { command: "up remote --yes", description: "Take the defaults with no questions." },
-    { command: "up status --json", description: "Read the settings from a script." },
+    { command: "helm remote --lan", description: "Allow LAN access with pairing codes." },
+    { command: "helm remote --no-lan", description: "Stop LAN access." },
+    { command: "helm remote --yes", description: "Take the defaults with no questions." },
+    { command: "helm status --json", description: "Read the settings from a script." },
   ]),
   Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
 );
@@ -499,9 +499,7 @@ export const connectCommand = Command.make("connect", {
   ...projectLocationFlags,
   headless: headlessFlag,
 }).pipe(
-  Command.withDescription(
-    "Set up UpComputer Connect for this machine. Same as `up remote --connect`.",
-  ),
+  Command.withDescription("Set up Helm Connect for this machine. Same as `helm remote --connect`."),
   Command.withHandler((flags) =>
     runCloudCommand(
       flags,
@@ -543,8 +541,8 @@ export const statusCommand = Command.make("status", {
 }).pipe(
   Command.withDescription("Show service setup and remote access settings."),
   Command.withExamples([
-    { command: "up status", description: "Show the settings." },
-    { command: "up status --json", description: "Print them for scripts and agents." },
+    { command: "helm status", description: "Show the settings." },
+    { command: "helm status --json", description: "Print them for scripts and agents." },
   ]),
   Command.withHandler(
     Effect.fn("cli.status")(function* (flags) {

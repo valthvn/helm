@@ -46,8 +46,8 @@ function InternalDeviceRow() {
         title={gt("Internal device")}
         description={
           <T>
-            Marks usage data from this environment as internal, so the Up.computer team can leave it
-            out of product numbers. Turn it on only on team or test devices.
+            Marks usage data from this environment as internal, so the Helm team can leave it out of
+            product numbers. Turn it on only on team or test devices.
           </T>
         }
         control={

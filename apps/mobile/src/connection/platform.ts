@@ -160,7 +160,7 @@ const layerCapabilities = Layer.effectContext(
               reason: "authentication",
               detail: m(
                 msg("Sign in to {product} to connect this environment.", {
-                  product: "UpComputer Connect",
+                  product: "Helm Connect",
                 }),
               ),
             });
@@ -177,9 +177,7 @@ const layerCapabilities = Layer.effectContext(
           if (token === null) {
             return yield* new ConnectionBlockedError({
               reason: "authentication",
-              detail: m(
-                msg("The {product} session is unavailable.", { product: "UpComputer Connect" }),
-              ),
+              detail: m(msg("The {product} session is unavailable.", { product: "Helm Connect" })),
             });
           }
           return token;

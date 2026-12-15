@@ -483,7 +483,7 @@ export function AddEnvironmentDialog({
       type: "success",
       title: gt("Route added"),
       description: gt(
-        "{environment} falls back to UpComputer Connect when its other routes are unreachable.",
+        "{environment} falls back to Helm Connect when its other routes are unreachable.",
         { environment: routeTarget.label },
       ),
     });
@@ -493,7 +493,7 @@ export function AddEnvironmentDialog({
       {relayRouteOffer !== null ? (
         <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
           <p className="text-xs text-muted-foreground">
-            <T>This machine is on your UpComputer Connect account. Use it as a fallback route.</T>
+            <T>This machine is on your Helm Connect account. Use it as a fallback route.</T>
           </p>
           <Button
             size="xs"
@@ -501,7 +501,7 @@ export function AddEnvironmentDialog({
             disabled={isAddingSavedBackend}
             onClick={() => void addRelayRoute()}
           >
-            <T>Add UpComputer Connect</T>
+            <T>Add Helm Connect</T>
           </Button>
         </div>
       ) : null}
@@ -696,7 +696,7 @@ export function AddEnvironmentDialog({
                 )
               : prefill
                 ? gt(
-                    "Create a pairing code on {environment}, in its Settings → Sharing & access or with `up auth pairing create`, and enter it here.",
+                    "Create a pairing code on {environment}, in its Settings → Sharing & access or with `helm auth pairing create`, and enter it here.",
                     { environment: prefill.label },
                   )
                 : gt("Pair another environment to this client.")}

@@ -11,9 +11,9 @@ import { makeComponentLogger } from "./DesktopObservability.ts";
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");
 
 /** The command Settings puts on PATH, and the launcher's file name. Upstream calls it `t3`. */
-export const COMMAND_NAME = "up";
+export const COMMAND_NAME = "helm";
 
-export const MARKER = "Written by Up.computer: runs the desktop app's bundled up CLI.";
+export const MARKER = "Written by Helm: runs the desktop app's bundled Helm CLI.";
 
 const SERVER_ENTRY = "apps/server/dist/bin.mjs";
 
@@ -22,7 +22,7 @@ const shellWord = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
 const cmdText = (value: string) => value.replaceAll("%", "%%");
 const cmdWord = (value: string) => `"${cmdText(value)}"`;
 
-const MOVED = "Up.computer has moved or been removed. Open the app once to update this command.";
+const MOVED = "Helm has moved or been removed. Open the app once to update this command.";
 
 export type CliShimTarget =
   | { readonly kind: "appimage"; readonly appImage: string; readonly executableName: string }
@@ -143,7 +143,7 @@ export const renderCliShim = (input: {
   ].join("\n");
 };
 
-/** Where the packaged app keeps its launcher: `<T3 home>/bin/up`, `up.cmd` on Windows. */
+/** Where the packaged app keeps its launcher: `<T3 home>/bin/helm`, `helm.cmd` on Windows. */
 export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment["Service"]) =>
   environment.path.join(
     environment.baseDir,
@@ -174,7 +174,7 @@ export const install = Effect.gen(function* () {
   return yield* Effect.gen(function* () {
     const existing = yield* fs.readFileString(shimPath).pipe(Effect.option);
     if (Option.isSome(existing) && !existing.value.includes(MARKER)) {
-      yield* logWarning("leaving an up launcher the app did not write", { shimPath });
+      yield* logWarning("leaving a helm launcher the app did not write", { shimPath });
       return Option.none<string>();
     }
     if (Option.getOrUndefined(existing) !== content) {
@@ -183,12 +183,12 @@ export const install = Effect.gen(function* () {
       const staging = `${shimPath}.${process.pid}.${yield* Random.nextIntBetween(0, 0xffffff)}.tmp`;
       yield* fs.writeFileString(staging, content, { mode: 0o755 });
       yield* fs.rename(staging, shimPath);
-      yield* logInfo("installed up launcher", { shimPath });
+      yield* logInfo("installed helm launcher", { shimPath });
     }
     return Option.some(shimPath);
   }).pipe(
     Effect.catchCause((cause) =>
-      logWarning("could not install up launcher", { shimPath, cause: Cause.pretty(cause) }).pipe(
+      logWarning("could not install helm launcher", { shimPath, cause: Cause.pretty(cause) }).pipe(
         Effect.as(Option.none<string>()),
       ),
     ),

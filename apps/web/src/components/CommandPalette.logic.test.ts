@@ -660,7 +660,7 @@ describe("buildThreadActionItems", () => {
     });
     const items = buildThreadActionItems({
       threads: [idThread, titleThread],
-      projectByKey: new Map([[`${LOCAL_ENVIRONMENT_ID}:${PROJECT_ID}`, { title: "Up.computer" }]]),
+      projectByKey: new Map([[`${LOCAL_ENVIRONMENT_ID}:${PROJECT_ID}`, { title: "Helm" }]]),
       icon: null,
       runThread: async (_thread) => undefined,
     });
@@ -730,7 +730,7 @@ describe("buildThreadActionItems", () => {
         }),
         makeThread({
           id: ThreadId.make("word-start"),
-          title: "Clean up auth tokens",
+          title: "Clean helm auth tokens",
           updatedAt: "2026-03-02T00:00:00.000Z",
         }),
         makeThread({

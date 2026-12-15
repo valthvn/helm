@@ -158,5 +158,5 @@ export function deviceToolUpdatePolicy(
 }
 /** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
 export const deviceToolUpdateOwnership = msg(
-  "This environment's Up.computer server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "This environment's Helm server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
 );

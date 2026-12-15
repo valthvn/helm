@@ -6524,7 +6524,7 @@ describe("PiAdapterV2", () => {
           runtimePolicy,
         });
         const note =
-          "[UpComputer onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
+          "[Helm onboarding note: this is not the user's first conversation. Do not make the onboarding offer; just answer the message.]";
 
         yield* startTurn(
           sessionA.runtime,

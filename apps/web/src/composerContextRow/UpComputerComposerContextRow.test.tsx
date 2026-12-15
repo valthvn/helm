@@ -144,7 +144,7 @@ const project = (id: string, title: string, workspaceRoot = `/work/${id}`) => ({
   title,
   workspaceRoot,
 });
-const UPCOMPUTER = project("p-up", "UpComputer");
+const UPCOMPUTER = project("p-up", "Helm");
 const KV = project("p-kv", "Kv store");
 const RELAY = project("p-relay", "Relay");
 const SCRATCH = project("p-scratch", "No project", "/scratch");

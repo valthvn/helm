@@ -76,7 +76,7 @@ export function encodeWebPushNotification(notification: WebPushNotification): Ui
     const characters = Array.from(current[field]);
     if (characters.length <= 1) {
       // Only the path and tag remain; a generic alert still opens the app.
-      current = { title: "Up.computer", body: "", path: "/", tag: "agent-activity" };
+      current = { title: "Helm", body: "", path: "/", tag: "agent-activity" };
       encoded = encoder.encode(JSON.stringify(current));
       break;
     }

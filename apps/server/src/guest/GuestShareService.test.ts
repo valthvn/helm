@@ -318,7 +318,7 @@ it.effect("redeems only a short invite whose signature and share id are both cur
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("refuses guest requests once UpComputer Connect no longer serves the link's host", () =>
+it.effect("refuses guest requests once Helm Connect no longer serves the link's host", () =>
   Effect.gen(function* () {
     const { guestShares, credential } = yield* shareThread;
     const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
@@ -333,7 +333,7 @@ it.effect("refuses guest requests once UpComputer Connect no longer serves the l
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("closes an open guest stream when UpComputer Connect stops serving the link's host", () =>
+it.effect("closes an open guest stream when Helm Connect stops serving the link's host", () =>
   Effect.gen(function* () {
     const { guestShares, credential } = yield* shareThread;
     const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });

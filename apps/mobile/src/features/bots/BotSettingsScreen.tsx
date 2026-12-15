@@ -331,14 +331,12 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     RUNTIME_MODE_CHOICES[0]!;
   const memoryModes: Record<BotMemoryMode, { label: string; description: string }> = {
     upcomputer: {
-      label: gt("Up.computer memory"),
-      description: gt("Up.computer saves facts and gives them to the bot in every chat."),
+      label: gt("Helm memory"),
+      description: gt("Helm saves facts and gives them to the bot in every chat."),
     },
     agent: {
       label: gt("Managed by the agent"),
-      description: gt(
-        "For agents with a memory of their own. Up.computer doesn't save or send facts.",
-      ),
+      description: gt("For agents with a memory of their own. Helm doesn't save or send facts."),
     },
   };
 

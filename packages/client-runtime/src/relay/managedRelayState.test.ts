@@ -222,7 +222,7 @@ describe("createManagedRelayQueryManager", () => {
       yield* TestClock.adjust("12 seconds");
 
       expect((yield* Fiber.join(readFiber)).message).toBe(
-        "Timed out obtaining the UpComputer Connect session token.",
+        "Timed out obtaining the Helm Connect session token.",
       );
       expect(readClerkToken).toHaveBeenCalledTimes(3);
     }),

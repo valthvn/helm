@@ -15,19 +15,19 @@ afterEach(() => {
 });
 
 describe("loadRepoEnv", () => {
-  it("reads Up.computer UPCOMPUTER_ names from every source", () => {
+  it("reads Helm HELM_ names from every source", () => {
     const repoRoot = makeTemporaryDirectory();
     NodeFS.writeFileSync(
       NodePath.join(repoRoot, ".env"),
-      "T3CODE_RELAY_URL=https://root.example.test\nUPCOMPUTER_DEV_AUTH_TOKEN=root-token\n",
+      "T3CODE_RELAY_URL=https://root.example.test\nHELM_DEV_AUTH_TOKEN=root-token\n",
     );
     NodeFS.writeFileSync(
       NodePath.join(repoRoot, ".env.local"),
-      "UPCOMPUTER_RELAY_URL=https://local.example.test\n",
+      "HELM_RELAY_URL=https://local.example.test\n",
     );
 
     const env = loadRepoEnv({
-      baseEnv: { UPCOMPUTER_CLERK_PUBLISHABLE_KEY: "pk_process" },
+      baseEnv: { HELM_CLERK_PUBLISHABLE_KEY: "pk_process" },
       repoRoot,
     });
 
@@ -76,11 +76,11 @@ describe("loadRepoEnv", () => {
   it("projects the web push VAPID public key to the web build alias", () => {
     expect(
       loadRepoEnv({
-        baseEnv: { UPCOMPUTER_WEB_PUSH_VAPID_PUBLIC_KEY: "BPublicKey" },
+        baseEnv: { HELM_WEB_PUSH_VAPID_PUBLIC_KEY: "BPublicKey" },
         repoRoot: makeTemporaryDirectory(),
       }),
     ).toEqual({
-      UPCOMPUTER_WEB_PUSH_VAPID_PUBLIC_KEY: "BPublicKey",
+      HELM_WEB_PUSH_VAPID_PUBLIC_KEY: "BPublicKey",
       T3CODE_WEB_PUSH_VAPID_PUBLIC_KEY: "BPublicKey",
       VITE_WEB_PUSH_VAPID_PUBLIC_KEY: "BPublicKey",
     });

@@ -21,7 +21,7 @@ export class DesktopLegacyLocalStorage extends Context.Service<
 >()("@t3tools/desktop/app/DesktopLegacyLocalStorage") {}
 
 const MARKER_FILE_NAME = "v1-local-storage-imported";
-// Up.computer V2 keeps V1's own profile folder (DesktopUserData.ts), so its
+// Helm V2 keeps Up.computer V1's own profile folder (DesktopUserData.ts), so its
 // Local Storage is already in place and there is no other profile to read.
 const V1_PROFILE_NAMES: ReadonlyArray<string> = [];
 

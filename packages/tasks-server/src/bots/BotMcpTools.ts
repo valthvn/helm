@@ -55,7 +55,7 @@ const handlers = McpToolAccess.toLayer(
                   text:
                     cause instanceof TaskError
                       ? cause.message
-                      : `Up.computer couldn't read or save the bot's data. Try again.${cause instanceof Error ? `\nDetails: ${cause.message}` : ""}`,
+                      : `Helm couldn't read or save the bot's data. Try again.${cause instanceof Error ? `\nDetails: ${cause.message}` : ""}`,
                 },
               ],
             }),

@@ -99,13 +99,13 @@ describe("collectServerUpdateTargets", () => {
       ["no-scope", "no permission"],
       ["busy", "already updating"],
       ["manual", "needs a manual update"],
-      ["wsl-backend", "update Up.computer on that machine"],
+      ["wsl-backend", "update Helm on that machine"],
     ]);
   });
 
   it("says why a disconnected server was skipped when its connection says", () => {
     const replaced =
-      "This address now runs a different Up.computer install (b7a4, not 0359). Remove this connection and add it again.";
+      "This address now runs a different Helm install (b7a4, not 0359). Remove this connection and add it again.";
     const { skipped } = collectServerUpdateTargets(
       [
         machine("replaced", "0.0.40", "boot-service", {
@@ -169,7 +169,7 @@ describe("collectServerUpdateTargets", () => {
         entry.label,
         entry.reason,
       ]),
-    ).toEqual([["off", "Example Corp manages Up.computer updates."]]);
+    ).toEqual([["off", "Example Corp manages Helm updates."]]);
     expect(
       collectServerUpdateTargets(
         machines.map((entry) => ({
@@ -245,7 +245,7 @@ describe("collectChannelSwitchTargets", () => {
     ]);
     expect(targets.every((target) => target.targetDatabaseMigration === 69)).toBe(true);
     expect(skipped.map((entry) => [entry.label, entry.reason])).toEqual([
-      ["newer-service", "run `up update --channel stable --allow-downgrade` there"],
+      ["newer-service", "run `helm update --channel stable --allow-downgrade` there"],
       [
         "new-service",
         "its database has changes 0.1.3 does not support yet; stay on Nightly until Stable has them",
@@ -294,11 +294,8 @@ describe("collectChannelSwitchTargets", () => {
         `its database has changes ${NIGHTLY} does not support yet; stay on Stable until Nightly has them`,
       ],
       ["old-desktop", "change the update track on that machine"],
-      ["behind-desktop", "update Up.computer on that machine"],
-      [
-        "no-nightly",
-        "Example Corp manages Up.computer updates. Only stable releases can be installed.",
-      ],
+      ["behind-desktop", "update Helm on that machine"],
+      ["no-nightly", "Example Corp manages Helm updates. Only stable releases can be installed."],
     ]);
   });
 });
@@ -447,7 +444,7 @@ describe("runUpdateEverything", () => {
 });
 
 describe("describeUpdateEverything", () => {
-  it("gives each machine one row with its Up.computer and provider updates", () => {
+  it("gives each machine one row with its Helm and provider updates", () => {
     const id = EnvironmentId.make;
     const { rows } = describeUpdateEverything({
       localVersion: "1.1.0",

@@ -27,72 +27,64 @@ async function loadConfig(variant: string | undefined) {
   return (await import("./app.config.ts")).default;
 }
 
-// iOS and Android both carry Up.computer's identity; the Android package matches the iOS bundle id.
+// iOS and Android both carry Helm's identity; the Android package matches the iOS bundle id.
 // Dev and preview builds keep the disc on their own background, so they stand apart on a phone.
 it.each([
-  [undefined, "computer.up.upcomputer.mobile", "upcomputer", "Up.computer", ""],
-  ["development", "computer.up.upcomputer.mobile.dev", "upcomputer-dev", "Up.computer Dev", "-dev"],
-  [
-    "preview",
-    "computer.up.upcomputer.mobile.preview",
-    "upcomputer-preview",
-    "Up.computer Preview",
-    "-preview",
-  ],
-  ["production", "computer.up.upcomputer.mobile", "upcomputer", "Up.computer", ""],
-])(
-  "uses the Up.computer identity for APP_VARIANT=%j",
-  async (value, identifier, scheme, name, art) => {
-    const config = await loadConfig(value);
-    expect(config.ios?.bundleIdentifier).toBe(identifier);
-    expect(config.scheme).toBe(scheme);
-    expect(config.name).toBe(name);
-    expect(config.ios?.entitlements?.["keychain-access-groups"]).toEqual([
-      `$(AppIdentifierPrefix)${identifier}`,
-    ]);
-    const pluginOptions = (name: string) =>
-      (
-        config.plugins?.find((plugin) => Array.isArray(plugin) && plugin[0] === name) as
-          | [string, Record<string, unknown>]
-          | undefined
-      )?.[1];
-    expect(pluginOptions("expo-widgets")).toMatchObject({
-      bundleIdentifier: `${identifier}.widgets`,
-      groupIdentifier: `group.${identifier}`,
-      enablePushNotifications: true,
-    });
-    expect(pluginOptions("expo-sharing")?.ios).toMatchObject({
-      extensionBundleIdentifier: `${identifier}.sharing`,
-      appGroupId: `group.${identifier}`,
-    });
-    expect(pluginOptions("@clerk/expo")).toMatchObject({ appleSignIn: false });
-    expect(pluginOptions("expo-secure-store")?.faceIDPermission).toMatch(/^Allow Up\.computer /);
-    // Universal links and passkeys wait for our domains' association files.
-    expect(config.ios?.associatedDomains).toBeUndefined();
-    expect(config.updates).toEqual({ enabled: false });
-    // UpComputer Connect delivers APNs pushes and Live Activities.
-    expect(config.extra?.agentAwarenessPushEnabled).toBeUndefined();
-    expect(config.extra?.eas?.projectId).toBeUndefined();
-    expect(config.android?.package).toBe(identifier);
-    // App links wait for our domain's assetlinks.json.
-    expect(config.android?.intentFilters).toBeUndefined();
-    expect(config.android?.adaptiveIcon).toMatchObject({
-      foregroundImage: "./assets/upcomputer/android-icon-foreground.png",
-      backgroundImage: `./assets/upcomputer/android-icon-background${art}.png`,
-      monochromeImage: "./assets/upcomputer/android-icon-monochrome.png",
-    });
-    expect(pluginOptions("expo-notifications")?.icon).toBe(
-      "./assets/upcomputer/android-notification-icon.png",
-    );
-    expect(pluginOptions("expo-splash-screen")?.android).toMatchObject({
-      image: `./assets/upcomputer/android-splash-icon${art}.png`,
-    });
-    // Upstream's artwork lives in assets/android-*; ours in assets/upcomputer/.
-    expect(JSON.stringify(config)).not.toMatch(
-      /t3\.codes|t3tools|pingdotgg|u\.expo\.dev|ARK85ZXQ4Z|T3 Code|\.icon"|assets\/android-/,
-    );
-  },
-);
+  [undefined, "dev.valthvn.helm.mobile", "helm", "Helm", ""],
+  ["development", "dev.valthvn.helm.mobile.dev", "helm-dev", "Helm Dev", "-dev"],
+  ["preview", "dev.valthvn.helm.mobile.preview", "helm-preview", "Helm Preview", "-preview"],
+  ["production", "dev.valthvn.helm.mobile", "helm", "Helm", ""],
+])("uses the Helm identity for APP_VARIANT=%j", async (value, identifier, scheme, name, art) => {
+  const config = await loadConfig(value);
+  expect(config.ios?.bundleIdentifier).toBe(identifier);
+  expect(config.scheme).toBe(scheme);
+  expect(config.name).toBe(name);
+  expect(config.ios?.entitlements?.["keychain-access-groups"]).toEqual([
+    `$(AppIdentifierPrefix)${identifier}`,
+  ]);
+  const pluginOptions = (name: string) =>
+    (
+      config.plugins?.find((plugin) => Array.isArray(plugin) && plugin[0] === name) as
+        | [string, Record<string, unknown>]
+        | undefined
+    )?.[1];
+  expect(pluginOptions("expo-widgets")).toMatchObject({
+    bundleIdentifier: `${identifier}.widgets`,
+    groupIdentifier: `group.${identifier}`,
+    enablePushNotifications: true,
+  });
+  expect(pluginOptions("expo-sharing")?.ios).toMatchObject({
+    extensionBundleIdentifier: `${identifier}.sharing`,
+    appGroupId: `group.${identifier}`,
+  });
+  expect(pluginOptions("@clerk/expo")).toMatchObject({ appleSignIn: false });
+  expect(pluginOptions("expo-secure-store")?.faceIDPermission).toMatch(/^Allow Helm /);
+  // Universal links and passkeys wait for our domains' association files.
+  expect(config.ios?.associatedDomains).toBeUndefined();
+  expect(config.updates).toEqual({ enabled: false });
+  // Helm Connect delivers APNs pushes and Live Activities.
+  expect(config.extra?.agentAwarenessPushEnabled).toBeUndefined();
+  expect(config.extra?.eas?.projectId).toBeUndefined();
+  expect(config.android?.package).toBe(identifier);
+  // App links wait for our domain's assetlinks.json.
+  expect(config.android?.intentFilters).toBeUndefined();
+  expect(config.android?.adaptiveIcon).toMatchObject({
+    foregroundImage: "./assets/helm/android-icon-foreground.png",
+    backgroundImage: `./assets/helm/android-icon-background${art}.png`,
+    monochromeImage: "./assets/helm/android-icon-monochrome.png",
+  });
+  expect(pluginOptions("expo-notifications")?.icon).toBe(
+    "./assets/helm/android-notification-icon.png",
+  );
+  expect(pluginOptions("expo-splash-screen")?.android).toMatchObject({
+    image: `./assets/helm/android-splash-icon${art}.png`,
+  });
+  expect(config.slug).toBe("helm");
+  // Upstream's artwork lives in assets/android-*; Helm's lives in assets/helm/.
+  expect(JSON.stringify(config)).not.toMatch(
+    /t3\.codes|t3tools|pingdotgg|u\.expo\.dev|ARK85ZXQ4Z|T3 Code|Up\.computer|upcomputer|\.icon"|assets\/android-/,
+  );
+});
 
 it("uses the Firebase file from T3CODE_ANDROID_GOOGLE_SERVICES_FILE and none otherwise", async () => {
   expect((await loadConfig("production")).android?.googleServicesFile).toBeUndefined();

@@ -686,7 +686,7 @@ export const make = Effect.gen(function* () {
             status: trigger === "startup" ? "expired" : "cancelled",
             responseCapability: {
               type: "not_resumable",
-              reason: `Up.computer ${trigger === "startup" ? "restarted" : "closed"} before you answered, so this request was cancelled. Send a message to let the agent continue.`,
+              reason: `Helm ${trigger === "startup" ? "restarted" : "closed"} before you answered, so this request was cancelled. Send a message to let the agent continue.`,
             },
             resolvedAt: now,
           },

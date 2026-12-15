@@ -413,7 +413,7 @@ export const buildInitialPiProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Pi is disabled in Up.computer settings.",
+        message: "Pi is disabled in Helm settings.",
       },
     });
   }
@@ -453,7 +453,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Pi is disabled in Up.computer settings.",
+        message: "Pi is disabled in Helm settings.",
       },
     });
   }
@@ -480,7 +480,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         status: "error",
         auth: { status: "unknown" },
         message: isCommandMissingCause(error)
-          ? "Pi isn't installed on this computer, or Up.computer can't find it. Install it with `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`, or set its path in Settings."
+          ? "Pi isn't installed on this computer, or Helm can't find it. Install it with `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`, or set its path in Settings."
           : "Pi is installed but couldn't be started. Reinstall or update it, then refresh.",
       },
     });
@@ -533,8 +533,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         version: null,
         status: "error",
         auth: { status: "unknown" },
-        message:
-          "Up.computer could not determine the Pi version. Update Pi, then refresh its status.",
+        message: "Helm could not determine the Pi version. Update Pi, then refresh its status.",
       },
     });
   }
@@ -609,7 +608,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         status: "ready",
         auth: { status: "unknown" },
         message:
-          "Pi is available, but Up.computer could not refresh its models and commands. The live session will retry startup.",
+          "Pi is available, but Helm could not refresh its models and commands. The live session will retry startup.",
       },
     });
   }

@@ -7,12 +7,13 @@ import remarkParse from "remark-parse";
 import { unified, type Processor } from "unified";
 
 import { UPCOMPUTER_HOSTED_APP_URL } from "./upcomputerIdentity.ts";
+import { appendUrlPath } from "./url.ts";
 
 export const THREAD_LINK_PROTOCOL = "t3-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
-// Up.computer's hosted app; its default hosted URL in connectAuth is the site.
-const HOSTED_PREFIX = `${UPCOMPUTER_HOSTED_APP_URL}/threads/`;
+// The hosted app; links live under its base path.
+const HOSTED_PREFIX = `${UPCOMPUTER_HOSTED_APP_URL.replace(/\/+$/u, "")}/threads/`;
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\.+[A-Za-z0-9_%-]+)*";
 const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
 const THREAD_HREF = String.raw`t3-thread:\/\/v[12]\/`;
@@ -177,7 +178,7 @@ const hostedSegment = (id: string) =>
 /** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */
 export function hostedThreadLink(ref: ScopedThreadRef, origin = UPCOMPUTER_HOSTED_APP_URL): string {
   const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
-  return new URL(path, origin).toString();
+  return appendUrlPath(origin, path).toString();
 }
 
 const HOSTED_PATH = new RegExp(`^(${HOSTED_SEGMENT})/(${HOSTED_SEGMENT})$`);

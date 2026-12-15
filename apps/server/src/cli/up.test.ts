@@ -24,13 +24,13 @@ const none = Option.none<boolean>();
 
 it.each([
   {
-    label: "a new machine starts from UpComputer Connect and asks",
+    label: "a new machine starts from Helm Connect and asks",
     setup: { installed: false, connect: false, lan: false },
     flags: { connect: none, lan: none },
     expected: { routes: { connect: true, lan: false }, ask: ["connect", "lan"] },
   },
   {
-    label: "a build without UpComputer Connect never offers it",
+    label: "a build without Helm Connect never offers it",
     setup: { installed: false, connect: null, lan: false },
     flags: { connect: none, lan: none },
     expected: { routes: { connect: false, lan: false }, ask: ["lan"] },
@@ -62,7 +62,7 @@ const SERVICE = {
   installed: true,
   current: true,
   unitPath: "/home/me/.config/systemd/user/t3code.service",
-  logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+  logPath: "/home/me/.helm/userdata/logs/boot-service.log",
 } as const;
 
 it.each([
@@ -114,7 +114,7 @@ it.each([
     revoked: false,
     on: false,
   },
-] as const)("UpComputer Connect is on for $label: $on", ({ label: _, on, ...link }) => {
+] as const)("Helm Connect is on for $label: $on", ({ label: _, on, ...link }) => {
   expect(connectEnabled(link)).toBe(on);
 });
 
@@ -187,7 +187,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
     },
     {
       label: "the local network opens",
-      prints: ["Run `up pair --base-dir <baseDir>`."],
+      prints: ["Run `helm pair --base-dir <baseDir>`."],
       installed: true,
       env: "T3CODE_LAN=false\n",
       args: ["--lan"],
@@ -206,7 +206,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
     },
     {
       label: "a route turns off with no service to run",
-      prints: ["Run `up --base-dir <baseDir>` to use Up.computer here."],
+      prints: ["Run `helm --base-dir <baseDir>` to use Helm here."],
       installed: false,
       env: "T3CODE_LAN=true\n",
       args: ["--no-lan"],
@@ -227,7 +227,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
     {
       label: "a failed update keeps service.env matching the old service",
       // The old service still runs, so no foreground server is offered.
-      prints: ["Fix that, then run `up remote --base-dir <baseDir>` again."],
+      prints: ["Fix that, then run `helm remote --base-dir <baseDir>` again."],
       installed: true,
       status: { current: false },
       installFails: true,
@@ -290,8 +290,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       installed: true,
       reportStatus: true,
       prints: [
-        "Turn it off: `up remote --base-dir <baseDir> --no-lan`.",
-        "Change access: `up remote --base-dir <baseDir>`.",
+        "Turn it off: `helm remote --base-dir <baseDir> --no-lan`.",
+        "Change access: `helm remote --base-dir <baseDir>`.",
       ],
       env: "",
       args: [],

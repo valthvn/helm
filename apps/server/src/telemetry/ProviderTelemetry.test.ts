@@ -364,7 +364,7 @@ it.effect("reports a managed download as started, then finished with its outcome
       version: null,
       installedVersion: null,
       canRemove: false,
-      message: phase === "failed" ? "Download failed for /Users/someone/.upcomputer" : null,
+      message: phase === "failed" ? "Download failed for /Users/someone/.helm" : null,
     });
 
     yield* ProviderTelemetry.recordInstallTransitions(

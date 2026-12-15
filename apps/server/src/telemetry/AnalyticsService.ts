@@ -1,5 +1,5 @@
 /**
- * Events go straight to the Up.computer PostHog project. Each event carries a
+ * Events go straight to the configured PostHog project. Each event carries a
  * uuid, so PostHog can tell a retried copy from a new event.
  */
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -101,8 +101,6 @@ const ANONYMOUS_EVENT_PROPERTIES = {
   $geoip_disable: true,
 } as const;
 
-const UPCOMPUTER_POSTHOG_PROJECT_KEY = "phc_uqRUAQavAKuUny7uFxm8tqr6nyVDpdoSARKsWNzs8wBx";
-
 const DesktopBuildKindConfig = Config.Literals(
   ["dev", "localtest", "rc", "nightly", "stable"],
   "T3CODE_DESKTOP_BUILD_KIND",
@@ -123,8 +121,8 @@ export const serverBuildKind = Effect.gen(function* () {
 
 const TelemetryEnvConfig = Config.all({
   ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(
-    // The Up.computer PostHog project, the same one V1 reported to.
-    Config.withDefault(UPCOMPUTER_POSTHOG_PROJECT_KEY),
+    // Helm ships no analytics project key; telemetry needs an explicit key to send.
+    Config.withDefault(""),
   ),
   ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
     Config.withDefault("https://us.i.posthog.com"),

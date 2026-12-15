@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A plain file check that CI and upstream syncs run.
 /**
- * Fails when the Up.computer identity or copy regressed to upstream's T3
+ * Fails when the Helm identity or copy regressed to upstream or Up.computer
  * values, typically after a merge from upstream. Run after every sync:
  *
  *   node scripts/apply-branding.ts   # rewrites T3 copy that came back
@@ -8,24 +8,19 @@
  *
  * See docs/branding.md.
  */
-import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
-import {
-  BRANDING_REGISTRY,
-  isCopyFile,
-  listTrackedFiles,
-  rebrandLine,
-  UPCOMPUTER_POSTHOG_PROJECT_KEY_SHA256,
-} from "./lib/branding.ts";
+import { BRANDING_REGISTRY, isCopyFile, listTrackedFiles, rebrandLine } from "./lib/branding.ts";
 
 const REQUIRED_FILES = [
-  "assets/prod/upcomputer-macos-1024.png",
-  "assets/prod/upcomputer-windows.ico",
-  "assets/prod/upcomputer-universal-1024.png",
-  "assets/dev/upcomputer-blueprint-macos-1024.png",
+  "assets/helm/helm-icon.svg",
+  "assets/helm/helm-blueprint-icon.svg",
+  "assets/prod/helm-macos-1024.png",
+  "assets/prod/helm-windows.ico",
+  "assets/prod/helm-universal-1024.png",
+  "assets/dev/helm-blueprint-macos-1024.png",
   "docs/branding.md",
   "docs/operations/upcomputer-connect-setup.md",
 ] as const;
@@ -60,17 +55,6 @@ export function findBrandingProblems(
     }
   }
 
-  const analytics = read("apps/server/src/telemetry/AnalyticsService.ts") ?? "";
-  const posthogKey = /UPCOMPUTER_POSTHOG_PROJECT_KEY = "([^"]+)"/.exec(analytics)?.[1] ?? "";
-  if (
-    NodeCrypto.createHash("sha256").update(posthogKey).digest("hex") !==
-    UPCOMPUTER_POSTHOG_PROJECT_KEY_SHA256
-  ) {
-    problems.push(
-      "apps/server/src/telemetry/AnalyticsService.ts: the PostHog key is not V1's Up.computer project key",
-    );
-  }
-
   for (const path of trackedFiles.filter(isCopyFile)) {
     const text = read(path);
     if (text === undefined) continue;
@@ -92,6 +76,6 @@ if (import.meta.main) {
     for (const problem of problems) console.error(`  ${problem}`);
     process.exitCode = 1;
   } else {
-    console.log("check-branding: the Up.computer identity and copy are intact.");
+    console.log("check-branding: the Helm identity and copy are intact.");
   }
 }

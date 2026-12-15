@@ -89,7 +89,7 @@ const readSnapshot = Effect.fn("readWandeSnapshot")(function* (snapshotPath: str
 const importWandeCommand = Command.make("import-wande", {
   baseDir: Flag.String("base-dir").pipe(
     Flag.withDescription(
-      "The Up.computer home to import into, for example ~/.upcomputer. Required, so a checkout never picks its own dev home.",
+      "The Helm home to import into, for example ~/.helm. Required, so a checkout never picks its own dev home.",
     ),
   ),
   snapshot: Flag.String("snapshot").pipe(
@@ -129,7 +129,7 @@ const importWandeCommand = Command.make("import-wande", {
       });
       // A mistyped home must not get a fresh, empty database.
       if (!(yield* fs.exists(dbPath))) {
-        return yield* userError(`No Up.computer database at ${dbPath}.`);
+        return yield* userError(`No Helm database at ${dbPath}.`);
       }
       const config = yield* resolveCliAuthConfig(
         { baseDir: Option.some(baseDir) },
@@ -139,7 +139,7 @@ const importWandeCommand = Command.make("import-wande", {
         const runtime = yield* readPersistedServerRuntimeState(config.serverRuntimeStatePath);
         if (Option.isSome(runtime) && runtime.value.pid > 0 && isProcessAlive(runtime.value.pid)) {
           return yield* userError(
-            `An Up.computer server is running for ${baseDir} (pid ${runtime.value.pid}). Quit Up.computer or stop that server, then run the import again. --dry-run works while it runs.`,
+            `A Helm server is running for ${baseDir} (pid ${runtime.value.pid}). Quit Helm or stop that server, then run the import again. --dry-run works while it runs.`,
           );
         }
       }

@@ -8,7 +8,7 @@ import { currentUserInstructionsBlock } from "./userInstructions.ts";
 export const AGENT_FEEDBACK_INSTRUCTIONS = {
   off: "",
   "on-request": "Use `t3_feedback` only when the user asks you to send T3 feedback.",
-  auto: "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a T3 tool or `t3` command fails or gives a wrong result, the user corrects how you use Up.computer, or a T3 capability you looked for is missing. Once per problem; also when the user asks. Only about Up.computer, never the user's code or other tools.",
+  auto: "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a Helm tool or `t3` command fails or gives a wrong result, the user corrects how you use Helm, or a Helm capability you looked for is missing. Once per problem; also when the user asks. Only about Helm, never the user's code or other tools.",
 } satisfies Record<AgentFeedbackMode, string>;
 
 /** Session-invariant; harnesses with a native system-prompt append can carry it once per session. */
@@ -41,7 +41,7 @@ export function buildRuntimeInstructions(runtime: {
   const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
   const userInstructions =
     runtime.omitUserInstructions === true ? undefined : currentUserInstructionsBlock();
-  const runtimeInfo = `<runtime_info>In case you're asked: you are running in Up.computer through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio using Markdown image syntax with absolute file paths. Link every other file you cite or produce by its absolute path, as in [http.ts:42](/abs/path/http.ts:42), so the user can open it in Up.computer's files viewer.</runtime_info>`;
+  const runtimeInfo = `<runtime_info>In case you're asked: you are running in Helm through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio using Markdown image syntax with absolute file paths. Link every other file you cite or produce by its absolute path, as in [http.ts:42](/abs/path/http.ts:42), so the user can open it in Helm's files viewer.</runtime_info>`;
   const feedbackLine = AGENT_FEEDBACK_INSTRUCTIONS[runtime.agentFeedback ?? "off"];
   const feedback = feedbackLine ? `\n${feedbackLine}` : "";
   const workspace =

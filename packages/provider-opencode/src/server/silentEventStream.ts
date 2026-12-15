@@ -52,4 +52,4 @@ const isSilentStreamError = Schema.is(OpenCodeSilentStreamError);
 export const openCodeEventStreamLossReason = (exit: Exit.Exit<unknown, unknown>) =>
   Exit.isFailure(exit) && isSilentStreamError(Cause.squash(exit.cause))
     ? "it stopped responding for 45 seconds"
-    : "it lost its connection to Up.computer";
+    : "it lost its connection to Helm";

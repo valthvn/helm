@@ -119,7 +119,7 @@ const make = Effect.gen(function* () {
     if (viewers.isViewed(threadId)) return;
     return yield* new ProviderSignInError({
       reason: "no_window",
-      message: `No Up.computer window has this chat open, so the user can't see a sign-in. ${fallback}`,
+      message: `No Helm window has this chat open, so the user can't see a sign-in. ${fallback}`,
     });
   });
 
@@ -177,7 +177,7 @@ const make = Effect.gen(function* () {
           return {
             ...base,
             status: "useSettings" as const,
-            message: `${name} has no sign-in Up.computer can start. Ask the user to sign in from ${SETTINGS_PATH}.`,
+            message: `${name} has no sign-in Helm can start. Ask the user to sign in from ${SETTINGS_PATH}.`,
           };
         }
         yield* requireWindow(threadId, `Ask the user to set it up in ${SETTINGS_PATH}.`);
@@ -197,7 +197,7 @@ const make = Effect.gen(function* () {
       if (!provider.installed) {
         return yield* new ProviderSignInError({
           reason: "not_installed",
-          message: `${name} is not installed, or Up.computer can't find it. Install its CLI first, then call this again.`,
+          message: `${name} is not installed, or Helm can't find it. Install its CLI first, then call this again.`,
         });
       }
       yield* requireWindow(

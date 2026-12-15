@@ -380,9 +380,9 @@ function bootstrapTitlePlugin(): Plugin {
         hostedAppChannel: configuredHostedAppChannel,
         development,
       });
-      // Matches APP_STAGE_LABEL in src/branding.ts: Up.computer ships as Alpha, not Beta.
+      // Matches APP_STAGE_LABEL in src/branding.ts: Helm ships as Alpha, not Beta.
       const title = formatAppDisplayName({
-        baseName: "Up.computer",
+        baseName: "Helm",
         stageLabel: stageLabel === "Beta" ? "Alpha" : stageLabel,
       });
       return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);

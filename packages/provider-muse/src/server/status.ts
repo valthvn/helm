@@ -54,7 +54,7 @@ export const makePendingMuseProvider = Effect.fn("makePendingMuseProvider")(func
       auth: { status: "unknown" },
       message: settings.enabled
         ? "Checking Muse Code CLI availability..."
-        : "Muse Code is disabled in Up.computer settings.",
+        : "Muse Code is disabled in Helm settings.",
     },
   });
 });
@@ -104,8 +104,8 @@ export const checkMuseProviderStatus = Effect.fn("checkMuseProviderStatus")(func
       status: "error",
       auth: { status: "unknown" },
       message: missing
-        ? "Muse Code CLI (`muse`) was not found. Install Muse Code and run `muse login` on this Up.computer server host."
-        : "Failed to execute Muse Code CLI. Check its binary path on this Up.computer server host.",
+        ? "Muse Code CLI (`muse`) was not found. Install Muse Code and run `muse login` on this Helm server host."
+        : "Failed to execute Muse Code CLI. Check its binary path on this Helm server host.",
     });
   }
   if (Option.isNone(versionResult.success)) {
@@ -128,7 +128,7 @@ export const checkMuseProviderStatus = Effect.fn("checkMuseProviderStatus")(func
       // T3 runs Muse with MUSE_NO_AUTO_UPDATE=1, so a launcher whose runtime was never fetched
       // (common after a mise upgrade) refuses to install it; a manual run completes setup.
       message: versionOutput.stderr.includes("installed binary is missing")
-        ? "Muse Code has not finished installing. Run `muse --version` on this Up.computer server host, then refresh its status."
+        ? "Muse Code has not finished installing. Run `muse --version` on this Helm server host, then refresh its status."
         : "Muse Code is installed but didn't respond. Open a terminal and run `muse --version` to see what's wrong, then refresh.",
     });
   }
@@ -146,7 +146,7 @@ export const checkMuseProviderStatus = Effect.fn("checkMuseProviderStatus")(func
       status: "error",
       auth: { status: "unknown" },
       message:
-        "Muse Code SDK could not read the model catalog. Check your Muse installation and run `muse login` on this Up.computer server host.",
+        "Muse Code SDK could not read the model catalog. Check your Muse installation and run `muse login` on this Helm server host.",
     });
   }
   const models = catalog.success.value;
@@ -161,7 +161,7 @@ export const checkMuseProviderStatus = Effect.fn("checkMuseProviderStatus")(func
         : {
             status: "warning",
             message:
-              "Muse Code returned no models. Run `muse login` on this Up.computer server host and refresh its status.",
+              "Muse Code returned no models. Run `muse login` on this Helm server host and refresh its status.",
           }),
     },
     models,

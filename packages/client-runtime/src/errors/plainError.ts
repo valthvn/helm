@@ -140,7 +140,7 @@ export function plainErrorSentence(
       ? reason === undefined
         ? "Something went wrong"
         : capitalize(reason)
-      : `Up.computer couldn't ${action}${reason === undefined ? "" : `: ${reason}`}`;
+      : `Helm couldn't ${action}${reason === undefined ? "" : `: ${reason}`}`;
   switch (kind) {
     case "disconnected":
       return resolve(msg("{lead}. Reconnect, then try again.", { lead }));

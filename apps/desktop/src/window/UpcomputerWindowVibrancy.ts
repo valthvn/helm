@@ -5,7 +5,7 @@ import type * as Electron from "electron";
  * over the native "sidebar" material, which stays active when the window is not
  * focused. A transparent window cannot turn opaque later, so the page decides
  * what shows through: the web app's `sidebarVibrancy` surface lets it through
- * the sidebar with the Up.computer theme, and every other theme paints the page
+ * the sidebar with the Helm theme, and every other theme paints the page
  * opaque. Other platforms keep upstream's opaque window.
  *
  * Before the first paint nothing shows: the window opens on `ready-to-show`,

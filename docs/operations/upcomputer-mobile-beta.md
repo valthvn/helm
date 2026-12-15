@@ -1,21 +1,22 @@
 # Phone app beta builds
 
-Up.computer's phone apps ship as a beta: the iPhone app through TestFlight and the Android app as
-a signed APK on GitHub releases. Two workflows build them on GitHub's runners. Upstream's EAS and
-Play workflows (`mobile-eas-*`, `mobile-android-apk.yml`) run only in `pingdotgg/t3code`.
+Helm's phone app has no published beta yet. The mobile config carries Helm's identity
+(`dev.valthvn.helm.mobile` and variants), and the upstream workflows are kept for a later release.
+Because the branding pass intentionally left `.github/workflows` untouched, the existing workflows
+still contain Up.computer names, bundle ids and downstream release links until the fork maintainer
+updates them for Helm.
 
-| Workflow                     | Runner         | Result                                                            |
-| ---------------------------- | -------------- | ----------------------------------------------------------------- |
-| `mobile-ios-testflight.yml`  | `macos-26`     | An App Store build uploaded to TestFlight                         |
-| `mobile-android-release.yml` | `ubuntu-24.04` | `Up.computer-android.apk`, attached to a release when given a tag |
+Upstream's EAS and Play workflows (`mobile-eas-*`, `mobile-android-apk.yml`) run only in
+`pingdotgg/t3code`, not in this fork.
 
-The release workflow builds the APK beside the desktop apps for every nightly and stable release
-and publishes the release with it attached, so a failed Android build stops the release (rerun the
-failed jobs). After every release, nightly and stable, it uploads the iPhone app to TestFlight. The
-internal "Team" group gets every build automatically; the public group gets only the stable builds we
-add to it. Both workflows can be dispatched by hand. The site links to
-`https://github.com/krl-gr/upcomputer/releases/latest/download/Up.computer-android.apk`, the newest
-stable release's APK.
+| Workflow                     | Runner         | Result                                                        |
+| ---------------------------- | -------------- | ------------------------------------------------------------- |
+| `mobile-ios-testflight.yml`  | `macos-26`     | An iOS build; configure Helm's TestFlight app before enabling |
+| `mobile-android-release.yml` | `ubuntu-24.04` | An Android APK from the workflow, to be renamed for Helm      |
+
+Helm has no site link for an APK yet. If builds are published, use Helm's GitHub releases URL
+(`https://github.com/valthvn/helm/releases/latest/download/...`) after updating the workflow's
+artifact name.
 
 ## Versions
 
@@ -25,24 +26,24 @@ Android `versionCode`, counts minutes since 2026-01-01 UTC
 (`.github/scripts/mobile-build-version.cjs`), so every build is newer than the last without a
 stored counter.
 
-Both builds read UpComputer Connect's public config from the `production` environment, as the
-desktop release does. Without it the app has no sign-in.
+Both builds read Helm Connect's public config from the `production` environment, as the desktop
+release does. Until a Helm relay is deployed, the app has no sign-in.
 
 ## Credentials
 
 | Secret                                            | Used for                                                                                                                                     |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ANDROID_KEYSTORE_BASE64`                         | The APK signing key (PKCS12, alias `upcomputer`). Installed APKs update only from APKs signed with it, so a Play release must keep this key. |
+| `ANDROID_KEYSTORE_BASE64`                         | The APK signing key. Installed APKs update only from APKs signed with it, so keep the key for Helm's builds.                                 |
 | `ANDROID_KEYSTORE_PASSWORD`                       | Its store and key password                                                                                                                   |
 | `IOS_DISTRIBUTION_PRIVATE_KEY`                    | Private key of the Apple Distribution certificate. The workflow creates the certificate once through the API and reuses it until it expires. |
 | `ASC_API_KEY`, `ASC_API_KEY_ID`, `ASC_API_ISSUER` | App Store Connect API key (`.p8` text), Admin role. Without them the workflow uses `APPLE_API_KEY*`, the notarization key.                   |
 
 The maintainer keeps backups of the Android keystore and the iOS private key outside the
-repository. Apple's side needs, registered by hand: the App Group
-`group.computer.up.upcomputer.mobile`, App IDs `computer.up.upcomputer.mobile` (App Groups, Push
+repository. Apple's side needs, registered by hand under Helm's own Apple team: the App Group
+`group.dev.valthvn.helm.mobile`, App IDs `dev.valthvn.helm.mobile` (App Groups, Push
 Notifications), `.sharing` and `.widgets` (App Groups), and an App Store Connect app for
-`computer.up.upcomputer.mobile`. The iPhone workflow checks these first. When one is missing it
-still builds the app unsigned, then fails with the missing pieces in the run summary.
+`dev.valthvn.helm.mobile`. The iPhone workflow checks these first. When one is missing it still
+builds the app unsigned, then fails with the missing pieces in the run summary.
 
-Each run recreates the App Store profiles named `UpComputer CI <bundle id>`, so a capability added
-on Apple's side reaches the next build without manual steps.
+Each run recreates the App Store profiles named `Helm CI <bundle id>` once the workflow is updated
+for Helm, so a capability added on Apple's side reaches the next build without manual steps.

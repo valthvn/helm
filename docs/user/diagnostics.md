@@ -1,6 +1,6 @@
 # Maintenance, power, and diagnostics
 
-Control how aggressively Up.computer runs background checks, keep your computer awake while agents work, inspect server health, and analyze local trace files.
+Control how aggressively Helm runs background checks, keep your computer awake while agents work, inspect server health, and analyze local trace files.
 
 ## Background activity and power
 
@@ -23,14 +23,14 @@ Open **Settings → Maintenance → Diagnostics** (select an environment) to ins
 
 On mobile, startup crashes from the last 7 days are recorded under **Settings → Diagnostics** for bug reports.
 
-## Inspect local trace files (`up trace`)
+## Inspect local trace files (`helm trace`)
 
 Summarize latency, rates, interrupts, and failures from the server's rotated trace files directly from the host terminal:
 
 ```sh
-up trace summary                    # Top 25 busiest spans
-up trace summary --since 30m        # Spans ended in the last 30 minutes
-up trace summary --since 2h --limit 50
+helm trace summary                    # Top 25 busiest spans
+helm trace summary --since 30m        # Spans ended in the last 30 minutes
+helm trace summary --since 2h --limit 50
 ```
 
-Pass `--base-dir <path>` (or set `T3CODE_HOME`) for a non-default data directory.
+Pass `--base-dir <path>` (or set `HELM_HOME`) for a non-default data directory.

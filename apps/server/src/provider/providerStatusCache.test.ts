@@ -136,7 +136,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
       version: null,
       status: "disabled",
       auth: { status: "unknown" },
-      message: "Codex is disabled in Up.computer settings.",
+      message: "Codex is disabled in Helm settings.",
     });
 
     assert.deepStrictEqual(

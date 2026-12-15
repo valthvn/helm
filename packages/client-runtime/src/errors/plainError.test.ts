@@ -22,7 +22,7 @@ describe("describeError", () => {
     expect(
       describeError(
         new Error(
-          "VCS process failed to spawn in GitVcsDriver.initRepository: git (/Users/ada/.upcomputer/scratch/a)",
+          "VCS process failed to spawn in GitVcsDriver.initRepository: git (/Users/ada/.helm/scratch/a)",
         ),
       ).reason,
     ).toBeUndefined();
@@ -41,7 +41,7 @@ describe("describeError", () => {
 describe("plainErrorSentence", () => {
   it("names the action and tells the user what to do", () => {
     expect(plainErrorSentence(new Error("Disk quota"), "rename this thread")).toBe(
-      "Up.computer couldn't rename this thread: disk quota. Try again, and if it keeps failing, check that your computer is connected.",
+      "Helm couldn't rename this thread: disk quota. Try again, and if it keeps failing, check that your computer is connected.",
     );
     expect(plainErrorSentence(new Error("Failed to fetch"))).toBe(
       "Your computer isn't connected. Reconnect, then try again.",
@@ -49,7 +49,7 @@ describe("plainErrorSentence", () => {
     // VcsProcessSpawnError as the client decodes it: the reason is in the encoded cause.
     const missingTools = {
       message:
-        "VCS process failed to spawn in GitVcsDriver.initRepository: git (/Users/ada/.upcomputer/scratch/a)",
+        "VCS process failed to spawn in GitVcsDriver.initRepository: git (/Users/ada/.helm/scratch/a)",
       cause: new Error(
         "NotFound: ChildProcess.spawn (/usr/bin/git): git needs the Xcode Command Line Tools, which are not installed.",
       ),

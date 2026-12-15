@@ -51,9 +51,7 @@ export function LocalEnvironmentSetting() {
         {...searchableSetting("local-environment")}
         description={
           enabled
-            ? gt(
-                "Run agents on this computer. Turn off to use Up.computer only with remote environments.",
-              )
+            ? gt("Run agents on this computer. Turn off to use Helm only with remote environments.")
             : gt("Turned off. Agents only run in remote environments.")
         }
         control={
@@ -81,9 +79,9 @@ export function LocalEnvironmentSetting() {
             <AlertDialogDescription>
               {enabled
                 ? gt(
-                    "Up.computer will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
+                    "Helm will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
                   )
-                : gt("Up.computer will restart and start running a server on this computer again.")}
+                : gt("Helm will restart and start running a server on this computer again.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error ? <p className="px-6 pb-4 text-sm text-destructive">{error}</p> : null}

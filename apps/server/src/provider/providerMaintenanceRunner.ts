@@ -515,7 +515,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                   message:
                     targetVersion !== undefined
                       ? "This version is no longer recommended or this installer cannot install a specific version. Refresh provider settings."
-                      : "The latest provider version is incompatible with this Up.computer release. Review provider settings.",
+                      : "The latest provider version is incompatible with this Helm release. Review provider settings.",
                 }),
               );
             }
@@ -635,9 +635,9 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                 message: couldNotVerify
                   ? startupFailure
                     ? `Update command completed, but the provider cannot start: ${startupFailure.trim()}`
-                    : "Update command completed, but Up.computer could not verify the provider version."
+                    : "Update command completed, but Helm could not verify the provider version."
                   : stillOutdated
-                    ? "Update command completed, but Up.computer still detects an outdated provider version."
+                    ? "Update command completed, but Helm still detects an outdated provider version."
                     : needsOpenCodeServerRestart(verifiedProviders)
                       ? OPENCODE_SERVER_RESTART_MESSAGE
                       : "Provider updated.",

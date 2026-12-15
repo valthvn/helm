@@ -73,12 +73,12 @@ export function agentActivityWidgetTimeline(
   if (source.kind !== "snapshot" || !source.aggregate) {
     const props: AgentActivityProps = {
       text: agentActivityText(0, resolve),
-      title: "Up.computer",
+      title: "Helm",
       subtitle:
         source.kind === "signed-out"
-          ? resolve(msg("Sign in to {product} to see agents", { product: "UpComputer Connect" }))
+          ? resolve(msg("Sign in to {product} to see agents", { product: "Helm Connect" }))
           : source.kind === "unavailable"
-            ? resolve(msg("Couldn't reach {product}", { product: "UpComputer Connect" }))
+            ? resolve(msg("Couldn't reach {product}", { product: "Helm Connect" }))
             : source.kind === "loading"
               ? resolve(msg("Loading agents…"))
               : resolve(msg("No active agents")),

@@ -17,7 +17,7 @@ import { chromium } from "playwright-core";
 import { ServerConfig } from "../../../../apps/server/src/config.ts";
 import { resolveBrowserProfilePaths } from "./BrowserProfiles.ts";
 
-const PRODUCT_BASE_NAME = "UpComputer";
+const PRODUCT_BASE_NAME = "Helm";
 
 export type BrowserName = "chrome" | "msedge";
 

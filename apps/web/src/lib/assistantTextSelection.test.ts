@@ -262,7 +262,7 @@ describe("captureAssistantTextSelection", () => {
     const viewport = new SelectionNode("MAIN").append(
       source,
       new SelectionNode("DIV", "", { "data-select-none": "" }).append(textNode("echo ok")),
-      new SelectionNode("H3", "", { "data-select-none": "" }).append(textNode("Up.computer")),
+      new SelectionNode("H3", "", { "data-select-none": "" }).append(textNode("Helm")),
       assistantSource(nextParagraph),
     );
 

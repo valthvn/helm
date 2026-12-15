@@ -279,8 +279,8 @@ function UnavailableComputerBots({ environmentId }: { readonly environmentId: En
         {connected ? (
           <p className="px-3 pt-1 text-xs text-sidebar-muted-foreground [[data-sidebar-compact=true]_&]:hidden">
             {name
-              ? gt("Bots need a newer Up.computer on {name}.", { name })
-              : gt("Bots need a newer Up.computer on this computer.")}
+              ? gt("Bots need a newer Helm on {name}.", { name })
+              : gt("Bots need a newer Helm on this computer.")}
           </p>
         ) : (
           <div className="opacity-55" aria-disabled>

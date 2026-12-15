@@ -1,9 +1,9 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
 
-const FALLBACK_TRIAGE_COMMAND = "up triage";
-const DOWNLOAD_URL = "https://up.computer/download/";
-const NIGHTLY_DOWNLOAD_URL = "https://github.com/krl-gr/upcomputer/releases";
-const ISSUE_URL = "https://github.com/krl-gr/upcomputer/issues/new";
+const FALLBACK_TRIAGE_COMMAND = "helm triage";
+const DOWNLOAD_URL = "https://github.com/valthvn/helm/releases/latest";
+const NIGHTLY_DOWNLOAD_URL = "https://github.com/valthvn/helm/releases";
+const ISSUE_URL = "https://github.com/valthvn/helm/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
@@ -24,13 +24,13 @@ function launcherCommand(launcherPath: string) {
     : `'${launcherPath.replaceAll("'", `'"'"'`)}'`;
 }
 
-/** Desktop can run its bundled launcher by path; everything else falls back to the `up` command. */
+/** Desktop can run its bundled launcher by path; everything else falls back to the `helm` command. */
 export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
   try {
     const state = await bridge?.cliCommand.getState();
     // Windows reports onPath from its PATH entry alone; only an existing launcher proves it runs.
     if (state?.launcherPath) {
-      return state.onPath ? "up triage" : `${launcherCommand(state.launcherPath)} triage`;
+      return state.onPath ? "helm triage" : `${launcherCommand(state.launcherPath)} triage`;
     }
   } catch (error) {
     console.warn("Could not read the desktop CLI state.", error);
@@ -239,7 +239,7 @@ function mountUpdateButton(
           : undefined;
     run?.then(
       (result) => render(result.state),
-      (error: unknown) => console.warn("Could not update Up.computer.", error),
+      (error: unknown) => console.warn("Could not update Helm.", error),
     );
   });
   // A pushed state is newer than the initial read, so the read must not overwrite it.
@@ -259,7 +259,7 @@ function mountUpdateButton(
 }
 
 export function showBootError(error: unknown) {
-  console.error("Up.computer failed to start.", error);
+  console.error("Helm failed to start.", error);
   const bootShell = document.getElementById("boot-shell");
   if (!bootShell) return;
 
@@ -278,7 +278,7 @@ export function showBootError(error: unknown) {
   };
 
   const message = element("div", {}, [
-    element("h1", { textContent: "Up.computer failed to start" }),
+    element("h1", { textContent: "Helm failed to start" }),
     element("p", {
       textContent: offline
         ? "This browser appears to be offline. Check the connection, then reload."
@@ -353,7 +353,7 @@ export function showBootError(error: unknown) {
 
   const issue = new URL(ISSUE_URL);
   issue.searchParams.set("template", "bug_report.yml");
-  issue.searchParams.set("title", "Up.computer failed to start");
+  issue.searchParams.set("title", "Helm failed to start");
   issue.searchParams.set("area", "apps/web");
   issue.searchParams.set("version", `${environment.version} (${environment.channel})`);
   issue.searchParams.set("environment", `${environment.surface}, ${environment.platform}`);
@@ -369,14 +369,14 @@ export function showBootError(error: unknown) {
             nightly ? NIGHTLY_DOWNLOAD_URL : DOWNLOAD_URL,
             nightly
               ? "Download and reinstall the latest nightly build"
-              : "Download and reinstall Up.computer",
+              : "Download and reinstall Helm",
           ),
         ]
       : []),
     element("div", {}, [
       element("p", {
         textContent:
-          "Run this on the computer that runs Up.computer. Your agent can check the local logs and help you file a bug report.",
+          "Run this on the computer that runs Helm. Your agent can check the local logs and help you file a bug report.",
       }),
       element("div", { id: "boot-error-command" }, [command, copyCommand]),
     ]),

@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report suspected vulnerabilities privately to **support@up.computer**. Do not include
+Please report suspected vulnerabilities privately to **support@valthvn.dev**. Do not include
 secrets, access tokens, personal data, or exploit details in a public GitHub issue.
 
 Include the affected version, operating system, reproduction steps, expected impact, and any
@@ -14,5 +14,5 @@ non-destructive reports are welcome.
 
 ## Supported versions
 
-Up.computer is currently alpha software. Security fixes are normally shipped in the latest release;
+Helm is currently alpha software and is an unofficial fork of Up.computer and T3 Code. Security fixes are normally shipped in the latest release;
 older releases are not guaranteed to receive backports.

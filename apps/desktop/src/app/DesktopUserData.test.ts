@@ -10,11 +10,11 @@ import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
 // Up.computer keeps V1's Electron profile folders so an auto-updated V1
 // install keeps its sign-ins, safeStorage keys and browser profiles.
 it.effect.each([
-  { appVersion: "0.0.45", isDevelopment: false, expected: "Up.computer" },
-  { appVersion: "0.0.45", isDevelopment: true, expected: "Up.computer (Dev)" },
-  { appVersion: "0.0.45-nightly.20261005.1", isDevelopment: false, expected: "Up.computer" },
-  { appVersion: "0.0.45-localtest.1", isDevelopment: false, expected: "UpComputer Local Test" },
-  { appVersion: "0.0.45-demo.1", isDevelopment: false, expected: "Up.computer Demo" },
+  { appVersion: "0.0.45", isDevelopment: false, expected: "Helm" },
+  { appVersion: "0.0.45", isDevelopment: true, expected: "Helm (Dev)" },
+  { appVersion: "0.0.45-nightly.20261005.1", isDevelopment: false, expected: "Helm" },
+  { appVersion: "0.0.45-localtest.1", isDevelopment: false, expected: "Helm Local Test" },
+  { appVersion: "0.0.45-demo.1", isDevelopment: false, expected: "Helm Demo" },
 ])("uses the V1 profile folder $expected", ({ appVersion, isDevelopment, expected }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -39,10 +39,10 @@ it.effect("keeps an existing V1 Windows profile in place", () =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "upc-profile-" });
-    const profile = path.join(directory, "Up.computer");
+    const profile = path.join(directory, "Helm");
     const state = '{"os_crypt":{"encrypted_key":"test-encrypted-key"}}';
     yield* fs.makeDirectory(path.join(directory, "t3code"), { recursive: true });
-    yield* fs.writeFileString(path.join(directory, "t3code", "Local State"), "Up.computer keys");
+    yield* fs.writeFileString(path.join(directory, "t3code", "Local State"), "Helm keys");
     yield* fs.makeDirectory(profile, { recursive: true });
     yield* fs.writeFileString(path.join(profile, "Local State"), state);
 
@@ -63,9 +63,9 @@ it.effect("never copies another app's Windows credential keys into a new profile
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "upc-profile-" });
-    for (const other of ["t3code", "Up.computer (Alpha)", "t3code-v2"]) {
+    for (const other of ["t3code", "Helm (Alpha)", "t3code-v2"]) {
       yield* fs.makeDirectory(path.join(directory, other), { recursive: true });
-      yield* fs.writeFileString(path.join(directory, other, "Local State"), "Up.computer keys");
+      yield* fs.writeFileString(path.join(directory, other, "Local State"), "Helm keys");
     }
 
     const resolved = yield* resolveUserDataPath({
@@ -75,7 +75,7 @@ it.effect("never copies another app's Windows credential keys into a new profile
       platform: "win32",
     });
 
-    assert.equal(resolved, path.join(directory, "Up.computer"));
+    assert.equal(resolved, path.join(directory, "Helm"));
     assert.isFalse(yield* fs.exists(path.join(resolved, "Local State")));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

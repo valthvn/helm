@@ -54,7 +54,7 @@ task waits.
 
 ### One task at a time
 
-Up.computer starts every worker whose triggers match, so a worker could run on several tasks at
+Helm starts every worker whose triggers match, so a worker could run on several tasks at
 once. By default, chats and workers keep each worker to one task at a time:
 
 - A chat creates the first task in the worker's start status and the rest in **Queued**.

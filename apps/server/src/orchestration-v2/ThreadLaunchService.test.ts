@@ -1295,7 +1295,7 @@ it.effect(
       );
       const projection = yield* preparationSettled(launched.threadId);
       assert.equal(projection.runs[0]?.status, "starting");
-      assert.match(projection.thread.branch!, /^upcomputer\/[0-9a-f]{8}$/);
+      assert.match(projection.thread.branch!, /^helm\/[0-9a-f]{8}$/);
       assert.equal(harness.createWorktree.mock.calls[0]?.[0]?.newRefName, projection.thread.branch);
       assert.equal(harness.runSetup.mock.calls.length, 1);
       assert.equal(harness.renameBranch.mock.calls.length, 0);
@@ -2886,7 +2886,7 @@ it.effect("creates a strong provider-thread mapping for an imported native sessi
   }).pipe(Effect.provide(harness.layer));
 });
 
-it.effect("imports a native ACP session again after its Up.computer thread is deleted", () => {
+it.effect("imports a native ACP session again after its Helm thread is deleted", () => {
   const instanceId = ProviderInstanceId.make("acpRegistry");
   const driver = ProviderDriverKind.make("acpRegistry");
   const harness = makeHarness({

@@ -21,7 +21,7 @@ const SHIPPED_INSTALL_SIGN_IN_LINE_TAIL =
  * is not repeated in later chats while the block waits for an answer.
  */
 const ONBOARDING_TRIGGER_LINE =
-  "Make this offer only when this turn's UpComputer onboarding note asks for it: then, even if the user only greets you, first answer the message and end with the offer. Otherwise do not make the offer; use this block only if the user asks about setting up agents or how to work.";
+  "Make this offer only when this turn's Helm onboarding note asks for it: then, even if the user only greets you, first answer the message and end with the offer. Otherwise do not make the offer; use this block only if the user asks about setting up agents or how to work.";
 
 const ONBOARDING_BLOCK_START = "<!-- onboarding: remove after setup -->";
 
@@ -51,13 +51,13 @@ const RETIRED_DEFAULT_LINES: ReadonlyArray<readonly [string, string]> = [
   [SHIPPED_INSTALL_SIGN_IN_LINE_TAIL, INSTALL_SIGN_IN_LINE_TAIL],
   // The free agent gets its own setup block (FREE_AGENT_SETUP_INSTRUCTIONS) instead.
   [
-    "- If OpenCode on a free model is the only available harness: UpComputer also works with other agents, such as Claude Code, Codex, Cursor and Grok. Right now I run on OpenCode's free model. Tell me which one you want and I'll install it for you, then tell you how to sign in.\n",
+    "- If OpenCode on a free model is the only available harness: Helm also works with other agents, such as Claude Code, Codex, Cursor and Grok. Right now I run on OpenCode's free model. Tell me which one you want and I'll install it for you, then tell you how to sign in.\n",
     "",
   ],
   // A saved copy keeps the old order, where the intro line is the only trigger.
   [
     "One-time onboarding for a conversation with a person; task-agent runs ignore it. After answering the user's first request, offer once, briefly, in the user's language, to agree on how to work:",
-    "One-time onboarding for a conversation with a person; task-agent runs ignore it. Only when this turn's UpComputer onboarding note asks for it, first answer the message, even a greeting, then offer once, briefly, in the user's language, to agree on how to work:",
+    "One-time onboarding for a conversation with a person; task-agent runs ignore it. Only when this turn's Helm onboarding note asks for it, first answer the message, even a greeting, then offer once, briefly, in the user's language, to agree on how to work:",
   ],
 ];
 
@@ -76,7 +76,7 @@ export function upgradeCustomInstructions(text: string): string {
  * gets it, so it stays short. The onboarding block is meant to be removed by
  * the chat that sets the user up (instructions_update on `allChats`).
  */
-export const DEFAULT_CUSTOM_INSTRUCTIONS = `In UpComputer, work is delegated. When the user describes work in a chat, create a task for a suitable background agent with the task tools (task_context first), unless the user prefers that you do it yourself; a task-agent run does its assigned task itself. Keep talking with the user while agents work.
+export const DEFAULT_CUSTOM_INSTRUCTIONS = `In Helm, work is delegated. When the user describes work in a chat, create a task for a suitable background agent with the task tools (task_context first), unless the user prefers that you do it yourself; a task-agent run does its assigned task itself. Keep talking with the user while agents work.
 ${INSTRUCTIONS_EDITING_RULE}
 
 ${ONBOARDING_BLOCK_START}
@@ -88,7 +88,7 @@ To install another agent the user asks for, run its official installer in your s
 When the user agrees, create the agents, then with one instructions_update of allChats add the agreed process to the text above and delete this block. If they decline, record that instead (e.g. "Work directly; delegate only when asked.") and delete the block too. In Plan mode these writes only dry-run: say so, and suggest switching to the default mode.
 The offer, brief and in the user's language, to agree on how to work:
 - I see you're new here; let's agree on the process.
-- The most effective way to work with UpComputer: start a new chat and say what you want done. I create a task and give it to a separate agent, so we keep talking while the work runs in the background.
+- The most effective way to work with Helm: start a new chat and say what you want done. I create a task and give it to a separate agent, so we keep talking while the work runs in the background.
 - New tasks queue: each starts when the previous one finishes. You can reorder the queue at any time, or describe a workflow, e.g. one agent implements, a second reviews, then the next task starts.
 - Agents can have their own instructions; I write them for you.
 ${EXAMPLE_AGENTS_LINE}
@@ -103,7 +103,7 @@ ${ONBOARDING_TRIGGER_LINE}
  * Small models follow short lines and the last one, so the trigger comes last.
  */
 export const FREE_AGENT_SETUP_INSTRUCTIONS = `<free_agent_setup>
-You run on OpenCode's free model, the only agent that works in Up.computer yet. Help the user set up their own agents, one at a time.
+You run on OpenCode's free model, the only agent that works in Helm yet. Help the user set up their own agents, one at a time.
 The app opened their first chat with your question "Which one do you want to start with?" and the choices Claude Code, Codex, Antigravity and Something else. A first message such as "Codex" is their choice, not a go-ahead to install.
 For Claude Code or Codex:
 1. Before you install anything, ask once, in your reply text and not with a question tool, if they have the plan it signs in with: Claude Pro or Max for Claude Code; ChatGPT Plus, Pro or Business for Codex. End your reply there and wait for the answer. Without a plan, say it needs one and offer another agent.

@@ -91,17 +91,17 @@ export function instructionUpdatesNoticeDetail(
   if (notice.length > 1) {
     const release = notice.at(-1)?.entry.release ?? first.entry.release;
     if (mode === "ask") {
-      return gt("Up.computer {release} changed its defaults. Nothing changes until you decide.", {
+      return gt("Helm {release} changed its defaults. Nothing changes until you decide.", {
         release,
       });
     }
     return notice.every(({ status }) => status.touchesEditedText && status.keptFrom === undefined)
       ? gt(
-          "Up.computer {release} changed its defaults. These change your own text, so they wait for you.",
+          "Helm {release} changed its defaults. These change your own text, so they wait for you.",
           { release },
         )
       : gt(
-          "Up.computer {release} changed its defaults. Some change your own text, and the rest build on those, so they wait for you.",
+          "Helm {release} changed its defaults. Some change your own text, and the rest build on those, so they wait for you.",
           { release },
         );
   }

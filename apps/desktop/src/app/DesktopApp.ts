@@ -164,17 +164,17 @@ const handleFatalStartupError = Effect.fn("desktop.startup.handleFatalStartupErr
       !/[{}[\]<>`]|\b[A-Za-z]+Error\b|\bat \w|\/\w+\//u.test(firstLine);
     const reason = plain ? ` (${firstLine})` : "";
     yield* electronDialog.showErrorBox(
-      m(msg("Up.computer couldn't start")),
+      m(msg("Helm couldn't start")),
       Option.isSome(environment)
         ? m(
             msg(
-              "Up.computer couldn't start{reason}. Reinstall the latest version, and if that doesn't help, send us the log at {logDir}.\n\nStep: {stage}",
+              "Helm couldn't start{reason}. Reinstall the latest version, and if that doesn't help, send us the log at {logDir}.\n\nStep: {stage}",
             ),
             { reason, logDir: environment.value.logDir, stage },
           )
         : m(
             msg(
-              "Up.computer couldn't start{reason}. Reinstall the latest version, and if that doesn't help, send us the log.\n\nStep: {stage}",
+              "Helm couldn't start{reason}. Reinstall the latest version, and if that doesn't help, send us the log.\n\nStep: {stage}",
             ),
             { reason, stage },
           ),
@@ -267,11 +267,11 @@ const startLocalBackend = Effect.gen(function* () {
     !(yield* DesktopHomeOwner.awaitHomeOwnershipRelease())
   ) {
     const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
-    yield* logBootstrapWarning("bootstrap found another server owning the Up.computer home", {
+    yield* logBootstrapWarning("bootstrap found another server owning the Helm home", {
       owner: Option.getOrNull(owner),
     });
     yield* (yield* ElectronDialog.ElectronDialog).showErrorBox(
-      m(msg("This Up.computer home is unavailable")),
+      m(msg("This Helm home is unavailable")),
       DesktopHomeOwner.homeOwnedMessage(owner),
     );
     yield* (yield* ElectronApp.ElectronApp).quit;
@@ -319,7 +319,7 @@ const startLocalBackend = Effect.gen(function* () {
   if (settings.wslOnly === true && settings.wslBackendEnabled === true) {
     yield* desktopWindow.showConnectingSplash;
   }
-  // Up.computer: shows the V1 data upgrade the backend runs on its first start.
+  // Shows the Up.computer V1 data upgrade the backend runs on its first start.
   yield* DesktopV1Upgrade.startPrimaryBackend(primaryBackend, {
     wslPrimary: settings.wslOnly === true && settings.wslBackendEnabled === true,
   });
@@ -359,7 +359,7 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
       Effect.flatMap((found) =>
         found || environment.platform === "win32"
           ? installCli
-          : logBootstrapInfo("skipped installing the up command without the shell PATH"),
+          : logBootstrapInfo("skipped installing the helm command without the shell PATH"),
       ),
     ),
   );

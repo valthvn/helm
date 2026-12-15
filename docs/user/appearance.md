@@ -1,6 +1,6 @@
 # Appearance and themes
 
-Customize Up.computer's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
+Customize Helm's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
 
 ## Switch themes and appearance
 
@@ -28,7 +28,7 @@ Sidebars, the right panel, and the terminal drawer open immediately by default. 
 
 ## Custom themes
 
-On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import an Up.computer or VS Code theme, or export your theme as JSON.
+On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a Helm or VS Code theme, or export your theme as JSON.
 
 ### Custom CSS
 
@@ -37,31 +37,31 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 - Use `.dark` or `:root:not(.dark)` to target one appearance.
 - Target `data-slot` and other `data-` attributes (such as `[data-chat-header]` or `[data-slot="button"]`) rather than class names, which change between releases.
 - External resource loading (`@import`, `image-set()`, and non-`data:`/`#id` `url()`) is blocked for security. Use a [background image](#background-image) for full-size images.
-- **Recovery**: If custom CSS hides something you need, run `up theme set t3-chat` on the server or press `Cmd+Option+A` / `Ctrl+Alt+A` to switch themes.
+- **Recovery**: If custom CSS hides something you need, run `helm theme set t3-chat` on the server or press `Cmd+Option+A` / `Ctrl+Alt+A` to switch themes.
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** mode can restyle Up.computer for you (for example, "give Up.computer a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
+An agent running on the same machine as the server in **Full access** mode can restyle Helm for you (for example, "give Helm a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
 
 ## Environment themes
 
-Environment themes come from the server serving your web app or the desktop app's local environment (or local [background service](./background-service.md) when the built-in local environment is off). Hosted `app.up.computer` and remote connections do not apply them.
+Environment themes come from the server serving your web app or the desktop app's local environment (or local [background service](./background-service.md) when the built-in local environment is off). Hosted `github.com/valthvn/helm` and remote connections do not apply them.
 
 Select a published theme in **Settings → Appearance** to track server updates, or **Duplicate** it for an independent editable copy.
 
 Manage the server default from the CLI:
 
 ```bash
-up theme set nightfall   # Set default and switch connected/reconnecting clients once
-up theme clear           # Remove the default without changing current client themes
-up theme show            # List the default and all published themes
+helm theme set nightfall   # Set default and switch connected/reconnecting clients once
+helm theme clear           # Remove the default without changing current client themes
+helm theme show            # List the default and all published themes
 ```
 
 ### Publish a theme
 
-Save an exported theme JSON into `~/.upcomputer/userdata/themes/` on the server (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `up theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
+Save an exported theme JSON into `~/.helm/userdata/themes/` on the server (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `helm theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
 
-You can also use a minimal palette format—Up.computer generates the remaining tokens:
+You can also use a minimal palette format—Helm generates the remaining tokens:
 
 ```json
 {

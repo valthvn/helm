@@ -79,10 +79,10 @@ export function NotificationsScreen() {
                 description={
                   outage.stopped
                     ? gt("{appName} stopped trying. Retry, or open Connections to see why.", {
-                        appName: "Up.computer",
+                        appName: "Helm",
                       })
                     : gt("{appName} keeps trying. Its chats, bots and tasks show what they had.", {
-                        appName: "Up.computer",
+                        appName: "Helm",
                       })
                 }
                 accessory={<CardButton label={gt("Connections")} onPress={openConnections} />}

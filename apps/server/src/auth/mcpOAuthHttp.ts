@@ -17,6 +17,7 @@ import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { appendUrlPath } from "@t3tools/shared/url";
 
 import * as CloudLink from "../cloud/CloudLink.ts";
 import { agentApprovalAppUrlConfig } from "../cloud/publicConfig.ts";
@@ -90,7 +91,7 @@ export const layer = HttpApiBuilder.group(
           state.linked && !state.linkRevoked && state.tunnelHostname === new URL(issuer).hostname
             ? serverEnvironment.getEnvironmentId.pipe(
                 Effect.map((environmentId) => {
-                  const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl);
+                  const url = appendUrlPath(hostedAppUrl, HOSTED_APPROVAL_PATH);
                   url.search = search;
                   url.searchParams.set("environment", environmentId);
                   return Option.some(url.toString());

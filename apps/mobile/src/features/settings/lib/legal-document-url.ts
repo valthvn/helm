@@ -1,4 +1,4 @@
-const DEFAULT_MARKETING_SITE_URL = "https://up.computer";
+const DEFAULT_MARKETING_SITE_URL = "https://github.com/valthvn/helm";
 
 function resolveMarketingSiteUrl(override: string | undefined): URL {
   try {

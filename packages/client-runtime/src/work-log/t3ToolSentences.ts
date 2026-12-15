@@ -250,50 +250,50 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Create\nCreating\nCreated\nT3 threads",
+    "Create\nCreating\nCreated\nHelm threads",
     {
       detail: msg(
-        "{status, select, inProgress {Creating Up.computer threads} completed {Created Up.computer threads} failed {Failed to create Up.computer threads} declined {Declined to create Up.computer threads} stopped {Stopped creating Up.computer threads} other {Creating Up.computer threads}}",
+        "{status, select, inProgress {Creating Helm threads} completed {Created Helm threads} failed {Failed to create Helm threads} declined {Declined to create Helm threads} stopped {Stopped creating Helm threads} other {Creating Helm threads}}",
       ),
     },
   ],
   [
-    "Start\nStarting\nStarted\na Up.computer thread",
+    "Start\nStarting\nStarted\na Helm thread",
     {
       detail: msg(
-        "{status, select, inProgress {Starting an Up.computer thread} completed {Started an Up.computer thread} failed {Failed to start an Up.computer thread} declined {Declined to start an Up.computer thread} stopped {Stopped starting an Up.computer thread} other {Starting an Up.computer thread}}",
+        "{status, select, inProgress {Starting a Helm thread} completed {Started a Helm thread} failed {Failed to start a Helm thread} declined {Declined to start a Helm thread} stopped {Stopped starting a Helm thread} other {Starting a Helm thread}}",
       ),
     },
   ],
   [
-    "List\nListing\nListed\nT3 threads",
+    "List\nListing\nListed\nHelm threads",
     {
       detail: msg(
-        "{status, select, inProgress {Listing Up.computer threads} completed {Listed Up.computer threads} failed {Failed to list Up.computer threads} declined {Declined to list Up.computer threads} stopped {Stopped listing Up.computer threads} other {Listing Up.computer threads}}",
+        "{status, select, inProgress {Listing Helm threads} completed {Listed Helm threads} failed {Failed to list Helm threads} declined {Declined to list Helm threads} stopped {Stopped listing Helm threads} other {Listing Helm threads}}",
       ),
     },
   ],
   [
-    "Read\nReading\nRead\na Up.computer thread",
+    "Read\nReading\nRead\na Helm thread",
     {
       detail: msg(
-        "{status, select, inProgress {Reading an Up.computer thread} completed {Read an Up.computer thread} failed {Failed to read an Up.computer thread} declined {Declined to read an Up.computer thread} stopped {Stopped reading an Up.computer thread} other {Reading an Up.computer thread}}",
+        "{status, select, inProgress {Reading a Helm thread} completed {Read a Helm thread} failed {Failed to read a Helm thread} declined {Declined to read a Helm thread} stopped {Stopped reading a Helm thread} other {Reading a Helm thread}}",
       ),
     },
   ],
   [
-    "Send\nSending\nSent\nto an Up.computer thread",
+    "Send\nSending\nSent\nto a Helm thread",
     {
       detail: msg(
-        "{status, select, inProgress {Sending to an Up.computer thread} completed {Sent to an Up.computer thread} failed {Failed to send to an Up.computer thread} declined {Declined to send to an Up.computer thread} stopped {Stopped sending to an Up.computer thread} other {Sending to an Up.computer thread}}",
+        "{status, select, inProgress {Sending to a Helm thread} completed {Sent to a Helm thread} failed {Failed to send to a Helm thread} declined {Declined to send to a Helm thread} stopped {Stopped sending to a Helm thread} other {Sending to a Helm thread}}",
       ),
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor an Up.computer thread",
+    "Wait\nWaiting\nWaited\nfor a Helm thread",
     {
       detail: msg(
-        "{status, select, inProgress {Waiting for an Up.computer thread} completed {Waited for an Up.computer thread} failed {Failed to wait for an Up.computer thread} declined {Declined to wait for an Up.computer thread} stopped {Stopped waiting for an Up.computer thread} other {Waiting for an Up.computer thread}}",
+        "{status, select, inProgress {Waiting for a Helm thread} completed {Waited for a Helm thread} failed {Failed to wait for a Helm thread} declined {Declined to wait for a Helm thread} stopped {Stopped waiting for a Helm thread} other {Waiting for a Helm thread}}",
       ),
     },
   ],
@@ -314,10 +314,10 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na Up.computer thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na Helm thread",
     {
       detail: msg(
-        "{status, select, inProgress {Interrupting an Up.computer thread} completed {Requested an interrupt of an Up.computer thread} failed {Failed to interrupt an Up.computer thread} declined {Declined to interrupt an Up.computer thread} stopped {Stopped interrupting an Up.computer thread} other {Interrupting an Up.computer thread}}",
+        "{status, select, inProgress {Interrupting a Helm thread} completed {Requested an interrupt of a Helm thread} failed {Failed to interrupt a Helm thread} declined {Declined to interrupt a Helm thread} stopped {Stopped interrupting a Helm thread} other {Interrupting a Helm thread}}",
       ),
     },
   ],
@@ -690,10 +690,10 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Update\nUpdating\nUpdated\nT3 thread metadata",
+    "Update\nUpdating\nUpdated\nHelm thread metadata",
     {
       detail: msg(
-        "{status, select, inProgress {Updating Up.computer thread metadata} completed {Updated Up.computer thread metadata} failed {Failed to update Up.computer thread metadata} declined {Declined to update Up.computer thread metadata} stopped {Stopped updating Up.computer thread metadata} other {Updating Up.computer thread metadata}}",
+        "{status, select, inProgress {Updating Helm thread metadata} completed {Updated Helm thread metadata} failed {Failed to update Helm thread metadata} declined {Declined to update Helm thread metadata} stopped {Stopped updating Helm thread metadata} other {Updating Helm thread metadata}}",
       ),
     },
   ],

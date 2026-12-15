@@ -32,8 +32,8 @@ export function TriageDraftHero(props: {
           label={
             <>
               <T>
-                The agent reads Up.computer's logs and source here, and asks before it applies a fix
-                or posts anything.
+                The agent reads Helm's logs and source here, and asks before it applies a fix or
+                posts anything.
               </T>
             </>
           }
@@ -58,7 +58,7 @@ export function TriageDraftHero(props: {
           label={
             <>
               <T>
-                Copy command, for a terminal. If up is not found, install it in Settings, About.
+                Copy command, for a terminal. If helm is not found, install it in Settings, About.
               </T>
             </>
           }

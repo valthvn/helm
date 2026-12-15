@@ -1,5 +1,6 @@
 import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { isLoopbackHost } from "./preview.ts";
+import { stripUrlBasePath } from "./url.ts";
 import {
   UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME,
   UPCOMPUTER_PROTOCOL_SCHEME,
@@ -14,27 +15,34 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
       [`${UPCOMPUTER_PROTOCOL_SCHEME}:`, `${UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME}:`].includes(
         url.protocol,
       ) && url.host === "app";
-    const web =
+    const loopback = ["http:", "https:"].includes(url.protocol) && isLoopbackHost(url.hostname);
+    const hosted =
       ["http:", "https:"].includes(url.protocol) &&
-      (isLoopbackHost(url.hostname) || url.origin === new URL(DEFAULT_HOSTED_APP_URL).origin);
+      url.origin === new URL(DEFAULT_HOSTED_APP_URL).origin;
+    const appPathname =
+      desktop || loopback
+        ? url.pathname
+        : hosted
+          ? stripUrlBasePath(url.pathname, DEFAULT_HOSTED_APP_URL)
+          : null;
     if (
       url.username ||
       url.password ||
-      (!desktop && !web) ||
-      (url.pathname !== "/welcome" &&
-        url.pathname !== "/settings" &&
-        !url.pathname.startsWith("/settings/"))
+      appPathname === null ||
+      (appPathname !== "/welcome" &&
+        appPathname !== "/settings" &&
+        !appPathname.startsWith("/settings/"))
     )
       return undefined;
     for (const key of Array.from(url.searchParams.keys())) {
       if (
-        url.pathname === "/welcome" ||
+        appPathname === "/welcome" ||
         !["machine", "project", "checkout", "environmentId", "instanceId"].includes(key)
       ) {
         url.searchParams.delete(key);
       }
     }
-    if (url.pathname !== "/welcome" || !/^#agents:[\w-]+$/u.test(url.hash)) url.hash = "";
+    if (appPathname !== "/welcome" || !/^#agents:[\w-]+$/u.test(url.hash)) url.hash = "";
     return url.toString();
   } catch {
     return undefined;

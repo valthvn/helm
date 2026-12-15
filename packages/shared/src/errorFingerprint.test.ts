@@ -9,17 +9,17 @@ const withStack = <E extends Error>(error: E, stack: string): E => {
 
 const macStack = [
   "TypeError: Cannot read properties of undefined (reading 'title') in /Users/alice/secret-project",
-  "    at renderThreadRow (/Users/alice/Applications/Up.computer.app/Contents/Resources/app/server/dist/bin.mjs:48211:17)",
+  "    at renderThreadRow (/Users/alice/Applications/Helm.app/Contents/Resources/app/server/dist/bin.mjs:48211:17)",
   "    at async Promise.all (index 0)",
-  "    at ProviderSessionManager.open (/Users/alice/Applications/Up.computer.app/Contents/Resources/app/server/dist/bin.mjs:9120:5)",
+  "    at ProviderSessionManager.open (/Users/alice/Applications/Helm.app/Contents/Resources/app/server/dist/bin.mjs:9120:5)",
   "    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)",
 ].join("\n");
 
 const windowsStack = [
   "TypeError: Cannot read properties of undefined (reading 'title') in C:\\Users\\bob\\work",
-  "    at renderThreadRow (C:\\Users\\bob\\AppData\\Local\\Programs\\Up.computer\\resources\\app\\server\\dist\\bin.mjs:48230:9)",
+  "    at renderThreadRow (C:\\Users\\bob\\AppData\\Local\\Programs\\Helm\\resources\\app\\server\\dist\\bin.mjs:48230:9)",
   "    at async Promise.all (index 0)",
-  "    at ProviderSessionManager.open (C:\\Users\\bob\\AppData\\Local\\Programs\\Up.computer\\resources\\app\\server\\dist\\bin.mjs:9131:12)",
+  "    at ProviderSessionManager.open (C:\\Users\\bob\\AppData\\Local\\Programs\\Helm\\resources\\app\\server\\dist\\bin.mjs:9131:12)",
   "    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
 ].join("\n");
 
@@ -38,7 +38,7 @@ describe("fingerprintError", () => {
       fingerprintError(
         withStack(
           new Error("x"),
-          `Error: x\n    at ${fn} (https://app.up.computer/assets/${chunk}:1:2345)\n    at commitRoot (https://app.up.computer/assets/${chunk}:9:1)`,
+          `Error: x\n    at ${fn} (https://github.com/valthvn/helm/assets/${chunk}:1:2345)\n    at commitRoot (https://github.com/valthvn/helm/assets/${chunk}:9:1)`,
         ),
       );
     expect(web("index-DkX9a2bc.js", "Sidebar").stackHash).toBe(
@@ -54,7 +54,7 @@ describe("fingerprintError", () => {
     const fingerprint = fingerprintError(
       withStack(
         new RangeError("x"),
-        "layout@https://app.up.computer/assets/ChatView-Ab12Cd34.js:3:10\n@https://app.up.computer/assets/index-DkX9a2bc.js:1:1",
+        "layout@https://github.com/valthvn/helm/assets/ChatView-Ab12Cd34.js:3:10\n@https://github.com/valthvn/helm/assets/index-DkX9a2bc.js:1:1",
       ),
     );
     expect(fingerprint).toMatchObject({ errorClass: "RangeError", module: "ChatView-Ab12Cd34.js" });

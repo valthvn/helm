@@ -28,9 +28,9 @@ To create one by hand:
 
 ## Statuses
 
-A status is plain text. Up.computer does not force a fixed set, and the status menu in a task's
+A status is plain text. Helm does not force a fixed set, and the status menu in a task's
 details offers the statuses your tasks already use. By default, agents use these (an install set
-up before these statuses keeps its earlier ones, such as **Backlog** and **Needs Review**, and its
+helm before these statuses keeps its earlier ones, such as **Backlog** and **Needs Review**, and its
 instructions, until you apply the update: see [Instruction updates](#instruction-updates)):
 
 | Status      | Meaning                                                              |
@@ -42,7 +42,7 @@ instructions, until you apply the update: see [Instruction updates](#instruction
 | In Review   | A reviewer worker is checking it.                                    |
 | Needs You   | The worker stopped for your decision. Its question is in the output. |
 | Blocked     | The worker can't continue. The chat that created the task is told.   |
-| Failed      | The worker's run crashed. Up.computer sets this status itself.       |
+| Failed      | The worker's run crashed. Helm sets this status itself.              |
 | To Verify   | The workers are done. Check the output and the work.                 |
 | Done        | Finished.                                                            |
 | Cancelled   | Dropped.                                                             |
@@ -54,7 +54,7 @@ has one of the worker's start statuses and all its required tags. See
 **Blocked** is special: a worker that sets it ends its run as blocked, and the chat that created
 the task always wakes up to tell you, even when **Wake chat when tasks complete** is off.
 
-**Failed** is set by Up.computer when a worker's run fails or is interrupted while it holds the
+**Failed** is set by Helm when a worker's run fails or is interrupted while it holds the
 task (not on an install that keeps the earlier statuses). Message the run to continue it, and the task goes back to **In Progress**, or set another
 status to retry.
 
@@ -65,7 +65,7 @@ address: a task with the tag `docs` goes to the worker that requires `docs`. Use
 the Workers side to see one worker's queue.
 
 Each task can belong to a project. A worker set to one project only starts on that project's
-tasks. Your own tasks without a project go to an **Inbox** project that Up.computer creates for
+tasks. Your own tasks without a project go to an **Inbox** project that Helm creates for
 you the first time it needs it.
 
 ## Your tasks and workers' tasks
@@ -112,7 +112,7 @@ The **Me** side has two parts: your list of tasks and routines, and your days ab
   the task.
 
 **Routines** are your habits and chores, in their own tab next to Tasks. Plan them like tasks.
-Up.computer does not repeat them by itself: use **Copy to next day** to plan the next one. For work
+Helm does not repeat them by itself: use **Copy to next day** to plan the next one. For work
 that should happen on a schedule without you, use [automations](./automations.md).
 
 ### Reminders
@@ -136,7 +136,7 @@ project only.
 
 ### Instruction updates
 
-A new version of Up.computer can change these default instructions, the task statuses and their
+A new version of Helm can change these default instructions, the task statuses and their
 order. It never changes them for you by itself. The bell shows the update instead, and it waits
 in **Settings → Instructions** until you decide:
 

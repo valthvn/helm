@@ -18,7 +18,7 @@ import { runV1Cutover } from "../upcomputerCutover/V1Cutover.ts";
 export const cutoverV1Command = Command.make("cutover-v1", {
   baseDir: Flag.String("base-dir").pipe(
     Flag.withDescription(
-      "The Up.computer home to move onto v2, for example ~/.upcomputer. Required, so a checkout never picks its own dev home.",
+      "The Helm home to move onto v2, for example ~/.helm. Required, so a checkout never picks its own dev home.",
     ),
   ),
   v1Home: Flag.String("v1-home").pipe(
@@ -29,7 +29,7 @@ export const cutoverV1Command = Command.make("cutover-v1", {
   ),
 }).pipe(
   Command.withDescription(
-    "Move an UpComputer V1 home onto v2: back up, migrate, import, and write a report.",
+    "Move a Helm V1 home onto v2: back up, migrate, import, and write a report.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -57,7 +57,7 @@ export const cutoverV1Command = Command.make("cutover-v1", {
           "",
           "Cutover done. All checks passed.",
           `Report: ${reportPath}`,
-          `To undo it, quit Up.computer and run: ${report.restoreCommand}`,
+          `To undo it, quit Helm and run: ${report.restoreCommand}`,
           "",
         ].join("\n"),
       );

@@ -61,7 +61,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
 
   return (
     <AppBar
-      title="Up.computer"
+      title="Helm"
       titleContent={
         // The phone's Chats leads with the Up.computer mark only, as on iPhone.
         sidebar ? (

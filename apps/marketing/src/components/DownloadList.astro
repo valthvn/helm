@@ -4,21 +4,14 @@
  * download line (DownloadLinks.astro). The name is the underlined part; the
  * muted note after it belongs to the same link.
  */
-import {
-  ANDROID_APK_URL,
-  IOS_TESTFLIGHT_URL,
-  RELEASE_TAG,
-  releaseAssetUrl,
-} from "../lib/releases";
+import { RELEASE_TAG, releaseAssetUrl } from "../lib/releases";
 
 interface Props {
   /** `data-analytics-placement` of the links. */
   placement: string;
-  /** `all`: desktop and phone downloads. `phone`: only the phone betas. */
-  show?: "all" | "phone";
 }
 
-const { placement, show = "all" } = Astro.props;
+const { placement } = Astro.props;
 
 interface Item {
   name: string;
@@ -64,28 +57,7 @@ const desktop: Item[] = [
   },
 ];
 
-const ANDROID_HINT = "Android will ask you to allow installs from your browser.";
-
-const phone: Item[] = [
-  {
-    name: "iPhone",
-    note: "beta, TestFlight",
-    href: IOS_TESTFLIGHT_URL,
-    platform: "ios",
-    format: "testflight",
-    external: true,
-  },
-  {
-    name: "Android",
-    note: "beta, APK",
-    href: ANDROID_APK_URL,
-    platform: "android",
-    format: "apk",
-    title: ANDROID_HINT,
-  },
-];
-
-const groups = show === "all" ? [desktop, phone] : [phone];
+const groups = [desktop];
 ---
 
 <div class="download-list">

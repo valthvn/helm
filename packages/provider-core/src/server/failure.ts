@@ -145,7 +145,7 @@ const PERMISSION_DENIED_OUTPUT = /\bEPERM\b|Operation not permitted/u;
  */
 export function providerProcessExitGuidance(output: unknown): string {
   return typeof output === "string" && PERMISSION_DENIED_OUTPUT.test(output)
-    ? "It was denied access to a file or folder (EPERM). On macOS, allow Up.computer under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
+    ? "It was denied access to a file or folder (EPERM). On macOS, allow Helm under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
     : "Check the server logs for the provider's output, then retry the turn.";
 }
 
@@ -365,7 +365,7 @@ function describeCause(cause: unknown, provider: string): DescribedCause | undef
         }
         case "ContextHandoffDeliveryUncertainError":
           return {
-            message: `Up.computer couldn't confirm that ${midSentence(provider)} received the earlier conversation. Send the message again to resend it.`,
+            message: `Helm couldn't confirm that ${midSentence(provider)} received the earlier conversation. Send the message again to resend it.`,
             code: ProviderFailureCode.handoffUncertain,
             retryable: true,
             detail: undefined,

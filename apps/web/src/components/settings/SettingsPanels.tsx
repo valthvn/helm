@@ -2707,7 +2707,7 @@ export function AboutSettingsPanel() {
           <SettingsRow
             {...setting("privacy-policy")}
             description={gt(
-              "What Up.computer collects: basic usage stats, never your chats, files or passwords.",
+              "What Helm collects: basic usage stats, never your chats, files or passwords.",
             )}
             control={
               <Button
@@ -2722,9 +2722,7 @@ export function AboutSettingsPanel() {
         ) : null}
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt(
-            "Notices for dependencies, assets, and optional tools used by Up.computer.",
-          )}
+          description={gt("Notices for dependencies, assets, and optional tools used by Helm.")}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

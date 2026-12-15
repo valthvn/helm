@@ -15,12 +15,12 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install t3"),
-  uninstall: msg("Could not remove t3"),
-  addToPath: msg("Could not add t3 to PATH"),
+  install: msg("Could not install helm"),
+  uninstall: msg("Could not remove helm"),
+  addToPath: msg("Could not add helm to PATH"),
 } as const;
 
-/** The desktop `t3` command's state, and its actions with a toast on failure. */
+/** The desktop `helm` command's state, and its actions with a toast on failure. */
 export function useDesktopCliCommand() {
   const bridge = getDesktopCliCommandBridge();
   const query = useEnvironmentQuery(bridge ? desktopCliCommandStateAtom : null);
@@ -54,7 +54,7 @@ export function useDesktopCliCommand() {
 }
 
 /**
- * Settings → `up` command: puts the desktop app's bundled CLI on PATH, or takes
+ * Settings → `helm` command: puts the desktop app's bundled CLI on PATH, or takes
  * it off again. Hidden where the desktop build has no launcher to install.
  */
 export function CliCommandSettingsRow() {
@@ -66,12 +66,12 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg("Another up at {path} runs first in a new terminal. Remove it to use Up.computer's.", {
+        msg("Another helm at {path} runs first in a new terminal. Remove it to use Helm's.", {
           path: state.shadowedBy,
         }),
       )
     : !installed
-      ? resolve(msg("Run Up.computer's CLI as `up` from any terminal."))
+      ? resolve(msg("Run Helm's CLI as `helm` from any terminal."))
       : state.onPath
         ? resolve(
             msg("Installed at {path}. Open a new terminal to use it.", {
@@ -93,7 +93,7 @@ export function CliCommandSettingsRow() {
               )
             : resolve(
                 msg(
-                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `t3`.",
+                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `helm`.",
                   { path: state.installedPath },
                 ),
               );
@@ -116,8 +116,8 @@ export function CliCommandSettingsRow() {
             onClick={() => run(installed ? "uninstall" : "install")}
           >
             {installed
-              ? resolve(msg("Remove", { $context: "verb, uninstalls the t3 command" }))
-              : resolve(msg("Install", { $context: "verb, installs the t3 command" }))}
+              ? resolve(msg("Remove", { $context: "verb, uninstalls the helm command" }))
+              : resolve(msg("Install", { $context: "verb, installs the helm command" }))}
           </Button>
         </div>
       }

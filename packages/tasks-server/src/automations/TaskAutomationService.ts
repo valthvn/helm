@@ -324,7 +324,7 @@ const make = Effect.gen(function* () {
             slot: decision.slot,
             taskId: null,
             outcome: "skipped-catch-up",
-            detail: `Skipped the ${decision.slot} run because the computer was asleep or Up.computer was closed.`,
+            detail: `Skipped the ${decision.slot} run because the computer was asleep or Helm was closed.`,
             createdAt: instant.toISOString(),
           });
           yield* persistSchedule(automation, { nextRunAt: decision.nextRunAt });

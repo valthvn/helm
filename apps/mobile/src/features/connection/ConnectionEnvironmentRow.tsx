@@ -230,7 +230,7 @@ export function ConnectionEnvironmentRow(props: {
           {props.environment.isRelayManaged ? (
             <Text className="text-sm text-foreground-muted">
               {gt("Managed by {product}. Tunnel details update automatically.", {
-                product: "UpComputer Connect",
+                product: "Helm Connect",
               })}
             </Text>
           ) : (

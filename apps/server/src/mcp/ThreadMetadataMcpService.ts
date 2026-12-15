@@ -121,7 +121,7 @@ const make = Effect.gen(function* () {
     if (!scope.capabilities.has("orchestration")) {
       return yield* failure(
         "capability_denied",
-        "This agent can't use Up.computer tools right now (tasks, delegation). Allow them for this client in Settings, Connections, then retry.",
+        "This agent can't use Helm tools right now (tasks, delegation). Allow them for this client in Settings, Connections, then retry.",
       );
     }
 
@@ -129,7 +129,7 @@ const make = Effect.gen(function* () {
     if (threadId === undefined) {
       return yield* failure(
         "target_required",
-        "Pass threadId: this MCP client is not running inside an Up.computer thread.",
+        "Pass threadId: this MCP client is not running inside a Helm thread.",
       );
     }
     const shell = yield* threadManagement

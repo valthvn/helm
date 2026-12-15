@@ -637,7 +637,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Guest links"),
     to: "/settings/labs",
     scope: "environment",
-    searchTerms: [msg("beta share guest invite link teammate watch upcomputer connect tunnel")],
+    searchTerms: [msg("beta share guest invite link teammate watch helm connect tunnel")],
   },
   {
     id: "linked-environments-beta",
@@ -1103,9 +1103,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "cli-command",
-    title: msg("up command"),
+    title: msg("helm command"),
     to: "/settings/about",
-    searchTerms: [msg("up t3 cli terminal shell path install command line")],
+    searchTerms: [msg("helm t3 cli terminal shell path install command line")],
     desktopOnly: true,
   },
   {
@@ -1374,7 +1374,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in Up.computer"),
+    title: msg("Open pull requests in Helm"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
@@ -1569,7 +1569,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "t3-connect",
     localEnvironmentOnly: true,
-    title: msg("UpComputer Connect"),
+    title: msg("Helm Connect"),
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
@@ -1590,7 +1590,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [
-      msg("up connect devices approve deny trust revoke pairing code security account"),
+      msg("helm connect devices approve deny trust revoke pairing code security account"),
     ],
     cloudOnly: true,
     managedTunnelOnly: true,
@@ -1601,7 +1601,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Hold webhooks while offline"),
     to: "/settings/access",
     targetId: "connections-environment",
-    searchTerms: [msg("webhook automations offline queue mailbox up connect")],
+    searchTerms: [msg("webhook automations offline queue mailbox helm connect")],
     cloudOnly: true,
     managedTunnelOnly: true,
   },
@@ -1645,7 +1645,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved up connect")],
+    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved helm connect")],
   },
   {
     id: "load-balancing",

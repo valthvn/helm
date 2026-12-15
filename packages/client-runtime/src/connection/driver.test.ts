@@ -264,7 +264,7 @@ describe("ConnectionDriver", () => {
         reason: "permission",
         hop: "relay",
         failureCause: "not_linked",
-        detail: "The host is not linked to UpComputer Connect.",
+        detail: "The host is not linked to Helm Connect.",
       }),
     };
     const unreachable = {

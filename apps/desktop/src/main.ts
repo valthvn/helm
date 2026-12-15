@@ -1,4 +1,4 @@
-// Must stay first: applies the Up.computer process environment before other modules load.
+// Must stay first: applies the Helm process environment before other modules load.
 import "./app/UpcomputerStartupEnvironmentEffect.ts";
 import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";

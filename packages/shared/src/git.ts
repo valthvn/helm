@@ -12,19 +12,19 @@ import * as Result from "effect/Result";
 
 import { foldLatinDiacritics } from "./path.ts";
 
-// Up.computer V1 used `upcomputer/`; keeping it keeps V1 temporary branches recognized.
-export const WORKTREE_BRANCH_PREFIX = "upcomputer";
-// Canonical form is `upcomputer/<8 hex>`. `upcomputer-<8 hex>` is the fallback when a
-// plain `upcomputer` branch blocks the namespace. The matcher also accepts every legacy
-// shape, so existing threads stay eligible for branch regeneration: V1's and older
-// mobile builds' `<prefix>/<uuid>` from Crypto.randomUUID() (always RFC 4122 v4, so
-// version nibble `4` and variant nibble `[89ab]`), and upstream's `t3code` forms.
-// Nothing looser than what was generated.
+// Helm uses `helm/`; the matcher also accepts legacy `upcomputer/` and upstream `t3code/`.
+export const WORKTREE_BRANCH_PREFIX = "helm";
+// Canonical form is `helm/<8 hex>`. `helm-<8 hex>` is the fallback when a plain `helm`
+// branch blocks the namespace. The matcher also accepts every legacy shape, so existing
+// threads stay eligible for branch regeneration: V1's and older mobile builds'
+// `<prefix>/<uuid>` from Crypto.randomUUID() (always RFC 4122 v4, so version nibble `4`
+// and variant nibble `[89ab]`), and upstream's `t3code` forms. Nothing looser than what
+// was generated.
 const TEMP_WORKTREE_HEX_TOKEN = "[0-9a-f]{8}";
 const TEMP_WORKTREE_UUID_V4_TOKEN =
   "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const TEMP_WORKTREE_BRANCH_PATTERN = new RegExp(
-  `^(?:${WORKTREE_BRANCH_PREFIX}|t3code)(?:[-/]${TEMP_WORKTREE_HEX_TOKEN}|\\/${TEMP_WORKTREE_UUID_V4_TOKEN})$`,
+  `^(?:${WORKTREE_BRANCH_PREFIX}|upcomputer|t3code)(?:[-/]${TEMP_WORKTREE_HEX_TOKEN}|\\/${TEMP_WORKTREE_UUID_V4_TOKEN})$`,
 );
 
 export function sanitizeBranchFragment(raw: string): string {

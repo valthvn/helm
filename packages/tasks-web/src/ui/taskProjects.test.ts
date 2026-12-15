@@ -46,7 +46,7 @@ function project(
   };
 }
 
-const upcomputer = repository("krl-gr", "upcomputer");
+const upcomputer = repository("valthvn", "helm");
 const cssynthesizer = repository("krl-gr", "CSSynthesizer");
 const PROJECTS = [
   project("upcomputer", "upcomputer", "/p/upcomputer", { repositoryIdentity: upcomputer }),
@@ -59,7 +59,7 @@ const PROJECTS = [
   project("cssynthesizer", "cssynthesizer", "/p/cssynthesizer", {
     repositoryIdentity: cssynthesizer,
   }),
-  project("english", "English", "/home/.upcomputer/projects/english"),
+  project("english", "English", "/home/.helm/projects/english"),
   project("remote-upcomputer", "upcomputer", "/srv/upcomputer", {
     environmentId: REMOTE,
     repositoryIdentity: upcomputer,
@@ -80,9 +80,9 @@ describe("taskProjectsOf", () => {
   it("names every member by its sidebar group, and offers one entry per group and environment", () => {
     const projects = taskProjects();
     expect(projects.map(({ id, name }) => [id, name])).toEqual([
-      ["upcomputer", "krl-gr/upcomputer"],
-      ["server", "krl-gr/upcomputer"],
-      ["remote-upcomputer", "krl-gr/upcomputer"],
+      ["upcomputer", "valthvn/helm"],
+      ["server", "valthvn/helm"],
+      ["remote-upcomputer", "valthvn/helm"],
       ["CSSynthesizer", "krl-gr/CSSynthesizer"],
       ["cssynthesizer", "krl-gr/CSSynthesizer"],
       ["english", "English"],

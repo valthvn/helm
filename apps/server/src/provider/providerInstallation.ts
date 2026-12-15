@@ -115,7 +115,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
       return yield* new ProviderSetupError({
         instanceId,
         operation,
-        detail: "Choose managed setup to install Codex in Up.computer.",
+        detail: "Choose managed setup to install Codex in Helm.",
       });
     }
     if (managedOnly && config.binaryPath && (!isCodex || config.binaryPath !== "codex")) {
@@ -123,7 +123,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
         instanceId,
         operation,
         detail:
-          "This instance uses a custom executable. Clear its binary path to manage installation in Up.computer.",
+          "This instance uses a custom executable. Clear its binary path to manage installation in Helm.",
       });
     }
     return { installation, driver: instance.driverKind };
@@ -149,7 +149,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
           instanceId,
           operation,
           detail:
-            "This instance uses a custom executable. Clear its binary path to install OpenCode in Up.computer.",
+            "This instance uses a custom executable. Clear its binary path to install OpenCode in Helm.",
         });
       }
       return openCodeInstallation;

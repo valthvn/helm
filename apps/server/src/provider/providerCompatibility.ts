@@ -93,11 +93,11 @@ export function resolveProviderCompatibility(
       : "unknown";
   const message =
     status === "broken"
-      ? "This provider version is known to be incompatible with this Up.computer release."
+      ? "This provider version is known to be incompatible with this Helm release."
       : status === "unsupported"
-        ? "This provider version is outside the supported range for this Up.computer release."
+        ? "This provider version is outside the supported range for this Helm release."
         : status === "graceful"
-          ? "This provider version has limited compatibility with this Up.computer release."
+          ? "This provider version has limited compatibility with this Helm release."
           : null;
   const recommendedVersion = policy.recommendedVersion ?? null;
   const recommendedRange = policy.recommendedRange ?? null;

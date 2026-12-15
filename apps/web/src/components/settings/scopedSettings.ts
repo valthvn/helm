@@ -674,9 +674,7 @@ async function persistScopedSettingsPlan(
       return [
         {
           ...environment,
-          message: m(
-            msg("This environment does not support this setting. Update Up.computer on it."),
-          ),
+          message: m(msg("This environment does not support this setting. Update Helm on it.")),
         },
       ];
     }

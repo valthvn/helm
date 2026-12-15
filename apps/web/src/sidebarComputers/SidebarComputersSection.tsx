@@ -350,17 +350,17 @@ function ComputerInfo(props: {
         )
       : computer.unsupported
         ? gt(
-            "It runs an older Up.computer that can't connect. The sidebar shows what it had before; update it to see the rest.",
+            "It runs an older Helm that can't connect. The sidebar shows what it had before; update it to see the rest.",
           )
         : computer.status === "outdated"
           ? computer.serverVersion === null
             ? gt(
-                "It runs an older version of Up.computer. Update it to {appVersion} so everything works.",
+                "It runs an older version of Helm. Update it to {appVersion} so everything works.",
                 {
                   appVersion: APP_VERSION,
                 },
               )
-            : gt("It runs Up.computer {version}. Update it to {appVersion} so everything works.", {
+            : gt("It runs Helm {version}. Update it to {appVersion} so everything works.", {
                 version: computer.serverVersion,
                 appVersion: APP_VERSION,
               })

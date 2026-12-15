@@ -206,7 +206,7 @@ Reviewer, started by its own tag or status:
 - Read the full diff and run the verification yourself.
 - Never edit; report findings by severity with file:line and evidence.
 - End with one task_update that hands the task to a person: To Verify, your trigger tag removed, and assigneeAgentRunId: null.`,
-        after: `Bot or worker: a bot has one permanent chat, its own memory and a place under Bots; create it with bot_create. A worker has no chat: it picks up tasks by its start statuses and tags and is listed under Workers; create it with agent_create. When the user asks for a bot, use bot_create.
+        after: `Bot or worker: a bot has one permanent chat, its own memory and a place under Bots; create it with bot_create. A worker has no chat: it picks helm tasks by its start statuses and tags and is listed under Workers; create it with agent_create. When the user asks for a bot, use bot_create.
 
 Create narrowly scoped agents with a clear role, explicit responsibilities, and trigger statuses or tags that do not overlap accidentally. Choose and explicitly pass a model appropriate for the work the agent will perform, along with appropriate runtime permissions. Project, current-thread, and server defaults are contextual fallbacks, not suitability recommendations; use modelAlias: "project" only when deliberately choosing the project default. Recommend strong models for orchestration and review, and fast or cheap ones for bulk work. Offer only providers and models that task_context reports as available; never assume one is installed.
 
@@ -414,7 +414,7 @@ function entrySection(entry: InstructionUpdateEntry): string {
   return [
     `# ${entry.title}`,
     "",
-    `Entry id: \`${entry.id}\`. Up.computer ${entry.release}.`,
+    `Entry id: \`${entry.id}\`. Helm ${entry.release}.`,
     "",
     "## Why",
     "",
@@ -444,7 +444,7 @@ export function instructionUpdatesBrief(entries: ReadonlyArray<InstructionUpdate
   return [
     many ? "# Instruction updates" : "# Instruction update",
     "",
-    `A new version of Up.computer changed defaults that steer this user's agents: ${entries.map((entry) => `"${entry.title}"`).join(", ")}. This install still runs the old ones. The user asked you to help decide how to apply ${many ? "these updates" : "this update"}.`,
+    `A new version of Helm changed defaults that steer this user's agents: ${entries.map((entry) => `"${entry.title}"`).join(", ")}. This install still runs the old ones. The user asked you to help decide how to apply ${many ? "these updates" : "this update"}.`,
     "",
     "## How to work",
     "",

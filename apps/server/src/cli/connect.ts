@@ -93,7 +93,7 @@ function formatDeviceAuthorizationPrompt(
 ): string {
   const minutes = Math.max(1, Math.round(Duration.toMinutes(prompt.expiresIn)));
   return [
-    "Sign in to UpComputer Connect. Open on any device:",
+    "Sign in to Helm Connect. Open on any device:",
     `  ${prompt.verificationUriComplete ?? prompt.verificationUri}`,
     `Code: ${prompt.userCode}`,
     `Waiting for approval. Expires in ${minutes} min. Ctrl+C cancels.`,
@@ -118,9 +118,7 @@ const authorizeCli = Effect.fn("cloud.cli.authorize")(function* (options: {
   const existing = yield* tokens.getExisting.pipe(
     Effect.catchTags({
       CloudCliCredentialRefreshError: () =>
-        Console.log("UpComputer Connect sign-in expired. Sign in again.").pipe(
-          Effect.as(Option.none()),
-        ),
+        Console.log("Helm Connect sign-in expired. Sign in again.").pipe(Effect.as(Option.none())),
     }),
   );
   if (Option.isSome(existing)) {
@@ -196,7 +194,7 @@ function formatCloudStatus(
   }
 
   const provisioned = status.revoked
-    ? "removed from UpComputer Connect"
+    ? "removed from Helm Connect"
     : status.linked
       ? "provisioned"
       : status.desired && status.authenticated
@@ -208,17 +206,17 @@ function formatCloudStatus(
     status.desired && status.linked && !status.revoked
       ? undefined
       : !status.authenticated
-        ? `Run \`${commands.link}\` to authorize and enable UpComputer Connect.`
+        ? `Run \`${commands.link}\` to authorize and enable Helm Connect.`
         : status.revoked
           ? `Run \`${commands.link}\` to link this environment again.`
           : !status.desired
-            ? `Run \`${commands.link}\` to enable UpComputer Connect.`
+            ? `Run \`${commands.link}\` to enable Helm Connect.`
             : publishOnly
-              ? "Start Up.computer to provision the environment link."
-              : "Start Up.computer to provision the environment link and launch its managed tunnel.";
+              ? "Start Helm to provision the environment link."
+              : "Start Helm to provision the environment link and launch its managed tunnel.";
 
   return [
-    "UpComputer Connect",
+    "Helm Connect",
     `  Exposure: ${publishOnly ? "publish-only" : status.desired ? "enabled" : "disabled"}`,
     `  Authorization: ${status.authenticated ? "stored credential" : "missing"}`,
     `  Environment link: ${provisioned}`,
@@ -230,7 +228,7 @@ function formatCloudStatus(
       : publishOnly
         ? [
             "",
-            "This link only publishes agent activity. Remote access through UpComputer Connect is off, so other devices need their own route to this machine, such as LAN or Tailscale.",
+            "This link only publishes agent activity. Remote access through Helm Connect is off, so other devices need their own route to this machine, such as LAN or Tailscale.",
           ]
         : status.reachability === null
           ? [
@@ -252,7 +250,7 @@ const CLOUD_CLI_LIVE_SERVER_TIMEOUT = Duration.seconds(5);
 const confirmRelayClientInstall = (version: string) =>
   Prompt.run(
     Prompt.Confirm({
-      message: `The Up.computer relay client is required for UpComputer Connect. Download and install version ${version}?`,
+      message: `The Helm relay client is required for Helm Connect. Download and install version ${version}?`,
       initial: false,
     }),
   );
@@ -367,14 +365,14 @@ function formatAlertBox(text: string): string {
  * can reach it, so a broken tunnel fails setup instead of looking green.
  */
 export const waitForReachability = Effect.fn("cloud.cli.wait_for_reachability")(function* () {
-  yield* Console.log("Checking UpComputer Connect...");
+  yield* Console.log("Checking Helm Connect...");
   const deadline =
     (yield* Clock.currentTimeMillis) + Duration.toMillis(CLOUD_CLI_REACHABILITY_WAIT);
   let last: EnvironmentConnectReachability | null = null;
   while (true) {
     last = (yield* checkLiveReachability()) ?? last;
     if (last?.status === "reachable") {
-      yield* Console.log("✓ UpComputer Connect is reachable.");
+      yield* Console.log("✓ Helm Connect is reachable.");
       return;
     }
     if ((yield* Clock.currentTimeMillis) >= deadline) break;
@@ -383,7 +381,7 @@ export const waitForReachability = Effect.fn("cloud.cli.wait_for_reachability")(
   yield* Console.error(
     formatAlertBox(
       last === null
-        ? "✕ Could not check UpComputer Connect\n  The Up.computer server on this machine did not answer.\n  Fix: run `up service status`, then `up connect status`."
+        ? "✕ Could not check Helm Connect\n  The Helm server on this machine did not answer.\n  Fix: run `helm service status`, then `helm connect status`."
         : formatReachabilityFailure(last),
     ),
   );
@@ -404,7 +402,7 @@ const logCloudDisconnectFailure = (
   clearAuthorization: boolean,
   cause: Cause.Cause<unknown>,
 ) =>
-  Effect.logWarning("UpComputer Connect disconnect operation failed.").pipe(
+  Effect.logWarning("Helm Connect disconnect operation failed.").pipe(
     Effect.annotateLogs({
       operation,
       clearAuthorization,
@@ -455,14 +453,14 @@ const reportCloudDisconnectResults = Effect.fn("cloud.cli.report_disconnect_resu
         input.liveResult.cause,
       );
       yield* Console.warn(
-        "UpComputer Connect is disabled, but the running server could not stop its tunnel.\nRestart that server to stop the connector.",
+        "Helm Connect is disabled, but the running server could not stop its tunnel.\nRestart that server to stop the connector.",
       );
     } else {
-      yield* Console.log("UpComputer Connect is disabled locally.");
+      yield* Console.log("Helm Connect is disabled locally.");
       // A killed server cannot stop the connector it started, and nothing adopts it on restart.
       if (input.liveResult.status === "server-gone") {
         yield* Console.warn(
-          "The server that ran UpComputer Connect is gone, but its cloudflared process may still be running.\nStop that process if it is.",
+          "The server that ran Helm Connect is gone, but its cloudflared process may still be running.\nStop that process if it is.",
         );
       }
     }
@@ -476,11 +474,11 @@ const reportCloudDisconnectResults = Effect.fn("cloud.cli.report_disconnect_resu
       yield* Console.warn(
         input.clearAuthorization
           ? "Could not revoke the relay-side environment record before signing out.\nThe stored CLI authorization was still removed locally."
-          : "Could not revoke the relay-side environment record yet.\nRun `up connect unlink` again when the relay is reachable, or deregister it from the UpComputer Connect page of your Up.computer account.",
+          : "Could not revoke the relay-side environment record yet.\nRun `helm connect unlink` again when the relay is reachable, or deregister it from the Helm Connect page of your Helm account.",
       );
     } else if (input.relayResult.value.status === "not-authenticated") {
       yield* Console.warn(
-        "The relay-side environment record was not revoked.\nDeregister it from the UpComputer Connect page of your Up.computer account, or run `up connect login` and retry.",
+        "The relay-side environment record was not revoked.\nDeregister it from the Helm Connect page of your Helm account, or run `helm connect login` and retry.",
       );
     } else if (input.relayResult.value.status === "revoked") {
       yield* Console.log("Revoked the relay-side environment record.");
@@ -509,7 +507,7 @@ export const disconnectCloud = Effect.fn("cloud.cli.disconnect")(function* (opti
 
   if (options.clearAuthorization) {
     yield* Console.log(
-      "Signed out of UpComputer Connect locally.\nThe background service is managed separately with `up service`.",
+      "Signed out of Helm Connect locally.\nThe background service is managed separately with `helm service`.",
     );
   }
   return liveResult;
@@ -588,12 +586,12 @@ const linkEnvironmentForConnect = Effect.fn("cloud.cli.link_environment")(functi
       options.installRelayClient === true
         ? (event) =>
             event.type === "progress" && event.stage === "downloading"
-              ? Console.log("Installing the UpComputer Connect relay client...")
+              ? Console.log("Installing the Helm Connect relay client...")
               : Effect.void
         : reportRelayClientInstallProgress,
     );
     if (Option.isNone(installed)) {
-      yield* Console.log("UpComputer Connect setup cancelled. The relay client was not installed.");
+      yield* Console.log("Helm Connect setup cancelled. The relay client was not installed.");
       return null;
     }
     if (options.installRelayClient !== true) {
@@ -604,7 +602,7 @@ const linkEnvironmentForConnect = Effect.fn("cloud.cli.link_environment")(functi
   const identity = yield* authorizeCli(options);
   yield* CliState.setCliDesiredCloudLink(true, publishOnly ? "publish_only" : "managed");
   if (yield* CliState.dropRevokedCloudLink) {
-    yield* Console.log("Replacing the link UpComputer Connect revoked.");
+    yield* Console.log("Replacing the link Helm Connect revoked.");
   }
   if (publishOnly) {
     const secrets = yield* ServerSecretStore.ServerSecretStore;
@@ -618,13 +616,13 @@ const connectLoginCommand = Command.make("login", {
   ...projectLocationFlags,
   headless: headlessFlag,
 }).pipe(
-  Command.withDescription("Authorize the UpComputer Connect CLI without enabling remote access."),
+  Command.withDescription("Authorize the Helm Connect CLI without enabling remote access."),
   Command.withHandler((flags) =>
     runCloudCommand(
       flags,
       Effect.gen(function* () {
         yield* requireConnectAllowed;
-        yield* Console.log("UpComputer Connect\n");
+        yield* Console.log("Helm Connect\n");
         const identity = yield* authorizeCli(flags);
         yield* Console.log(`✓ Signed in${connectedAs(identity)}`);
       }),
@@ -642,13 +640,13 @@ const connectLinkCommand = Command.make("link", {
     Flag.withDefault(false),
   ),
 }).pipe(
-  Command.withDescription("Authorize this environment for UpComputer Connect on next start."),
+  Command.withDescription("Authorize this environment for Helm Connect on next start."),
   Command.withHandler((flags) =>
     runCloudCommand(
       flags,
       Effect.gen(function* () {
         yield* requireConnectAllowed;
-        yield* Console.log("UpComputer Connect\n");
+        yield* Console.log("Helm Connect\n");
         const linked = yield* linkEnvironmentForConnect(flags);
         if (linked) {
           const config = yield* ServerConfig.ServerConfig;
@@ -657,9 +655,9 @@ const connectLinkCommand = Command.make("link", {
             ? "publish agent activity (no managed tunnel)"
             : "make this machine reachable";
           const next = Option.isSome(running)
-            ? `An Up.computer server is already running. Restart it to ${purpose}: run \`${yield* resolveHostCliHint("service restart", flags.baseDir)}\` for the background service, or stop the server and start it again.`
+            ? `A Helm server is already running. Restart it to ${purpose}: run \`${yield* resolveHostCliHint("service restart", flags.baseDir)}\` for the background service, or stop the server and start it again.`
             : flags.publishOnly
-              ? `Start Up.computer to ${purpose}.`
+              ? `Start Helm to ${purpose}.`
               : `Start the server with \`${yield* resolveHostCliHint("serve", flags.baseDir)}\` to ${purpose}.`;
           yield* Console.log(`✓ Authorized${connectedAs(linked.identity)}\n\nNext\n  ${next}`);
         }
@@ -673,7 +671,7 @@ const connectStatusCommand = Command.make("status", {
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "Show UpComputer Connect setup and check that other devices can reach this machine.",
+    "Show Helm Connect setup and check that other devices can reach this machine.",
   ),
   Command.withHandler((flags) =>
     runCloudCommand(
@@ -770,7 +768,7 @@ const connectPublishCommand = Command.make("publish", {
           const linkedNow = Option.isSome(yield* secrets.get(CLOUD_LINKED_USER_ID));
           if (!linkedNow && (yield* CliState.readCliDesiredLinkMode) === "publish_only") {
             yield* CliState.setCliDesiredCloudLink(false);
-            yield* Console.log("Cancelled the pending publish-only UpComputer Connect link.");
+            yield* Console.log("Cancelled the pending publish-only Helm Connect link.");
           }
           yield* Console.log("Publishing agent activity disabled.");
           return;
@@ -792,13 +790,13 @@ const connectPublishCommand = Command.make("publish", {
         // A desired managed link already covers publishing and must not be downgraded.
         if (yield* CliState.readCliDesiredCloudLink) {
           yield* Console.log(
-            "A UpComputer Connect link is already pending. Start Up.computer to finish provisioning it; publishing starts once it links.",
+            "A Helm Connect link is already pending. Start Helm to finish provisioning it; publishing starts once it links.",
           );
           return;
         }
         yield* CliState.setCliDesiredCloudLink(true, "publish_only");
         yield* Console.log(
-          "Restart Up.computer to finish authorizing this environment to publish (no managed tunnel is created).",
+          "Restart Helm to finish authorizing this environment to publish (no managed tunnel is created).",
         );
       }),
     ),
@@ -808,7 +806,7 @@ const connectPublishCommand = Command.make("publish", {
 const connectUnlinkCommand = Command.make("unlink", {
   ...projectLocationFlags,
 }).pipe(
-  Command.withDescription("Disable UpComputer Connect while retaining the stored authorization."),
+  Command.withDescription("Disable Helm Connect while retaining the stored authorization."),
   Command.withHandler((flags) =>
     runCloudCommand(flags, disconnectCloud({ clearAuthorization: false })),
   ),
@@ -817,7 +815,7 @@ const connectUnlinkCommand = Command.make("unlink", {
 const connectLogoutCommand = Command.make("logout", {
   ...projectLocationFlags,
 }).pipe(
-  Command.withDescription("Disable UpComputer Connect and clear the stored CLI authorization."),
+  Command.withDescription("Disable Helm Connect and clear the stored CLI authorization."),
   Command.withHandler((flags) =>
     runCloudCommand(flags, disconnectCloud({ clearAuthorization: true })),
   ),

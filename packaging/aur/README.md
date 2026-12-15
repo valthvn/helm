@@ -1,5 +1,9 @@
 # AUR packaging
 
+> **Helm status:** Helm does not publish these AUR packages or run the AUR workflow yet. The
+> package names, asset names and repository links here remain upstream Up.computer/T3 Code values
+> and `publish-aur.yml` is disabled for Helm.
+
 This directory maintains the [`t3code-bin`](https://aur.archlinux.org/packages/t3code-bin) and
 [`t3code-nightly-bin`](https://aur.archlinux.org/packages/t3code-nightly-bin) packages. Both
 repackage the official x86_64 and ARM64 AppImages from GitHub Releases.

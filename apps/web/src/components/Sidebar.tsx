@@ -4076,7 +4076,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onNewThread={handleNewThreadClick}
               currentEnvironmentId={newThreadContext.activeThread?.environmentId ?? null}
             >
-              {/* The UpComputer Projects section keeps Add project, and a chat needs no project. */}
+              {/* The Helm Projects section keeps Add project, and a chat needs no project. */}
               {sidebarWaiting !== null ? (
                 <>
                   <span>{sidebarWaiting.text}</span>

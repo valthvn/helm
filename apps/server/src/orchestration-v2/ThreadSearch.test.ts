@@ -1699,7 +1699,7 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
       yield* Effect.forEach(
         [
           thread(midWord, project, { title: "Fix oauth redirect" }),
-          thread(wordStart, project, { title: "Clean up auth tokens" }),
+          thread(wordStart, project, { title: "Clean helm auth tokens" }),
           thread(messageOnly, project, { title: "Unrelated" }),
           message(messageOnly, "message-only", "user", "the auth flow broke again"),
           thread(elsewhere, otherProject, { title: "Auth everywhere" }),
@@ -1741,7 +1741,7 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
         (yield* search.searchThreads({ query: "tokesn", projectId: project })).matches.map(
           (match) => match.title,
         ),
-        ["Clean up auth tokens"],
+        ["Clean helm auth tokens"],
       );
     }),
   );

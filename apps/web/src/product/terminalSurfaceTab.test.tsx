@@ -174,7 +174,7 @@ async function render(node: React.ReactNode) {
   await act(async () => root!.render(node));
 }
 
-describe("the right-panel terminal tab in the UpComputer product", () => {
+describe("the right-panel terminal tab in the Helm product", () => {
   it("attaches to its session, shows the output and sends what the user types", async () => {
     await render(
       <ThreadTerminalDrawer

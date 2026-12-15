@@ -27,10 +27,10 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   const reason = result.status === "blocked" ? result.reason : "";
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
-  expect(reason).toContain("update the Up.computer desktop app to 9.8.7 or newer");
-  expect(reason).toContain("`up service install`");
-  expect(reason).toContain("up --version");
-  expect(reason).toContain("which -a up");
+  expect(reason).toContain("update the Helm desktop app to 9.8.7 or newer");
+  expect(reason).toContain("`helm service install`");
+  expect(reason).toContain("helm --version");
+  expect(reason).toContain("which -a helm");
 });
 
 // regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update

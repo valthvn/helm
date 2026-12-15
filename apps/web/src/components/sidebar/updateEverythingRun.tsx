@@ -457,13 +457,10 @@ export function startDesktopUpdateLaunchNotice(): () => void {
           type: "error",
           title: m(msg("Update did not apply")),
           description: m(
-            msg(
-              "Up.computer is still on {current}. Install {version} again from the update button.",
-              {
-                current: APP_VERSION,
-                version: notAppliedVersion,
-              },
-            ),
+            msg("Helm is still on {current}. Install {version} again from the update button.", {
+              current: APP_VERSION,
+              version: notAppliedVersion,
+            }),
           ),
         }),
       );

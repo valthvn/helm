@@ -114,7 +114,7 @@ function createWindow(
     resizable: false,
     show: false,
     skipTaskbar: true,
-    title: "Up.computer Snapshot Animation",
+    title: "Helm Snapshot Animation",
     transparent: true,
     webPreferences: {
       backgroundThrottling: false,

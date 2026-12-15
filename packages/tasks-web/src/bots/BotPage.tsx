@@ -901,14 +901,12 @@ function MemorySections({
   const gt = useGT();
   const modes: Record<BotMemoryMode, { label: string; description: string }> = {
     upcomputer: {
-      label: gt("Up.computer memory"),
-      description: gt("Up.computer saves facts and gives them to the bot in every chat."),
+      label: gt("Helm memory"),
+      description: gt("Helm saves facts and gives them to the bot in every chat."),
     },
     agent: {
       label: gt("Managed by the agent"),
-      description: gt(
-        "For agents with a memory of their own. Up.computer doesn't save or send facts.",
-      ),
+      description: gt("For agents with a memory of their own. Helm doesn't save or send facts."),
     },
   };
   const managed = memoryMode === "agent";
@@ -994,7 +992,7 @@ function MemorySections({
         context.entries.length > 0 ? (
           <p className="px-3 pt-3 pb-1 text-xs text-muted-foreground sm:px-4">
             {gt(
-              "The agent manages its own memory. Facts saved before stay here, and the bot gets them again if you switch back to Up.computer memory.",
+              "The agent manages its own memory. Facts saved before stay here, and the bot gets them again if you switch back to Helm memory.",
             )}
           </p>
         ) : null

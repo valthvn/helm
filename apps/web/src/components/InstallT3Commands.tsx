@@ -4,8 +4,8 @@ import { cn } from "~/lib/utils";
 import { CommandBlock } from "./CommandBlock";
 
 /**
- * Setup steps for another computer: install `t3`, then run `command`. Both installers are shown
- * because the browser showing this is often not the computer being set up.
+ * Setup steps for another computer: install the Helm desktop app (which provides `helm`), then
+ * run `command`. Helm has no standalone installer script yet, so this points at releases.
  */
 export function InstallT3Commands({
   command,
@@ -16,18 +16,25 @@ export function InstallT3Commands({
 }) {
   return (
     <div className={cn("space-y-2", className)}>
-      <p className="text-xs text-muted-foreground">macOS, Linux</p>
-      <CommandBlock command="curl -fsSL https://t3.codes/install.sh | sh" />
-      <p className="text-xs text-muted-foreground">Windows (PowerShell)</p>
-      <CommandBlock command="irm https://t3.codes/install.ps1 | iex" />
       <p className="text-xs text-muted-foreground">
-        <T>Then</T>
+        <T>
+          Install Helm on that computer from the{" "}
+          <a
+            className="underline underline-offset-2 hover:text-foreground"
+            href="https://github.com/valthvn/helm/releases/latest"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            latest release
+          </a>
+          , then run:
+        </T>
       </p>
       <CommandBlock command={command} />
       <p className="text-xs text-muted-foreground">
         <T>
-          Skip the install if you already have <code className="font-mono">t3</code>. If{" "}
-          <code className="font-mono">t3</code> is not found after installing, add the folder the
+          Skip the install if you already have <code className="font-mono">helm</code>. If{" "}
+          <code className="font-mono">helm</code> is not found after installing, add the folder the
           installer names to your PATH.
         </T>
       </p>

@@ -433,7 +433,7 @@ function TaskListEmpty(props: {
     },
     unavailable: {
       title: gt("Tasks unavailable"),
-      detail: gt("Update this computer's Up.computer to see its tasks here."),
+      detail: gt("Update this computer's Helm to see its tasks here."),
     },
     error: { title: gt("Couldn't load tasks"), detail: props.error ?? "" },
     filtered: { title: gt("No tasks match the current filters"), detail: "" },

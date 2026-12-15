@@ -421,7 +421,7 @@ describe("resolveChangesTotals", () => {
 });
 
 describe("gitActionsWaitForFirstStatus", () => {
-  it("keeps UpComputer's Git controls back until the first status", () => {
+  it("keeps Helm's Git controls back until the first status", () => {
     // A chat without a project starts in a folder without Git: Commit and
     // Changes showed, then Initialize Git replaced them.
     const wait = (surface: "upstream" | "upcomputer", statusKnown: boolean) =>

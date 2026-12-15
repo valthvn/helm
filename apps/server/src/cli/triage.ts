@@ -175,7 +175,7 @@ export const triageCommand = Command.make("triage", {
   model: modelFlag,
 }).pipe(
   Command.withDescription(
-    "Investigate an Up.computer problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+    "Investigate a Helm problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -267,7 +267,7 @@ export const triageCommand = Command.make("triage", {
             `${selected.label} exited with code ${String(exitCode)}.`,
             "",
             `${selected.label} keeps its state in ${resolveAgentStateDir(selected)}.`,
-            `If that drive is out of space, free some up or set ${selected.stateDirEnv} to a folder on another drive.`,
+            `If that drive is out of space, free some space or set ${selected.stateDirEnv} to a folder on another drive.`,
             "",
             ...describeTriageFiles(session),
             "",

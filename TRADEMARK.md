@@ -1,5 +1,17 @@
 # Trademark and Branding Policy
 
+## Helm
+
+Helm is an unofficial fork of [Up.computer](https://github.com/krl-gr/upcomputer), which itself is a
+fork of [T3 Code](https://github.com/pingdotgg/t3code). Helm is not affiliated with, endorsed by, or
+maintained by T3 Tools, Inc. or the Up.computer maintainers. The MIT License covers the source
+code and preserves upstream copyright notices. Helm's own name, wheel artwork in `assets/helm/` and
+the Helm-branded build assets identify this fork; upstream brand assets remain in the repository
+only for history, attribution and compatibility. Do not imply that Helm is an official T3 Code or
+Up.computer release.
+
+The rest of this file is the upstream T3 Code trademark policy, kept for clarity about the T3 marks.
+
 The [MIT License](./LICENSE) in this repository applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, service marks, trade names, trade dress, or branding.
 
 ## Protected marks and brand assets

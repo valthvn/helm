@@ -32,7 +32,7 @@ export function orchestrationProtocolCompatibilityError(
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg("This client requires a newer server. Update Up.computer on {host} to connect.", {
+          msg("This client requires a newer server. Update Helm on {host} to connect.", {
             host: descriptor.label,
           }),
         ),

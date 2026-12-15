@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
 
 describe("provider auth return destinations", () => {
-  it.each(["upcomputer", "upcomputer-dev"])(
+  it.each(["helm", "helm-dev"])(
     "returns to %s Welcome and the selected settings instance",
     (scheme) => {
       expect(providerAuthReturnUrl(`${scheme}://app/welcome?code=secret#agents:machine-id`)).toBe(
@@ -15,8 +15,8 @@ describe("provider auth return destinations", () => {
   );
   it.each([
     "t3code://app/welcome",
-    "upcomputer://attacker/welcome",
-    "upcomputer://app/welcome/../evil",
+    "helm://attacker/welcome",
+    "helm://app/welcome/../evil",
     "https://attacker.example/welcome",
   ])("rejects %s", (url) => expect(providerAuthReturnUrl(url)).toBeUndefined());
 });

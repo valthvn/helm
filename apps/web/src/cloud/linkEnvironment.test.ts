@@ -281,7 +281,7 @@ describe("web cloud link environment client", () => {
         _tag: "CloudEnvironmentLinkError",
         message:
           // Up.computer explains relay errors in plain language (relayRequestFailureDetail).
-          "Disconnected locally, but UpComputer Connect did not confirm it removed this environment: UpComputer Connect had a problem on our side. Try again in a few minutes, and if it keeps failing, copy the trace ID and contact us.",
+          "Disconnected locally, but Helm Connect did not confirm it removed this environment: Helm Connect had a problem on our side. Try again in a few minutes, and if it keeps failing, copy the trace ID and contact us.",
         traceId: "trace-unlink",
       });
     }),

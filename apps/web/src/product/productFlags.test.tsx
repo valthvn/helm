@@ -243,7 +243,7 @@ describe("hidden upstream features in the web app", () => {
     expect(isProductSettingsSearchItemVisible({ id: "thread-list" })).toBe(true);
   });
 
-  it("shows Issues upstream, and in Up.computer only once the user turns them on", () => {
+  it("shows Issues upstream, and in Helm only once the user turns them on", () => {
     expect(areIssuesShown(DEFAULT_CLIENT_SETTINGS)).toBe(true);
     expect(isProductSettingsSearchItemVisible({ id: "issues-page" })).toBe(false);
     product.hidden = true;
@@ -253,7 +253,7 @@ describe("hidden upstream features in the web app", () => {
     expect(isProductSettingsSearchItemVisible({ id: "issues-page" })).toBe(true);
   });
 
-  it("brings pull requests back in Up.computer once the user turns them on, without review guides", () => {
+  it("brings pull requests back in Helm once the user turns them on, without review guides", () => {
     expect(isPullRequestsSettingShown()).toBe(false);
     expect(isProductSettingsSearchItemVisible({ id: "pull-requests-page" })).toBe(false);
     expect(areReviewGuidesShown()).toBe(true);
@@ -281,7 +281,7 @@ describe("hidden upstream features in the web app", () => {
     }
   });
 
-  it("offers Compact composer only with the UpComputer composer", () => {
+  it("offers Compact composer only with the Helm composer", () => {
     expect(isProductSettingsSearchItemVisible({ id: "composer-compact" })).toBe(false);
     product.hidden = true;
     expect(isProductSettingsSearchItemVisible({ id: "composer-compact" })).toBe(true);
@@ -321,7 +321,7 @@ describe("replaceable surfaces in the web app", () => {
     expect(html).toContain('aria-label="New thread"');
   });
 
-  it("leaves only search in the row for the UpComputer sidebar sections", () => {
+  it("leaves only search in the row for the Helm sidebar sections", () => {
     product.hidden = true;
     expect(productSurface("sidebarProjects")).toBe("upcomputer");
     const html = renderSidebarHeader();

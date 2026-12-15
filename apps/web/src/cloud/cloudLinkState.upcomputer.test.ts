@@ -69,7 +69,7 @@ describe("cloud link state", () => {
           area: "remote-access",
           severity: "warning",
           title: "Other devices can't reach this computer",
-          message: "This computer needs to reconnect to UpComputer Connect.",
+          message: "This computer needs to reconnect to Helm Connect.",
           occurredAt: "2026-11-09T00:00:00.000Z",
         },
       ],

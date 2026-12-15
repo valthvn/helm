@@ -189,7 +189,7 @@ export interface TurnDetailMemory {
 }
 
 /** The heading every agent message has in the timeline. */
-const MESSAGE_AUTHOR = "Up.computer";
+const MESSAGE_AUTHOR = "Helm";
 
 /**
  * Decides which of the turn's messages and steps a screen reader hears next.

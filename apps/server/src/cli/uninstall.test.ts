@@ -104,21 +104,21 @@ it.live(
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NetService.layer))),
 );
 
-it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("up uninstall command", (it) => {
+it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("helm uninstall command", (it) => {
   it.effect.each([
     {
       label: "names another home's service it leaves installed",
-      installedBaseDir: "/home/me/.t3",
+      installedBaseDir: "/home/me/.helm",
       otherFromRead: 1,
       removed: [],
-      output: "--base-dir '/home/me/.t3'",
+      output: "--base-dir '/home/me/.helm'",
     },
     {
       label: "leaves a service that serves another home by the time it is removed",
-      installedBaseDir: "/home/me/.t3",
+      installedBaseDir: "/home/me/.helm",
       otherFromRead: 2,
       removed: [],
-      output: "Left the background service: it now serves another Up.computer home.",
+      output: "Left the background service: it now serves another Helm home.",
     },
     {
       // A unit that names no home T3 Code can read, such as a quoted Environment= line.
@@ -127,7 +127,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("up uninstall com
       otherFromRead: Infinity,
       removed: [],
       output:
-        "An Up.computer service definition was found, but its Up.computer home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/t3code.service.",
+        "A Helm service definition was found, but its Helm home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/t3code.service.",
     },
   ])("$label", (input) =>
     Effect.gen(function* () {
@@ -146,9 +146,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("up uninstall com
               ...(input.installedBaseDir === undefined
                 ? {}
                 : { installedBaseDir: input.installedBaseDir }),
-              ...(++reads >= input.otherFromRead ? { otherBaseDir: "/home/me/.t3" } : {}),
+              ...(++reads >= input.otherFromRead ? { otherBaseDir: "/home/me/.helm" } : {}),
               unitPath: "/home/me/.config/systemd/user/t3code.service",
-              logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+              logPath: "/home/me/.helm/userdata/logs/boot-service.log",
             })),
             withStopped: (operation) => operation,
             restart: Effect.die("unexpected restart"),
@@ -183,7 +183,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("up uninstall com
   );
 });
 
-it.layer(NodeServices.layer)("up uninstall launcher", (it) => {
+it.layer(NodeServices.layer)("helm uninstall launcher", (it) => {
   it.effect("claims only a launcher that points into this home's runtime tree", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -306,7 +306,7 @@ it.layer(NodeServices.layer)("up uninstall launcher", (it) => {
 });
 
 it.live.runIf(HostProcess.Platform.defaultValue() === "win32")(
-  "up uninstall has cmd.exe remove the runtime directory with System32 tools, preserving spaces and literal environment-variable syntax",
+  "helm uninstall has cmd.exe remove the runtime directory with System32 tools, preserving spaces and literal environment-variable syntax",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -314,7 +314,7 @@ const assertV2MigrationsCanRun = Effect.fn("assertV2MigrationsCanRun")(function*
   return yield* new Migrator.MigrationError({
     kind: "BadState",
     // The person reads the first sentence; the rest is for the report they send.
-    message: `Your Up.computer data was saved by a different version, and this version can't open it safely. Install the version you used last, or contact support. Details: the migration history would skip ${skipped.join(", ")} (highest recorded id ${latestRecordedId}).`,
+    message: `Your Helm data was saved by a different version, and this version can't open it safely. Install the version you used last, or contact support. Details: the migration history would skip ${skipped.join(", ")} (highest recorded id ${latestRecordedId}).`,
   });
 });
 

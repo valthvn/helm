@@ -1,22 +1,22 @@
-# T3 Connect Relay
+# Helm Connect Relay
 
 > [!NOTE]
-> Sign in to T3 Connect from the app under Settings > Sharing & access.
+> Sign in to Helm Connect from the app under Settings > Sharing & access. Helm does not deploy a relay yet; this package and its relay-side names come from upstream T3 Connect.
 
-The relay is the hosted control plane for T3 Connect. It helps clients discover and connect to
+The relay is the hosted control plane for Helm Connect. It helps clients discover and connect to
 remote environments, manages the cloud-side records needed for those connections, and delivers
 optional mobile notifications and Live Activities.
 
-The relay is intentionally not in the hot path for normal T3 Code traffic. After a client connects,
+The relay is intentionally not in the hot path for normal Helm traffic. After a client connects,
 regular API and WebSocket traffic goes directly between that client and the selected environment.
-See the [T3 Connect architecture note](../../docs/internals/06_t3-connect.md) for the larger system
-design.
+See the [Helm Connect architecture note](../../docs/internals/06_t3-connect.md) for the larger
+system design.
 
 ## Responsibilities
 
 The relay currently owns:
 
-- Linking T3 Code environments to a cloud account.
+- Linking Helm environments to a cloud account.
 - Provisioning and tracking managed environment endpoints.
 - Issuing short-lived credentials used to connect clients to linked environments.
 - Listing linked environments and registered mobile devices for an account.
@@ -90,15 +90,14 @@ connectivity, and relay tracing resources. Copy [`infra/relay/.env.example`](./.
 file from the relay directory. Runtime secrets include Clerk and optional FCM and APNs credentials.
 APNs is off unless `APNS_ENABLED=true`; only then are the `APNS_*` values required. Production
 adopts the configured API and tunnel DNS zones as retained Cloudflare resources. Personal stages
-reference the production-owned zones. Up.computer serves the relay at `relay.up.computer` (API zone
-`up.computer`) and managed endpoints below `upconnect.dev`; see
-[UpComputer Connect setup](../../docs/operations/upcomputer-connect-setup.md).
+reference the production-owned zones. Helm has not deployed a relay, so no Helm relay or managed
+endpoint domain exists yet; see [Helm Connect setup](../../docs/operations/upcomputer-connect-setup.md)
+for the deployment checklist and current status.
 
 The `prod` Alchemy stage owns the retained PlanetScale database and is the shared hosted relay for
-stable and nightly clients. Up.computer runs it as `upcomputerrelay`, a single `PS_5` node on AWS
-ARM in `eu-central` (Frankfurt), set in [`src/db.ts`](./src/db.ts). Every other stage references
-that database and provisions an isolated PlanetScale branch and runtime role for local development,
-so deploy `prod` before creating developer stages:
+stable and nightly clients. Every other stage references that database and provisions an isolated
+PlanetScale branch and runtime role for local development, so deploy `prod` before creating
+developer stages:
 
 ```sh
 vp run --filter t3code-relay deploy -- --stage prod
@@ -121,14 +120,12 @@ one of those outputs changed, and `T3CODE_RELAY_CLIENT_CONFIG_ENV` redirects it 
 
 ### Deployment CI
 
-The relay is versioned separately from client releases. `.github/workflows/deploy-relay.yml` deploys
-the shared Alchemy `prod` stage on every push to `main` of `krl-gr/upcomputer`, once the repository
-variable `RELAY_API_ZONE_NAME` (or `RELAY_DOMAIN`) is set. Stable and nightly release builds both
-resolve their static public config from the same
-`production` GitHub environment. Labeling a same-repository PR `relay:preview` deploys a `pr-<number>`
-stage, and the cleanup workflow tears it down; see
-[`relay-preview.yml`](../../.github/workflows/relay-preview.yml). Developers can
-deploy personal non-production stages locally with any stage name other than `prod`.
+The relay is versioned separately from client releases. Upstream's `.github/workflows/deploy-relay.yml`
+is kept in this fork for upstream sync but is disabled for Helm; it still targets upstream's
+repository and upstream's zones until Helm has its own relay. For a manual Helm deployment,
+deploy the shared Alchemy `prod` stage with `vp run --filter t3code-relay deploy -- --stage prod`
+after setting the repository variables and secrets below. Developers can deploy personal
+non-production stages locally with any stage name other than `prod`.
 
 The repository must define these Actions variables shared by relay deployments:
 
@@ -180,6 +177,6 @@ and hosted web builds.
 
 See:
 
-- [T3 Connect setup](../../docs/operations/02_connect-setup.md) for Clerk keys, JWT templates, and sign-up restrictions.
+- [Helm Connect setup](../../docs/operations/02_connect-setup.md) for Clerk keys, JWT templates, and sign-up restrictions.
 - [Relay Observability](../../docs/operations/05_relay-observability.md) for deployment tracing and diagnostics.
-- [T3 Connect architecture](../../docs/internals/06_t3-connect.md) for environment linking and trust boundaries.
+- [Helm Connect architecture](../../docs/internals/06_t3-connect.md) for environment linking and trust boundaries.

@@ -25,7 +25,7 @@ describe("surveyResponseProperties", () => {
         $survey_questions: [
           {
             id: "working",
-            question: "Hi 👋 Is Up.computer working well for you?",
+            question: "Hi 👋 Is Helm working well for you?",
             response: "Something's off",
           },
           {

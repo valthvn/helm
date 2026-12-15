@@ -73,11 +73,9 @@ export function RelayClientInstallDialog() {
           </DialogTitle>
           <DialogDescription>
             {isInstalling
-              ? gt(
-                  "Up.computer is preparing this environment for secure access through UpComputer Connect.",
-                )
+              ? gt("Helm is preparing this environment for secure access through Helm Connect.")
               : gt(
-                  "Up.computer needs the relay client to make this environment available through UpComputer Connect.",
+                  "Helm needs the relay client to make this environment available through Helm Connect.",
                 )}
           </DialogDescription>
         </DialogHeader>
@@ -102,7 +100,7 @@ export function RelayClientInstallDialog() {
                 value={activeStepIndex + 1}
               />
               <p className="text-xs leading-relaxed text-muted-foreground">
-                <T>Keep Up.computer open while the relay client is installed.</T>
+                <T>Keep Helm open while the relay client is installed.</T>
               </p>
             </div>
           ) : (
@@ -112,7 +110,7 @@ export function RelayClientInstallDialog() {
               </p>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                 <T>
-                  Up.computer will download and install version{" "}
+                  Helm will download and install version{" "}
                   <Var>{view.status === "confirming" ? view.version : ""}</Var> locally.
                 </T>
               </p>

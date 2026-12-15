@@ -1205,7 +1205,7 @@ export const layer: Layer.Layer<
                   makeProviderFailure({
                     cause: Cause.squash(cause),
                     driver: input.providerThread.driver,
-                    message: `Up.computer couldn't prepare this message for ${providerFailureName(input.providerThread.driver)}. Send it again.`,
+                    message: `Helm couldn't prepare this message for ${providerFailureName(input.providerThread.driver)}. Send it again.`,
                     code: "run_preparation_failed",
                     class: "unknown",
                     retryable: true,

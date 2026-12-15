@@ -437,7 +437,7 @@ function errorMessage(error: unknown): string {
 const DAMAGED_SCHEDULE_ERROR =
   "This schedule can't run because its saved data is damaged. Open it and save the schedule again.";
 const RESTART_INTERRUPTED_ERROR =
-  "This run was cut off because Up.computer closed. It runs again at its next scheduled time.";
+  "This run was cut off because Helm closed. It runs again at its next scheduled time.";
 
 function dispatchErrorMessage(cause: Cause.Cause<unknown>): string {
   const failure = Cause.squash(cause);
@@ -1018,7 +1018,7 @@ export const layer = Layer.effect(
                   area: "scheduled-tasks",
                   severity: "error",
                   title: "Schedule stuck",
-                  message: `"${task.title}" is stuck and won't run again until Up.computer restarts. Restart the app, or turn the schedule off and on.`,
+                  message: `"${task.title}" is stuck and won't run again until Helm restarts. Restart the app, or turn the schedule off and on.`,
                 }),
               ),
             ),
@@ -1481,7 +1481,7 @@ export const layer = Layer.effect(
       // UpComputer: a missed run says why in plain words, and the person gets a notice.
       const skipped =
         reason === "missed"
-          ? `Skipped the ${formatRunTime(task.nextRunAt)} run because the computer was asleep or Up.computer was closed. Run it now if you still need it.`
+          ? `Skipped the ${formatRunTime(task.nextRunAt)} run because the computer was asleep or Helm was closed. Run it now if you still need it.`
           : undefined;
       const lastRunError = skipped ?? runError;
       // `task` can be a stale batch snapshot; a run or edit since then already moved the row on.
@@ -1681,9 +1681,7 @@ export const layer = Layer.effect(
         input.schedule.type === "webhook" &&
         !(yield* isProductFeatureShown("scheduledTaskWebhooks"))
       ) {
-        return yield* taskError(
-          "Webhook triggers aren't available in this version of Up.computer.",
-        );
+        return yield* taskError("Webhook triggers aren't available in this version of Helm.");
       }
       // A webhook task the policy blocks can still be edited while it is off.
       if (input.enabled && input.schedule.type === "webhook" && webhookPolicyBlock !== undefined) {
@@ -2376,7 +2374,7 @@ export const layer = Layer.effect(
             yield* markDeliveryFailed(
               deliveryId,
               started
-                ? `A request started "${task.title}", but Up.computer couldn't record that it finished.`
+                ? `A request started "${task.title}", but Helm couldn't record that it finished.`
                 : `A request arrived but "${task.title}" couldn't start. Fix the task, then send the request again.`,
             );
             if (!started) {
@@ -2918,7 +2916,7 @@ export const layer = Layer.effect(
                   return yield* Effect.failCause(prepared.cause);
                 yield* markDeliveryFailed(
                   entry.delivery_id,
-                  "A request arrived but Up.computer couldn't read it after a restart. Send the request again.",
+                  "A request arrived but Helm couldn't read it after a restart. Send the request again.",
                 );
                 yield* releaseFailedDelivery(entry.delivery_id);
                 yield* remove;

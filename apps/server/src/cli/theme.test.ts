@@ -64,8 +64,8 @@ const writeSettings = (baseDir: string, settings: Record<string, unknown>) => {
   NodeFS.writeFileSync(settingsPathFor(baseDir), `${JSON.stringify(settings, null, 2)}\n`);
 };
 
-describe("up theme", () => {
-  it.effect("accepts the Up.computer theme", () =>
+describe("helm theme", () => {
+  it.effect("accepts the Helm theme", () =>
     Effect.gen(function* () {
       const baseDir = makeBaseDir();
       yield* runCli(["theme", "set", "upcomputer", "--base-dir", baseDir]);
@@ -106,7 +106,7 @@ describe("up theme", () => {
   it.effect("sets the theme of a dev server running in the default home", () =>
     Effect.gen(function* () {
       const home = makeBaseDir();
-      const devStateDir = NodePath.join(home, ".upcomputer", "dev");
+      const devStateDir = NodePath.join(home, ".helm", "dev");
       NodeFS.mkdirSync(devStateDir, { recursive: true });
       NodeFS.writeFileSync(
         NodePath.join(devStateDir, "server-runtime.json"),
@@ -127,7 +127,7 @@ describe("up theme", () => {
       );
 
       assert.equal(
-        NodeFS.existsSync(NodePath.join(home, ".upcomputer", "userdata", "settings.json")),
+        NodeFS.existsSync(NodePath.join(home, ".helm", "userdata", "settings.json")),
         false,
       );
       if (result._tag === "Success") {

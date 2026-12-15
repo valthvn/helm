@@ -1,8 +1,8 @@
-// Dev container for T3 Code. Mirrors CI (ubuntu-24.04, Node 26, Rust stable)
-// and the canonical setup in docs/operations/00_development.md: global `vp`, `vp i`.
-// Contributor doc: docs/operations/01_devcontainer.md
+// Dev container for Helm (fork of T3 Code). Mirrors CI (ubuntu-24.04, Node 26,
+// Rust stable) and the canonical setup in docs/operations/00_development.md:
+// global `vp`, `vp i`. Contributor doc: docs/operations/01_devcontainer.md
 {
-  "name": "T3 Code",
+  "name": "Helm",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
     // nodeGypDependencies (default true) brings python3/make/g++, which Linux
@@ -21,9 +21,10 @@
     "storage": "32gb"
   },
   "containerEnv": {
-    // Keep all runtime state inside the (gitignored) workspace .t3, matching
-    // the worktree default. An explicit --home-dir still wins.
-    "T3CODE_HOME": "${containerWorkspaceFolder}/.t3"
+    // Keep all runtime state inside the (gitignored) workspace .helm, matching
+    // the worktree default. An explicit --home-dir still wins. T3CODE_HOME is
+    // the internal name; HELM_HOME is the documented alias.
+    "T3CODE_HOME": "${containerWorkspaceFolder}/.helm"
   },
   "mounts": [
     // vp keeps the pnpm content-addressable store and metadata cache under
@@ -42,11 +43,11 @@
   "forwardPorts": [5733, 13773],
   "portsAttributes": {
     "5733": {
-      "label": "t3 web (open via the pairing URL, not the bare origin)",
+      "label": "helm web (open via the pairing URL, not the bare origin)",
       "onAutoForward": "notify"
     },
     "13773": {
-      "label": "t3 server",
+      "label": "helm server",
       "onAutoForward": "silent"
     }
   },
@@ -61,7 +62,7 @@
         // burns CPU and file handles.
         "files.watcherExclude": {
           "**/.repos/**": true,
-          "**/.t3/**": true
+          "**/.helm/**": true
         },
         "search.exclude": {
           "**/.repos": true

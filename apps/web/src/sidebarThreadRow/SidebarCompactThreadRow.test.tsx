@@ -101,10 +101,10 @@ function rowProps(
     project: {
       id: "project",
       environmentId,
-      title: "UpComputer",
+      title: "Helm",
       workspaceRoot: "/work/upcomputer",
     } as unknown as SidebarCompactThreadRowProps["project"],
-    projectDisplayName: "UpComputer",
+    projectDisplayName: "Helm",
     isRenaming: false,
     renamingTitle: "",
     ...spies,
@@ -202,7 +202,7 @@ describe("SidebarCompactThreadRow", () => {
     expect(row?.querySelector("[data-testid='project-favicon']")).not.toBeNull();
     expect(row?.textContent).toContain("Thread plain");
     expect(row?.textContent).toContain("3h");
-    expect(row?.getAttribute("aria-label")).toBe("Thread plain, UpComputer");
+    expect(row?.getAttribute("aria-label")).toBe("Thread plain, Helm");
     expect(row?.querySelector("[data-testid='sidebar-row-status']")).toBeNull();
   });
 

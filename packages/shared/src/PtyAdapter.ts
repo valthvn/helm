@@ -10,7 +10,7 @@ export class PtySpawnError extends Schema.TaggedError<PtySpawnError>()("PtySpawn
 }) {
   override get message(): string {
     const shell = this.shell ?? this.attemptedShells?.[0];
-    return `Up.computer couldn't start a terminal${shell === undefined ? "" : ` with ${shell}`}. Check your default shell, or reinstall Up.computer if this keeps happening.`;
+    return `Helm couldn't start a terminal${shell === undefined ? "" : ` with ${shell}`}. Check your default shell, or reinstall Helm if this keeps happening.`;
   }
 }
 

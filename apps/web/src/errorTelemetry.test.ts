@@ -5,11 +5,12 @@ import { createAppErrorReporter, installGlobalErrorTelemetry } from "./errorTele
 
 type AppErrorEvent = Extract<ClientTelemetryEvent, { event: "app.error" }>;
 
-const ORIGIN = "https://app.up.computer";
+const ORIGIN = "https://github.com";
+const APP_BASE = `${ORIGIN}/valthvn/helm`;
 
 function errorFrom(fn: string, message = "secret thread title") {
   const error = new TypeError(message);
-  error.stack = `TypeError: ${message}\n    at ${fn} (${ORIGIN}/assets/index-DkX9a2bc.js:1:200)`;
+  error.stack = `TypeError: ${message}\n    at ${fn} (${APP_BASE}/assets/index-DkX9a2bc.js:1:200)`;
   return error;
 }
 
@@ -19,7 +20,7 @@ function setup() {
   reporter.setSender((event) => sent.push(event));
   const window = new EventTarget();
   const uninstall = installGlobalErrorTelemetry(window, { origin: ORIGIN, reporter });
-  const throwInPage = (error: unknown, filename = `${ORIGIN}/assets/index-DkX9a2bc.js`) =>
+  const throwInPage = (error: unknown, filename = `${APP_BASE}/assets/index-DkX9a2bc.js`) =>
     window.dispatchEvent(Object.assign(new Event("error"), { error, filename }));
   const rejectInPage = (reason: unknown) =>
     window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason }));

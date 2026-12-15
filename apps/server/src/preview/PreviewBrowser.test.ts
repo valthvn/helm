@@ -173,7 +173,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PreviewBrowser",
 
       expect(error._tag).toBe("PreviewBrowserInstallError");
       expect(error.message).toMatch(
-        /^Up.computer could not install its headless browser: .+ Try again\.$/,
+        /^Helm could not install its headless browser: .+ Try again\.$/,
       );
       expect(yield* fs.readDirectory(installRoot)).toEqual([]);
       yield* browser.executable.pipe(Effect.flip);

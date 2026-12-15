@@ -55,7 +55,7 @@ import { connectCommand, statusCommand, upCommand } from "./cli/up.ts";
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
 const connectPublicConfigMissingMessage =
-  "UpComputer Connect commands are unavailable: this build is missing UpComputer Connect public configuration.";
+  "Helm Connect commands are unavailable: this build is missing Helm Connect public configuration.";
 
 class ConnectPublicConfigMissingError extends CliError.UserError {
   override get message() {
@@ -66,14 +66,12 @@ class ConnectPublicConfigMissingError extends CliError.UserError {
 const connectUnavailableCommand = Command.make("connect", {
   command: Argument.String("command").pipe(Argument.variadic),
 }).pipe(
-  Command.withDescription(
-    "UpComputer Connect is unavailable in builds without public configuration.",
-  ),
+  Command.withDescription("Helm Connect is unavailable in builds without public configuration."),
   Command.unlisted,
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["up", "connect"],
+        commandPath: ["helm", "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -81,16 +79,16 @@ const connectUnavailableCommand = Command.make("connect", {
 );
 
 export const makeCli = ({ cloudEnabled = hasCloudPublicConfig, triage = true } = {}) =>
-  Command.make("up", { ...sharedServerCommandFlags }).pipe(
+  Command.make("helm", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run Up.computer in this terminal and open it in your browser. To use it from your other devices, run `up remote`.",
+      "Run Helm in this terminal and open it in your browser. To use it from your other devices, run `helm remote`.",
     ),
     Command.withHandler(runDefaultServerCommand),
     Command.withSubcommands([
       Command.make("help").pipe(
         Command.withDescription("Show command help."),
         Command.withHandler(() =>
-          Effect.fail(new CliError.ShowHelp({ commandPath: ["up"], errors: [] })),
+          Effect.fail(new CliError.ShowHelp({ commandPath: ["helm"], errors: [] })),
         ),
       ),
       acpMcpBridgeCommand,
@@ -110,7 +108,7 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig, triage = true } =
       statusCommand,
       serviceCommand,
       updateCommand,
-      // UpComputer: `install` links upstream's npm `t3`; the desktop app installs `up` instead.
+      // Helm: `install` links upstream's npm `t3`; the desktop app installs `helm` instead.
       installCommand.pipe(Command.unlisted),
       uninstallCommand,
       // bin.ts runs the bare service invocation; this keeps flags and help working like other commands.
@@ -142,7 +140,7 @@ export const cli = makeCli();
 export function runCli(
   product: ExperimentalServerProductComposition = CORE_SERVER_PRODUCT_COMPOSITION,
 ) {
-  // Product entries that call runCli directly get the Up.computer aliases too.
+  // Product entries that call runCli directly get the Helm aliases too.
   applyUpcomputerEnvAliases(process.env);
   extendConnectionAttemptTimeout();
   keepOutboundFetchOnHttp1();

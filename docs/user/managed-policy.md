@@ -1,16 +1,16 @@
 # Managed policy
 
-A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The Up.computer server enforces the policy for all connected clients (desktop, web, and mobile).
+A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The Helm server enforces the policy for all connected clients (desktop, web, and mobile).
 
 ## Roll out a policy
 
 1. Author a JSON policy (see [Write a policy](#write-a-policy)). Do **not** include secrets—all local users can read the policy.
-2. Validate it: `up policy check policy.json`.
+2. Validate it: `helm policy check policy.json`.
 3. Deploy via MDM/GPO or a file to [one supported location](#where-the-policy-goes).
-4. Restart Up.computer on the machine (policies load at startup only).
-5. Verify with `up policy show`.
+4. Restart Helm on the machine (policies load at startup only).
+5. Verify with `helm policy show`.
 
-The desktop app includes the `up` command; see [The `up` command](./install.md#the-up-command).
+The desktop app includes the `helm` command; see [The `helm` command](./install.md#the-helm-command).
 
 ## Write a policy
 
@@ -35,7 +35,7 @@ The desktop app includes the `up` command; see [The `up` command](./install.md#t
 
 ## Where the policy goes
 
-Use **one** source per machine (having both a native policy and a policy file prevents Up.computer from starting):
+Use **one** source per machine (having both a native policy and a policy file prevents Helm from starting):
 
 | OS          | Native policy                                                                     | Policy file (admin-writable only)                 |
 | ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -43,23 +43,23 @@ Use **one** source per machine (having both a native policy and a policy file pr
 | **Windows** | GPO template or `Policy` (`REG_SZ`) under `HKLM\SOFTWARE\Policies\T3Tools\T3Code` | `C:\Program Files\T3Code\policy.json`             |
 | **Linux**   | —                                                                                 | `/etc/t3code/policy.json`                         |
 
-These locations use the names `com.t3tools.t3code`, `T3Code` and `t3code`, not Up.computer's app id
-`computer.up.upcomputer`. A profile for `computer.up.upcomputer` or a file in an `Up.computer` folder
+These locations use the names `com.t3tools.t3code`, `T3Code` and `t3code`, not Helm's app id
+`dev.valthvn.helm`. A profile for `dev.valthvn.helm` or a file in an `Helm` folder
 is ignored.
 
-- **macOS profile**: Generate `macos/t3code.mobileconfig` with `up policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.t3tools.t3code.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
-- **Windows GPO**: Generate `windows/t3code.admx` and `windows/en-US/t3code.adml` with `up policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Up.computer**, set **Organization**, run `gpupdate /target:computer /force`, and restart Up.computer.
+- **macOS profile**: Generate `macos/t3code.mobileconfig` with `helm policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.t3tools.t3code.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
+- **Windows GPO**: Generate `windows/t3code.admx` and `windows/en-US/t3code.adml` with `helm policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Helm**, set **Organization**, run `gpupdate /target:computer /force`, and restart Helm.
 - **Windows registry**: Set `Policy` (`REG_SZ`) to single-line JSON (do not mix with GPO template values).
 
 ## Check what the server loaded
 
-Run `up policy show` as the user running Up.computer to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `up service restart`. Removing a policy restores the user's own saved settings.
+Run `helm policy show` as the user running Helm to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `helm service restart`. Removing a policy restores the user's own saved settings.
 
-> Note: Up.computer **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. Always validate with `up policy check` and upgrade Up.computer before deploying newer keys.
+> Note: Helm **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. Always validate with `helm policy check` and upgrade Helm before deploying newer keys.
 
 ## Settings
 
-Run `up policy settings` to list every manageable path from `settings.json` and its default.
+Run `helm policy settings` to list every manageable path from `settings.json` and its default.
 
 - `"locked": false` sets a default (users can override).
 - `"locked": true` enforces the value across Settings and project overrides.
@@ -106,12 +106,12 @@ Key constraints:
 
 When `maxRuntimeMode` is set, users cannot modify provider launch settings (`binaryPath`, `launchArgs`, config home, or env vars)—pin required values (including absolute `binaryPath`s so user `PATH` entries can't shadow them) in `providers.instances`. Leave `acpRegistry` out of `allowedDrivers` if you don't want users adding arbitrary ACP Registry agents.
 
-### Clients and UpComputer Connect
+### Clients and Helm Connect
 
 `clients` allows any subset of `desktop`, `local-browser`, and `remote` (keep `desktop` on desktop machines).
 
-- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve/UpComputer Connect, and refuses startup if a Tailscale Serve route still forwards to Up.computer (or if a legacy service has LAN enabled—run `up remote --no-lan`).
-- Set `"connect": false` to disable UpComputer Connect while allowing LAN/Tailscale remote access.
+- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve/Helm Connect, and refuses startup if a Tailscale Serve route still forwards to Helm (or if a legacy service has LAN enabled—run `helm remote --no-lan`).
+- Set `"connect": false` to disable Helm Connect while allowing LAN/Tailscale remote access.
 
 ### Other capabilities
 
@@ -119,7 +119,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 - `browserCookieImport: false`: Disables importing cookies from other browsers.
 - `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
 - `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
-- `telemetry: false`: Disables product usage data and relay tracing for the server, desktop app, and server-opened browsers (does not control `app.up.computer` or mobile).
+- `telemetry: false`: Disables product usage data and relay tracing for the server, desktop app, and server-opened browsers (does not control `github.com/valthvn/helm` or mobile).
 
 ### Providers
 
@@ -129,11 +129,11 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 ### Updates
 
 - `mode`: `"auto"` or `"off"` (when updates are managed externally).
-- `feedUrl`: Custom update mirror matching GitHub Release layout (`latest*.yml` and installers at root, where desktop apps update from). `up update` and background services look for `t3-*` archives and `SHA256SUMS` under `v<version>/`, but Up.computer releases do not include CLI archives yet, so those updates cannot come from a mirror.
+- `feedUrl`: Custom update mirror matching GitHub Release layout (`latest*.yml` and installers at root, where desktop apps update from). `helm update` and background services look for `t3-*` archives and `SHA256SUMS` under `v<version>/`, but Helm releases do not include CLI archives yet, so those updates cannot come from a mirror.
 - `allowNightly: false`: Disables the nightly channel.
 
 ## What a policy does not cover
 
 - **Provider CLIs**: Restrict underlying CLIs with their own managed settings (e.g., Claude Code managed settings).
 - **WSL**: Managed Windows desktop disables its WSL environment; a server started manually inside WSL reads `/etc/t3code/policy.json` in that distro.
-- **Local admins / port forwarding**: Administrators can modify policies or Up.computer binaries, and users can still port-forward loopback sockets with external tools. Use OS/MDM controls for binary integrity and network isolation.
+- **Local admins / port forwarding**: Administrators can modify policies or Helm binaries, and users can still port-forward loopback sockets with external tools. Use OS/MDM controls for binary integrity and network isolation.

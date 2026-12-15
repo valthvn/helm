@@ -168,7 +168,7 @@ export function FirstRunGate({
       type: "warning",
       title: gt("Setup wasn't saved"),
       description: gt(
-        "Up.computer couldn't save that setup is finished, so you might see it again. Your projects are not affected.",
+        "Helm couldn't save that setup is finished, so you might see it again. Your projects are not affected.",
       ),
     }),
   );
@@ -266,7 +266,7 @@ function FirstRunRecovery({
         <h1 className="text-lg font-semibold">
           {settingsReadFailed
             ? gt("Couldn't read your settings")
-            : gt("Up.computer is taking too long to start")}
+            : gt("Helm is taking too long to start")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {settingsReadFailed
@@ -274,7 +274,7 @@ function FirstRunRecovery({
                 "Your saved settings couldn't be loaded. Try again, and restart the app if it keeps happening.",
               )
             : gt(
-                "Up.computer on this computer hasn't answered yet. Reload, and if it keeps happening, restart the app.",
+                "Helm on this computer hasn't answered yet. Reload, and if it keeps happening, restart the app.",
               )}
         </p>
         <Button

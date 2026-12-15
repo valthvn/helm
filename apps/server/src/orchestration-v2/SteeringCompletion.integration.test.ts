@@ -3148,7 +3148,7 @@ it.effect("steers a promoted scheduled delivery with the thread's current select
 
         const projection = yield* orchestrator.getThreadProjection(threadId);
         assert.deepEqual(steered, [
-          '[Up.computer: scheduled task "task:scheduled" sent this prompt, not the user typing in this chat.]\n\nscheduled',
+          '[Helm: scheduled task "task:scheduled" sent this prompt, not the user typing in this chat.]\n\nscheduled',
         ]);
         assert.deepEqual(projection.thread.modelSelection, composerSelection);
       }).pipe(Effect.provide(layer));
@@ -4046,7 +4046,7 @@ it.effect("starts a restart that stops the running turn ahead of an older held q
             "first",
             ...["second", "do this instead"].map(
               (text) =>
-                `[Up.computer: this message came through Up.computer's tools, not from the user typing in this chat.]\n\n${text}`,
+                `[Helm: this message came through Helm's tools, not from the user typing in this chat.]\n\n${text}`,
             ),
           ],
         },
@@ -4170,7 +4170,7 @@ it.effect("replays an accepted steer after its target turn completes", () =>
       assert.equal(fresh._tag, "ThreadManagementNoSteerableRunError");
       yield* worker.drain();
       assert.deepEqual(steered, [
-        `[Up.computer: this message came through Up.computer's tools, not from the user typing in this chat.]\n\n${input.text}`,
+        `[Helm: this message came through Helm's tools, not from the user typing in this chat.]\n\n${input.text}`,
       ]);
       assert.lengthOf(started, 1);
     }).pipe(

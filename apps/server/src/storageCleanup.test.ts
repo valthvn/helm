@@ -2571,7 +2571,7 @@ describe("orphan worktree reports", () => {
           const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-dev-checkout-" });
           yield* fs.writeFileString(`${checkout}/.git`, "gitdir: /repo/.git/worktrees/dev\n");
           // Up.computer's worktree dev home (UPCOMPUTER_HOME_DIRECTORY_NAME).
-          const baseDir = worktreeHome ? `${checkout}/.upcomputer` : config.baseDir;
+          const baseDir = worktreeHome ? `${checkout}/.helm` : config.baseDir;
           const fixture = yield* cleanupFixture().pipe(
             Effect.provideService(ServerConfig.ServerConfig, {
               ...config,

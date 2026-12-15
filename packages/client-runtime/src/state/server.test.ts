@@ -326,7 +326,7 @@ describe("accepted server update recovery", () => {
                           : loss === "already_current"
                             ? new ServerSelfUpdateError({
                                 reason:
-                                  "The Up.computer desktop app on this machine is already up to date on 0.0.30.",
+                                  "The Helm desktop app on this machine is already up to date on 0.0.30.",
                               })
                             : loss === "track_mismatch"
                               ? trackMismatch

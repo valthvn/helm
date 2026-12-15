@@ -47,7 +47,7 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    // Up.computer keeps the V1 profile folders, so an auto-updated V1 install
+    // Helm keeps Up.computer's V1 profile folders, so an auto-updated V1 install
     // keeps its Chromium state (sign-ins, safeStorage keys, browser profiles).
     const localBuild = resolveUpcomputerLocalBuildIdentity(input.appVersion);
     const names = localBuild

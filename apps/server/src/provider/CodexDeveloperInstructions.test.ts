@@ -60,7 +60,7 @@ describe("Codex tool call hints", () => {
     });
     NodeAssert.equal(
       context.t3_code_tool_calls?.value,
-      "In Codex code mode, call these Up.computer tools in exec directly, without an ALL_TOOLS lookup: `tools.mcp__t3_code__task_get({id})`, `tools.mcp__t3_code__task_search({status?})`.",
+      "In Codex code mode, call these Helm tools in exec directly, without an ALL_TOOLS lookup: `tools.mcp__t3_code__task_get({id})`, `tools.mcp__t3_code__task_search({status?})`.",
     );
   });
 
@@ -105,7 +105,7 @@ describe("Codex device context", () => {
 
     NodeAssert.ok(tools(true).includes(T3_CODE_DEVICE_TOOL_INSTRUCTIONS));
     NodeAssert.ok(!tools(true).includes("ToolSearch"));
-    NodeAssert.ok(!tools(false).includes("## Up.computer devices"));
+    NodeAssert.ok(!tools(false).includes("## Helm devices"));
   });
 });
 

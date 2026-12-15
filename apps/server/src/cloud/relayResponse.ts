@@ -35,7 +35,7 @@ export function relayRequestError(cause: unknown): RelayRequestError {
     ? cause
     : new RelayRequestError({
         rejection: "unavailable",
-        description: `Could not complete the UpComputer Connect relay request. ${isHttpClientError(cause) ? `The relay request failed (${cause.reason._tag}).` : "The relay returned an unexpected response."} Check this machine's network connection and relay availability, then retry.`,
+        description: `Could not complete the Helm Connect relay request. ${isHttpClientError(cause) ? `The relay request failed (${cause.reason._tag}).` : "The relay returned an unexpected response."} Check this machine's network connection and relay availability, then retry.`,
       });
 }
 
@@ -69,18 +69,18 @@ export function relayRetryAfterMillis(error: unknown): number | undefined {
 function recoveryHint(error: RelayProtectedError): string {
   switch (error._tag) {
     case "RelayEnvironmentLinkLimitExceededError":
-      return "Unlink an unused environment in UpComputer Connect, then restart Up.computer on this machine.";
+      return "Unlink an unused environment in Helm Connect, then restart Helm on this machine.";
     case "RelayAuthInvalidError":
-      return "Run `up connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `up connect logout`, then run `up connect` again. Restart Up.computer after signing in.";
+      return "Run `helm connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `helm connect logout`, then run `helm connect` again. Restart Helm after signing in.";
     case "RelayEnvironmentLinkProofInvalidError":
       if (error.reason === "environment_key_mismatch") {
-        return "UpComputer Connect already has this environment linked with a different key. Unlink it in UpComputer Connect, then restart Up.computer on this machine.";
+        return "Helm Connect already has this environment linked with a different key. Unlink it in Helm Connect, then restart Helm on this machine.";
       }
-      return "Check this machine's date and time, update Up.computer, then restart it.";
+      return "Check this machine's date and time, update Helm, then restart it.";
     case "RelayEnvironmentLinkProofExpiredError":
-      return "Check this machine's date and time, update Up.computer, then restart it.";
+      return "Check this machine's date and time, update Helm, then restart it.";
     case "RelayEnvironmentKeyMismatchError":
-      return "Link this machine again: turn UpComputer Connect off and on in Settings, Sharing & access, or run `up connect`.";
+      return "Link this machine again: turn Helm Connect off and on in Settings, Sharing & access, or run `helm connect`.";
     default:
       return "Retry when the relay is available. If this continues, include the trace ID when reporting it.";
   }
@@ -96,8 +96,8 @@ export const filterRelayResponse = Effect.fn("cloud.filter_relay_response")(func
   const ray = response.headers["cf-ray"];
   const requestId = ray && /^[a-zA-Z0-9-]{1,128}$/.test(ray) ? ` Cloudflare Ray ID: ${ray}.` : "";
   const description = Option.isSome(decoded)
-    ? `UpComputer Connect: ${decoded.value.message}. ${recoveryHint(decoded.value)} Trace ID: ${decoded.value.traceId}.`
-    : `UpComputer Connect relay returned HTTP ${response.status} without a recognized error response. Check relay access and any proxy or firewall restrictions, then restart Up.computer.${requestId}`;
+    ? `Helm Connect: ${decoded.value.message}. ${recoveryHint(decoded.value)} Trace ID: ${decoded.value.traceId}.`
+    : `Helm Connect relay returned HTTP ${response.status} without a recognized error response. Check relay access and any proxy or firewall restrictions, then restart Helm.${requestId}`;
 
   // Only a schema-decoded expired-proof 401 is retryable for clock skew; every other 401 is permanent.
   if (

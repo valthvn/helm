@@ -84,7 +84,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("You're up to date!")),
-      message: m(msg("Up.computer {version} is currently the newest version available."), {
+      message: m(msg("Helm {version} is currently the newest version available."), {
         version: updateState.currentVersion,
       }),
       buttons: [m(msg("OK"))],
@@ -95,11 +95,11 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update available")),
       message:
         updateState.availableVersion === null
-          ? m(msg("A new version of Up.computer is available."))
-          : m(msg("Up.computer {version} is available."), {
+          ? m(msg("A new version of Helm is available."))
+          : m(msg("Helm {version} is available."), {
               version: updateState.availableVersion,
             }),
-      detail: m(msg("You're running Up.computer {version}."), {
+      detail: m(msg("You're running Helm {version}."), {
         version: updateState.currentVersion,
       }),
       buttons: [
@@ -116,8 +116,8 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update downloading")),
       message:
         updateState.availableVersion === null
-          ? m(msg("A new version of Up.computer is already downloading."))
-          : m(msg("Up.computer {version} is already downloading."), {
+          ? m(msg("A new version of Helm is already downloading."))
+          : m(msg("Helm {version} is already downloading."), {
               version: updateState.availableVersion,
             }),
       buttons: [m(msg("OK"))],
@@ -129,11 +129,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update ready")),
       message:
         version === null
-          ? m(msg("A new version of Up.computer is ready to install."))
-          : m(msg("Up.computer {version} is ready to install."), { version }),
-      detail: m(
-        msg("Up.computer will restart to install it. Any running tasks will be interrupted."),
-      ),
+          ? m(msg("A new version of Helm is ready to install."))
+          : m(msg("Helm {version} is ready to install."), { version }),
+      detail: m(msg("Helm will restart to install it. Any running tasks will be interrupted.")),
       buttons: [m(msg("Restart", { $context: "button, restarts the app" })), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,

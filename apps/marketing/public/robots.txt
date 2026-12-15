@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://up.computer/sitemap.xml
+Sitemap: https://helm.valthvn.dev/sitemap.xml

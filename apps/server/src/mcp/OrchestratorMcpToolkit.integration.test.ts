@@ -110,10 +110,7 @@ const readDelegatedTaskStatusTranscript = Effect.fn("readDelegatedTaskStatusTran
       text
         .replaceAll(queuedFollowupResult, followupResult)
         // UpComputer: the branded sender note the recording predates.
-        .replaceAll(
-          "[T3 Code: the agent in T3 thread ",
-          "[Up.computer: the agent in Up.computer thread ",
-        )
+        .replaceAll("[T3 Code: the agent in T3 thread ", "[Helm: the agent in Helm thread ")
         .replace(
           /"name":"Replay fixture: delegated_task_status"/g,
           () => `"name":${JSON.stringify(threadNames.shift())}`,

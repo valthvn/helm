@@ -143,7 +143,7 @@ export const readCaller = Effect.fn("mcp.readCaller")(function* () {
     return yield* new OrchestratorMcpFailure({
       code: "capability_denied",
       message:
-        "This agent can't control chats right now. Allow Up.computer tools for this client in Settings, Connections, then retry.",
+        "This agent can't control chats right now. Allow Helm tools for this client in Settings, Connections, then retry.",
     });
   }
   return yield* loadCaller();
@@ -252,7 +252,7 @@ export const resolveProjectId = (context: Caller, projectId: ProjectId | undefin
           new OrchestratorMcpFailure({
             code: "target_required",
             message:
-              "This client isn't running inside an Up.computer chat, so name the project: pass projectId.",
+              "This client isn't running inside a Helm chat, so name the project: pass projectId.",
           }),
         );
 
@@ -264,7 +264,7 @@ const resolveThreadId = (context: Caller, threadId: ThreadId | undefined) =>
       : Effect.fail(
           new OrchestratorMcpFailure({
             code: "target_required",
-            message: "Pass threadId: this MCP client is not running inside an Up.computer thread.",
+            message: "Pass threadId: this MCP client is not running inside a Helm thread.",
           }),
         );
 

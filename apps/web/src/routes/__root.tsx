@@ -289,7 +289,7 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
       <StandalonePageHeader
         title={gt("This screen stopped working")}
         description={gt(
-          "Up.computer hit an internal problem on this screen. Try again or reload the app, and if it keeps happening, copy the error report and send it to us.",
+          "Helm hit an internal problem on this screen. Try again or reload the app, and if it keeps happening, copy the error report and send it to us.",
         )}
       />
 

@@ -431,7 +431,7 @@ describe.skipIf(browser === null)("composer colors follow the theme", () => {
     return page.evaluate(measureComposerColors);
   }
 
-  it("keeps V1's exact composer in the Up.computer theme", async () => {
+  it("keeps V1's exact composer in the Helm theme", async () => {
     const dark = await colorsIn(UPCOMPUTER_THEME, "dark");
     expect(dark.card).toEqual([30, 30, 30, 255]);
     expect(dark.cardShadow).toContain("rgba(255, 255, 255, 0.06) -1px -1px 1px 0px inset");

@@ -61,7 +61,7 @@ export function rewriteV1ToolNames(text: string): V1ToolNameRewrite {
 }
 
 export const V1_CUTOVER_INTERRUPT_REASON =
-  "Up.computer moved to the new engine while this run was in flight. Its V1 provider session cannot continue there.";
+  "Helm moved to the new engine while this run was in flight. Its V1 provider session cannot continue there.";
 
 export interface TaskV1CutoverReport {
   readonly interruptedRuns: ReadonlyArray<{

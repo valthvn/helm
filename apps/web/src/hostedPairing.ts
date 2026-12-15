@@ -1,4 +1,5 @@
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { appendUrlPath } from "@t3tools/shared/url";
 
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
 
@@ -73,7 +74,7 @@ export function buildHostedPairingUrl(input: {
   readonly token: string;
   readonly label?: string | null;
 }): string {
-  const url = new URL("/pair", configuredHostedAppUrl());
+  const url = appendUrlPath(configuredHostedAppUrl(), "/pair");
   url.searchParams.set("host", input.host);
 
   const label = input.label?.trim();
@@ -87,7 +88,7 @@ export function buildHostedPairingUrl(input: {
 export function buildHostedChannelSelectionUrl(input: {
   readonly channel: HostedAppChannel;
 }): string {
-  const url = new URL("/__t3code/channel", configuredHostedAppUrl());
+  const url = appendUrlPath(configuredHostedAppUrl(), "/__t3code/channel");
   url.searchParams.set("channel", input.channel);
   return url.toString();
 }

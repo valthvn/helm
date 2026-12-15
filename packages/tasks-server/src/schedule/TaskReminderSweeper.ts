@@ -46,7 +46,7 @@ export const TaskReminderSweeperLive = Layer.effectDiscard(
                   severity: "warning",
                   title: "Reminders not working",
                   message:
-                    "Up.computer couldn't check your reminders. Some reminders may be late or missing. It keeps trying.",
+                    "Helm couldn't check your reminders. Some reminders may be late or missing. It keeps trying.",
                   detail: Cause.pretty(cause),
                 })
               : Effect.void,

@@ -42,7 +42,7 @@ function project(id: string, title: string, workspaceRoot = `/work/${id}`) {
 
 const PROJECTS = [
   project("scratch", "No project", SCRATCH_ROOT),
-  project("upcomputer", "UpComputer"),
+  project("upcomputer", "Helm"),
   project("life", "Life OS"),
   project("site", "Site"),
   project("docs", "Docs"),
@@ -169,8 +169,8 @@ describe("SidebarThreadProjectIcons", () => {
   it("shows a thread's own project", async () => {
     await render(rowProps("upcomputer"));
     expect(leadingIcons()).toMatchObject({
-      initials: ["UP"],
-      tooltip: "UpComputer",
+      initials: ["HE"],
+      tooltip: "Helm",
       chatIcon: false,
     });
   });
@@ -244,7 +244,7 @@ describe("resolveThreadProjectIconStack", () => {
     entry.workspaceRoot === SCRATCH_ROOT;
 
   it("puts the own project first, then thread links, then its project's links", () => {
-    const own = { ...project("upcomputer", "UpComputer"), linkedProjectIds: ["docs"] };
+    const own = { ...project("upcomputer", "Helm"), linkedProjectIds: ["docs"] };
     const stack = resolveThreadProjectIconStack({
       thread: { environmentId, linkedProjectIds: ["site", "docs", "missing"] },
       ownProject: own,
@@ -259,7 +259,7 @@ describe("resolveThreadProjectIconStack", () => {
     const nested = project("web", "Web", "/work/upcomputer/apps/web");
     const stack = resolveThreadProjectIconStack({
       thread: { environmentId, linkedProjectIds: ["web"] },
-      ownProject: project("upcomputer", "UpComputer"),
+      ownProject: project("upcomputer", "Helm"),
       projectById: (id) => (id === "web" ? nested : projectById(id)),
       isScratchProject,
     });

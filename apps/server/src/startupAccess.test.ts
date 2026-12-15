@@ -238,9 +238,9 @@ describe("headlessServeOutput", () => {
       expect(text).not.toContain("oken");
       expect(text).toBe(
         [
-          "Up.computer server is ready.",
+          "Helm server is ready.",
           "Connection string: http://127.0.0.1:3773",
-          "Run `up pair` on this machine to connect a device.",
+          "Run `helm pair` on this machine to connect a device.",
           "",
         ].join("\n"),
       );

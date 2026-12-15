@@ -26,12 +26,10 @@ export const layer = Layer.effectDiscard(
       Effect.timeout("10 seconds"),
       Effect.retry({ schedule: Schedule.exponential("2 seconds"), times: 3 }),
       Effect.tap((pending) =>
-        pending
-          ? Effect.logInfo("UpComputer Connect is delivering held webhook requests")
-          : Effect.void,
+        pending ? Effect.logInfo("Helm Connect is delivering held webhook requests") : Effect.void,
       ),
       Effect.catchCause((cause) =>
-        Effect.logWarning("Could not ask UpComputer Connect to deliver held webhook requests", {
+        Effect.logWarning("Could not ask Helm Connect to deliver held webhook requests", {
           cause,
         }),
       ),

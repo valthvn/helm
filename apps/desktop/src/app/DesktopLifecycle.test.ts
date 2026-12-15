@@ -39,7 +39,7 @@ function layerElectronApp(
 
   return Layer.succeed(ElectronApp.ElectronApp, {
     metadata: Effect.die("unexpected metadata read"),
-    name: Effect.succeed("Up.computer"),
+    name: Effect.succeed("Helm"),
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
@@ -263,16 +263,16 @@ describe("DesktopLifecycle", () => {
         return yield* Deferred.await(relaunched);
       }).pipe(
         Effect.provide(layer),
-        Effect.provideService(HostProcess.ExecutablePath, "/opt/Up.computer/t3code"),
+        Effect.provideService(HostProcess.ExecutablePath, "/opt/Helm/helm"),
         Effect.provideService(HostProcess.Arguments, [
-          "/opt/Up.computer/t3code",
+          "/opt/Helm/helm",
           "--no-sandbox",
-          "UPCOMPUTER://pair?token=spent",
-          "upcomputer://new?prompt=hello",
+          "HELM://pair?token=spent",
+          "helm://new?prompt=hello",
         ]),
       );
 
-      assert.deepEqual(options, { execPath: "/opt/Up.computer/t3code", args: ["--no-sandbox"] });
+      assert.deepEqual(options, { execPath: "/opt/Helm/helm", args: ["--no-sandbox"] });
     }),
   );
 

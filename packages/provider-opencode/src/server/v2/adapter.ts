@@ -770,7 +770,7 @@ class OpenCode2ServerExitedError extends Schema.TaggedError<OpenCode2ServerExite
   {},
 ) {}
 const LOST_BACKGROUND =
-  "Up.computer lost its connection to OpenCode while this subagent ran, so its result is not shown.";
+  "Helm lost its connection to OpenCode while this subagent ran, so its result is not shown.";
 const INVENTORY_TIMEOUT = "5 seconds";
 const MCP_TOOL_RELOAD_SETTLE = "250 millis";
 const ACTIVE_CHECK_TIMEOUT = "5 seconds";
@@ -2629,7 +2629,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       yield* finishTurn(state, {
         status: "failed",
         failure: makeProviderFailure({
-          message: "OpenCode is waiting on a request Up.computer couldn't answer.",
+          message: "OpenCode is waiting on a request Helm couldn't answer.",
           class: "provider_error",
         }),
       });
@@ -2874,7 +2874,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         );
       }
       // Cancel reports user Stop; record failure here and skip that execution end.
-      yield* Effect.logWarning("Declined an OpenCode form Up.computer cannot show.", {
+      yield* Effect.logWarning("Declined an OpenCode form Helm cannot show.", {
         reason: mapped.unsupported,
       });
       const cancelled = yield* deliver(
@@ -2887,7 +2887,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       yield* finishTurn(asker, {
         status: "failed",
         failure: makeProviderFailure({
-          message: `OpenCode asked for ${mapped.unsupported}, which Up.computer can't show. The question was declined.`,
+          message: `OpenCode asked for ${mapped.unsupported}, which Helm can't show. The question was declined.`,
           class: "provider_error",
         }),
       });
@@ -3738,7 +3738,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       for (const state of threads.values()) {
         const failure = makeProviderCrashFailure({
           driver: OPENCODE_PROVIDER,
-          reason: "it lost its connection to Up.computer",
+          reason: "it lost its connection to Helm",
           detail: message,
         });
         yield* finishTurn(state, { status: "failed", failure }, "broken");
@@ -3948,7 +3948,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                         driver: OPENCODE_PROVIDER,
                         class: "provider_error",
                         detail:
-                          "OpenCode ended the turn with an error while Up.computer was reconnecting.",
+                          "OpenCode ended the turn with an error while Helm was reconnecting.",
                       }),
                     }
                   : { status: "interrupted" };
@@ -4505,8 +4505,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         if (operation === "fork" || promptOf(turn) === undefined) {
           return yield* new ProviderAdapter.ProviderAdapterProtocolError({
             driver: OPENCODE_PROVIDER,
-            detail:
-              "Up.computer could not locate the exact turn boundary in this OpenCode conversation.",
+            detail: "Helm could not locate the exact turn boundary in this OpenCode conversation.",
           });
         }
       }
@@ -4738,7 +4737,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             Effect.timeout(INVENTORY_TIMEOUT),
             Effect.as(true),
             Effect.catchCause((cause) =>
-              Effect.logWarning("Could not add Up.computer's MCP server to OpenCode.", cause).pipe(
+              Effect.logWarning("Could not add Helm's MCP server to OpenCode.", cause).pipe(
                 Effect.as(false),
               ),
             ),

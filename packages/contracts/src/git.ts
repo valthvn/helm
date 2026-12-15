@@ -453,7 +453,7 @@ function gitFailureSentence(
   if (error.reason !== undefined) return GIT_REASON_SENTENCES[error.reason];
   const detail = error.detail.trim();
   if (/xcode command line tools/i.test(detail) || /failed to spawn git/i.test(detail)) {
-    return "Up.computer needs Git and couldn't find it on this computer. Install Git (on a Mac, run xcode-select --install), then try again.";
+    return "Helm needs Git and couldn't find it on this computer. Install Git (on a Mac, run xcode-select --install), then try again.";
   }
   if (/index is locked/i.test(detail)) {
     return "Another Git process is using this repository, so changes can't be shown. If nothing else is running, delete .git/index.lock and try again.";

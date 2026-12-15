@@ -72,7 +72,7 @@ function setup(overrides: Partial<typeof state> = {}): Disposable {
 }
 
 describe("New thread shortcuts", () => {
-  it("chat.new starts a thread without a project under the UpComputer surface", () => {
+  it("chat.new starts a thread without a project under the Helm surface", () => {
     using _commands = setup();
     press("chat.new");
     expect(spies.startScratchThread).toHaveBeenCalledExactlyOnceWith("env-local");

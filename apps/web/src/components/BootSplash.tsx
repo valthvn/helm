@@ -10,8 +10,8 @@ export function BootSplash() {
   const gt = useGT();
   return (
     <div id="boot-shell">
-      <div id="boot-shell-card" aria-label={gt("Up.computer splash screen")}>
-        <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="Up.computer" />
+      <div id="boot-shell-card" aria-label={gt("Helm splash screen")}>
+        <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="Helm" />
       </div>
     </div>
   );

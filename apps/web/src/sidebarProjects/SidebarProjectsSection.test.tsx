@@ -131,7 +131,7 @@ function group(
 }
 
 const PROJECTS = [
-  group("upcomputer", "UpComputer"),
+  group("upcomputer", "Helm"),
   group("scratch", "scratch", "/home/scratch"),
   group("site", "Site"),
   group("docs", "Docs"),
@@ -277,7 +277,7 @@ afterEach(async () => {
 describe("SidebarProjectsSection", () => {
   it("lists the first three rows of one order, All projects first on a fresh install, then More", async () => {
     await render();
-    expect(rowLabels()).toEqual(["All projects", "UpComputer", "No project", "More"]);
+    expect(rowLabels()).toEqual(["All projects", "Helm", "No project", "More"]);
   });
 
   it("keeps All projects first in an activity order, whatever was picked or active since", async () => {
@@ -289,8 +289,8 @@ describe("SidebarProjectsSection", () => {
       "upcomputer:sidebar-all-projects-selected-at",
       JSON.stringify("2026-11-01T00:00:00.000Z"),
     );
-    await render([recent("upcomputer", "UpComputer", 9), recent("site", "Site", 8), PROJECTS[1]!]);
-    expect(rowLabels().slice(0, 2)).toEqual(["All projects", "UpComputer"]);
+    await render([recent("upcomputer", "Helm", 9), recent("site", "Site", 8), PROJECTS[1]!]);
+    expect(rowLabels().slice(0, 2)).toEqual(["All projects", "Helm"]);
   });
 
   it("places All projects at its entry in the manual order", async () => {
@@ -299,15 +299,15 @@ describe("SidebarProjectsSection", () => {
       projectOrder: ["physical-upcomputer", "physical-scratch", ALL_PROJECTS_ROW_KEY],
     });
     await render();
-    expect(rowLabels()).toEqual(["UpComputer", "No project", "All projects", "More"]);
+    expect(rowLabels()).toEqual(["Helm", "No project", "All projects", "More"]);
   });
 
   it("filters the thread list through upstream's project scope", async () => {
     await render();
-    await click(rowButton("UpComputer"));
+    await click(rowButton("Helm"));
     expect(useUiStateStore.getState().sidebarProjectScopeKeys[0] ?? null).toBe("key-upcomputer");
     expect(visibleThreadIds()).toEqual(["in-upcomputer", "scratch-linked-to-upcomputer"]);
-    expect(rowButton("UpComputer").dataset.active).toBe("true");
+    expect(rowButton("Helm").dataset.active).toBe("true");
 
     await click(rowButton("All projects"));
     expect(useUiStateStore.getState().sidebarProjectScopeKeys[0] ?? null).toBeNull();
@@ -331,7 +331,7 @@ describe("SidebarProjectsSection", () => {
     expect(rowButton("All projects").dataset.active).toBe("true");
     await render();
     expect(rowButton("Site").dataset.active).toBe("true");
-    expect(rowLabels()).toEqual(["All projects", "UpComputer", "Site", "More"]);
+    expect(rowLabels()).toEqual(["All projects", "Helm", "Site", "More"]);
     expect(visibleThreadIds()).toEqual(["in-site"]);
   });
 
@@ -387,7 +387,7 @@ describe("SidebarProjectsSection", () => {
     ]);
     try {
       await render();
-      await click(rowButton("UpComputer"));
+      await click(rowButton("Helm"));
     } finally {
       release();
     }
@@ -405,7 +405,7 @@ describe("SidebarProjectsSection", () => {
     useComposerDraftStore.getState().setProjectDraftThreadId(projectRef, "draft-in-site" as never);
     try {
       await render();
-      await click(rowButton("UpComputer"));
+      await click(rowButton("Helm"));
     } finally {
       useComposerDraftStore.getState().clearProjectDraftThreadId(projectRef);
     }
@@ -446,7 +446,7 @@ describe("SidebarProjectsSection", () => {
 
     await click(moreOption("Design"));
     expect(useUiStateStore.getState().sidebarProjectScopeKeys[0] ?? null).toBe("key-design");
-    expect(rowLabels()).toEqual(["All projects", "UpComputer", "Design", "More"]);
+    expect(rowLabels()).toEqual(["All projects", "Helm", "Design", "More"]);
   });
 
   it("remembers that the section is collapsed", async () => {
@@ -469,15 +469,12 @@ describe("SidebarProjectsSection", () => {
 
   it("gives project rows a new chat button and a menu, revealed on hover or focus", async () => {
     await render();
-    expect(actionLabels("UpComputer")).toEqual([
-      "Project actions for UpComputer",
-      "New chat in UpComputer",
-    ]);
+    expect(actionLabels("Helm")).toEqual(["Project actions for Helm", "New chat in Helm"]);
     expect(actionLabels("No project")).toEqual(["New chat without a project"]);
     expect(actionLabels("All projects")).toEqual([]);
     expect(actionLabels("More")).toEqual([]);
 
-    const actions = rowButton("UpComputer").querySelector<HTMLElement>(
+    const actions = rowButton("Helm").querySelector<HTMLElement>(
       "[data-testid='sidebar-project-row-actions']",
     )!;
     expect(actions.classList).toContain("hidden");
@@ -487,9 +484,7 @@ describe("SidebarProjectsSection", () => {
 
   it("starts a new thread in the row's project without changing the filter", async () => {
     await render();
-    const pencil = rowButton("UpComputer").querySelector<HTMLElement>(
-      "[aria-label='New chat in UpComputer']",
-    )!;
+    const pencil = rowButton("Helm").querySelector<HTMLElement>("[aria-label='New chat in Helm']")!;
     await click(pencil);
     expect(spies.newThread).toHaveBeenCalledExactlyOnceWith({
       environmentId,
@@ -509,16 +504,13 @@ describe("SidebarProjectsSection", () => {
   it("opens project settings from the row's menu", async () => {
     await render();
     await click(
-      rowButton("UpComputer").querySelector<HTMLElement>(
-        "[aria-label='Project actions for UpComputer']",
-      )!,
+      rowButton("Helm").querySelector<HTMLElement>("[aria-label='Project actions for Helm']")!,
     );
     expect(menuItemLabels()).toEqual(["Project settings", "Copy path", "Pin project"]);
     // The open menu keeps the row highlighted and its actions shown.
-    expect(rowButton("UpComputer").classList).toContain("bg-sidebar-row-hover");
+    expect(rowButton("Helm").classList).toContain("bg-sidebar-row-hover");
     expect(
-      rowButton("UpComputer").querySelector("[data-testid='sidebar-project-row-actions']")
-        ?.classList,
+      rowButton("Helm").querySelector("[data-testid='sidebar-project-row-actions']")?.classList,
     ).not.toContain("hidden");
 
     await click(menuItem("Project settings"));
@@ -533,8 +525,8 @@ describe("SidebarProjectsSection", () => {
     const pinned = { ...group("design", "Design"), pinned: true };
     await render([...PROJECTS.slice(0, 5), pinned]);
     // The pinned project leads the projects, above More.
-    expect(rowLabels()).toEqual(["All projects", "Design", "UpComputer", "More"]);
-    await rightClick(rowButton("UpComputer"));
+    expect(rowLabels()).toEqual(["All projects", "Design", "Helm", "More"]);
+    await rightClick(rowButton("Helm"));
     await click(menuItem("Pin project"));
     expect(spies.setProjectPinned).toHaveBeenLastCalledWith(
       expect.objectContaining({ projectKey: "key-upcomputer" }),
@@ -550,7 +542,7 @@ describe("SidebarProjectsSection", () => {
 
   it("opens the same menu on right-click instead of a native one", async () => {
     await render();
-    expect(await rightClick(rowButton("UpComputer"))).toBe(true);
+    expect(await rightClick(rowButton("Helm"))).toBe(true);
     expect(menuItemLabels()).toEqual(["Project settings", "Copy path", "Pin project"]);
     expect(spies.nativeContextMenu).not.toHaveBeenCalled();
 

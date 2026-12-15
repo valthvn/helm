@@ -159,7 +159,7 @@ describe("index.html boot script", () => {
     ["dark", false, true],
     ["system", true, true],
   ] as const)(
-    "carries an Up.computer V1 %s choice over as the Up.computer theme",
+    "carries a Helm V1 %s choice over as the Helm theme",
     (v1Theme, prefersDark, isDark) => {
       const storage: Record<string, string> = { "upcomputer:theme": v1Theme };
       const result = runBootScript({ storage, prefersDark });

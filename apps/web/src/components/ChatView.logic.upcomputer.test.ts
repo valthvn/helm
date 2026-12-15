@@ -10,7 +10,7 @@ vi.mock("../product/productFlags", async (importOriginal) => ({
   productSurface: () => "upcomputer",
 }));
 
-describe("checkout Git memory on UpComputer's surface", () => {
+describe("checkout Git memory on Helm's surface", () => {
   it("keeps what it saw for the next launch", () => {
     // Without it, a relaunch into a folder without Git mounted the branch strip
     // ("Current checkout | Select ref") and dropped it a moment later.

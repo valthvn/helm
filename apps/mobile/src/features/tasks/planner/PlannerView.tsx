@@ -1169,7 +1169,7 @@ function GateNotice(props: {
     unavailable: {
       title: gt("Planner unavailable"),
       detail: gt(
-        "This computer runs an older Up.computer without the planner. Update it to plan your week here.",
+        "This computer runs an older Helm without the planner. Update it to plan your week here.",
       ),
     },
   }[props.gate];

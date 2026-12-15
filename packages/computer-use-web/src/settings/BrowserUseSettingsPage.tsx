@@ -136,7 +136,7 @@ function BrowserUseSettingsPage() {
           title={gt("Isolated browser profile")}
           description={
             <T>
-              Up controls an installed Chrome or Edge through a dedicated persistent profile. Your
+              Helm controls an installed Chrome or Edge through a dedicated persistent profile. Your
               everyday browser profile is never reused.
             </T>
           }
@@ -217,7 +217,7 @@ function BrowserUseSettingsPage() {
                 onClick={() => {
                   if (
                     !window.confirm(
-                      gt("Clear the isolated Up browser profile and all saved logins?"),
+                      gt("Clear the isolated Helm browser profile and all saved logins?"),
                     )
                   ) {
                     return;

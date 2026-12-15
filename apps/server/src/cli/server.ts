@@ -64,7 +64,7 @@ export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliSe
     if (!explicitPath && (!(yield* fs.exists(cwd)) || (yield* fs.stat(cwd)).type !== "Directory")) {
       return yield* new CliError.UserError({
         cause: cwd,
-        userMessage: `Unknown command ${yield* encodeCommand(cwd)}. Use "up --help" for commands or an explicit path such as "up ./my-project" for a new directory.`,
+        userMessage: `Unknown command ${yield* encodeCommand(cwd)}. Use "helm --help" for commands or an explicit path such as "helm ./my-project" for a new directory.`,
       });
     }
   }
@@ -81,9 +81,9 @@ export const startCommand = Command.make("start", { ...sharedServerCommandFlags 
 const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCommandFlags;
 
 export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
-  Command.withShortDescription("Run Up.computer in this terminal, with no browser."),
+  Command.withShortDescription("Run Helm in this terminal, with no browser."),
   Command.withDescription(
-    "Run Up.computer in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `up pair`. To set up access from your other devices, run `up remote`.",
+    "Run Helm in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `helm pair`. To set up access from your other devices, run `helm remote`.",
   ),
   Command.withHandler((flags) =>
     runServerCommand(

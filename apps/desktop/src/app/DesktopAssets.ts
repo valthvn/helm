@@ -62,16 +62,16 @@ const resolveResourcePath = Effect.fn("desktop.assets.resolveResourcePath")(func
 });
 
 const sourceTreeIconFileNames = {
-  // Up.computer artwork; see scripts/lib/brand-assets.ts.
+  // Helm artwork; see scripts/lib/brand-assets.ts.
   dev: {
-    ico: "upcomputer-blueprint-windows.ico",
-    macPng: "upcomputer-blueprint-macos-1024.png",
-    universalPng: "upcomputer-blueprint-universal-1024.png",
+    ico: "helm-blueprint-windows.ico",
+    macPng: "helm-blueprint-macos-1024.png",
+    universalPng: "helm-blueprint-universal-1024.png",
   },
   prod: {
-    ico: "upcomputer-windows.ico",
-    macPng: "upcomputer-macos-1024.png",
-    universalPng: "upcomputer-universal-1024.png",
+    ico: "helm-windows.ico",
+    macPng: "helm-macos-1024.png",
+    universalPng: "helm-universal-1024.png",
   },
 } as const;
 

@@ -122,7 +122,7 @@ function writeOwnV1CutoverState(userdata: string, state: V1CutoverState & { runI
 /** What the person sees when a cutover stopped: the reason, and that nothing was lost. */
 function describeFailedV1Cutover(state: V1CutoverState): string {
   return [
-    `Up.computer could not move your V1 data to the new version: ${state.message ?? "unknown error"}.`,
+    `Helm could not move your V1 data to the new version: ${state.message ?? "unknown error"}.`,
     "Your V1 data was not changed.",
     ...(state.reportPath === undefined ? [] : [`Report: ${state.reportPath}`]),
     `Backup: ${state.backupDir}`,
@@ -315,7 +315,7 @@ function withCutoverLock<A, E, R>(userdata: string, effect: Effect.Effect<A, E, 
           message:
             "Another V1 data cutover is running on this home" +
             (owner === undefined ? "" : ` (pid ${owner.pid}, started ${owner.startedAt})`) +
-            ". Wait for it to finish, then start Up.computer again.",
+            ". Wait for it to finish, then start Helm again.",
         });
       },
     }),
@@ -392,8 +392,8 @@ const backUp = Effect.fn("V1Cutover.backUp")(function* (userdata: string, backup
   }
   const restore = [
     "#!/bin/sh",
-    "# Puts the UpComputer V1 data back as it was before the cutover.",
-    "# Quit Up.computer first. The v2 database is kept in this folder, not deleted.",
+    "# Puts the Helm V1 data back as it was before the cutover.",
+    "# Quit Helm first. The v2 database is kept in this folder, not deleted.",
     "set -eu",
     `U=${shellQuote(userdata)}`,
     `B=${shellQuote(backupDir)}`,
@@ -723,12 +723,12 @@ const cutoverHoldingLock = Effect.fn("V1Cutover.cutoverHoldingLock")(function* (
   const pid = runningServerPid(userdata);
   if (pid !== null) {
     return yield* fail(
-      `Up.computer is running (server pid ${pid}). Quit it, then run the cutover again. ` +
+      `Helm is running (server pid ${pid}). Quit it, then run the cutover again. ` +
         `If it is not running, delete ${NodePath.join(userdata, "server-runtime.json")}.`,
     );
   }
   if (!(yield* isUpcomputerV1Database(v1Path))) {
-    return yield* fail(`${v1Path} is not an UpComputer V1 database.`);
+    return yield* fail(`${v1Path} is not an Helm V1 database.`);
   }
 
   // A run that never finished (the app was closed or crashed) changed nothing
@@ -1060,7 +1060,7 @@ export const runV1CutoverOnStart = Effect.fn("runV1CutoverOnStart")(function* (
       if (state?.status === "failed") return yield* fail(describeFailedV1Cutover(state));
       // Another starter may have published it between the checks above and the lock.
       if (NodeFS.existsSync(v2Path)) return "not-needed" as const;
-      yield* input.log("This home holds UpComputer V1 data; moving it to v2");
+      yield* input.log("This home holds Helm V1 data; moving it to v2");
       const { reportPath } = yield* cutoverHoldingLock({ ...input, homeDir });
       yield* input.log(`Done. Report: ${reportPath}`);
       return "completed" as const;
@@ -1104,7 +1104,7 @@ function formatFailedV1Cutover(input: {
   readonly message: string;
 }): string {
   return [
-    "# Up.computer V1 to v2 cutover report",
+    "# Helm V1 to v2 cutover report",
     "",
     `- Home: ${input.homeDir}`,
     `- Started: ${input.startedAt}`,
@@ -1120,16 +1120,13 @@ function formatFailedV1Cutover(input: {
 function formatV1CutoverReport(report: V1CutoverReport): string {
   const failed = report.checks.filter((entry) => !entry.ok);
   const lines = [
-    "# Up.computer V1 to v2 cutover report",
+    "# Helm V1 to v2 cutover report",
     "",
     `- Home: ${report.homeDir}`,
     `- Started: ${report.startedAt}, finished: ${report.finishedAt}`,
     `- Backup: ${report.backupDir}`,
     ...(failed.length === 0
-      ? [
-          `- Undo: quit Up.computer, then run \`${report.restoreCommand}\``,
-          "- Result: all checks passed",
-        ]
+      ? [`- Undo: quit Helm, then run \`${report.restoreCommand}\``, "- Result: all checks passed"]
       : [
           `- Result: ${failed.length} check(s) differ, see below. The v2 database was not created and the V1 data was not changed.`,
         ]),
@@ -1150,7 +1147,7 @@ function formatV1CutoverReport(report: V1CutoverReport): string {
     `- Hidden task-run threads: ${report.after.threads.hiddenLiveThreads} stay out of the sidebar.`,
     `- Ask threads: ${report.before.threads.askLiveThreads} now use Default mode.`,
     `- Linked projects: ${report.after.threads.linkedLiveThreads} threads and ${report.after.threads.projectsWithLinks} projects.`,
-    `- Settled threads: ${report.before.threads.settledLiveThreads} are ordinary threads again (Up.computer has no Settled section).`,
+    `- Settled threads: ${report.before.threads.settledLiveThreads} are ordinary threads again (Helm has no Settled section).`,
     `- Attached chats: ${report.contextBindings.mapped} became thread references; ${report.contextBindings.skipped} were never sent (no message after attaching) and were left out.`,
     `- Pi sessions: ${report.piSessions.inPlace} in place, ${report.piSessions.recovered} copied back from older userdata folders, ${report.piSessions.missing.length} missing (those threads continue from their transcript).`,
     `- In-flight runs interrupted: ${report.tasks.interruptedRuns.map((run) => `${run.runId} (task ${run.taskId})`).join(", ") || "none"}.`,
@@ -1160,7 +1157,7 @@ function formatV1CutoverReport(report: V1CutoverReport): string {
     `- Agents with V1 tool names rewritten: ${report.tasks.rewrittenAgents.map((agent) => `${agent.name} (${agent.replacements.length})`).join(", ") || "none"}.`,
     `- Instruction fields rewritten: ${report.tasks.rewrittenInstructions.map((change) => `${change.projectId ?? "global"} ${change.field}`).join(", ") || "none"}.`,
     `- Settings keys: ${report.settings.keys.join(", ") || "none"}; unknown to v2 (dropped on its next save): ${report.settings.droppedByV2.join(", ") || "none"}.`,
-    "- Theme: mapped by the app on its first start (V1 light, dark or system becomes the Up.computer theme in that mode).",
+    "- Theme: mapped by the app on its first start (V1 light, dark or system becomes the Helm theme in that mode).",
     "",
     "## Task descriptions that name V1 tools (left as written)",
     "",

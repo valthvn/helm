@@ -111,7 +111,7 @@ const project = (id: string, title: string, workspaceRoot = `/work/${id}`) => ({
   title,
   workspaceRoot,
 });
-const UPCOMPUTER = project("p-up", "UpComputer");
+const UPCOMPUTER = project("p-up", "Helm");
 const KV = project("p-kv", "Kv store");
 const RELAY = project("p-relay", "Relay");
 const WEB = project("p-web", "Web");
@@ -196,7 +196,7 @@ describe("the chat's projects in the header", () => {
       linkedProjectIds: [],
     };
     await render();
-    expect(visibleText(trigger())).toBe("UPUpComputer");
+    expect(visibleText(trigger())).toBe("HEHelm");
   });
 
   it("names the one linked project of a chat without its own", async () => {
@@ -218,13 +218,13 @@ describe("the chat's projects in the header", () => {
       linkedProjectIds: [KV.id, "deleted-project"],
     };
     await render();
-    expect(trigger().getAttribute("aria-label")).toBe("Projects: UpComputer, Kv store");
-    expect(visibleText(trigger())).toBe("UPKV");
+    expect(trigger().getAttribute("aria-label")).toBe("Projects: Helm, Kv store");
+    expect(visibleText(trigger())).toBe("HEKV");
     expect(container.querySelector("[data-icon='no-project']")).toBeNull();
 
     await click(trigger());
     // The own project first and fixed, never the scratch folder.
-    expect(options()).toEqual(["UpComputer ✓ (off)", "Kv store ✓", "Relay"]);
+    expect(options()).toEqual(["Helm ✓ (off)", "Kv store ✓", "Relay"]);
     await click(optionByText("Relay")!);
     expect(state.updateMetadata).toHaveBeenLastCalledWith({
       environmentId: ENV,
@@ -251,7 +251,7 @@ describe("the chat's projects in the header", () => {
     expect(container.querySelector("[data-testid=favicon]")).toBeNull();
 
     await click(trigger());
-    expect(options()).toEqual(["UpComputer", "Kv store", "Relay"]);
+    expect(options()).toEqual(["Helm", "Kv store", "Relay"]);
     await click(optionByText("Kv store")!);
     expect(state.updateMetadata).toHaveBeenCalledWith({
       environmentId: ENV,
@@ -269,7 +269,7 @@ describe("the chat's projects in the header", () => {
     };
     await render();
     expect(container.querySelector("[data-icon='no-project']")).toBeNull();
-    expect(visibleText(trigger())).toBe("UPKVRE+1");
+    expect(visibleText(trigger())).toBe("HEKVRE+1");
   });
 
   it("moves an unsent chat without a project into the chosen one", async () => {
@@ -288,7 +288,7 @@ describe("the chat's projects in the header", () => {
     state.draftId = "draft-2";
     await render();
     await click(trigger());
-    expect(options()).toEqual(["UpComputer ✓ (off)", "Kv store (off)", "Relay (off)"]);
+    expect(options()).toEqual(["Helm ✓ (off)", "Kv store (off)", "Relay (off)"]);
     expect(document.body.textContent).toContain("Link more projects after the first message.");
     await click(optionByText("Kv store")!);
     expect(state.updateMetadata).not.toHaveBeenCalled();

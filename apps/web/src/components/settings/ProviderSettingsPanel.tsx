@@ -230,7 +230,7 @@ function ProviderLastChecked({ environmentId }: { environmentId: EnvironmentId }
   );
 }
 
-const T3_CONNECT_NAME = "UpComputer Connect";
+const T3_CONNECT_NAME = "Helm Connect";
 
 function providerEnvironmentDetail(
   environment: EnvironmentPresentation,
@@ -1495,10 +1495,8 @@ function ProviderInstanceRow({
           driver === "opencode" &&
           isManagedOpenCodeBinaryPath(configuredBinaryPath(instance.config)) ? (
           <SettingsRow
-            title={gt("Managed by Up.computer")}
-            description={gt(
-              "Up.computer installed this OpenCode and updates it with app releases.",
-            )}
+            title={gt("Managed by Helm")}
+            description={gt("Helm installed this OpenCode and updates it with app releases.")}
           />
         ) : null
       }

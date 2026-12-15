@@ -2,7 +2,7 @@
 import HorizonBackdrop from "./HorizonBackdrop.astro";
 
 /**
- * Homepage hero: a pinned replica of the Up.computer window; each scroll step
+ * Homepage hero: a pinned replica of the Helm window; each scroll step
  * opens the next chat. Wide screens add the Tasks panel on the right, small
  * screens show the chats as top thread tabs. A click on any control in the
  * window ends the scroll story and lets the visitor explore (story.ts).
@@ -24,7 +24,7 @@ interface StoryChat {
 const chats: StoryChat[] = [
   {
     id: "how",
-    title: "How does Up.computer work?",
+    title: "How does Helm work?",
     meta: "now",
     project: null,
     model: "Claude · Fable 5.2 Medium",
@@ -65,12 +65,12 @@ const chats: StoryChat[] = [
 const shots = [
   {
     name: "app-light",
-    alt: "The Up.computer window in the light theme: a sidebar with projects, bots and threads, a new thread in the middle, and the Tasks panel with a two-day planner and a task list on the right.",
+    alt: "The Helm window in the light theme: a sidebar with projects, bots and threads, a new thread in the middle, and the Tasks panel with a two-day planner and a task list on the right.",
     caption: "One window for your threads, bots and tasks. The planner on the right holds your day.",
   },
   {
     name: "app-dark",
-    alt: "The Up.computer window in the dark theme, with the Tasks panel showing three days of the planner by the hour.",
+    alt: "The Helm window in the dark theme, with the Tasks panel showing three days of the planner by the hour.",
     caption: "The same window in the dark theme, with the planner showing three days by the hour.",
   },
   {
@@ -397,7 +397,7 @@ const storyTaskOne: DemoTask = {
   project: website,
   status: "Done",
   tags: ["ui"],
-  description: "Add a compact sidebar to Up.computer that shows only the bot characters.",
+  description: "Add a compact sidebar to Helm that shows only the bot characters.",
   output:
     "The sidebar now folds to a narrow rail that shows only the bot characters. The review by Codex 6.2 Astra passed.",
   runs: [
@@ -689,7 +689,7 @@ const providers = [
     icon: "/harnesses/antigravity.png",
     on: false,
     status:
-      "Not found · Antigravity isn’t installed on this computer, or Up.computer can’t find it. Install it, or set its path in Settings.",
+      "Not found · Antigravity isn’t installed on this computer, or Helm can’t find it. Install it, or set its path in Settings.",
     missing: true,
   },
 ];
@@ -878,7 +878,7 @@ const runCounts = `<span class="run-counts" data-run-counts hidden><span class="
 
         <div class="demo-panes">
           <article class="chat-pane" data-chat="0" {...paneAttrs(chats[0]!)}>
-            <div class="msg msg-user is-shown"><p>How does Up.computer work?</p></div>
+            <div class="msg msg-user is-shown"><p>How does Helm work?</p></div>
             <div class="msg msg-agent is-shown">
               <p>It’s one home for the agent CLIs you already have: Claude Code, Codex, Cursor, Grok Build, OpenCode, Antigravity, Pi, Kiro, Muse Code, fx, or any agent that speaks ACP. Each one runs on your own subscription. No new plan, no lock-in.</p>
               <div class="harness-row">
@@ -915,7 +915,7 @@ const runCounts = `<span class="run-counts" data-run-counts hidden><span class="
             </div>
             <!-- data-pause: extra reading room before this message (story.ts). -->
             <div class="msg msg-user" data-pause>
-              <p>Okay. Let’s add a compact sidebar to Up.computer.</p>
+              <p>Okay. Let’s add a compact sidebar to Helm.</p>
             </div>
             <div class="msg msg-agent">
               <p>I’ll create a UI developer worker on Claude Opus 5.5 and give it the task. Want Codex 6.2 Astra to review it when it’s done?</p>
@@ -946,7 +946,7 @@ const runCounts = `<span class="run-counts" data-run-counts hidden><span class="
               </div>
               <p>Queued for the same worker. It starts as soon as the first task is done.</p>
             </div>
-            <div class="msg msg-user"><p>Great. Star the Up.computer repo on GitHub.</p></div>
+            <div class="msg msg-user"><p>Great. Star the Helm repo on GitHub.</p></div>
             <div class="msg msg-agent">
               <p>That one’s quick, I’ll do it myself. Done.</p>
             </div>
@@ -979,7 +979,7 @@ const runCounts = `<span class="run-counts" data-run-counts hidden><span class="
                 rel="noopener noreferrer"
                 data-analytics-event="marketing_github_clicked"
                 data-analytics-placement="homepage_story"
-              >open source</a>. You keep paying your providers what you pay them today: Up.computer doesn’t resell models or add a markup.</p>
+              >open source</a>. You keep paying your providers what you pay them today: Helm doesn’t resell models or add a markup.</p>
               <a
                 class="card download-card"
                 href="/download"
@@ -987,7 +987,7 @@ const runCounts = `<span class="run-counts" data-run-counts hidden><span class="
                 data-analytics-placement="homepage_story"
               >
                 <img src="/icon.webp" alt="" width="32" height="32" />
-                <span class="card-main"><strong>Download Up.computer</strong><small>macOS · Windows · Linux</small></span>
+                <span class="card-main"><strong>Download Helm</strong><small>macOS · Windows · Linux</small></span>
               </a>
             </div>
           </article>
@@ -1100,7 +1100,7 @@ const runCounts = `<span class="run-counts" data-run-counts hidden><span class="
           </div>
         </template>
         <template data-script="solarized">
-          <div class="msg msg-user"><p>Give Up.computer a Solarized theme.</p></div>
+          <div class="msg msg-user"><p>Give Helm a Solarized theme.</p></div>
           <div class="msg msg-agent">
             <div class="work-row"><span>Worked for 19s</span></div>
             <p>I switched your app to a Solarized theme. I changed only colors, so nothing can end up hidden or broken.</p>
@@ -1387,11 +1387,11 @@ const runCounts = `<span class="run-counts" data-run-counts hidden><span class="
           <div class="surface surface-browser" data-surface="browser" hidden>
             <div class="browser-bar" aria-hidden="true">
               <Fragment set:html={svg("chevronLeft")} /><Fragment set:html={svg("chevronRight")} /><Fragment set:html={svg("refresh")} />
-              <span class="browser-url">up.computer</span>
+              <span class="browser-url">helm.valthvn.dev</span>
             </div>
             <div class="browser-page">
               <img src="/icon.webp" alt="" width="40" height="40" loading="lazy" />
-              <strong>Up.computer</strong>
+              <strong>Helm</strong>
               <p>Agents open pages here, click through them and take screenshots, and you watch.</p>
             </div>
           </div>

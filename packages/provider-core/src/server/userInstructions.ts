@@ -7,7 +7,7 @@
  * instructions. The server keeps the value in sync with its settings
  * (`apps/server/src/provider/UserInstructions.ts`).
  */
-export const USER_INSTRUCTIONS_HEADING = "User instructions (from Up.computer settings)";
+export const USER_INSTRUCTIONS_HEADING = "User instructions (from Helm settings)";
 
 let current = "";
 

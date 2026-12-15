@@ -306,7 +306,7 @@ function plainUpdateReason(cause: unknown): string | undefined {
 
 function updateFailureSentence(action: string, cause: unknown): string {
   const reason = plainUpdateReason(cause);
-  return `Up.computer couldn't ${action}${reason === undefined ? "" : ` (${reason})`}. You're still on this version, so try again.`;
+  return `Helm couldn't ${action}${reason === undefined ? "" : ` (${reason})`}. You're still on this version, so try again.`;
 }
 
 export function describeUpdateErrorCause(cause: unknown): string {
@@ -1443,7 +1443,7 @@ export const make = Effect.gen(function* () {
       if (Option.isSome(channelBlockedReason(nextChannel))) {
         return yield* new DesktopUpdateChannelManagedError({
           channel: nextChannel,
-          policyMessage: policy.message ?? "Your administrator manages Up.computer updates.",
+          policyMessage: policy.message ?? "Your administrator manages Helm updates.",
         });
       }
       // A background check holds the updater only briefly, so wait it out instead of refusing.

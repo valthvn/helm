@@ -469,10 +469,7 @@ it.effect("refuses webhook schedules in a product that hides them", () =>
     Effect.gen(function* () {
       const input = yield* webhookTaskInput();
       const error = yield* service.upsert(input).pipe(Effect.flip);
-      assert.equal(
-        error.message,
-        "Webhook triggers aren't available in this version of Up.computer.",
-      );
+      assert.equal(error.message, "Webhook triggers aren't available in this version of Helm.");
     }).pipe(
       Effect.provideService(
         ServerProduct,
@@ -1291,7 +1288,7 @@ it.effect("a coalesced window fails its delivery when the task row cannot be rea
         // Failing before dispatch means a later successful read cannot send the stale snapshot.
         assert.equal(
           delivery?.error,
-          "A request arrived but Up.computer couldn't read it after a restart. Send the request again.",
+          "A request arrived but Helm couldn't read it after a restart. Send the request again.",
         );
       }),
     { workers },
@@ -2062,7 +2059,7 @@ it.effect("removes a window with a render defect and dispatches the task's next 
         assert.equal(failed.outcome, "dispatch_failed");
         assert.equal(
           failed.error,
-          "A request arrived but Up.computer couldn't read it after a restart. Send the request again.",
+          "A request arrived but Helm couldn't read it after a restart. Send the request again.",
         );
         yield* workers.get("webhook-coalescing")!;
         assert.equal((yield* service.list()).tasks[0]!.runCount, 1);

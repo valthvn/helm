@@ -66,7 +66,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <AppBar
-        title={gt("Set up {product}", { product: "UpComputer Connect" })}
+        title={gt("Set up {product}", { product: "Helm Connect" })}
         onClose={handleClose}
         refresh={{
           accessibilityLabel: gt("Refresh environments"),
@@ -98,8 +98,8 @@ function ConfiguredConnectOnboardingRouteScreen() {
         ) : (
           <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
             <Text className="text-sm leading-normal text-foreground-muted">
-              {gt("Sign in to your Up.computer account to set up {product}.", {
-                product: "UpComputer Connect",
+              {gt("Sign in to your Helm account to set up {product}.", {
+                product: "Helm Connect",
               })}
             </Text>
           </View>
@@ -112,7 +112,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
             </View>
             <Text className="px-2 text-sm leading-normal text-foreground-muted">
               {gt(
-                "Helps the Up.computer team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About Up.computer > Diagnostics.",
+                "Helps the Helm team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About Helm > Diagnostics.",
               )}
             </Text>
           </View>

@@ -1,14 +1,14 @@
-# Up.computer docs
+# Helm docs
 
 ## Getting started
 
 - [Getting started](./user/getting-started.md): from install to your first task done by a worker.
-- [Install Up.computer](./user/install.md)
+- [Install Helm](./user/install.md)
 - [First launch and setup](./user/welcome-page.md)
 - [FAQ](./user/faq.md)
-- [Threads from older Up.computer versions](./user/thread-migration.md)
+- [Threads from older Up.computer and T3 Code versions](./user/thread-migration.md)
 
-## Using Up.computer
+## Using Helm
 
 - [Messages and context](./user/composer.md)
 - [Working with threads](./user/thread-sidebar.md)
@@ -33,7 +33,7 @@
 - [Prompt links](./user/prompt-links.md)
 - [Built-in browser](./user/browser.md)
 - [Import browser sessions](./user/browser-import.md)
-- [Use Up.computer as your default browser](./user/default-browser.md)
+- [Use Helm as your default browser](./user/default-browser.md)
 - [Devices](./user/devices.md)
 - [Usage and limits](./user/usage.md)
 - [Secrets](./user/secrets.md) ([1Password service account](./user/secrets-1password-service-account.md) ·
@@ -42,12 +42,12 @@
 - [Managed policy](./user/managed-policy.md)
 - [Remote access](./user/remote-access.md)
 - [Guest links](./user/guest-links.md)
-- [UpComputer Connect troubleshooting](./user/t3-connect-troubleshooting.md)
+- [Helm Connect troubleshooting](./user/t3-connect-troubleshooting.md)
 - [Outside agents (MCP)](./user/outside-agents.md)
 - [Running in the background](./user/background-service.md)
-- [Command line (`up`)](./user/cli.md)
+- [Command line (`helm`)](./user/cli.md)
 - [Maintenance and diagnostics](./user/diagnostics.md)
-- [Updating Up.computer](./user/updating.md)
+- [Updating Helm](./user/updating.md)
 - [Portable handoffs](./user/portable-handoffs.md)
 - [Question attachments](./user/question-attachments.md)
 - [Open source licenses](./user/open-source-licenses.md)
@@ -72,7 +72,7 @@
 
 ---
 
-## Working on Up.computer
+## Working on Helm
 
 Start with the [development runbook](./operations/00_development.md),
 [contribution policy](../CONTRIBUTING.md), and [trademark policy](../TRADEMARK.md).
@@ -90,7 +90,7 @@ anything.
 - [03 · Providers](./internals/03_providers.md)
 - [04 · Environment auth](./internals/04_environment-auth.md)
 - [05 · Remote environments](./internals/05_remote.md)
-- [06 · UpComputer Connect](./internals/06_t3-connect.md)
+- [06 · Helm Connect](./internals/06_t3-connect.md)
 - [07 · Server updates](./internals/07_server-updates.md)
 - [08 · Product analytics](./internals/08_product-analytics.md)
 - [09 · Connection runtime](./internals/09_connection-runtime.md)
@@ -107,7 +107,7 @@ anything.
 
 - [Product flags](./internals/product-flags.md)
 - [Branding](./branding.md)
-- [Up.computer's analytics events](./internals/product-analytics.md)
+- [Helm's analytics events](./internals/product-analytics.md)
 - [Adding a provider](./internals/adding-a-provider.md)
 - [Instruction updates](./internals/instruction-updates.md)
 
@@ -120,15 +120,15 @@ anything.
 - [04 · Observability](./operations/04_observability.md)
 - [05 · Relay observability](./operations/05_relay-observability.md)
 - [Upstream sync](./operations/upstream-sync.md)
-- [UpComputer Connect setup](./operations/upcomputer-connect-setup.md)
-- [Up.computer release](./operations/release.md)
+- [Helm Connect setup](./operations/upcomputer-connect-setup.md)
+- [Helm release](./operations/release.md)
 
-### User guides for features Up.computer hides
+### User guides for features Helm hides
 
-These pages describe upstream features that the Up.computer build does not show (see
+These pages describe upstream features that the Helm build does not show (see
 [product flags](./internals/product-flags.md)). They stay so upstream syncs stay cheap.
 
 - [Triage an issue](./user/triage.md): hidden by the `triage` flag. Its playbook files issues
   upstream.
 - [Mobile notifications](./user/mobile-notifications.md): needs upstream's mobile app, which
-  Up.computer does not publish.
+  Helm does not publish.

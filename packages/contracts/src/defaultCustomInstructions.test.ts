@@ -45,7 +45,7 @@ it("ends the onboarding block with the trigger, tied to the first-conversation n
   );
   const lines = block.trimEnd().split("\n");
   expect(lines.at(-1)).toMatch(
-    /^Make this offer only when this turn's UpComputer onboarding note asks for it: then, even if the user only greets you/,
+    /^Make this offer only when this turn's Helm onboarding note asks for it: then, even if the user only greets you/,
   );
   expect(lines.at(-1)).toContain("Otherwise do not make the offer");
   expect(block).not.toContain("After answering the user's first request");
@@ -57,7 +57,7 @@ it("ties a saved copy of the shipped onboarding intro to the note, greetings inc
     "One-time onboarding for a conversation with a person; task-agent runs ignore it. After answering the user's first request, offer once, briefly, in the user's language, to agree on how to work:";
   const upgraded = upgradeCustomInstructions(shipped);
 
-  expect(upgraded).toContain("Only when this turn's UpComputer onboarding note asks for it");
+  expect(upgraded).toContain("Only when this turn's Helm onboarding note asks for it");
   expect(upgraded).toContain("even a greeting");
   expect(upgraded).not.toContain("After answering the user's first request");
   expect(upgradeCustomInstructions(upgraded)).toBe(upgraded);
@@ -78,7 +78,7 @@ it("leaves the free agent's setup to its own block", () => {
   // The free agent sets up agents with FREE_AGENT_SETUP_INSTRUCTIONS; the offer is for real agents.
   expect(DEFAULT_CUSTOM_INSTRUCTIONS).not.toContain("OpenCode");
   const shipped =
-    "- I write them for you.\n- If OpenCode on a free model is the only available harness: UpComputer also works with other agents, such as Claude Code, Codex, Cursor and Grok. Right now I run on OpenCode's free model. Tell me which one you want and I'll install it for you, then tell you how to sign in.\n- If you'd rather I do the work myself, say so.";
+    "- I write them for you.\n- If OpenCode on a free model is the only available harness: Helm also works with other agents, such as Claude Code, Codex, Cursor and Grok. Right now I run on OpenCode's free model. Tell me which one you want and I'll install it for you, then tell you how to sign in.\n- If you'd rather I do the work myself, say so.";
   expect(upgradeCustomInstructions(shipped)).toBe(
     "- I write them for you.\n- If you'd rather I do the work myself, say so.",
   );

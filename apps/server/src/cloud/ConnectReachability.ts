@@ -84,21 +84,21 @@ export function classifyReachability(
     fix: string,
     hint: string | null = null,
   ): Unreachable => ({ status: "unreachable", checkedAt, cause, reason, hint, fix });
-  const restart = "Restart Up.computer. If it stays, run `up connect` again.";
+  const restart = "Restart Helm. If it stays, run `helm connect` again.";
 
   if (!facts.managedTunnelConfigured) {
     // A running server reads the link `t3 connect` stores only at startup.
     return fail(
       "not_linked",
-      "The server has not set up a UpComputer Connect tunnel.",
-      "Run `up connect`, then restart Up.computer so it applies the link.",
+      "The server has not set up a Helm Connect tunnel.",
+      "Run `helm connect`, then restart Helm so it applies the link.",
     );
   }
   if (connector === null) {
     return fail(
       "connector_not_running",
       "The tunnel client (cloudflared) is not running.",
-      "Restart Up.computer. If it stays down, check the server log for relay client errors.",
+      "Restart Helm. If it stays down, check the server log for relay client errors.",
     );
   }
   const status = endpoint?.kind === "status" ? endpoint.status : null;
@@ -130,8 +130,8 @@ export function classifyReachability(
   if (status === 502) {
     return fail(
       "origin_unreachable",
-      "The tunnel is up, but it cannot reach the Up.computer server on this machine.",
-      "Restart Up.computer so the tunnel uses the port the server listens on.",
+      "The tunnel is up, but it cannot reach the Helm server on this machine.",
+      "Restart Helm so the tunnel uses the port the server listens on.",
     );
   }
   if (endpoint === null || connector.readyConnections === 0) {
@@ -154,15 +154,15 @@ export function classifyReachability(
   if (status === 530 && cloudflareError === "1016") {
     return fail(
       "dns_failed",
-      "The UpComputer Connect address no longer points to this machine's tunnel (Cloudflare error 1016). UpComputer Connect may have removed this environment.",
-      "Link this environment again. Turn UpComputer Connect off and on in Settings > Sharing & access, or run `up connect link` and then restart Up.computer.",
+      "The Helm Connect address no longer points to this machine's tunnel (Cloudflare error 1016). Helm Connect may have removed this environment.",
+      "Link this environment again. Turn Helm Connect off and on in Settings > Sharing & access, or run `helm connect link` and then restart Helm.",
     );
   }
   if (status !== null) {
     const code = cloudflareError === undefined ? "" : ` (Cloudflare error ${cloudflareError})`;
     return fail(
       "unexpected_response",
-      `The UpComputer Connect address answered with HTTP ${status}${code}.`,
+      `The Helm Connect address answered with HTTP ${status}${code}.`,
       restart,
     );
   }
@@ -172,7 +172,7 @@ export function classifyReachability(
     if (endpoint.existsPublicly === true) {
       return fail(
         "dns_failed",
-        "The UpComputer Connect address resolves in public DNS, but this network's DNS still has an old cached answer that it does not exist.",
+        "The Helm Connect address resolves in public DNS, but this network's DNS still has an old cached answer that it does not exist.",
         "Wait. The cached answer usually clears within about 30 minutes.",
         exitNodeHint(exitNode),
       );
@@ -180,20 +180,20 @@ export function classifyReachability(
     if (endpoint.existsPublicly === false) {
       return fail(
         "dns_failed",
-        "The UpComputer Connect address is missing from public DNS. The relay did not publish it.",
+        "The Helm Connect address is missing from public DNS. The relay did not publish it.",
         restart,
       );
     }
     return fail(
       "dns_failed",
-      "The UpComputer Connect address does not resolve from this machine.",
+      "The Helm Connect address does not resolve from this machine.",
       "Check the DNS settings on this machine or its VPN.",
       exitNodeHint(exitNode),
     );
   }
   return fail(
     "timeout",
-    "The UpComputer Connect address did not answer from this machine.",
+    "The Helm Connect address did not answer from this machine.",
     "Check the network, VPN, or proxy on this machine.",
     exitNodeHint(exitNode),
   );
@@ -202,7 +202,7 @@ export function classifyReachability(
 /** The loud diagnosis the CLI prints and the server logs. */
 export function formatReachabilityFailure(result: Unreachable): string {
   return [
-    "✕ UpComputer Connect is NOT reachable from other devices",
+    "✕ Helm Connect is NOT reachable from other devices",
     `  ${result.reason}`,
     ...(result.hint ? [`  ${result.hint}`] : []),
     `  Fix: ${result.fix}`,
@@ -475,7 +475,7 @@ const make = Effect.gen(function* () {
       );
     } else {
       yield* Effect.logInfo(
-        `UpComputer Connect is reachable from other devices. ${formatConnectReachable(result)}`,
+        `Helm Connect is reachable from other devices. ${formatConnectReachable(result)}`,
       );
     }
     return result;

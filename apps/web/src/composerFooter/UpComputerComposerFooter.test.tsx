@@ -218,7 +218,7 @@ afterEach(async () => {
 });
 
 describe("composer footer surface", () => {
-  it("renders the UpComputer footer with its surface and upstream's otherwise", async () => {
+  it("renders the Helm footer with its surface and upstream's otherwise", async () => {
     await render(footerProps());
     expect(container.querySelector('[data-composer-footer-surface="upcomputer"]')).not.toBeNull();
 

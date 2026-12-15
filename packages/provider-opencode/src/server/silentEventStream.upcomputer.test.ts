@@ -64,7 +64,7 @@ describe("failSilentOpenCodeEvents", () => {
   it("names a lost connection for other stream endings", () => {
     assert.equal(
       openCodeEventStreamLossReason(Exit.succeed(undefined)),
-      "it lost its connection to Up.computer",
+      "it lost its connection to Helm",
     );
     assert.equal(
       openCodeEventStreamLossReason(
@@ -75,7 +75,7 @@ describe("failSilentOpenCodeEvents", () => {
           }),
         ),
       ),
-      "it lost its connection to Up.computer",
+      "it lost its connection to Helm",
     );
     assert.equal(
       openCodeEventStreamLossReason(Exit.fail(new OpenCodeSilentStreamError())),

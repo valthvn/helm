@@ -442,7 +442,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                               </SidebarMenuItem>
                             );
                           })}
-                          {/* UpComputer: feature pages (Browser Use, Computer Use, Instructions) are agent settings. */}
+                          {/* Helm: feature pages (Browser Use, Computer Use, Instructions) are agent settings. */}
                           {group.paths.includes("/settings/providers") ? (
                             <ProductSettingsNavItems pathname={pathname} />
                           ) : null}

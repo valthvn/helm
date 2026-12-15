@@ -101,7 +101,7 @@ export function ThreadDetailsMachineLoad({
             value={gt("{free} free", { free: formatBytes(diskFree) })}
             tooltip={
               <span className="text-foreground">
-                {gt("Where Up.computer keeps its data and worktrees")}
+                {gt("Where Helm keeps its data and worktrees")}
               </span>
             }
           />

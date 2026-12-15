@@ -98,7 +98,7 @@ function DesktopConnectSignIn() {
     }
     toastManager.add({
       type: "success",
-      title: gt("UpComputer Connect is on"),
+      title: gt("Helm Connect is on"),
       description: gt(
         "Your other devices can reach this computer. Turn it off in Settings, Sharing & access.",
       ),
@@ -107,9 +107,9 @@ function DesktopConnectSignIn() {
   const reportOtherAccount = useEffectEvent(() => {
     toastManager.add({
       type: "warning",
-      title: gt("This computer is on another UpComputer Connect account"),
+      title: gt("This computer is on another Helm Connect account"),
       description: gt(
-        "To move it to this account, turn UpComputer Connect off and on again in Settings, Sharing & access.",
+        "To move it to this account, turn Helm Connect off and on again in Settings, Sharing & access.",
       ),
       timeout: 0,
       actionProps: {
@@ -148,7 +148,7 @@ function DesktopConnectSignIn() {
     if (!ok) return;
     toastManager.add({
       type: "success",
-      title: gt("UpComputer Connect reconnected this computer"),
+      title: gt("Helm Connect reconnected this computer"),
       description: gt("Your other devices can reach it again."),
     });
   });
@@ -166,9 +166,9 @@ function DesktopConnectSignIn() {
     setPublishFailedFor(null);
     toastManager.add({
       type: "warning",
-      title: gt("This computer is not on UpComputer Connect"),
+      title: gt("This computer is not on Helm Connect"),
       description: gt(
-        "Your account already has {limit, plural, one {# computer} other {# computers}} on UpComputer Connect, its limit. Remove one you no longer use, then turn it on in Settings, Sharing & access.",
+        "Your account already has {limit, plural, one {# computer} other {# computers}} on Helm Connect, its limit. Remove one you no longer use, then turn it on in Settings, Sharing & access.",
         { limit },
       ),
       timeout: 0,

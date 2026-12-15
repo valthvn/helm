@@ -3649,8 +3649,8 @@ describe("OpenCodeAdapterV2", () => {
 
         assert.isTrue(mcpAdded);
         assert.include(system ?? "", "<runtime_info>");
-        if (orchestrationInstructions) assert.include(system ?? "", "Up.computer orchestration");
-        else assert.notInclude(system ?? "", "Up.computer orchestration");
+        if (orchestrationInstructions) assert.include(system ?? "", "Helm orchestration");
+        else assert.notInclude(system ?? "", "Helm orchestration");
       }).pipe(
         Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),
         Effect.scoped,

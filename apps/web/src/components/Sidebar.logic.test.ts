@@ -1625,7 +1625,7 @@ describe("resolveSidebarListVisibility", () => {
   ) =>
     resolveSidebarListVisibility({ surface, workspaceKnown, workspaceSettled, workspaceDelivered });
 
-  it("keeps UpComputer's Projects rows and empty state back until their data is known", () => {
+  it("keeps Helm's Projects rows and empty state back until their data is known", () => {
     // The relaunch frame that showed "No threads yet" without "All projects"
     // and "No project" while a thread existed.
     expect(visibility("upcomputer", false, false, false)).toEqual({

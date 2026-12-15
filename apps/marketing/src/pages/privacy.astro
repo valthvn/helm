@@ -4,16 +4,16 @@ import Layout from "../layouts/Layout.astro";
 import { GITHUB_REPOSITORY_URL } from "../lib/site";
 ---
 
-<Layout title="Privacy Policy · Up.computer" description="What the Up.computer app and website collect.">
+<Layout title="Privacy Policy · Helm" description="What the Helm app and website collect.">
   <LegalPage
     title="Privacy Policy"
-    description="What the Up.computer app and this website collect, and what they don’t."
+    description="What the Helm app and this website collect, and what they don’t."
     effectiveDate="November 25, 2026"
   >
-    <h2>Who operates Up.computer</h2>
+    <h2>Who operates Helm</h2>
     <p>
-      Up.computer is operated by Kirill Gurianov. Privacy and data requests can be sent to{" "}
-      <a href="mailto:support@up.computer">support@up.computer</a>.
+      Helm is an unofficial fork of Up.computer, maintained by the Helm contributors. Privacy and
+      data requests can be sent to <a href="mailto:support@valthvn.dev">support@valthvn.dev</a>.
     </p>
 
     <h2>Your data stays on your computer</h2>
@@ -27,7 +27,9 @@ import { GITHUB_REPOSITORY_URL } from "../lib/site";
 
     <h2>App telemetry</h2>
     <p>
-      The app sends usage events to PostHog: app version, operating system, processor architecture,
+      Helm ships without an analytics project key, so product usage events are off unless an
+      operator configures a telemetry key for the build. When telemetry is configured, the app
+      sends usage events to PostHog: app version, operating system, processor architecture,
       provider, model, interaction and access mode, counts, durations, and error categories. During
       setup it also sends which setup steps you reached and whether each agent CLI is installed, its
       version, and whether it is signed in. In the app it sends which sections you open, such as
@@ -36,39 +38,40 @@ import { GITHUB_REPOSITORY_URL } from "../lib/site";
       screen. Events never include prompts, responses, file contents, file paths, credentials, or the
       names of your chats, tasks, projects, or agents. They are tied to a pseudonymous install ID: a
       SHA-256 hash of a random ID the app creates. To count one person across several installs, the
-      app also sends SHA-256 hashes of your UpComputer Connect account and the devices you connect.
-      Usage data never includes identifiers from your provider accounts, such as your OpenAI or
-      Claude account, and the app never reads them for it. Raw IDs and tokens never leave your
-      computer.
+      app also sends SHA-256 hashes of your Helm Connect account and the devices you connect. Usage
+      data never includes identifiers from your provider accounts, such as your OpenAI or Claude
+      account, and the app never reads them for it. Raw IDs and tokens never leave your computer.
     </p>
     <p>
       To turn telemetry off, turn off <strong>Share anonymous usage data</strong> in Settings, under
-      About. You can also set <code>UPCOMPUTER_TELEMETRY_ENABLED=false</code> (or{" "}
-      <code>T3CODE_TELEMETRY_ENABLED=false</code>) before starting the app, and an organization can
-      turn it off with a managed policy. The code is{" "}
-      <a href={`${GITHUB_REPOSITORY_URL}/tree/main/apps/server/src/telemetry`} target="_blank" rel="noopener noreferrer">open source</a>.
+      About. You can also set <code>HELM_TELEMETRY_ENABLED=false</code> (or{" "}
+      <code>T3CODE_TELEMETRY_ENABLED=false</code>) and <code>DO_NOT_TRACK=1</code> before starting
+      the app, and an organization can turn it off with a managed policy. The full list of events is
+      in the <a href={`${GITHUB_REPOSITORY_URL}/blob/main/docs/user/telemetry.md`} target="_blank" rel="noopener noreferrer">Helm telemetry guide</a>,
+      and the code is <a href={`${GITHUB_REPOSITORY_URL}/tree/main/apps/server/src/telemetry`} target="_blank" rel="noopener noreferrer">open source</a>.
     </p>
 
     <h2>Connection diagnostics</h2>
     <p>
-      When you use UpComputer Connect, the app sends traces of relay connections, with timing and
-      errors but not your content, to Axiom so we can fix connection problems. Turning telemetry off
-      stops them too, as does <code>OTEL_SDK_DISABLED=true</code>.
+      When you use a Helm Connect relay configured for diagnostics, the app sends traces of relay
+      connections, with timing and errors but not your content, to the configured collector so we
+      can fix connection problems. Turning telemetry off stops them too, as does{" "}
+      <code>OTEL_SDK_DISABLED=true</code>.
     </p>
 
     <h2>Surveys and feedback</h2>
     <p>
       Answers to in-app surveys, and feedback sent with “Include system info”, are tied to the same
-      pseudonymous ID. With telemetry off, or without system info, they are sent under a one-time
-      random ID, without IP address or location.
+      pseudonymous ID when product events are on. With telemetry off, or without system info, they
+      are sent under a one-time random ID, without IP address or location.
     </p>
 
     <h2>Website</h2>
     <p>
-      This website counts page views, Core Web Vitals, and clicks on download, GitHub, and changelog
-      links with PostHog, without cookies, persistent identifiers, or session replay. It respects Do
-      Not Track and Global Privacy Control. Hosting logs may include IP address, user agent, time,
-      and requested path for security and reliability.
+      When this website is built with a PostHog project key, it counts page views, Core Web Vitals,
+      and clicks on download, GitHub, and changelog links with PostHog, without cookies, persistent
+      identifiers, or session replay. It respects Do Not Track and Global Privacy Control. Hosting
+      logs may include IP address, user agent, time, and requested path for security and reliability.
     </p>
 
     <h2>Retention and your choices</h2>

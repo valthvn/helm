@@ -5,7 +5,7 @@ date: 2026-11-04
 draft: false
 ---
 
-To run several coding agents at once without losing track, stop tracking agents by their chat windows and track the work instead. Talk to one chat, let it turn each request into a task with a description, a status and a result, and let background agents pick those tasks up. Then "what's running, what's blocked, what's next" becomes a question you ask, not something you keep in your head. Up.computer is a free, open-source desktop app that works this way with the agent CLIs you already use: Codex, Claude Code, Cursor, Grok Build and OpenCode.
+To run several coding agents at once without losing track, stop tracking agents by their chat windows and track the work instead. Talk to one chat, let it turn each request into a task with a description, a status and a result, and let background agents pick those tasks up. Then "what's running, what's blocked, what's next" becomes a question you ask, not something you keep in your head. Helm is a free, open-source desktop app that works this way with the agent CLIs you already use: Codex, Claude Code, Cursor, Grok Build and OpenCode.
 
 ## Why several agents get messy so fast
 
@@ -15,7 +15,7 @@ The context lives in chat scrollback, so after a break you reread threads to wor
 
 ## The setup: one chat, many tasks, background agents
 
-Here is the loop in Up.computer:
+Here is the loop in Helm:
 
 1. **Open a chat and say what you want.** Talk it through for as long as you need. The agent asks follow-up questions.
 2. **The chat creates a task.** The description is self-contained: goal, context, constraints, how to verify, what to report back. The agent doing the work never needs to read your chat.

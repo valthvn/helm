@@ -92,7 +92,7 @@ export function ReminderSettings() {
     return (
       <p className="text-xs text-muted-foreground">
         <T>
-          Up.computer couldn't load your reminder settings from this computer.{" "}
+          Helm couldn't load your reminder settings from this computer.{" "}
           <button type="button" className="underline" onClick={retry}>
             Retry
           </button>

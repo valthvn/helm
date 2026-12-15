@@ -145,10 +145,9 @@ function useCopyMcpUrl() {
       toastManager.add({
         type: "success",
         title: gt("MCP URL copied"),
-        description: gt(
-          "Add it to an agent, e.g. claude mcp add --transport http upcomputer {url}",
-          { url },
-        ),
+        description: gt("Add it to an agent, e.g. claude mcp add --transport http helm {url}", {
+          url,
+        }),
       });
     },
     onError: (error) => {
@@ -409,7 +408,7 @@ export function SavedBackendListRow({
           environmentId={environmentId}
           serverLabel={gt("{label} server", {
             label: environment.label,
-            $context: "names an Up.computer server inside sentences such as {serverLabel} updated",
+            $context: "names a Helm server inside sentences such as {serverLabel} updated",
           })}
           fromVersion={lastDescriptor?.serverVersion}
           targetVersion={APP_VERSION}
@@ -421,7 +420,7 @@ export function SavedBackendListRow({
           environmentId={environmentId}
           serverLabel={gt("{label} server", {
             label: environment.label,
-            $context: "names an Up.computer server inside sentences such as {serverLabel} updated",
+            $context: "names a Helm server inside sentences such as {serverLabel} updated",
           })}
           selfUpdate={resolveServerSelfUpdateCapability(environment.serverConfig)}
           installation={environment.serverConfig?.environment.capabilities.serverInstallation}
@@ -528,7 +527,7 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
             })
           : tunnelReachability?.status === "unreachable"
             ? gt(
-                "UpComputer Connect is unreachable right now, so a hosted agent can use this URL after the tunnel recovers: {url}",
+                "Helm Connect is unreachable right now, so a hosted agent can use this URL after the tunnel recovers: {url}",
                 { url: mcpUrl },
               )
             : tunnelAvailable
@@ -564,7 +563,7 @@ function CloudLinkSwitch({
   const gt = useGT();
   const control = (
     <Switch
-      aria-label={ariaLabel ?? gt("Enable UpComputer Connect")}
+      aria-label={ariaLabel ?? gt("Enable Helm Connect")}
       checked={checked}
       disabled={disabled}
       {...(onCheckedChange ? { onCheckedChange } : {})}
@@ -679,7 +678,7 @@ function ConfiguredCloudLinkRow({
 
   const disabledReason = canManageRelay
     ? null
-    : gt("Your session does not have permission to manage UpComputer Connect access.");
+    : gt("Your session does not have permission to manage Helm Connect access.");
   const isBusy = isUpdating || isUpdatingPreference;
   const switchDisabled =
     !canManageRelay ||
@@ -688,7 +687,7 @@ function ConfiguredCloudLinkRow({
     cloudLinkState.isPending ||
     isBusy;
   const configureReason = gt(
-    "This connection needs the relay configuration permission to configure UpComputer Connect.",
+    "This connection needs the relay configuration permission to configure Helm Connect.",
   );
   const tunnelNeedsConfigure = needsRelayConfiguration({
     managedTunnel: !managedTunnelActive,
@@ -749,15 +748,15 @@ function ConfiguredCloudLinkRow({
       toastManager.add({
         type: "success",
         title: enabled
-          ? gt("UpComputer Connect linked")
+          ? gt("Helm Connect linked")
           : publishAgentActivity
-            ? gt("UpComputer Connect tunnel disabled")
-            : gt("UpComputer Connect unlinked"),
+            ? gt("Helm Connect tunnel disabled")
+            : gt("Helm Connect unlinked"),
         description: enabled
-          ? gt("This environment is available through UpComputer Connect.")
+          ? gt("This environment is available through Helm Connect.")
           : publishAgentActivity
             ? gt("The managed tunnel was removed. Agent activity publishing stays on.")
-            : gt("This environment is no longer available through UpComputer Connect."),
+            : gt("This environment is no longer available through Helm Connect."),
       });
     }
     setIsUpdating(false);
@@ -792,7 +791,7 @@ function ConfiguredCloudLinkRow({
         title: enabled ? gt("Webhooks held while offline") : gt("Webhooks no longer held"),
         description: enabled
           ? gt(
-              "UpComputer Connect keeps webhook requests for up to 24 hours while this environment is offline.",
+              "Helm Connect keeps webhook requests for up to 24 hours while this environment is offline.",
             )
           : gt(
               "Requests to an offline environment now fail. Anything already held is still delivered.",
@@ -812,28 +811,26 @@ function ConfiguredCloudLinkRow({
               ? connectDenial
               : signedOut
                 ? gt(
-                    "Sign in to make this environment available to your other devices through UpComputer Connect.",
+                    "Sign in to make this environment available to your other devices through Helm Connect.",
                   )
                 : linkRevoked
                   ? gt(
-                      "This environment was removed from UpComputer Connect. Turn it on to link it again.",
+                      "This environment was removed from Helm Connect. Turn it on to link it again.",
                     )
                   : managedTunnelActive
                     ? reachability?.status === "unreachable"
-                      ? gt(
-                          "UpComputer Connect is on, but other devices cannot reach this environment.",
-                        )
+                      ? gt("Helm Connect is on, but other devices cannot reach this environment.")
                       : reachability?.status === "reachable"
                         ? gt(
-                            "This environment is available to your other devices through UpComputer Connect.",
+                            "This environment is available to your other devices through Helm Connect.",
                           )
-                        : gt("UpComputer Connect is on. Reachability has not been checked yet.")
+                        : gt("Helm Connect is on. Reachability has not been checked yet.")
                     : managedTunnelOutOfSync
                       ? gt(
-                          "UpComputer Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn UpComputer Connect on to repair it.",
+                          "Helm Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn Helm Connect on to repair it.",
                         )
                       : gt(
-                          "Make this environment available to your other devices through UpComputer Connect.",
+                          "Make this environment available to your other devices through Helm Connect.",
                         )
           }
           status={operationError ?? cloudLinkState.error ?? reachabilityStatus}
@@ -859,13 +856,13 @@ function ConfiguredCloudLinkRow({
         <SettingsRow
           title={setting("t3-connect").title}
           description={gt(
-            "This environment was removed from UpComputer Connect. Run `up connect link` on the host to link it again.",
+            "This environment was removed from Helm Connect. Run `helm connect link` on the host to link it again.",
           )}
         />
       ) : (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt("Run `up connect link` on the host, then restart Up.computer there.")}
+          description={gt("Run `helm connect link` on the host, then restart Helm there.")}
         />
       )}
       {signedOut && showSwitch ? null : (
@@ -875,7 +872,7 @@ function ConfiguredCloudLinkRow({
             signedOut
               ? gt("Sign in to send activity to mobile notifications and Live Activities.")
               : gt(
-                  "Send activity to mobile notifications and Live Activities without UpComputer Connect.",
+                  "Send activity to mobile notifications and Live Activities without Helm Connect.",
                 )
           }
           managed={connectDenial}
@@ -898,7 +895,7 @@ function ConfiguredCloudLinkRow({
         <SettingsRow
           title={setting("hold-webhooks-while-offline").title}
           description={gt(
-            "Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: UpComputer Connect only forwards requests and stores nothing.",
+            "Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: Helm Connect only forwards requests and stores nothing.",
           )}
           managed={connectDenial}
           control={
@@ -916,12 +913,12 @@ function ConfiguredCloudLinkRow({
         <SettingsRow
           title={setting("connect-device-approval").title}
           description={gt(
-            "Devices that sign in to your UpComputer Connect account wait until someone already connected here approves them.",
+            "Devices that sign in to your Helm Connect account wait until someone already connected here approves them.",
           )}
           managed={connectDenial}
           control={
             <CloudLinkSwitch
-              ariaLabel={gt("Require approval for new UpComputer Connect devices")}
+              ariaLabel={gt("Require approval for new Helm Connect devices")}
               checked={connectDeviceApproval.required}
               disabled={!connectDeviceApproval.canManage}
               disabledReason={
@@ -962,7 +959,7 @@ export function CloudLinkRow({
   if (!canReadRelay) {
     return (
       <SettingsRow
-        title={gt("UpComputer Connect")}
+        title={gt("Helm Connect")}
         description={gt(
           "To edit these settings, pair this connection with both View relay and Manage relay permissions.",
         )}
@@ -992,7 +989,7 @@ function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnable
         <EmptyDescription>
           {cloudEnabled
             ? gt(
-                "Click “Add environment” to pair another environment, or connect one from UpComputer Connect.",
+                "Click “Add environment” to pair another environment, or connect one from Helm Connect.",
               )
             : gt("Click “Add environment” to pair another environment.")}
         </EmptyDescription>

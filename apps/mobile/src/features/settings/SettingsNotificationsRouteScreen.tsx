@@ -198,7 +198,7 @@ export function SettingsNotificationsRouteScreen() {
         >
           <Text className="text-base text-foreground-muted">
             {gt("Notifications require {product} in this app build.", {
-              product: "UpComputer Connect",
+              product: "Helm Connect",
             })}
           </Text>
         </ScrollView>
@@ -283,7 +283,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
           gt("Couldn't finish enabling notifications"),
           gt(
             "Notification access was granted, but this device could not be registered with {product}. Notifications will start once registration succeeds.",
-            { product: "UpComputer Connect" },
+            { product: "Helm Connect" },
           ),
         );
       }
@@ -314,9 +314,9 @@ function ConfiguredSettingsNotificationsRouteScreen() {
 
   const promptSignIn = () => {
     Dialog.alert(
-      gt("Sign in to {product}", { product: "UpComputer Connect" }),
+      gt("Sign in to {product}", { product: "Helm Connect" }),
       gt("Live Activity updates require {product} so relay can deliver updates to this device.", {
-        product: "UpComputer Connect",
+        product: "Helm Connect",
       }),
       [
         { text: gt("Cancel"), style: "cancel" },
@@ -442,7 +442,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         gt("Couldn't finish enabling activity updates"),
         gt(
           "This device could not be registered with {product}, so activity updates won't appear yet. They'll start once registration succeeds.",
-          { product: "UpComputer Connect" },
+          { product: "Helm Connect" },
         ),
       );
     }
@@ -461,7 +461,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     Dialog.alert(
       gt("Disable notifications"),
       gt("Open system Settings to disable notifications for {product}.", {
-        product: "Up.computer",
+        product: "Helm",
       }),
       [
         { text: gt("Cancel"), style: "cancel" },
@@ -623,7 +623,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
                     gt("Couldn't open Settings"),
                     gt(
                       "Open Android Settings, select {product}, then enable Live Updates in Notifications.",
-                      { product: "Up.computer" },
+                      { product: "Helm" },
                     ),
                   );
                 });

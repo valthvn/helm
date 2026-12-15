@@ -48,10 +48,10 @@ export function RemoveT3ConnectEnvironmentDialog({
         openAccountPage();
       }}
     >
-      <T>UpComputer Connect settings</T>
+      <T>Helm Connect settings</T>
     </InlineButton>
   ) : (
-    gt("UpComputer Connect settings")
+    gt("Helm Connect settings")
   );
 
   return (
@@ -75,14 +75,14 @@ export function RemoveT3ConnectEnvironmentDialog({
             <AlertDialogDescription>
               {shown.registration === "registered" ? (
                 <T>
-                  It stays on your UpComputer Connect account and keeps its host space. Deregister
-                  it in <Var>{accountPageLink}</Var> to free it.
+                  It stays on your Helm Connect account and keeps its host space. Deregister it in{" "}
+                  <Var>{accountPageLink}</Var> to free it.
                 </T>
               ) : shown.registration === "unregistered" ? (
-                gt("It's no longer on your UpComputer Connect account.")
+                gt("It's no longer on your Helm Connect account.")
               ) : (
                 <T>
-                  This doesn't change your UpComputer Connect account. To deregister it there, use{" "}
+                  This doesn't change your Helm Connect account. To deregister it there, use{" "}
                   <Var>{accountPageLink}</Var>.
                 </T>
               )}

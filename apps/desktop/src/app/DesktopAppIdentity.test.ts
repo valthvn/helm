@@ -21,9 +21,9 @@ const defaultEnvironmentInput = {
   platform: "darwin",
   processArch: "arm64",
   appVersion: "1.2.3",
-  appPath: "/Applications/Up.computer.app/Contents/Resources/app.asar",
+  appPath: "/Applications/Helm.app/Contents/Resources/app.asar",
   isPackaged: true,
-  resourcesPath: "/Applications/Up.computer.app/Contents/Resources",
+  resourcesPath: "/Applications/Helm.app/Contents/Resources",
   runningUnderArm64Translation: false,
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
@@ -40,7 +40,7 @@ interface ElectronAppCalls {
 const layerElectronApp = (calls: ElectronAppCalls) =>
   Layer.succeed(ElectronApp.ElectronApp, {
     metadata: Effect.die("unexpected metadata read"),
-    name: Effect.succeed("Up.computer"),
+    name: Effect.succeed("Helm"),
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
@@ -149,25 +149,25 @@ const withIdentity = <A, E, R>(
 };
 
 describe("DesktopAppIdentity", () => {
-  it.effect("keeps the Up.computer V1 profile folder", () =>
+  it.effect("keeps the Helm V1 profile folder", () =>
     withIdentity(
       Effect.gen(function* () {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/Up.computer");
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/Helm");
       }),
       { legacyPathExists: true },
     ),
   );
 
-  it.effect("keeps the Up.computer V1 development profile folder", () =>
+  it.effect("keeps the Helm V1 development profile folder", () =>
     withIdentity(
       Effect.gen(function* () {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         assert.equal(
           yield* identity.resolveUserDataPath,
-          "/Users/alice/Library/Application Support/Up.computer (Dev)",
+          "/Users/alice/Library/Application Support/Helm (Dev)",
         );
       }),
       {
@@ -201,9 +201,9 @@ describe("DesktopAppIdentity", () => {
 
         const runtimeName = calls.setName[0];
         assert.isDefined(runtimeName);
-        assert.equal(runtimeName, `Up.computer ${stage}`);
+        assert.equal(runtimeName, `Helm ${stage}`);
         assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `Up.computer (${stage})`);
+        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `Helm (${stage})`);
       }),
       { calls, environment },
     );

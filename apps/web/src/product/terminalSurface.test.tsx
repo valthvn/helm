@@ -194,7 +194,7 @@ function pressKey(target: EventTarget, key: string) {
   });
 }
 
-describe("the terminal surface in the UpComputer product", () => {
+describe("the terminal surface in the Helm product", () => {
   it("lists Terminal in the launcher next to Browser, Files, Diff and Device, and T opens it", () => {
     product.hidden = true;
     const onAddTerminal = vi.fn();

@@ -13,7 +13,7 @@ import { useUiStateStore } from "../uiStateStore";
 import { captureUiStateSheet, type UiState } from "./uiStateSheet";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-ui-states");
-const SCRATCH_ROOT = "/Users/me/.upcomputer/scratch";
+const SCRATCH_ROOT = "/Users/me/.helm/scratch";
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.now();
 const daysAgo = (days: number) => new Date(NOW - days * DAY).toISOString();
@@ -23,7 +23,7 @@ const daysAgo = (days: number) => new Date(NOW - days * DAY).toISOString();
 vi.mock("../state/entities", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useServerConfigs: () =>
-    new Map([["environment-ui-states", { scratchWorkspaceRoot: "/Users/me/.upcomputer/scratch" }]]),
+    new Map([["environment-ui-states", { scratchWorkspaceRoot: "/Users/me/.helm/scratch" }]]),
   useQuietThreadShells: () => [],
   useDelegatedUnderParent: () => new Set(),
 }));
@@ -59,7 +59,7 @@ function project(
 
 // In the sidebar's "updated_at" order, as useSidebarProjectGroups sorts them.
 const PROJECTS = [
-  project("upcomputer", "UpComputer", 1, { kind: "monogram", text: "UC", color: "blue" }),
+  project("upcomputer", "Helm", 1, { kind: "monogram", text: "UC", color: "blue" }),
   project("site", "Marketing site", 2, { kind: "monogram", text: "MS", color: "green" }),
   project("scratch", "Scratch", 3, null, SCRATCH_ROOT),
   project("docs", "Docs", 4, { kind: "monogram", text: "D", color: "orange" }),
@@ -164,7 +164,7 @@ it("projects-section", async () => {
       title: "Updated order",
       states: [
         section("default: All projects first", {}),
-        section("UpComputer selected: All projects stays first", { selected: "upcomputer" }),
+        section("Helm selected: All projects stays first", { selected: "upcomputer" }),
         section("selected project from More: Infra takes the last slot", { selected: "infra" }),
       ],
     },
@@ -174,7 +174,7 @@ it("projects-section", async () => {
         section("Docs and Infra pinned: above More, after All projects", {
           pinned: ["docs", "infra"],
         }),
-        section("UpComputer's menu offers Pin project", { menuOf: "UpComputer" }),
+        section("Helm's menu offers Pin project", { menuOf: "Helm" }),
         section("pinned Infra's menu offers Unpin project", {
           pinned: ["docs", "infra"],
           menuOf: "Infra",
@@ -184,7 +184,7 @@ it("projects-section", async () => {
     {
       title: "Manual order",
       states: [
-        section("manual: Docs, All projects and No project dragged up, UpComputer selected", {
+        section("manual: Docs, All projects and No project dragged up, Helm selected", {
           selected: "upcomputer",
           manualOrder: ["docs", ALL_PROJECTS_ROW_KEY, "scratch", "upcomputer", "site", "infra"],
         }),

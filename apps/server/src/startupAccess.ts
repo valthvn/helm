@@ -251,7 +251,7 @@ export const renderTerminalQrCode = (value: string, margin = 2): string => {
 
 const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string =>
   [
-    "Up.computer server is ready.",
+    "Helm server is ready.",
     `Connection string: ${accessInfo.connectionString}`,
     `Token: ${accessInfo.token}`,
     `Pairing URL: ${accessInfo.pairingUrl}`,
@@ -302,9 +302,9 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
     return formatHeadlessServeOutput(yield* issueHeadlessServeAccessInfo());
   }
   return [
-    "Up.computer server is ready.",
+    "Helm server is ready.",
     `Connection string: ${yield* resolveServeConnectionString}`,
-    "Run `up pair` on this machine to connect a device.",
+    "Run `helm pair` on this machine to connect a device.",
     "",
   ].join("\n");
 });

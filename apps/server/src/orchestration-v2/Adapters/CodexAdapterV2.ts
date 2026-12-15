@@ -1566,7 +1566,7 @@ function failureResetAt(
     codexUsageLimitResetAt(snapshot) ??
     (text === undefined
       ? null
-      : // UpComputer: our usage-limit message rewrites Codex's text; its detail keeps the original.
+      : // Helm: our usage-limit message rewrites Codex's text; its detail keeps the original.
         codexMessageResetAt(failure.detail ?? failure.message, text.failedAt, text.zone))
   );
 }
@@ -9911,7 +9911,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   catch: () =>
                     new ProviderMcpSignInError({
                       server,
-                      detail: `Codex returned a sign-in page for ${server} that Up.computer can't open.`,
+                      detail: `Codex returned a sign-in page for ${server} that Helm can't open.`,
                     }),
                 });
                 const redirectUri = params.get("redirect_uri");

@@ -31,7 +31,7 @@ const rendererGone = {
 
 function errorFrom(fn: string) {
   const error = new TypeError("secret window title");
-  error.stack = `TypeError: secret window title\n    at ${fn} (/Applications/Up.computer.app/Contents/Resources/app.asar/main.cjs:1:2)`;
+  error.stack = `TypeError: secret window title\n    at ${fn} (/Applications/Helm.app/Contents/Resources/app.asar/main.cjs:1:2)`;
   return error;
 }
 

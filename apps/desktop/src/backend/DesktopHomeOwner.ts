@@ -96,7 +96,7 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
     onNone: () =>
       m(
         msg(
-          "Another Up.computer server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `up update`. If the older launcher cannot update, run `up service uninstall` and optionally reinstall with `up service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's Up.computer home to each command. Then reopen Up.computer. You can also set a separate T3CODE_HOME and pair with the running server.",
+          "Another Helm server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `helm update`. If the older launcher cannot update, run `helm service uninstall` and optionally reinstall with `helm service install` from a current CLI. Use `npx t3@latest` if `helm` is missing or outdated, and pass `--base-dir` with the service's Helm home to each command. Then reopen Helm. You can also set a separate HELM_HOME and pair with the running server.",
         ),
       ),
     onSome: (owner) => {
@@ -109,13 +109,13 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
         return owner.serverVersion
           ? m(
               msg(
-                "The Up.computer background service is using this Up.computer home (PID {pid}, port {port}, version {version}). Stop it with `up service uninstall`, passing `--base-dir` with this Up.computer home, and reopen Up.computer. You can also set a separate T3CODE_HOME and pair with the running server.",
+                "The Helm background service is using this Helm home (PID {pid}, port {port}, version {version}). Stop it with `helm service uninstall`, passing `--base-dir` with this Helm home, and reopen Helm. You can also set a separate HELM_HOME and pair with the running server.",
               ),
               variables,
             )
           : m(
               msg(
-                "The Up.computer background service is using this Up.computer home (PID {pid}, port {port}). Stop it with `up service uninstall`, passing `--base-dir` with this Up.computer home, and reopen Up.computer. You can also set a separate T3CODE_HOME and pair with the running server.",
+                "The Helm background service is using this Helm home (PID {pid}, port {port}). Stop it with `helm service uninstall`, passing `--base-dir` with this Helm home, and reopen Helm. You can also set a separate HELM_HOME and pair with the running server.",
               ),
               variables,
             );
@@ -123,13 +123,13 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       return owner.serverVersion
         ? m(
             msg(
-              "Another Up.computer server (for example `up serve`, or one started over SSH) is using this Up.computer home (PID {pid}, port {port}, version {version}). If an Up.computer app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Up.computer. You can also set a separate T3CODE_HOME and pair with the running server.",
+              "Another Helm server (for example `helm serve`, or one started over SSH) is using this Helm home (PID {pid}, port {port}, version {version}). If a Helm app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Helm. You can also set a separate HELM_HOME and pair with the running server.",
             ),
             variables,
           )
         : m(
             msg(
-              "Another Up.computer server (for example `up serve`, or one started over SSH) is using this Up.computer home (PID {pid}, port {port}). If an Up.computer app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Up.computer. You can also set a separate T3CODE_HOME and pair with the running server.",
+              "Another Helm server (for example `helm serve`, or one started over SSH) is using this Helm home (PID {pid}, port {port}). If a Helm app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Helm. You can also set a separate HELM_HOME and pair with the running server.",
             ),
             variables,
           );

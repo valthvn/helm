@@ -265,7 +265,7 @@ function showCopyFailedToast(gt: ReturnType<typeof useGT>) {
       type: "error",
       title: gt("Couldn't copy"),
       description: gt(
-        "Up.computer couldn't copy to your clipboard. Select the text and copy it yourself.",
+        "Helm couldn't copy to your clipboard. Select the text and copy it yourself.",
       ),
       data: { hideCopyButton: true },
     }),

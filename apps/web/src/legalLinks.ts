@@ -1,2 +1,3 @@
-// Up.computer's policy (`apps/marketing/src/pages/privacy.astro` on main), not upstream's.
-export const PRIVACY_POLICY_URL = "https://up.computer/privacy";
+// Helm has no separate hosted policy page yet; point at the usage-data guide.
+export const PRIVACY_POLICY_URL =
+  "https://github.com/valthvn/helm/blob/main/docs/user/telemetry.md";

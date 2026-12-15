@@ -72,6 +72,6 @@ To answer this question, you need to know one more thing: AI works better when i
 
 If all you need from AI today is a quick question, a provider's web chat or mobile app is fine. If you need advanced work, like constantly handling your calendar, your writing, content creation or code, it's better to use an independent app on top of the CLIs.
 
-That's why we created Up.computer. It has bots, regular threads and a task management system, works with any provider, and it's free.
+That's the idea behind Helm, a free, open-source fork of Up.computer. It has bots, regular threads and a task management system, works with any provider, and it's free.
 
 If you're wondering what to pay for, subscription or API, provider or reseller, we wrote about that separately: [Subscription, API or reseller: which AI tools are worth paying for](/blog/subscription-api-or-reseller/).

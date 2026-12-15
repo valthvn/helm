@@ -398,7 +398,7 @@ export function BranchToolbarBranchSelector({
   const branchStatusText =
     branchRefState.error !== null && refs.length === 0
       ? gt(
-          "Up.computer couldn't list the branches in this project: {reason}. Close and reopen this menu to try again.",
+          "Helm couldn't list the branches in this project: {reason}. Close and reopen this menu to try again.",
           { reason: describeError(branchRefState.error).reason ?? gt("something went wrong") },
         )
       : branchRefState.isLoadingFirstPage

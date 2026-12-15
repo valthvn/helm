@@ -153,13 +153,13 @@ describe("desktop update button state", () => {
 
 describe("desktop update UI helpers", () => {
   it.each(["owner/repo/extra", "owner#notes/repo", "owner/repo?tab=notes"])(
-    "falls back to Up.computer releases for an invalid configured repository: %s",
+    "falls back to Helm releases for an invalid configured repository: %s",
     (repository) => {
       expect(getDesktopUpdateReleaseHistoryUrl(repository)).toBe(
-        "https://github.com/krl-gr/upcomputer/releases",
+        "https://github.com/valthvn/helm/releases",
       );
       expect(getDesktopUpdateReleaseUrl("1.2.3", repository)).toBe(
-        "https://github.com/krl-gr/upcomputer/releases/tag/core-v1.2.3",
+        "https://github.com/valthvn/helm/releases/tag/core-v1.2.3",
       );
     },
   );

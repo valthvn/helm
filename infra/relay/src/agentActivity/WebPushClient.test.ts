@@ -42,7 +42,7 @@ const config = {
   webPush: {
     publicKey: vapidPublicKey,
     privateKey: Redacted.make((await subtle.exportKey("jwk", vapidKeys.privateKey)).d!),
-    subject: "mailto:push@up.computer",
+    subject: "mailto:push@github.com/valthvn/helm",
   },
 } satisfies RelayConfiguration.RelayConfiguration["Service"];
 

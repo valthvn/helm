@@ -109,7 +109,7 @@ describe("classifyReachability", () => {
     // Desktop and `t3 serve` run the server without a background service.
     const result = classifyReachability(facts({ managedTunnelConfigured: false }), checkedAt);
     expect(result).toMatchObject({ cause: "not_linked" });
-    expect(result.status === "unreachable" && result.fix).not.toContain("up service");
+    expect(result.status === "unreachable" && result.fix).not.toContain("helm service");
   });
 });
 
@@ -449,7 +449,7 @@ describe("ConnectReachability DNS failures", () => {
   );
 });
 
-describe("UpComputer Connect troubleshooting links", () => {
+describe("Helm Connect troubleshooting links", () => {
   it("each section names a heading in the user guide", () => {
     const guide = NodeFS.readFileSync(
       new URL("../../../../docs/user/t3-connect-troubleshooting.md", import.meta.url),

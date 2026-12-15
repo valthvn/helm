@@ -1,9 +1,9 @@
 import { matchers, routes, type Transform, type VercelConfig } from "@vercel/config/v1";
 
-const ROUTER_HOST = "app.up.computer";
+const ROUTER_HOST = "helm.valthvn.dev";
 const HOSTED_WEB_CHANNEL_COOKIE = "t3code_web_channel";
-const LATEST_ORIGIN = "https://latest.app.up.computer";
-const NIGHTLY_ORIGIN = "https://nightly.app.up.computer";
+const LATEST_ORIGIN = "https://latest.helm.valthvn.dev";
+const NIGHTLY_ORIGIN = "https://nightly.helm.valthvn.dev";
 const CLEAN_CHANNEL_QUERY_TRANSFORMS = [
   {
     type: "request.query",

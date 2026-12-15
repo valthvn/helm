@@ -1,6 +1,6 @@
-# Updating Up.computer
+# Updating Helm
 
-Up.computer clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the bell at the bottom of the sidebar and **Settings → Environments** handle updates. A dot on the bell means an update or a notification is waiting.
+Helm clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the bell at the bottom of the sidebar and **Settings → Environments** handle updates. A dot on the bell means an update or a notification is waiting.
 
 ## Update everything at once
 
@@ -14,28 +14,27 @@ Choose **Update everything** under Updates in the sidebar's bell (web or desktop
 
 In the desktop app, change **Settings → About → Update track** to switch connected machines together.
 
-- Moving a background service to an older Stable release requires running `up update --channel stable --allow-downgrade` on that host.
+- Moving a background service to an older Stable release requires running `helm update --channel stable --allow-downgrade` on that host.
 - A switch is blocked if the machine's database has schema changes the target track doesn't support yet. macOS desktop apps must switch on that Mac.
 
 ## Continue threads after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once Up.computer starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
+**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once Helm starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
 
 - Threads waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
 - After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
-- Updating from V1? Read [Threads from older Up.computer versions](./thread-migration.md).
+- Updating from V1? Read [Threads from older Helm versions](./thread-migration.md).
 
 ## Update a connected server manually
 
-| Situation                           | Action                                                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically).        |
-| Installed `up` CLI                  | Run `up update <version>` on the host (then `up service restart` if you declined the restart prompt). |
-| `npx` server                        | Stop the server and relaunch with `npx t3@<version>` and your usual flags.                            |
+| Situation                           | Action                                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically).            |
+| Installed `helm` CLI                | Run `helm update <version>` on the host (then `helm service restart` if you declined the restart prompt). |
 
-Up.computer is not published to npm. The desktop app and its server update from
-[GitHub Releases](https://github.com/krl-gr/upcomputer/releases). Release
-downloads for servers that run without the desktop app are not published yet, so
+Helm is not published to npm, and `npx t3` installs upstream T3 Code rather than Helm. The
+desktop app and its server update from [GitHub Releases](https://github.com/valthvn/helm/releases).
+Release downloads for servers that run without the desktop app are not published yet, so
 updating such a server fails and it keeps running its current version.
 
 Providers installed with npm check for updates through the server's own npm, so
@@ -50,11 +49,11 @@ Open **Settings → Providers** and click **Update now** on individual providers
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.
-- Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
+- Helm's mobile app is not published to the app stores yet. Custom or preview Helm mobile builds apply background over-the-air updates on the next app switch and preserve drafts and queued messages.
 
 ## Troubleshooting
 
 - **Version mismatch**: Update whichever side (app or server) the connection notice names.
-- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the Up.computer home directory.
-- **macOS Alpha → Beta**: Open `/Applications/Up.computer (Beta).app` manually and re-pin it to the Dock.
+- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the Helm home directory.
+- **macOS Helm (Alpha) → Helm (Nightly)**: Open `/Applications/Helm (Nightly).app` manually and re-pin it to the Dock.
 - **Desktop won't start**: Use the recovery window's **Update** button, install the linked last-working version, or **Copy details** for a bug report.

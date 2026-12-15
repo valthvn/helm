@@ -47,12 +47,12 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      // A stale `up` earlier on PATH makes `up service install` reinstall the old
+      // A stale `helm` earlier on PATH makes `helm service install` reinstall the old
       // launcher and report success, so name the version and the path check.
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but Up.computer ${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, update the Up.computer desktop app to ${version} or newer (https://up.computer/download/); its \`up\` command updates with it.`,
-        `Check that \`up --version\` prints ${version} and that \`which -a up\` lists no older up first, then run \`up service install\`.`,
+        `The installed service launcher speaks protocol ${launcherProtocol}, but Helm ${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `On the server machine, update the Helm desktop app to ${version} or newer (https://github.com/valthvn/helm/releases/latest); its \`helm\` command updates with it.`,
+        `Check that \`helm --version\` prints ${version} and that \`which -a helm\` lists no older Helm first, then run \`helm service install\`.`,
       ].join(" "),
     };
   }

@@ -38,7 +38,7 @@ describe("remote", () => {
     expect(
       resolveRemotePairingTarget({
         pairingUrl:
-          "https://app.t3.codes/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%3A44342%2F#token=pairing-token",
+          "https://github.com/valthvn/helm/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%3A44342%2F#token=pairing-token",
       }),
     ).toEqual({
       credential: "pairing-token",
@@ -147,10 +147,10 @@ describe("remote", () => {
   it("round-trips pairing urls through app links on every channel scheme", () => {
     const pairingUrl = "https://vps.example.com/pair#token=ABC123";
     const appLink = buildPairingAppLink(pairingUrl);
-    expect(appLink.startsWith("upcomputer://pair?")).toBe(true);
+    expect(appLink.startsWith("helm://pair?")).toBe(true);
     expect(readPairingAppLink(appLink)).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("upcomputer:", "upcomputer-dev:"))).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("upcomputer:", "t3code:"))).toBe(pairingUrl);
+    expect(readPairingAppLink(appLink.replace("helm:", "helm-dev:"))).toBe(pairingUrl);
+    expect(readPairingAppLink(appLink.replace("helm:", "t3code:"))).toBe(pairingUrl);
     expect(readPairingAppLink("t3code://pair")).toBeNull();
     expect(readPairingAppLink(appLink.replace("//pair?", "//pair/other?"))).toBeNull();
     expect(

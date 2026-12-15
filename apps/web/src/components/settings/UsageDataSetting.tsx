@@ -49,7 +49,7 @@ export function UsageDataSettingRow({ environmentId }: { readonly environmentId:
     preference?.lockedBy === "policy"
       ? (policyOff ?? gt("Your organization turned off anonymous usage data."))
       : preference?.lockedBy === "environment"
-        ? gt("Turned off by the UPCOMPUTER_TELEMETRY_ENABLED environment variable.")
+        ? gt("Turned off by the HELM_TELEMETRY_ENABLED environment variable.")
         : undefined;
 
   return (

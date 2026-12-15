@@ -3,7 +3,7 @@
  * the user already talks to somewhere else (Claude on the web, ChatGPT, Cursor),
  * so it stays in English and names the commands the Welcome page also runs.
  */
-export const NO_AGENT_SETUP_PROMPT = `I just installed Up.computer on my Mac, a desktop app for coding agents. It runs the agents installed on this Mac with my own subscription, and it found none. Please help me set one up.
+export const NO_AGENT_SETUP_PROMPT = `I just installed Helm on my Mac, a desktop app for coding agents. It runs the agents installed on this Mac with my own subscription, and it found none. Please help me set one up.
 
 First: can you run commands on this Mac yourself?
 - Yes: do each step yourself and tell me what you did.
@@ -21,6 +21,6 @@ First: can you run commands on this Mac yourself?
 
 4. Check: ~/.local/bin/claude auth status, or ~/.local/bin/codex login status. If the command is not found, open a new Terminal window and try again.
 
-5. Back to Up.computer: open Settings, then Providers, and press Refresh, or quit Up.computer and open it again. It finds the agent and a new chat uses it.
+5. Back to Helm: open Settings, then Providers, and press Refresh, or quit Helm and open it again. It finds the agent and a new chat uses it.
 
 Keep answers short. If a command fails, ask me for the full output before you guess.`;

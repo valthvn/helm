@@ -1,4 +1,4 @@
-// Up.computer web push service worker. It shows agent alerts sent by the relay
+// Helm web push service worker. It shows agent alerts sent by the relay
 // and opens their thread when one is clicked. It caches nothing and handles no
 // fetches. The app registers it only when the user turns on notifications for
 // this device, and never in the desktop app.
@@ -35,7 +35,7 @@ self.addEventListener("push", (event) => {
   const data = readPayload(event);
   // Every push must show a notification: Safari revokes the subscription of a
   // site that receives pushes silently.
-  const title = typeof data.title === "string" && data.title ? data.title : "Up.computer";
+  const title = typeof data.title === "string" && data.title ? data.title : "Helm";
   const options = {
     body: typeof data.body === "string" ? data.body : "",
     icon: "/apple-touch-icon.png",

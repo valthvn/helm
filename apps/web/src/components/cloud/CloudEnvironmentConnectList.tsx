@@ -179,16 +179,13 @@ export function CloudEnvironmentConnectRows({
       toastManager.add({
         type: "success",
         title: savedWithoutRelay.has(environment.environmentId)
-          ? gt("UpComputer Connect route added")
+          ? gt("Helm Connect route added")
           : gt("Environment added"),
         description: savedWithoutRelay.has(environment.environmentId)
-          ? gt(
-              "{environment} falls back to UpComputer Connect when its other routes are unreachable.",
-              {
-                environment: environment.label,
-              },
-            )
-          : gt("Connecting to {environment} through UpComputer Connect.", {
+          ? gt("{environment} falls back to Helm Connect when its other routes are unreachable.", {
+              environment: environment.label,
+            })
+          : gt("Connecting to {environment} through Helm Connect.", {
               environment: environment.label,
             }),
       });
@@ -199,7 +196,7 @@ export function CloudEnvironmentConnectRows({
     }
     const cause = squashAtomCommandFailure(result);
     const message =
-      thrownErrorMessage(cause, m) ?? gt("Could not connect the UpComputer Connect environment.");
+      thrownErrorMessage(cause, m) ?? gt("Could not connect the Helm Connect environment.");
     const traceId = findErrorTraceId(cause);
     console.error("[t3-connect] Could not connect environment", { message, traceId, cause });
     toastManager.add({
@@ -323,7 +320,7 @@ export function CloudEnvironmentConnectRows({
       return (
         <div className={ITEM_ROW_CLASSNAME}>
           <p className="text-sm font-medium text-destructive">
-            <T>Could not load UpComputer Connect environments</T>
+            <T>Could not load Helm Connect environments</T>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">{discoveryProblem}</p>
           <Button
@@ -386,23 +383,23 @@ export function CloudEnvironmentConnectRows({
             ? "bg-warning"
             : "bg-muted-foreground/35";
     const notAdded = savedWithoutRelay.has(environment.environmentId)
-      ? gt("Saved without UpComputer Connect")
+      ? gt("Saved without Helm Connect")
       : gt("Not added");
     const statusText =
       unsupported && !savedEnvironment
-        ? `UpComputer Connect · ${notAdded} · ${gt("Client not supported")}`
+        ? `Helm Connect · ${notAdded} · ${gt("Client not supported")}`
         : offlineReason !== null
           ? offlineReason
           : savedConnection
             ? savedConnection.statusText
             : availability === "online"
-              ? `UpComputer Connect · ${notAdded} · ${gt("Relay online")}`
+              ? `Helm Connect · ${notAdded} · ${gt("Relay online")}`
               : availability === "offline"
-                ? `UpComputer Connect · ${notAdded} · ${gt("Relay offline")}`
+                ? `Helm Connect · ${notAdded} · ${gt("Relay offline")}`
                 : availability === "checking"
-                  ? `UpComputer Connect · ${notAdded} · ${gt("Checking relay status…")}`
+                  ? `Helm Connect · ${notAdded} · ${gt("Checking relay status…")}`
                   : (errorDisplayMessage(Option.getOrNull(error), m) ??
-                    `UpComputer Connect · ${notAdded} · ${gt("Relay status unavailable")}`);
+                    `Helm Connect · ${notAdded} · ${gt("Relay status unavailable")}`);
     if (selection) {
       return (
         <label

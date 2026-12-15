@@ -462,9 +462,9 @@ it("names a duplicated theme in the UI language", async () => {
     </GTProvider>,
   );
 
-  await page.getByRole("button", { name: "Up.computer duplizieren" }).click();
+  await page.getByRole("button", { name: "Helm duplizieren" }).click();
 
-  expect(useThemeEditorStore.getState().session?.seedName).toBe("Up.computer Kopie");
+  expect(useThemeEditorStore.getState().session?.seedName).toBe("Helm Kopie");
 });
 
 it.each(["failed read", "batch install"])(
