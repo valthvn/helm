@@ -289,7 +289,7 @@ const KEEP_LINES: ReadonlyArray<{ readonly path: RegExp; readonly line: RegExp }
   // The upstream recording's sender note, which the replay test rewrites to ours.
   {
     path: /^apps\/server\/src\/mcp\/OrchestratorMcpToolkit\.integration\.test\.ts$/,
-    line: /^\s*"\[T3 Code: the agent in T3 thread ",$/,
+    line: /^\s*(?:\.replaceAll\()?"\[T3 Code: the agent in T3 thread ",/,
   },
   // What the remote host's own `t3` binary prints in the tunnel tests; it is upstream's command there.
   { path: /^packages\/ssh\/src\/tunnel\.test\.ts$/, line: /"host t3 serve\\n"/ },
