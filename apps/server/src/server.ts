@@ -332,6 +332,9 @@ const layerVoiceEngine = VoiceEngine.layer.pipe(
   Layer.provide(layerServerSettings),
   Layer.provide(SecretResolver.layer),
 );
+// Product features build their services from the same core instance; sibling entries in
+// `Layer.mergeAll` do not see each other's outputs.
+const layerProductFeatures = productFeatureLayer.pipe(Layer.provide(layerVoiceEngine));
 
 const layerNativeTelemetry = NativeTelemetryClient.layer.pipe(
   Layer.provide(ResourceMonitorBinary.layer),
@@ -824,7 +827,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerSpeechService,
   layerVoiceEngine,
   // Product features see every core runtime service; their services reach the routes.
-  productFeatureLayer,
+  layerProductFeatures,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
   ProviderTelemetry.layerProviderStatusTelemetry,
   ProviderTelemetry.layerProviderInstallTelemetry,

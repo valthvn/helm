@@ -134,6 +134,7 @@ import { toastManager } from "../ui/toast";
 import { MicrophoneOrderList } from "./MicrophoneOrderList";
 import { MicrophoneTest } from "./MicrophoneTest";
 import { CloudVoiceConfiguration } from "./CloudVoiceConfiguration";
+import { VoiceCallSettingsSection } from "./VoiceCallSettingsSection";
 import { ModelBenchmarks, orderSpeechLanguages } from "./SpeechModelComparison";
 import { languageLabel, SpeechLanguageSelect } from "./SpeechLanguageSelect";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
@@ -1441,10 +1442,19 @@ export function VoiceSettingsPanel() {
     chosenEnvironment?.serverConfig != null &&
     chosenEnvironment.serverConfig.environment.capabilities.voiceTranscription !== true;
   const model = prepared && modelStatus?.supported ? modelStatus : null;
+  const voiceCallProvider =
+    settingsScope?.target?.settings.voiceCall.ttsProvider ??
+    settingsScope?.targets[0]?.settings.voiceCall.ttsProvider ??
+    "local";
 
   return (
     <SettingsPageContainer
       searchTargetFallbacks={{
+        "voice-call-piper-binary": voiceCallProvider === "local" ? undefined : "voice-call-tts",
+        "voice-call-piper-model": voiceCallProvider === "local" ? undefined : "voice-call-tts",
+        "voice-call-openai-model": voiceCallProvider === "openai" ? undefined : "voice-call-tts",
+        "voice-call-openai-voice": voiceCallProvider === "openai" ? undefined : "voice-call-tts",
+        "voice-call-openai-key": voiceCallProvider === "openai" ? undefined : "voice-call-tts",
         "speech-language":
           model || destination.cloudProvider || destination.device
             ? undefined
@@ -1834,6 +1844,8 @@ export function VoiceSettingsPanel() {
         </SettingsRow>
         <ProjectDictionaryRow />
       </SettingsSection>
+
+      {settingsScope !== null ? <VoiceCallSettingsSection /> : null}
 
       {isProductFeatureShown("textGeneration") ? (
         <SettingsSection id={setting("speech-post-processing").id} title={gt("Cleanup")}>

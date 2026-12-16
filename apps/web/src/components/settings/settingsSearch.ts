@@ -800,6 +800,48 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("test voice speech model transcription recognition")],
   },
   {
+    id: "voice-call-tts",
+    title: msg("Voice for calls"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice call phone bot tts text to speech piper openai provider local")],
+  },
+  {
+    id: "voice-call-language",
+    title: msg("Recognition language"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice call phone speech recognition language transcribe stt")],
+  },
+  {
+    id: "voice-call-piper-binary",
+    title: msg("Piper binary path"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice call phone piper executable binary path local tts")],
+  },
+  {
+    id: "voice-call-piper-model",
+    title: msg("Piper voice model"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice call phone piper voice model onnx path local tts")],
+  },
+  {
+    id: "voice-call-openai-model",
+    title: msg("OpenAI speech model"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice call phone openai speech model tts gpt")],
+  },
+  {
+    id: "voice-call-openai-voice",
+    title: msg("OpenAI voice"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice call phone openai voice alloy tts")],
+  },
+  {
+    id: "voice-call-openai-key",
+    title: msg("OpenAI API key"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice call phone openai api key credential cloud voice tts")],
+  },
+  {
     id: "auto-settle-inactive-threads",
     title: msg("Auto-settle inactive threads"),
     to: "/settings/threads",

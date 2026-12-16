@@ -20,8 +20,9 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { PlusIcon, SettingsIcon } from "lucide-react";
+import { PhoneCallIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { useGT, useMessages } from "gt-react";
+import { createPortal } from "react-dom";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -39,6 +40,7 @@ import {
   usePrimaryEnvironmentId,
 } from "../../../../apps/web/src/state/environments.ts";
 import { useLocalStorage } from "../../../../apps/web/src/hooks/useLocalStorage.ts";
+import { Button } from "../../../../apps/web/src/components/ui/button.tsx";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -104,6 +106,7 @@ import {
   TaskThreadTasksSubmenu,
 } from "../ui/TaskThreadRunCounts.tsx";
 import { botRowMenuEntries } from "./botMenu.ts";
+import { VoiceCallOverlay } from "./voiceCall/VoiceCallOverlay.tsx";
 import { BOTS_ORDER_STORAGE_KEY, botOrderKey, moveBotInOrder, orderBots } from "./botOrder.ts";
 import { botsInProjectScope } from "./botProjectScope.ts";
 import {
@@ -657,12 +660,53 @@ export function BotHeader({
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }) {
+  const gt = useGT();
+  const navigate = useNavigate();
   const { bots, loaded, enabled } = useBots(environmentId);
-  const isBotChat = enabled && loaded && bots.some((bot) => bot.threadId === threadId);
+  const bot = enabled && loaded ? bots.find((item) => item.threadId === threadId) : undefined;
+  const isBotChat = bot !== undefined;
+  const canCall = useExperimentalFeatureRpcPermission(environmentId, BOTS_RPC_METHODS.callTurn);
+  const [callOpen, setCallOpen] = useState(false);
   const chatKey = isBotChat ? scopedThreadKey(scopeThreadRef(environmentId, threadId)) : null;
   // A bot chat runs for days: its minimap shows one tick per day.
   useTimelineMinimapByDay(chatKey);
   useCompactComposerChat(chatKey);
   if (!isBotChat) return null;
-  return <span hidden data-chat-header-hidden />;
+  return (
+    <>
+      <span hidden data-chat-header-hidden />
+      {canCall && bot && typeof document !== "undefined"
+        ? createPortal(
+            <>
+              {callOpen ? null : (
+                <div className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[calc(var(--workspace-controls-right)+6.25rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]">
+                  <Button
+                    variant="glass"
+                    size="sm-pill"
+                    className="pointer-events-auto"
+                    aria-label={gt("Call {name}", { name: bot.agent.name })}
+                    onClick={() => setCallOpen(true)}
+                  >
+                    <PhoneCallIcon />
+                    {gt("Call")}
+                  </Button>
+                </div>
+              )}
+              {callOpen ? (
+                <VoiceCallOverlay
+                  environmentId={environmentId}
+                  bot={bot}
+                  onClose={() => setCallOpen(false)}
+                  onOpenSettings={() => {
+                    setCallOpen(false);
+                    void navigate({ to: "/settings/voice" });
+                  }}
+                />
+              ) : null}
+            </>,
+            document.body,
+          )
+        : null}
+    </>
+  );
 }

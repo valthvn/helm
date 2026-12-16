@@ -14,6 +14,7 @@ const UPCOMPUTER_LEGACY_DOM_TESTS: Array<string> = [
   "apps/web/src/components/ProviderUpdateLaunchNotification.lifecycle.test.tsx",
   "apps/web/src/components/settings/CodexSetupSection.test.tsx",
   "apps/web/src/components/settings/ProviderAuthenticationSection.test.tsx",
+  "apps/web/src/components/settings/VoiceCallSettingsSection.test.tsx",
   "apps/web/src/composerContextRow/ThreadHeaderProjects.test.tsx",
   "apps/web/src/composerContextRow/UpComputerComposerContextRow.test.tsx",
   "apps/web/src/composerContextRow/chatHeader.test.tsx",
