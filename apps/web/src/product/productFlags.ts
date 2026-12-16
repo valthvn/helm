@@ -96,7 +96,9 @@ export function terminalCommandTarget(
 
 /** Whether a Settings page belongs to a feature this build shows; a hidden one leaves the nav. */
 export function isSettingsPathShown(path: string): boolean {
-  return path !== "/settings/devices" || WEB_PRODUCT.flags.devices;
+  if (path === "/settings/devices") return WEB_PRODUCT.flags.devices;
+  if (path === "/settings/snap-shot") return WEB_PRODUCT.flags.snapShots;
+  return true;
 }
 
 /** Which version of a replaceable UI surface this build shows. */

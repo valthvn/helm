@@ -10,10 +10,13 @@ import { Command } from "effect/cli";
 
 import { makeCli } from "../binCli.ts";
 
-const helpText = (args: ReadonlyArray<string>) =>
+const helpText = (
+  args: ReadonlyArray<string>,
+  options: { readonly managedPolicy?: boolean; readonly workflows?: boolean } = {},
+) =>
   Effect.gen(function* () {
     yield* Command.runWith(
-      makeCli({ cloudEnabled: true, triage: UPCOMPUTER_PRODUCT_FLAGS.triage }),
+      makeCli({ cloudEnabled: true, triage: UPCOMPUTER_PRODUCT_FLAGS.triage, ...options }),
       { version: "0.0.0" },
     )(args);
     return (yield* TestConsole.logLines).join("\n");
@@ -35,6 +38,22 @@ describe("helm --help", () => {
       // Environment variable names such as T3CODE_HOME are real config names and stay.
       assert.notMatch(text, /\bT3\b|\bt3\b/);
       if (args[0] === "--help") assert.notMatch(text, /^\s*triage\b/m);
+    }),
+  );
+
+  it.effect("shows managed policy and workflows commands by default", () =>
+    Effect.gen(function* () {
+      const shown = yield* helpText(["--help"]);
+      assert.match(shown, /^\s*policy\b/m);
+      assert.match(shown, /^\s*workflow\b/m);
+    }),
+  );
+
+  it.effect("hides managed policy and workflows commands when the product turns them off", () =>
+    Effect.gen(function* () {
+      const hidden = yield* helpText(["--help"], { managedPolicy: false, workflows: false });
+      assert.notMatch(hidden, /^\s*policy\b/m);
+      assert.notMatch(hidden, /^\s*workflow\b/m);
     }),
   );
 });

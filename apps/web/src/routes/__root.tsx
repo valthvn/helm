@@ -72,6 +72,7 @@ import { readProject } from "../state/entities";
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
+import { isProductFeatureShown } from "../product/productFlags";
 
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
@@ -108,6 +109,7 @@ export const Route = createRootRoute({
     }
     if (
       authGateState.status === "authenticated" &&
+      isProductFeatureShown("snapShots") &&
       getDesktopSnapShotBridge() &&
       shouldResumeSnapShotSetupOnStartup() &&
       location.pathname !== "/settings/snap-shot"
@@ -221,7 +223,7 @@ function RootRouteBranch() {
         <ConnectOnboardingDialog />
       )}
       <SshPasswordPromptDialog />
-      <SnapShotCoordinator />
+      {isProductFeatureShown("snapShots") ? <SnapShotCoordinator /> : null}
       <ReopenClosedViewShortcut />
       <ConfirmDialogHost />
       <WorktreeLayoutApprovalDialogHost />

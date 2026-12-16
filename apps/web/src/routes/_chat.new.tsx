@@ -1,9 +1,10 @@
 import { parseNewThreadLink } from "@t3tools/shared/promptLinksCopy";
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute, redirect, useLocation } from "@tanstack/react-router";
 import { T, useMessages } from "gt-react";
 import { NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { SidebarInset } from "../components/ui/sidebar";
+import { isProductFeatureShown } from "../product/productFlags";
 
 // The query is read raw: the router's own search parsing turns `prompt=123` into a number.
 function NewThreadLinkRoute() {
@@ -28,5 +29,8 @@ function NewThreadLinkRoute() {
 }
 
 export const Route = createFileRoute("/_chat/new")({
+  beforeLoad: () => {
+    if (!isProductFeatureShown("promptLinks")) throw redirect({ to: "/", replace: true });
+  },
   component: NewThreadLinkRoute,
 });

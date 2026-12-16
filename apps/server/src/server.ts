@@ -973,8 +973,8 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerDesktopReadinessProofRoute,
     ServerHttp.layerAssetRoute,
     ServerHttp.layerAttachmentUploadRoute,
-    GuestHttp.layer,
-    LinkThreadHttp.layer,
+    whenProductFeature("guestLinks", GuestHttp.layer),
+    whenProductFeature("linkedEnvironments", LinkThreadHttp.layer),
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
@@ -989,12 +989,18 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(ProjectionStoreV2.layer),
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
-  Layer.effectDiscard(
-    RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),
+  whenProductFeature(
+    "linkedEnvironments",
+    Layer.effectDiscard(
+      RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),
+    ),
   ),
   // Runs moves that waited for a turn to end, and settles any a restart cut short.
-  Layer.effectDiscard(
-    ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
+  whenProductFeature(
+    "linkedEnvironments",
+    Layer.effectDiscard(
+      ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
+    ),
   ),
 )
   .pipe(

@@ -116,7 +116,11 @@ import {
   DeviceScreenshotToolkit,
   DeviceStandardToolkit,
 } from "./toolkits/device/tools.ts";
-import { productMcpToolsLayer, whenProductFeature } from "../product/ServerProduct.ts";
+import {
+  isProductFeatureShown,
+  productMcpToolsLayer,
+  whenProductFeature,
+} from "../product/ServerProduct.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
@@ -309,11 +313,13 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const clients = yield* Effect.serviceOption(McpClientAuthenticator);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimeModeCeiling = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
+  const linkedEnvironmentsShown = yield* isProductFeatureShown("linkedEnvironments");
+  const workflowsShown = yield* isProductFeatureShown("workflows");
   const settingsFlags = serverSettings.getSettings.pipe(
     Effect.map((settings) => ({
-      linkedEnvironments: settings.linkedEnvironmentsEnabled,
+      linkedEnvironments: linkedEnvironmentsShown && settings.linkedEnvironmentsEnabled,
       agentFeedback: settings.agentFeedback.mode,
-      workflows: settings.workflowsEnabled,
+      workflows: workflowsShown && settings.workflowsEnabled,
     })),
     Effect.orElseSucceed(() => ({
       linkedEnvironments: false,
@@ -1723,7 +1729,7 @@ export const layerTools = Layer.mergeAll(
   layerPreviewToolkit,
   layerOrchestratorToolkit,
   layerThreadToolkit,
-  layerWorkflowToolkit,
+  whenProductFeature("workflows", layerWorkflowToolkit),
   layerAttachmentToolkit,
   layerProjectRegistration,
   layerFeedbackToolkit,

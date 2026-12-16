@@ -13,7 +13,10 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
 import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
-import { isProductSettingsSearchItemVisible } from "../../product/productFlags";
+import {
+  isProductFeatureShown,
+  isProductSettingsSearchItemVisible,
+} from "../../product/productFlags";
 import {
   filterAvailableSettingsSearchItems,
   getThreadAutoSettlementSearchAvailability,
@@ -22,6 +25,7 @@ import {
 /** Any environment whose server enables secret providers; gates the Secrets page, nav and search. */
 export function useHasSecretProvidersEnvironment() {
   const { environments } = useEnvironments();
+  if (!isProductFeatureShown("onePassword")) return false;
   return environments.some((environment) =>
     hasFeatureFlag(environment.serverConfig, "secretProviders"),
   );

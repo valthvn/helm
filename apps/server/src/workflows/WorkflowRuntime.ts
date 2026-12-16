@@ -31,6 +31,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { engineTag, text, type WorkflowDefinition } from "./workflow.ts";
 import type * as WorkflowEngine from "./WorkflowEngine.ts";
@@ -978,13 +979,14 @@ export const layer = Layer.effectContext(
       ),
       where,
     );
+    const workflowsShown = yield* isProductFeatureShown("workflows");
     const enabled = yield* settings.getSettings.pipe(
-      Effect.map((current) => current.workflowsEnabled),
+      Effect.map((current) => workflowsShown && current.workflowsEnabled),
       Effect.orElseSucceed(() => false),
     );
     yield* gated.turn(enabled);
     yield* changes.pipe(
-      Stream.map((current) => current.workflowsEnabled),
+      Stream.map((current) => workflowsShown && current.workflowsEnabled),
       Stream.runForEach(gated.turn),
       Effect.forkScoped,
     );

@@ -41,7 +41,7 @@ import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
 import { Link } from "@tanstack/react-router";
-import { productSurface } from "../../product/productFlags";
+import { isProductFeatureShown, productSurface } from "../../product/productFlags";
 import { BotIcon, PlusIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -1179,16 +1179,19 @@ export function EnvironmentProviderSettings({
         </SettingsGroup>
       </SettingsSection>
 
-      <UsageProviderSettings
-        key={environmentId}
-        environmentId={environmentId}
-        environmentLabel={environmentLabel}
-        sources={settings.usageLimitSources}
-        readOnly={readOnly}
-      />
+      {isProductFeatureShown("usageLimits") ? (
+        <UsageProviderSettings
+          key={environmentId}
+          environmentId={environmentId}
+          environmentLabel={environmentLabel}
+          sources={settings.usageLimitSources}
+          readOnly={readOnly}
+        />
+      ) : null}
 
       {/* The server drops text generators under a provider allow-list. */}
-      {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
+      {isProductFeatureShown("textGeneration") &&
+      managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
         <TextGeneratorsSettings
           key={`text-generators:${environmentId}`}
           environmentId={environmentId}

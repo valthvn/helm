@@ -1,3 +1,4 @@
+import { isProductRightPanelSurfaceShown } from "@t3tools/shared/productFlags";
 import { createElement, lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useMessages } from "gt-react";
@@ -228,13 +229,15 @@ export function ProductSettingsPage(props: { readonly pathname: string }) {
 
 /** Feature surfaces the right panel beside a thread offers after core's. */
 export function productRightPanelSurfaces(): ReadonlyArray<ExperimentalWebRightPanelSurfaceContribution> {
-  return WEB_PRODUCT.rightPanelSurfaces;
+  return WEB_PRODUCT.rightPanelSurfaces.filter((surface) =>
+    isProductRightPanelSurfaceShown(WEB_PRODUCT.flags, surface.label),
+  );
 }
 
 /** The same, without the ones the person turned off in Settings. */
 export function useShownProductRightPanelSurfaces(): ReadonlyArray<ExperimentalWebRightPanelSurfaceContribution> {
   const { hidden } = useHiddenRightPanelSurfaces();
-  return WEB_PRODUCT.rightPanelSurfaces.filter((surface) => !hidden.includes(surface.id));
+  return productRightPanelSurfaces().filter((surface) => !hidden.includes(surface.id));
 }
 
 export function productRightPanelSurface(

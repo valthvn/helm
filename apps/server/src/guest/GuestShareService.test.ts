@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { HELM_PRODUCT_FLAGS } from "@t3tools/shared/productFlags";
+import { assert, expect, it } from "@effect/vitest";
 import {
   ChatAttachmentId,
   CommandId,
@@ -53,6 +54,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ServerProduct from "../product/ServerProduct.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -164,6 +166,13 @@ const layerTest = GuestShareService.layer.pipe(
   Layer.provide(DocumentText.layer),
   Layer.provideMerge(layerConfig),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+);
+
+const helmProduct = ServerProduct.composeExperimentalServerFeatures([], {
+  flags: HELM_PRODUCT_FLAGS,
+});
+const layerTestHelm = layerTest.pipe(
+  Layer.provide(Layer.succeed(ServerProduct.ServerProduct, helmProduct)),
 );
 
 const threadId = ThreadId.make("thread:guest-share-service");
@@ -1522,4 +1531,12 @@ it.effect("keeps a connected guest's images while other shares come and go", () 
     yield* Stream.runDrain(Stream.take(yield* guestShares.stream(next.token), 2));
     assert.equal((yield* guestShares.media(next.token, shot)).mimeType, "image/png");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("refuses guest links when the Helm product turns them off", () =>
+  Effect.gen(function* () {
+    const guestShares = yield* GuestShareService.GuestShareService;
+    const error = yield* guestShares.create({ threadId }).pipe(Effect.flip);
+    expect(error.reason).toBe("disabled");
+  }).pipe(Effect.provide(layerTestHelm)),
 );

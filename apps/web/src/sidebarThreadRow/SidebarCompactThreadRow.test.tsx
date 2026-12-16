@@ -33,6 +33,7 @@ type Root = import("react-dom/client").Root;
 
 const surface = vi.hoisted(() => ({ sidebarThreadRow: "upcomputer" as "upstream" | "upcomputer" }));
 vi.mock("../product/productFlags", () => ({
+  isProductFeatureShown: () => true,
   productSurface: () => surface.sidebarThreadRow,
 }));
 // Stands in for the Tasks feature's run badge: it replaces the time on one thread.

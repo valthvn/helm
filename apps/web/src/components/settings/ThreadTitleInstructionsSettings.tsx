@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import { useRef } from "react";
 
+import { isProductFeatureShown } from "../../product/productFlags";
 import { Textarea } from "../ui/textarea";
 import { SettingsRow, SettingResetButton } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -20,6 +21,7 @@ export function ThreadTitleInstructionsSettings() {
   const edited = useRef(false);
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["threadTitleInstructions"]);
+  if (!isProductFeatureShown("textGeneration")) return null;
 
   return (
     <SettingsRow

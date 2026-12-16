@@ -1,6 +1,8 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 
+import { isProductFeatureShown } from "../product/productFlags";
+
 import {
   dispatchCommandPalette,
   isCommandPaletteMounted,
@@ -100,6 +102,7 @@ export function installCommandPaletteCommands(
       "usage.open": (event) => {
         consume(event);
         if (event.repeat) return;
+        if (!isProductFeatureShown("usageLimits")) return;
         dispatchCommandPalette({ _tag: "SetOpen", open: false });
         void router.navigate({ to: "/usage" });
       },

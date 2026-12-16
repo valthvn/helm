@@ -59,6 +59,7 @@ import { Label } from "../ui/label";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
+import { isProductFeatureShown } from "../../product/productFlags";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { useSearchableSetting } from "./settingsSearch";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -92,6 +93,7 @@ export function TextGeneratorsSettings({
     [ProviderInstanceId, TextGeneratorConfig]
   >;
   const removingConfig = removing === null ? undefined : settings.textGenerators[removing];
+  if (!isProductFeatureShown("textGeneration")) return null;
 
   return (
     <>

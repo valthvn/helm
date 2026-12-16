@@ -28,6 +28,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
@@ -129,6 +130,7 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
 
 /** @public */
 export const make = Effect.gen(function* () {
+  const usageLimitsShown = yield* isProductFeatureShown("usageLimits");
   const api = yield* makeCliproxyApi;
   const http = yield* HttpClient.HttpClient;
   const settingsService = yield* Settings.ServerSettingsService;
@@ -222,6 +224,10 @@ export const make = Effect.gen(function* () {
   // Serialize refreshes so slow old-settings reads cannot resurrect removed sources after newer refreshes.
   const refreshLock = yield* Semaphore.make(1);
   const refresh = Effect.gen(function* () {
+    if (!usageLimitsShown) {
+      yield* publish([]);
+      return;
+    }
     const settings = yield* settingsService.getSettings.pipe(
       Effect.orElseSucceed((): ServerSettings | null => null),
     );
@@ -240,6 +246,11 @@ export const make = Effect.gen(function* () {
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
     input: UsageLimitSourceConsumeResetCreditInput,
   ) {
+    if (!usageLimitsShown) {
+      return yield* new UsageLimitSourceError({
+        detail: "Usage limits are off on this server.",
+      });
+    }
     const settings = yield* settingsService.getSettings.pipe(
       Effect.mapError(() => new UsageLimitSourceError({ detail: "Could not read hub settings." })),
     );
@@ -265,34 +276,37 @@ export const make = Effect.gen(function* () {
     return result;
   }, refreshLock.withPermits(1));
 
-  yield* settingsService.streamChanges.pipe(
-    Stream.map((settings) => settings.usageLimitSources),
-    Stream.changes,
-    Stream.runForEach(() => refresh),
-    Effect.forkScoped,
-  );
+  if (usageLimitsShown) {
+    yield* settingsService.streamChanges.pipe(
+      Stream.map((settings) => settings.usageLimitSources),
+      Stream.changes,
+      Stream.runForEach(() => refresh),
+      Effect.forkScoped,
+    );
 
-  const interval = settingsService.getSettings.pipe(
-    Effect.map(
-      (settings) => resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
-    ),
-    Effect.orElseSucceed(() => DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL),
-  );
-  yield* Effect.forever(
-    interval.pipe(
-      Effect.flatMap((wait) => Effect.sleep(Duration.isPositive(wait) ? wait : "60 seconds")),
-      Effect.andThen(interval),
-      Effect.flatMap((current) =>
-        Duration.isPositive(current)
-          ? backgroundPolicy.shouldRunScopeWork({ type: "provider-status" })
-          : Effect.succeed(false),
+    const interval = settingsService.getSettings.pipe(
+      Effect.map(
+        (settings) =>
+          resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
       ),
-      Effect.flatMap((shouldRun) => (shouldRun ? refresh : Effect.void)),
-      Effect.ignoreCause({ log: true }),
-    ),
-  ).pipe(Effect.forkScoped);
+      Effect.orElseSucceed(() => DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL),
+    );
+    yield* Effect.forever(
+      interval.pipe(
+        Effect.flatMap((wait) => Effect.sleep(Duration.isPositive(wait) ? wait : "60 seconds")),
+        Effect.andThen(interval),
+        Effect.flatMap((current) =>
+          Duration.isPositive(current)
+            ? backgroundPolicy.shouldRunScopeWork({ type: "provider-status" })
+            : Effect.succeed(false),
+        ),
+        Effect.flatMap((shouldRun) => (shouldRun ? refresh : Effect.void)),
+        Effect.ignoreCause({ log: true }),
+      ),
+    ).pipe(Effect.forkScoped);
 
-  yield* refresh.pipe(Effect.forkScoped);
+    yield* refresh.pipe(Effect.forkScoped);
+  }
 
   return {
     current: Ref.get(stateRef),

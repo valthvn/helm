@@ -52,6 +52,7 @@ import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolv
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 
 /** How long one follow of a remote task waits on its thread there before checking again. */
 const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
@@ -159,6 +160,12 @@ const make = Effect.gen(function* () {
   const followRetry = yield* FollowRetrySchedule;
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
+  const linkedEnvironmentsShown = yield* isProductFeatureShown("linkedEnvironments");
+  const linkedEnvironmentsOff = () =>
+    new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message: PeerLinks.LINKED_ENVIRONMENTS_OFF,
+    });
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -268,6 +275,7 @@ const make = Effect.gen(function* () {
 
   const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
     function* (scope, input) {
+      if (!linkedEnvironmentsShown) return yield* linkedEnvironmentsOff();
       const parent = yield* threads.getThreadRecords(scope.thread.threadId, ["runs"]).pipe(
         Effect.mapError(
           () =>
@@ -466,6 +474,7 @@ const make = Effect.gen(function* () {
 
   const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
     function* (scope, environmentId, request, sent) {
+      if (!linkedEnvironmentsShown) return yield* linkedEnvironmentsOff();
       // A steer joins a run that is already some task's, or no one's.
       if (scope.thread === undefined || (sent.delivery !== "started" && sent.delivery !== "queued"))
         return sent;
@@ -1018,6 +1027,7 @@ const make = Effect.gen(function* () {
 
   const cancel: RemoteDelegation["Service"]["cancel"] = Effect.fn("RemoteDelegation.cancel")(
     function* (scope, task, input) {
+      if (!linkedEnvironmentsShown) return yield* linkedEnvironmentsOff();
       const remote = task.remoteChild;
       if (remote === undefined) {
         return yield* new OrchestratorMcpFailure({
@@ -1091,6 +1101,7 @@ const make = Effect.gen(function* () {
 
   const runStatus = Effect.fn("RemoteDelegation.runStatus")(
     function* (scope: ThreadScope, task: OrchestrationV2Subagent) {
+      if (!linkedEnvironmentsShown) return null;
       const remote = task.remoteChild;
       if (remote?.runId === undefined) return null;
       const read = yield* forwarding.readThread(
@@ -1106,6 +1117,7 @@ const make = Effect.gen(function* () {
   const start: RemoteDelegation["Service"]["start"] = () =>
     forkParked(
       Effect.gen(function* () {
+        if (!linkedEnvironmentsShown) return;
         // A finished task's follower has ended, so a Stop here that owes its
         // thread there a stop starts it again. Started before the scan below;
         // a Stop that slips between the two stays owed for the next start.

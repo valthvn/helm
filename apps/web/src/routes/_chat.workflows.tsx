@@ -1,8 +1,9 @@
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { readWorkflowPane } from "../components/workflows/workflowPane.logic";
 import { WorkflowsPage, type WorkflowsSearch } from "../components/workflows/WorkflowsPage";
+import { isProductFeatureShown } from "../product/productFlags";
 
 const sliceParam = (value: unknown) => {
   if (typeof value !== "string") return undefined;
@@ -11,6 +12,9 @@ const sliceParam = (value: unknown) => {
 };
 
 export const Route = createFileRoute("/_chat/workflows")({
+  beforeLoad: () => {
+    if (!isProductFeatureShown("workflows")) throw redirect({ to: "/", replace: true });
+  },
   validateSearch: (raw: Record<string, unknown>): WorkflowsSearch => ({
     // Always set so a number or blank in the URL cannot fall through from the unvalidated search.
     env: sliceParam(raw.env),

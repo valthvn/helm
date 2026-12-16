@@ -10,6 +10,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { HELM_PRODUCT_FLAGS } from "@t3tools/shared/productFlags";
 
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
@@ -18,6 +19,7 @@ import * as TextGeneration from "./TextGeneration.ts";
 import * as TextGenerators from "./TextGenerators.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
+import { ServerProduct, composeExperimentalServerFeatures } from "../product/ServerProduct.ts";
 import * as Layer from "effect/Layer";
 
 const makeStubTextGeneration = (
@@ -158,6 +160,43 @@ describe("TextGeneration.make in Helm", () => {
       expect(result.title).toBe("Greeting");
       // Up.computer never picks Big Pickle automatically, only OpenCode's default free model.
       expect(titledWith).toEqual(["opencode/glm-5.3-flash-free"]);
+    }),
+  );
+
+  it.effect("refuses text generation when the Helm product hides it", () =>
+    Effect.gen(function* () {
+      const generation = yield* TextGeneration.make.pipe(
+        Effect.provideService(
+          ProviderInstanceRegistry.ProviderInstanceRegistry,
+          makeStubRegistry([]),
+        ),
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
+              resolveLink: () => Effect.die("No link lookup expected"),
+            }),
+            ServerSettings.layerTest(),
+            ProviderInstallationGate.layer,
+            Layer.mock(TextGenerators.TextGenerators)({ runner: () => Effect.undefined }),
+            Layer.succeed(
+              ServerProduct,
+              composeExperimentalServerFeatures([], { flags: HELM_PRODUCT_FLAGS }),
+            ),
+          ),
+        ),
+      );
+
+      const error = yield* generation
+        .generateThreadTitle({
+          cwd: process.cwd(),
+          message: "hi",
+          linkedContext: "",
+          modelSelection: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+        })
+        .pipe(Effect.flip);
+
+      expect(error._tag).toBe("TextGenerationError");
+      expect(error.detail).toBe("Text generation is off on this server.");
     }),
   );
 });

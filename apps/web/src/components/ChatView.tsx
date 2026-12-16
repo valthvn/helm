@@ -1048,7 +1048,9 @@ export default function ChatView(props: ChatViewProps) {
       };
     }
     // An agent step of a workflow run leads back to the run, which is where its work is read.
-    const workflowRun = activeThread?.workflowRun ?? null;
+    const workflowRun = isProductFeatureShown("workflows")
+      ? (activeThread?.workflowRun ?? null)
+      : null;
     if (workflowRun !== null) {
       return {
         title: `${workflowRun.workflow} · ${workflowRun.step}`,

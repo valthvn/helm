@@ -73,6 +73,32 @@ export interface ProductFlags {
    * them on in Settings, General, "Issues". The server and the agents' issue tools stay.
    */
   readonly issues: boolean;
+  /** The personal "Me" planner: the tasks page's planner view, planner settings and surfaces. */
+  readonly planner: boolean;
+  /** Multi-step TypeScript workflows in Settings, Labs: the Workflows page, settings and agent tools. */
+  readonly workflows: boolean;
+  /** SnapShots: the Settings page, startup setup and floating snapshot host. */
+  readonly snapShots: boolean;
+  /** Prompt links into chats and hosted prompt-link landing. */
+  readonly promptLinks: boolean;
+  /** Outside agents using the MCP server or CLI threads; OAuth sign-in has its own flag. */
+  readonly outsideAgents: boolean;
+  /** Importing cookies and sessions from local browsers. */
+  readonly browserImport: boolean;
+  /** Linked environments and remote access between computers. */
+  readonly linkedEnvironments: boolean;
+  /** Sharing a thread with a guest link. */
+  readonly guestLinks: boolean;
+  /** Administrator-managed policy files and the CLI that manages them. */
+  readonly managedPolicy: boolean;
+  /** Usage and limit tracking pages, settings, and auto-resume on limit reset. */
+  readonly usageLimits: boolean;
+  /** Text generation models for thread titles, commits, pull request text and transcription cleanup. */
+  readonly textGeneration: boolean;
+  /** Linking multiple repositories into one project or thread. */
+  readonly multiRepos: boolean;
+  /** The 1Password secret provider. */
+  readonly onePassword: boolean;
 }
 
 export type ProductFlag = keyof ProductFlags;
@@ -96,6 +122,19 @@ export const UPSTREAM_PRODUCT_FLAGS: ProductFlags = Object.freeze({
   mobileApp: true,
   standaloneCli: true,
   issues: true,
+  planner: true,
+  workflows: true,
+  snapShots: true,
+  promptLinks: true,
+  outsideAgents: true,
+  browserImport: true,
+  linkedEnvironments: true,
+  guestLinks: true,
+  managedPolicy: true,
+  usageLimits: true,
+  textGeneration: true,
+  multiRepos: true,
+  onePassword: true,
 });
 
 export const UPCOMPUTER_PRODUCT_FLAGS: ProductFlags = Object.freeze({
@@ -117,6 +156,57 @@ export const UPCOMPUTER_PRODUCT_FLAGS: ProductFlags = Object.freeze({
   mobileApp: false,
   standaloneCli: false,
   issues: false,
+  planner: true,
+  workflows: true,
+  snapShots: true,
+  promptLinks: true,
+  outsideAgents: true,
+  browserImport: true,
+  linkedEnvironments: true,
+  guestLinks: true,
+  managedPolicy: true,
+  usageLimits: true,
+  textGeneration: true,
+  multiRepos: true,
+  onePassword: true,
+});
+
+/**
+ * Helm's composition: the MVP keeps the core agent, bot, task and browser
+ * surfaces and hides upstream features outside the MVP (see docs/scope-mvp.md).
+ */
+export const HELM_PRODUCT_FLAGS: ProductFlags = Object.freeze({
+  pullRequests: true,
+  pullRequestAgentTools: true,
+  terminalSurface: true,
+  terminal: true,
+  threadSettlement: false,
+  devices: false,
+  mcpOAuth: false,
+  scheduledTaskWebhooks: false,
+  defaultBrowser: false,
+  cliCommand: true,
+  mcpApps: true,
+  usageDataNotice: false,
+  t3Chat: false,
+  triage: false,
+  fleetTrackSwitch: false,
+  mobileApp: false,
+  standaloneCli: false,
+  issues: false,
+  planner: false,
+  workflows: false,
+  snapShots: false,
+  promptLinks: false,
+  outsideAgents: false,
+  browserImport: false,
+  linkedEnvironments: false,
+  guestLinks: false,
+  managedPolicy: false,
+  usageLimits: false,
+  textGeneration: false,
+  multiRepos: false,
+  onePassword: false,
 });
 
 /**
@@ -192,6 +282,21 @@ export interface ProductSurfaces {
 export type ProductSurface = keyof ProductSurfaces;
 
 export const UPSTREAM_PRODUCT_SURFACES: ProductSurfaces = Object.freeze({
+  sidebarProjects: "upstream",
+  sidebarThreadRow: "upstream",
+  sidebarHeader: "upstream",
+  composerFooter: "upstream",
+  composerContextRow: "upstream",
+  sidebarVibrancy: "upstream",
+  sidebarNotifications: "upstream",
+  sidebarLayout: "upstream",
+  threadDetailsCard: "upstream",
+  onboarding: "upstream",
+  connectOnboarding: "upstream",
+});
+
+/** Helm starts from upstream's UI; M3/M5 replace surfaces in later milestones. */
+export const HELM_PRODUCT_SURFACES: ProductSurfaces = Object.freeze({
   sidebarProjects: "upstream",
   sidebarThreadRow: "upstream",
   sidebarHeader: "upstream",
@@ -371,6 +476,112 @@ const HIDDEN_PIECES: Readonly<Record<ProductFlag, HiddenPieces>> = {
   },
   // A user setting can turn Issues back on, so nothing here hides for good.
   issues: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: [],
+    rightPanelSurfaces: [],
+  },
+  planner: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: [],
+    rightPanelSurfaces: ["My tasks", "My routines"],
+  },
+  workflows: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: ["workflows-beta", "workflow-skipped-runs"],
+    rightPanelSurfaces: [],
+  },
+  snapShots: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: [
+      "snap-shot-enabled",
+      "snap-shot-accessibility",
+      "snap-shot-shortcut",
+      "snap-shot-sound",
+      "snap-shot-flash",
+      "snap-shot-animations",
+    ],
+    rightPanelSurfaces: [],
+  },
+  promptLinks: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: [],
+    rightPanelSurfaces: [],
+  },
+  outsideAgents: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: ["mcp-url", "authorized-clients"],
+    rightPanelSurfaces: [],
+  },
+  browserImport: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: [],
+    rightPanelSurfaces: [],
+  },
+  linkedEnvironments: {
+    capabilities: [
+      "peerLinks",
+      "linkThreadStream",
+      "linkClientPairing",
+      "linkPairingForLink",
+      "threadImport",
+      "peerLinkPairingCodes",
+    ],
+    keybindingCommands: [],
+    settingsSearchIds: [
+      "linked-environments-beta",
+      "linked-environments",
+      "remote-environments",
+      "load-balancing",
+    ],
+    rightPanelSurfaces: [],
+  },
+  guestLinks: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: ["guest-links"],
+    rightPanelSurfaces: [],
+  },
+  managedPolicy: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: [],
+    rightPanelSurfaces: [],
+  },
+  usageLimits: {
+    capabilities: ["usageLimitSources"],
+    keybindingCommands: ["usage."],
+    settingsSearchIds: ["usage-providers", "auto-resume-limited-threads", "snooze-limited-threads"],
+    rightPanelSurfaces: [],
+  },
+  textGeneration: {
+    capabilities: ["threadTitleRegeneration"],
+    keybindingCommands: [],
+    settingsSearchIds: [
+      "text-generation-model",
+      "thread-title-instructions",
+      "text-generators",
+      "source-control-writing-style",
+      "source-control-writer-model",
+      "speech-post-processing",
+      "speech-post-processing-model",
+      "speech-correction-word",
+    ],
+    rightPanelSurfaces: [],
+  },
+  multiRepos: {
+    capabilities: [],
+    keybindingCommands: [],
+    settingsSearchIds: ["project-repositories"],
+    rightPanelSurfaces: [],
+  },
+  onePassword: {
     capabilities: [],
     keybindingCommands: [],
     settingsSearchIds: [],

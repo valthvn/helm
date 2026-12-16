@@ -8,7 +8,9 @@ export * from "./product/WebFeature";
 export * from "./product/WebProduct";
 export { WorkspacePageHeader } from "./components/WorkspacePageHeader";
 export {
+  HELM_PRODUCT_FLAGS,
   UPCOMPUTER_PRODUCT_FLAGS,
+  HELM_PRODUCT_SURFACES,
   UPCOMPUTER_PRODUCT_SURFACES,
   UPSTREAM_PRODUCT_FLAGS,
   UPSTREAM_PRODUCT_SURFACES,

@@ -14,7 +14,7 @@ import {
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { productSurface } from "../../product/productFlags";
+import { isProductFeatureShown, productSurface } from "../../product/productFlags";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { useIssuesShown } from "../../issuesSetting/issuesShown";
 import { T3Wordmark } from "../T3Wordmark";
@@ -328,12 +328,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
-          <SidebarUtilityItem
-            icon={<ChartNoAxesColumnIcon />}
-            label={gt("Usage")}
-            track="sidebar.usage"
-            onClick={handleUsageClick}
-          />
+          {isProductFeatureShown("usageLimits") ? (
+            <SidebarUtilityItem
+              icon={<ChartNoAxesColumnIcon />}
+              label={gt("Usage")}
+              track="sidebar.usage"
+              onClick={handleUsageClick}
+            />
+          ) : null}
         </>
       )}
       {/* Helm: the row holds only buttons; notices sit above it (SidebarFooterNotices). */}

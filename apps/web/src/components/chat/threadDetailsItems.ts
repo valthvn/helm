@@ -40,7 +40,11 @@ export const THREAD_DETAILS_ITEMS = [
 
 // UpComputer: project scripts run in the terminal, which a product can hide.
 export const shownThreadDetailsItems = () =>
-  THREAD_DETAILS_ITEMS.filter((item) => item.id !== "scripts" || isProductFeatureShown("terminal"));
+  THREAD_DETAILS_ITEMS.filter(
+    (item) =>
+      (item.id !== "scripts" || isProductFeatureShown("terminal")) &&
+      (item.id !== "usage" || isProductFeatureShown("usageLimits")),
+  );
 
 export type ThreadDetailsItemId = (typeof THREAD_DETAILS_ITEMS)[number]["id"];
 export type ThreadDetailsVisibility = Readonly<Record<ThreadDetailsItemId, boolean>>;

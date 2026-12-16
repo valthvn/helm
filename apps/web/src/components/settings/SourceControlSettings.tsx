@@ -41,6 +41,7 @@ import { SourceControlAccountSettings } from "./SourceControlAccountSettings";
 import { SourceControlAppSignInSettings } from "./SourceControlAppSignInSettings";
 import { SourceControlTokenSettings } from "./SourceControlTokenSettings";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
+import { isProductFeatureShown } from "../../product/productFlags";
 import { SourceControlWritingSettingsSection } from "./SourceControlWritingSettings";
 import {
   SettingsPageContainer,
@@ -659,7 +660,7 @@ export function SourceControlSettingsPanel() {
         <IssueTrackerSettings key={environmentId} environmentId={environmentId} />
       )}
 
-      <SourceControlWritingSettingsSection />
+      {isProductFeatureShown("textGeneration") ? <SourceControlWritingSettingsSection /> : null}
     </SettingsPageContainer>
   );
 }

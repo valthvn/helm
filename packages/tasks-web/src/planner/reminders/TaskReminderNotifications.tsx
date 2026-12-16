@@ -6,6 +6,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { TaskReminder } from "@t3tools/tasks-contracts/v1";
 
 import { toastManager } from "../../../../../apps/web/src/components/ui/toast.tsx";
+import { isProductFeatureShown } from "../../../../../apps/web/src/product/productFlags.ts";
 import { getClientSettings } from "../../../../../apps/web/src/hooks/useSettings.ts";
 import { useServerConfigs } from "../../../../../apps/web/src/state/entities.ts";
 import { useEnvironments } from "../../../../../apps/web/src/state/environments.ts";
@@ -125,6 +126,11 @@ function EnvironmentReminders(props: {
 
 /** Task reminders from every connected environment that serves Tasks. */
 export function TaskReminderNotifications() {
+  if (!isProductFeatureShown("planner")) return null;
+  return <TaskReminderNotificationsInner />;
+}
+
+function TaskReminderNotificationsInner() {
   const { environments } = useEnvironments();
   const serverConfigs = useServerConfigs();
   const accessRevision = useTasksWebAccessRevision();

@@ -90,6 +90,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 const surface = vi.hoisted(() => ({ sidebarProjects: "upcomputer" as "upstream" | "upcomputer" }));
 vi.mock("../product/productFlags", () => ({
+  isProductFeatureShown: () => true,
   productSurface: () => surface.sidebarProjects,
 }));
 

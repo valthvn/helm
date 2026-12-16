@@ -5,6 +5,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ExperimentalWebRightPanelSurfaceProps } from "../../../../apps/web/src/product/WebFeature.ts";
 
 import { deriveProviderInstanceEntries } from "../../../../apps/web/src/providerInstances.ts";
+import { isProductFeatureShown } from "../../../../apps/web/src/product/productFlags.ts";
 import { useEnvironmentProviders } from "../../../../apps/web/src/state/environments.ts";
 import { useRightPanelStore } from "../../../../apps/web/src/rightPanelStore.ts";
 import { useHiddenRightPanelSurfaces } from "../../../../apps/web/src/product/rightPanelSurfaceVisibility.ts";
@@ -35,6 +36,7 @@ import { ProjectFilterSelect } from "./ProjectFilterSelect.tsx";
  * thread's project, and a task opened inside the panel instead of the URL.
  */
 export default function TasksPanel(props: ExperimentalWebRightPanelSurfaceProps) {
+  const plannerShown = isProductFeatureShown("planner");
   const [storedView, setStoredView] = useStoredTasksView();
   const [storedSection, setSection] = useStoredTableSection();
   const [, setPlannerEnvironment] = useStoredPlannerEnvironment();
@@ -48,7 +50,7 @@ export default function TasksPanel(props: ExperimentalWebRightPanelSurfaceProps)
     (key: string | undefined) => setPanelTaskKey(panelRef, key),
     [panelRef],
   );
-  const view = selectedTaskKey === undefined ? storedView : "table";
+  const view = !plannerShown || selectedTaskKey !== undefined ? "table" : storedView;
   const section = selectedTaskKey === undefined ? storedSection : "tasks";
   const openTask = useCallback(
     (environmentId: EnvironmentId, taskId: string) =>
@@ -57,25 +59,28 @@ export default function TasksPanel(props: ExperimentalWebRightPanelSurfaceProps)
   );
   const openInPlanner = useCallback(
     (environmentId: EnvironmentId, taskId: string) => {
+      if (!plannerShown) return;
       setPlannerEnvironment(environmentId);
       windowStoreFor(environmentId, "panel").openDetail(taskId);
       setSelectedTaskKey(undefined);
       setStoredView("planner");
     },
-    [setPlannerEnvironment, setSelectedTaskKey, setStoredView],
+    [plannerShown, setPlannerEnvironment, setSelectedTaskKey, setStoredView],
   );
 
   if (view === "planner")
     return (
       <PlannerPanel
-        viewSwitch={<TasksViewSwitch value={view} onChange={setStoredView} />}
+        viewSwitch={
+          plannerShown ? <TasksViewSwitch value={view} onChange={setStoredView} /> : undefined
+        }
         onShowTable={() => setStoredView("table")}
         onOpenTask={openTask}
       />
     );
   const viewSwitch = (
     <>
-      <TasksViewSwitch value={view} onChange={setStoredView} />
+      {plannerShown ? <TasksViewSwitch value={view} onChange={setStoredView} /> : null}
       <TableSectionSwitch value={section} onChange={setSection} />
     </>
   );
@@ -125,15 +130,17 @@ function TasksEntryPanel(
     [props.environmentId, props.threadId],
   );
   const { entry } = props;
+  const plannerShown = isProductFeatureShown("planner");
   // The task's window opens in the panel's planner: here in My tasks or My routines, or in
   // the My tasks tab, which opens beside this one, from Worker tasks or Automations. With
   // My tasks switched off in Settings, the combined Tasks tab takes it, on its planner.
   const plannerSurfaceId =
-    hidden.includes(MY_TASKS_SURFACE_ID) && !hidden.includes(TASKS_SURFACE_ID)
+    !plannerShown || (hidden.includes(MY_TASKS_SURFACE_ID) && !hidden.includes(TASKS_SURFACE_ID))
       ? TASKS_SURFACE_ID
       : MY_TASKS_SURFACE_ID;
   const openInPlanner = useCallback(
     (environmentId: EnvironmentId, taskId: string) => {
+      if (!plannerShown) return;
       setPlannerEnvironment(environmentId);
       windowStoreFor(environmentId, "panel").openDetail(taskId);
       setSelectedTaskKey(undefined);
@@ -144,7 +151,7 @@ function TasksEntryPanel(
       }
       useRightPanelStore.getState().openFeature(panelRef, plannerSurfaceId);
     },
-    [entry, panelRef, plannerSurfaceId, setPlannerEnvironment, setStoredView],
+    [entry, panelRef, plannerShown, plannerSurfaceId, setPlannerEnvironment, setStoredView],
   );
   if (props.entry === "worker-tasks" || selectedTaskKey !== undefined)
     return (

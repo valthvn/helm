@@ -3,6 +3,7 @@ import { useCanGoBack, useLocation, useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId } from "@t3tools/contracts";
 
 import { deriveProviderInstanceEntries } from "../../../../apps/web/src/providerInstances.ts";
+import { isProductFeatureShown } from "../../../../apps/web/src/product/productFlags.ts";
 import { useEnvironmentProviders } from "../../../../apps/web/src/state/environments.ts";
 import { useAnalyticsView } from "../../../../apps/web/src/uiAnalytics.ts";
 
@@ -36,6 +37,7 @@ import { useTasksPageFilters } from "./pageFilters.ts";
  */
 export default function TasksRoute() {
   const navigate = useNavigate();
+  const plannerShown = isProductFeatureShown("planner");
   const [storedView, setStoredView] = useStoredTasksView();
   const [storedSection, setSection] = useStoredTableSection();
   const [, setPlannerEnvironment] = useStoredPlannerEnvironment();
@@ -51,7 +53,7 @@ export default function TasksRoute() {
       return typeof task === "string" && task.length > 0;
     },
   });
-  const view: TasksViewMode = hasTask ? "table" : (urlView ?? storedView);
+  const view: TasksViewMode = !plannerShown || hasTask ? "table" : (urlView ?? storedView);
   const section = hasTask ? "tasks" : storedSection;
   useAnalyticsView(
     view === "planner" ? "planner" : section === "automations" ? "automations" : "tasks",
@@ -66,22 +68,23 @@ export default function TasksRoute() {
   // A task taken back from agents: its window in the planner, in its environment.
   const openInPlanner = useCallback(
     (environmentId: EnvironmentId, taskId: string) => {
+      if (!plannerShown) return;
       setPlannerEnvironment(environmentId);
       windowStoreFor(environmentId).openDetail(taskId);
       setView("planner");
     },
-    [setPlannerEnvironment, setView],
+    [plannerShown, setPlannerEnvironment, setView],
   );
   if (view === "planner")
     return (
       <PlannerRoute
-        viewSwitch={<TasksViewSwitch value={view} onChange={setView} />}
+        viewSwitch={plannerShown ? <TasksViewSwitch value={view} onChange={setView} /> : undefined}
         onShowTable={() => setView("table")}
       />
     );
   const viewSwitch = (
     <>
-      <TasksViewSwitch value={view} onChange={setView} />
+      {plannerShown ? <TasksViewSwitch value={view} onChange={setView} /> : null}
       <TableSectionSwitch value={section} onChange={setSection} />
     </>
   );

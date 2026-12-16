@@ -212,7 +212,7 @@ export function DesktopWebLinkCoordinator() {
       await pairFromLink(pairingUrl);
       return;
     }
-    const appPath = promptLinkAppPath(url);
+    const appPath = isProductFeatureShown("promptLinks") ? promptLinkAppPath(url) : null;
     if (appPath !== null) {
       await router.navigate({ href: appPath });
       return;

@@ -23,6 +23,7 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { CheckIcon, LockIcon, MinusIcon, MonitorUpIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { isProductFeatureShown } from "~/product/productFlags";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { peerLinkEnvironment, useLinkableMachines } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
@@ -44,6 +45,7 @@ export function HandoffRequestCard(props: {
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
 }) {
   const m = useMessages();
+  if (!isProductFeatureShown("linkedEnvironments")) return null;
   const display = handoffRequestDisplay(props.item, props.visibility, m);
   if (display.kind === "pending") {
     return <PendingHandoffRequest environmentId={props.environmentId} item={props.item} />;

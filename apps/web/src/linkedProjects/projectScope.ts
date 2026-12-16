@@ -1,3 +1,5 @@
+import { isProductFeatureShown } from "../product/productFlags";
+
 /**
  * Linked projects in the sidebar's project scope (UpComputer). A thread shows
  * under its own project, every project it links, and every project its own
@@ -20,6 +22,7 @@ export function projectLinksByKey(
   }>,
 ): ReadonlyMap<string, ReadonlyArray<string>> {
   const links = new Map<string, ReadonlyArray<string>>();
+  if (!isProductFeatureShown("multiRepos")) return links;
   for (const project of projects) {
     if (project.linkedProjectIds !== undefined && project.linkedProjectIds.length > 0) {
       links.set(`${project.environmentId}:${project.id}`, project.linkedProjectIds);

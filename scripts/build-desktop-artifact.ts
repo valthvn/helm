@@ -20,7 +20,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { applyUpcomputerEnvAliases } from "@t3tools/shared/upcomputerEnv";
-import { UPCOMPUTER_PRODUCT_FLAGS } from "@t3tools/shared/productFlags";
+import { HELM_PRODUCT_FLAGS } from "@t3tools/shared/productFlags";
 import {
   resolveUpcomputerLocalBuildIdentity,
   UPCOMPUTER_APP_ID,
@@ -2922,7 +2922,7 @@ function resolveDesktopProtocols(version: string) {
 // link in a new thread's browser panel. The product's `defaultBrowser` flag
 // decides it. macOS lists an app under Default web browser only when it opens
 // web pages as documents as well as http and https links.
-const MAC_DEFAULT_BROWSER = UPCOMPUTER_PRODUCT_FLAGS.defaultBrowser
+const MAC_DEFAULT_BROWSER = HELM_PRODUCT_FLAGS.defaultBrowser
   ? {
       protocols: [{ name: "Web site URL", schemes: ["http", "https"], role: "Viewer" }],
       extendInfo: {

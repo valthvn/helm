@@ -22,6 +22,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import * as ServerSettings from "../serverSettings.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import type { OrchestratorV2Error } from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -87,6 +88,7 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const textGeneration = yield* TextGeneration.TextGeneration;
   const fileSystem = yield* FileSystem.FileSystem;
+  const textGenerationShown = yield* isProductFeatureShown("textGeneration");
 
   const complete = (input: {
     readonly threadId: ThreadId;
@@ -159,6 +161,16 @@ const make = Effect.gen(function* () {
   const execute: ThreadTitleRegenerationService["Service"]["execute"] = Effect.fn(
     "ThreadTitleRegenerationService.execute",
   )(function* (input) {
+    if (!textGenerationShown) {
+      yield* complete({
+        ...input,
+        outcome:
+          input.kind.type === "regenerate"
+            ? { status: "failed", message: "Text generation is off on this server." }
+            : { status: "unchanged" },
+      });
+      return;
+    }
     const outcome: Outcome | { readonly status: "stale" } = yield* Effect.gen(function* () {
       const projection = yield* threads.getThreadRecords(
         input.threadId,

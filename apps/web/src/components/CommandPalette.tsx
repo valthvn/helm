@@ -1578,7 +1578,11 @@ function OpenCommandPaletteDialog(props: {
   const plainPromptLink = promptLinkInput
     ? composerPromptLink({ ...promptLinkInput, withContext: false })
     : null;
-  if (promptLinkInput !== null && plainPromptLink !== null) {
+  if (
+    isProductFeatureShown("promptLinks") &&
+    promptLinkInput !== null &&
+    plainPromptLink !== null
+  ) {
     actionItems.push({
       kind: "action",
       value: "action:copy-prompt-link",
@@ -1846,35 +1850,37 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push({
-    kind: "action",
-    value: "action:use-in-another-app",
-    searchTerms: [
-      "mcp",
-      "connector",
-      "another app",
-      "poke",
-      "claude",
-      "chatgpt",
-      "grok",
-      "muse",
-      "instinct",
-      "openclaw",
-      "hermes",
-    ],
-    title: gt("Use Helm in another app (MCP)"),
-    icon: <PlugIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      openUseInAnotherApp(
-        currentProjectEnvironmentId ??
-          (paletteRouteTarget?.kind === "server"
-            ? paletteRouteTarget.threadRef.environmentId
-            : null),
-      );
-    },
-  });
+  if (isProductFeatureShown("outsideAgents")) {
+    actionItems.push({
+      kind: "action",
+      value: "action:use-in-another-app",
+      searchTerms: [
+        "mcp",
+        "connector",
+        "another app",
+        "poke",
+        "claude",
+        "chatgpt",
+        "grok",
+        "muse",
+        "instinct",
+        "openclaw",
+        "hermes",
+      ],
+      title: gt("Use Helm in another app (MCP)"),
+      icon: <PlugIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openUseInAnotherApp(
+          currentProjectEnvironmentId ??
+            (paletteRouteTarget?.kind === "server"
+              ? paletteRouteTarget.threadRef.environmentId
+              : null),
+        );
+      },
+    });
+  }
 
-  if (workflowsReachable) {
+  if (isProductFeatureShown("workflows") && workflowsReachable) {
     actionItems.push({
       kind: "action",
       value: "action:workflows",
@@ -1887,17 +1893,19 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push({
-    kind: "action",
-    value: "action:usage",
-    searchTerms: ["usage", "use", "tokens", "cost", "spend", "limits", "stats", "analytics"],
-    title: gt("Open usage"),
-    icon: <ChartNoAxesColumnIcon className={ITEM_ICON_CLASS} />,
-    shortcutCommand: "usage.open",
-    run: async () => {
-      await navigate({ to: "/usage" });
-    },
-  });
+  if (isProductFeatureShown("usageLimits")) {
+    actionItems.push({
+      kind: "action",
+      value: "action:usage",
+      searchTerms: ["usage", "use", "tokens", "cost", "spend", "limits", "stats", "analytics"],
+      title: gt("Open usage"),
+      icon: <ChartNoAxesColumnIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "usage.open",
+      run: async () => {
+        await navigate({ to: "/usage" });
+      },
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title =

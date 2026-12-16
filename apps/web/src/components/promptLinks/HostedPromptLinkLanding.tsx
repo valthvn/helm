@@ -15,6 +15,7 @@ import { DESKTOP_DOWNLOAD_URL } from "~/branding";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { isHostedStaticApp } from "~/hostedPairing";
 import { useEnvironments } from "~/state/environments";
+import { isProductFeatureShown } from "~/product/productFlags";
 
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -105,7 +106,7 @@ export function useHostedPromptLinkLanding(enabled: boolean): ReactNode | null {
   const [opener, setOpener] = useLocalStorage(OPENER_STORAGE_KEY, null, Opener);
   const [continuedHref, setContinuedHref] = useState<string | null>(null);
   const appPath =
-    enabled && isHostedStaticApp()
+    enabled && isProductFeatureShown("promptLinks") && isHostedStaticApp()
       ? promptLinkAppPath(new URL(href, window.location.origin).href, window.location.origin)
       : null;
   if (appPath === null || continuedHref === href) return null;

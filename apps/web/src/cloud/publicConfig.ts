@@ -71,7 +71,7 @@ export function setServerRelayTelemetry(allowed: boolean | null): void {
 }
 
 export function relayTelemetryEnabled(): boolean | null {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   // UpComputer: the server also reports the Settings switch, which the desktop host cannot see.
   if (serverRelayTelemetry === false) return false;
   if (window.desktopBridge) {

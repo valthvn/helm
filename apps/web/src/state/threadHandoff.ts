@@ -4,6 +4,7 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { isProductFeatureShown } from "../product/productFlags";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 
@@ -13,9 +14,11 @@ export const threadHandoffEnvironment = createThreadHandoffEnvironmentAtoms(conn
 export const canMoveThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
     (get) =>
+      isProductFeatureShown("linkedEnvironments") &&
       offersLinkedEnvironments(
         get(environmentPresentations.serverConfigsAtom).get(environmentId),
-      ) && get(threadHandoffEnvironment.start.permissionAtom(environmentId)),
+      ) &&
+      get(threadHandoffEnvironment.start.permissionAtom(environmentId)),
   ).pipe(Atom.withLabel(`thread-handoff:available:${environmentId}`)),
 );
 
@@ -33,6 +36,7 @@ export const threadHandoffDialogThreadAtom = Atom.make<ScopedThreadRef | null>(n
 );
 
 export function openThreadHandoffDialog(threadRef: ScopedThreadRef): void {
+  if (!isProductFeatureShown("linkedEnvironments")) return;
   appAtomRegistry.set(threadHandoffDialogThreadAtom, threadRef);
 }
 

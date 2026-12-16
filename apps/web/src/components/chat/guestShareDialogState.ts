@@ -1,6 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
+import { isProductFeatureShown } from "~/product/productFlags";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
 /**
@@ -13,5 +14,6 @@ export const guestShareDialogThreadAtom = Atom.make<ScopedThreadRef | null>(null
 );
 
 export function openGuestShareDialog(threadRef: ScopedThreadRef): void {
+  if (!isProductFeatureShown("guestLinks")) return;
   appAtomRegistry.set(guestShareDialogThreadAtom, threadRef);
 }

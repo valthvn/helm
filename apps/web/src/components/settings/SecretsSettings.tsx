@@ -4,6 +4,7 @@ import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { isProductFeatureShown } from "../../product/productFlags";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { useEnvironmentSessionState } from "../../state/session";
 import { OnePasswordIcon, type Icon } from "../Icons";
@@ -38,6 +39,7 @@ const SECRET_PROVIDER_KINDS: Readonly<
 export function SecretsSettingsPanel() {
   const setting = useSearchableSetting();
   const { scope, environment } = useSettingsScope();
+  if (!isProductFeatureShown("onePassword")) return null;
   const connected = environment?.connection.phase === "connected";
   return (
     <SettingsPageContainer>

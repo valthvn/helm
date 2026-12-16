@@ -16,6 +16,7 @@ import { AlertTriangleIcon, CheckIcon, KeyRoundIcon, RefreshCwIcon, TypeIcon } f
 import { useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { isProductFeatureShown } from "../../product/productFlags";
 import { OnePasswordIcon } from "../Icons";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -44,7 +45,7 @@ export function useSecretSources(environmentId: EnvironmentId): ReadonlyArray<Se
     serverEnvironment.configValueAtom(environmentId),
     (config) => hasFeatureFlag(config, "secretProviders") && config?.secretReferences === true,
   );
-  if (!supported) return NO_SECRET_SOURCES;
+  if (!supported || !isProductFeatureShown("onePassword")) return NO_SECRET_SOURCES;
   return (Object.entries(providers) as Array<[SecretProviderId, SecretProviderConfig]>)
     .filter(([, config]) => classifySecretProvider(config).kind !== "unsupported")
     .map(([id, config]) => ({ id, kind: config.kind, label: config.label }));

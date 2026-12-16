@@ -31,6 +31,7 @@ import {
 } from "./useScopedSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
+import { isProductFeatureShown } from "../../product/productFlags";
 
 /** Features still settling in. */
 export function LabsSettingsPanel() {
@@ -39,11 +40,21 @@ export function LabsSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt("Beta")}>
         <BoringSidebarRow />
-        {/* Clerk is only mounted when this build has Helm Connect. */}
-        {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
-        <LinkedEnvironmentsRow />
-        <WorkflowsRow />
-        <WorkflowSkippedRunsRow />
+        {isProductFeatureShown("guestLinks") ? (
+          // Clerk is only mounted when this build has Helm Connect.
+          hasCloudPublicConfig() ? (
+            <GuestLinksRowWithSignIn />
+          ) : (
+            <GuestLinksRow />
+          )
+        ) : null}
+        {isProductFeatureShown("linkedEnvironments") ? <LinkedEnvironmentsRow /> : null}
+        {isProductFeatureShown("workflows") ? (
+          <>
+            <WorkflowsRow />
+            <WorkflowSkippedRunsRow />
+          </>
+        ) : null}
         <PromptSuggestionsRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />

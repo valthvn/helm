@@ -31,6 +31,7 @@ import {
   useClientSettingsHydrated,
   useEnvironmentSettings,
 } from "../hooks/useSettings";
+import { isProductFeatureShown } from "../product/productFlags";
 import { useEnvironment } from "../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
 import { useAppleSpeechLocales } from "./appleSpeech";
@@ -314,7 +315,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         projectName: current.input.projectName ?? null,
         projectWords: current.projectWords,
         clientSettings: current.clientSettings,
-        cleanup: current.input.cleanup !== false,
+        cleanup: isProductFeatureShown("textGeneration") && current.input.cleanup !== false,
         cleanupPrepared: current.cleanupPrepared,
       };
     };

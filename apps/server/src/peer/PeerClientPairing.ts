@@ -23,6 +23,7 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
 /** Long enough for the client to reach the linked environment and redeem it, and no longer. */
@@ -87,9 +88,10 @@ export class PeerClientPairing extends Context.Service<
 const makeIssuer = Effect.gen(function* () {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const linkedEnvironmentsShown = yield* isProductFeatureShown("linkedEnvironments");
   const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
   const enabled = serverSettings.getSettings.pipe(
-    Effect.map((settings) => settings.linkedEnvironmentsEnabled),
+    Effect.map((settings) => linkedEnvironmentsShown && settings.linkedEnvironmentsEnabled),
     Effect.orElseSucceed(() => false),
   );
 

@@ -3,6 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { environmentPresentations } from "~/state/presentation";
+import { isProductFeatureShown } from "~/product/productFlags";
 import { serverEnvironment } from "~/state/server";
 
 /**
@@ -12,6 +13,7 @@ import { serverEnvironment } from "~/state/server";
  */
 export const canShareWithGuestAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
+    if (!isProductFeatureShown("guestLinks")) return false;
     const serverConfig = get(environmentPresentations.serverConfigsAtom).get(environmentId);
     return (
       get(serverEnvironment.createGuestShare.permissionAtom(environmentId)) &&

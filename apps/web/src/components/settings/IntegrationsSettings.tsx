@@ -49,6 +49,7 @@ import { ScreenRotationIcon } from "~/browser/ScreenRotationIcon";
 import { resolveEnvironmentOptionLabel } from "~/components/BranchToolbar.logic";
 import { previewBridge } from "~/components/preview/previewBridge";
 import { cn, randomUUID } from "~/lib/utils";
+import { isProductFeatureShown } from "~/product/productFlags";
 import { useEnvironments, usePrimaryEnvironment } from "~/state/environments";
 import { deviceEnvironment, useDeviceState } from "~/state/device";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
@@ -1190,6 +1191,7 @@ function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled
 function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const browserImport = isProductFeatureShown("browserImport");
   const userProfiles = useClientSettings((settings) => settings.browserProfiles);
   const defaultProfileId = useClientSettings((settings) => settings.browserDefaultProfileId);
   const settingsHydrated = useClientSettingsHydrated();
@@ -1394,7 +1396,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
         "Profiles separate cookies and logins. Incognito data is cleared when the app closes.",
       )}
       control={
-        <Menu onOpenChange={(open) => open && loadSources()}>
+        <Menu onOpenChange={(open) => open && browserImport && loadSources()}>
           <MenuTrigger
             render={
               <Button
@@ -1419,51 +1421,55 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                 <T>You&rsquo;ve reached the profile limit</T>
               </MenuItem>
             ) : null}
-            <MenuSeparator />
-            <MenuGroup>
-              <MenuGroupLabel>
-                <T>Import from</T>
-              </MenuGroupLabel>
-              {cookieImportDenial !== undefined ? (
-                <MenuItem disabled>{cookieImportDenial}</MenuItem>
-              ) : sources === null ? (
-                <MenuItem disabled>
-                  <T>Looking for browsers…</T>
-                </MenuItem>
-              ) : importableSources.length === 0 ? (
-                <MenuItem disabled>
-                  <T>No supported browsers found</T>
-                </MenuItem>
-              ) : (
-                <>
-                  {importableSources.map((source) => (
-                    <MenuItem
-                      key={source.id}
-                      disabled={!settingsHydrated || primaryEnvironment == null}
-                      onClick={() => {
-                        if (!settingsHydrated || primaryEnvironment == null) return;
-                        setImportSession({
-                          source,
-                          environmentId: primaryEnvironment.environmentId,
-                          environmentName: resolveEnvironmentOptionLabel({
-                            isPrimary: true,
-                            environmentId: primaryEnvironment.environmentId,
-                            runtimeLabel: primaryEnvironment.label,
-                          }),
-                        });
-                      }}
-                    >
-                      {source.name}
-                    </MenuItem>
-                  ))}
-                  {primaryEnvironment == null ? (
+            {browserImport ? (
+              <>
+                <MenuSeparator />
+                <MenuGroup>
+                  <MenuGroupLabel>
+                    <T>Import from</T>
+                  </MenuGroupLabel>
+                  {cookieImportDenial !== undefined ? (
+                    <MenuItem disabled>{cookieImportDenial}</MenuItem>
+                  ) : sources === null ? (
                     <MenuItem disabled>
-                      <T>Connect to an environment to import cookies</T>
+                      <T>Looking for browsers…</T>
                     </MenuItem>
-                  ) : null}
-                </>
-              )}
-            </MenuGroup>
+                  ) : importableSources.length === 0 ? (
+                    <MenuItem disabled>
+                      <T>No supported browsers found</T>
+                    </MenuItem>
+                  ) : (
+                    <>
+                      {importableSources.map((source) => (
+                        <MenuItem
+                          key={source.id}
+                          disabled={!settingsHydrated || primaryEnvironment == null}
+                          onClick={() => {
+                            if (!settingsHydrated || primaryEnvironment == null) return;
+                            setImportSession({
+                              source,
+                              environmentId: primaryEnvironment.environmentId,
+                              environmentName: resolveEnvironmentOptionLabel({
+                                isPrimary: true,
+                                environmentId: primaryEnvironment.environmentId,
+                                runtimeLabel: primaryEnvironment.label,
+                              }),
+                            });
+                          }}
+                        >
+                          {source.name}
+                        </MenuItem>
+                      ))}
+                      {primaryEnvironment == null ? (
+                        <MenuItem disabled>
+                          <T>Connect to an environment to import cookies</T>
+                        </MenuItem>
+                      ) : null}
+                    </>
+                  )}
+                </MenuGroup>
+              </>
+            ) : null}
           </MenuPopup>
         </Menu>
       }
@@ -1659,7 +1665,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
           </AlertDialogFooter>
         </AlertDialogPopup>
       </AlertDialog>
-      {importSession ? (
+      {browserImport && importSession ? (
         <BrowserImportWizard
           source={importSession.source}
           destinationEnvironmentName={importSession.environmentName}

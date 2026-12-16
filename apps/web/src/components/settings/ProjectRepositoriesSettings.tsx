@@ -19,6 +19,7 @@ import { FolderIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useId, useState } from "react";
 
+import { isProductFeatureShown } from "../../product/productFlags";
 import { checkProjectAccess, reportProjectFailure } from "../../hooks/useProjectGroupUpdate";
 import type { SidebarProjectGroupMember } from "../../sidebarProjectGrouping";
 import { useEnvironments } from "../../state/environments";
@@ -61,7 +62,7 @@ export function ProjectRepositoriesSettings({
 }) {
   const checkouts = members.filter((member) => !member.isScratch);
   const gt = useGT();
-  if (checkouts.length === 0) return null;
+  if (!isProductFeatureShown("multiRepos") || checkouts.length === 0) return null;
   return (
     <SettingsSection id="project-repositories" title={gt("Repositories")}>
       {checkouts.map((member) => (

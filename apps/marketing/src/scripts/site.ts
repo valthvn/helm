@@ -1,7 +1,7 @@
 import posthog from "posthog-js";
 
 const posthogProjectKey = import.meta.env.PUBLIC_POSTHOG_KEY?.trim();
-const posthogHost = import.meta.env.PUBLIC_POSTHOG_HOST?.trim() || "https://us.i.posthog.com";
+const posthogHost = import.meta.env.PUBLIC_POSTHOG_HOST?.trim();
 const isProductionSite = window.location.hostname === "helm.valthvn.dev";
 const globalPrivacyControl = (navigator as Navigator & { globalPrivacyControl?: boolean })
   .globalPrivacyControl;
@@ -22,11 +22,10 @@ const analyticsProperties = (link: HTMLAnchorElement) => {
   return properties;
 };
 
-if (isProductionSite && posthogProjectKey && !analyticsOptOut) {
+if (isProductionSite && posthogProjectKey && posthogHost && !analyticsOptOut) {
   if (import.meta.env.DEV) document.documentElement.dataset.analyticsStatus = "loading";
   posthog.init(posthogProjectKey, {
     api_host: posthogHost,
-    ui_host: "https://us.posthog.com",
     defaults: "2026-01-30",
     autocapture: false,
     capture_pageview: false,

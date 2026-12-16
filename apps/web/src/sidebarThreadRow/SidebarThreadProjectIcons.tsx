@@ -5,6 +5,7 @@ import { memo } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { NoProjectIcon, ProjectRowIcon } from "../sidebarProjects/sidebarProjectIcons";
+import { isProductFeatureShown } from "../product/productFlags";
 import { useProjects, useServerConfigs } from "../state/entities";
 import type { SidebarThreadSummary } from "../types";
 import { useSidebarProjectScope } from "../sidebarProjects/sidebarProjectScope";
@@ -46,7 +47,10 @@ export const SidebarThreadProjectIcons = memo(function SidebarThreadProjectIcons
     const index = projectIndex(projects);
     const scratchRoot = serverConfigs.get(environmentId)?.scratchWorkspaceRoot;
     return resolveThreadProjectIconStack({
-      thread: { environmentId, linkedProjectIds },
+      thread: {
+        environmentId,
+        linkedProjectIds: isProductFeatureShown("multiRepos") ? linkedProjectIds : [],
+      },
       ownProject,
       projectById: (projectId) => index.get(`${environmentId}:${projectId}`),
       isScratchProject: (project) => isScratchProject(project, scratchRoot),

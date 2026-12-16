@@ -2144,44 +2144,46 @@ export function ThreadsSettingsPanel() {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection id="usage-limits" title={gt("Usage limits")}>
-        <SettingsRow
-          serverScoped
-          {...setting("auto-resume-limited-threads")}
-          description={gt(
-            "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
-          )}
-          settingKeys={["autoResumeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["autoResumeLimitedThreads"]}
-              checked={settings.autoResumeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt("Resume after usage limits")}
-            />
-          }
-        />
-        <SettingsRow
-          serverScoped
-          {...setting("snooze-limited-threads")}
-          description={gt(
-            "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
-          )}
-          settingKeys={["snoozeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["snoozeLimitedThreads"]}
-              checked={settings.snoozeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ snoozeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt("Snooze until limits reset")}
-            />
-          }
-        />
-      </SettingsSection>
+      {isProductFeatureShown("usageLimits") ? (
+        <SettingsSection id="usage-limits" title={gt("Usage limits")}>
+          <SettingsRow
+            serverScoped
+            {...setting("auto-resume-limited-threads")}
+            description={gt(
+              "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
+            )}
+            settingKeys={["autoResumeLimitedThreads"]}
+            control={
+              <ScopedSwitch
+                settingKeys={["autoResumeLimitedThreads"]}
+                checked={settings.autoResumeLimitedThreads}
+                onCheckedChange={(checked) =>
+                  updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
+                }
+                aria-label={gt("Resume after usage limits")}
+              />
+            }
+          />
+          <SettingsRow
+            serverScoped
+            {...setting("snooze-limited-threads")}
+            description={gt(
+              "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
+            )}
+            settingKeys={["snoozeLimitedThreads"]}
+            control={
+              <ScopedSwitch
+                settingKeys={["snoozeLimitedThreads"]}
+                checked={settings.snoozeLimitedThreads}
+                onCheckedChange={(checked) =>
+                  updateSettings({ snoozeLimitedThreads: Boolean(checked) })
+                }
+                aria-label={gt("Snooze until limits reset")}
+              />
+            }
+          />
+        </SettingsSection>
+      ) : null}
 
       <SettingsSection id="tasks" title={gt("Tasks")}>
         <SettingsRow
@@ -2322,118 +2324,131 @@ export function ThreadsSettingsPanel() {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection id="text-generation" title={gt("Text generation")}>
-        <SettingsRow
-          serverScoped
-          settingKeys={["textGenerationModelSelection"]}
-          {...setting("text-generation-model")}
-          description={gt(
-            "For thread titles and other generated text. Source control has its own setting. Text generators from Providers also appear here.",
-          )}
-          resetAction={
-            hasServerTargets && isTextGenerationModelDirty ? (
-              <SettingResetButton
-                ariaLabel={gt("Reset text generation model to default")}
-                onClick={() =>
-                  updateSettings({
-                    textGenerationModelSelection:
-                      DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            !hasServerTargets ? (
-              <span className="text-sm text-muted-foreground">
-                <T>Connect an environment to choose its text generation model.</T>
-              </span>
-            ) : !hasTextGenerationProvider ? (
-              <span className="text-sm text-muted-foreground">
-                <T>No text generation providers available.</T>
-              </span>
-            ) : (
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <ProviderModelPicker
-                  environmentId={environmentId}
-                  activeInstanceId={textGenInstanceId}
-                  model={textGenModel}
-                  lockedProvider={null}
-                  instanceEntries={textGenerationModelInstanceEntries}
-                  modelOptionsByInstance={textGenerationModelOptionsByInstance}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  {...(mixedTextGenerationModel ? { triggerLabel: gt("Mixed") } : {})}
-                  getModelDisabledReason={textGenerationModelDisabledReason}
-                  {...(environmentId
-                    ? {
-                        onOpenProviderSetup: (instanceId: ProviderInstanceId) => {
-                          void navigate({
-                            to: "/settings/providers",
-                            search: { environmentId, instanceId },
-                          });
-                        },
-                      }
-                    : {})}
-                  onInstanceModelChange={(instanceId, model) => {
-                    const reason = textGenerationModelDisabledReason(instanceId, model);
-                    if (reason) {
-                      toastManager.add({
-                        type: "error",
-                        title: gt("Text generation model not saved"),
-                        description: reason,
-                      });
-                      return;
-                    }
-                    updateSettings({
-                      textGenerationModelSelection: resolveAppModelSelectionState(
-                        {
-                          ...settings,
-                          textGenerationModelSelection: pickModelSelection(
-                            textGenerationModelSelection,
-                            instanceId,
-                            model,
-                          ),
-                        },
-                        textGenerationProviders,
-                      ),
-                    });
-                  }}
-                />
-                {textGenInstanceEntry ? (
-                  <TraitsPicker
-                    provider={textGenProvider}
-                    instanceId={textGenInstanceId}
-                    models={textGenInstanceEntry?.models ?? []}
-                    model={textGenModel}
-                    modelOptions={textGenModelOptions}
-                    allowPromptInjectedEffort={false}
-                    includePlanAgent={selectsPlanAgent(textGenModelOptions)}
-                    triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    onModelOptionsChange={(nextOptions) => {
+      <SettingsSection
+        id="text-generation"
+        title={
+          isProductFeatureShown("textGeneration") ? gt("Text generation") : gt("Response streaming")
+        }
+      >
+        {isProductFeatureShown("textGeneration") ? (
+          <>
+            <SettingsRow
+              serverScoped
+              settingKeys={["textGenerationModelSelection"]}
+              {...setting("text-generation-model")}
+              description={gt(
+                "For thread titles and other generated text. Source control has its own setting. Text generators from Providers also appear here.",
+              )}
+              resetAction={
+                hasServerTargets && isTextGenerationModelDirty ? (
+                  <SettingResetButton
+                    ariaLabel={gt("Reset text generation model to default")}
+                    onClick={() =>
                       updateSettings({
-                        textGenerationModelSelection: resolveAppModelSelectionState(
-                          {
-                            ...settings,
-                            textGenerationModelSelection: createModelSelection(
-                              textGenInstanceId,
-                              textGenModel,
-                              nextOptions,
-                            ),
-                          },
-                          textGenerationProviders,
-                        ),
-                      });
-                    }}
+                        textGenerationModelSelection:
+                          DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
+                      })
+                    }
                   />
-                ) : null}
-              </div>
-            )
-          }
-        />
+                ) : null
+              }
+              control={
+                !hasServerTargets ? (
+                  <span className="text-sm text-muted-foreground">
+                    <T>Connect an environment to choose its text generation model.</T>
+                  </span>
+                ) : !hasTextGenerationProvider ? (
+                  <span className="text-sm text-muted-foreground">
+                    <T>No text generation providers available.</T>
+                  </span>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <ProviderModelPicker
+                      environmentId={environmentId}
+                      activeInstanceId={textGenInstanceId}
+                      model={textGenModel}
+                      lockedProvider={null}
+                      instanceEntries={textGenerationModelInstanceEntries}
+                      modelOptionsByInstance={textGenerationModelOptionsByInstance}
+                      triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                      {...(mixedTextGenerationModel ? { triggerLabel: gt("Mixed") } : {})}
+                      getModelDisabledReason={textGenerationModelDisabledReason}
+                      {...(environmentId
+                        ? {
+                            onOpenProviderSetup: (instanceId: ProviderInstanceId) => {
+                              void navigate({
+                                to: "/settings/providers",
+                                search: { environmentId, instanceId },
+                              });
+                            },
+                          }
+                        : {})}
+                      onInstanceModelChange={(instanceId, model) => {
+                        const reason = textGenerationModelDisabledReason(instanceId, model);
+                        if (reason) {
+                          toastManager.add({
+                            type: "error",
+                            title: gt("Text generation model not saved"),
+                            description: reason,
+                          });
+                          return;
+                        }
+                        updateSettings({
+                          textGenerationModelSelection: resolveAppModelSelectionState(
+                            {
+                              ...settings,
+                              textGenerationModelSelection: pickModelSelection(
+                                textGenerationModelSelection,
+                                instanceId,
+                                model,
+                              ),
+                            },
+                            textGenerationProviders,
+                          ),
+                        });
+                      }}
+                    />
+                    {textGenInstanceEntry ? (
+                      <TraitsPicker
+                        provider={textGenProvider}
+                        instanceId={textGenInstanceId}
+                        models={textGenInstanceEntry?.models ?? []}
+                        model={textGenModel}
+                        modelOptions={textGenModelOptions}
+                        allowPromptInjectedEffort={false}
+                        includePlanAgent={selectsPlanAgent(textGenModelOptions)}
+                        triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                        onModelOptionsChange={(nextOptions) => {
+                          updateSettings({
+                            textGenerationModelSelection: resolveAppModelSelectionState(
+                              {
+                                ...settings,
+                                textGenerationModelSelection: createModelSelection(
+                                  textGenInstanceId,
+                                  textGenModel,
+                                  nextOptions,
+                                ),
+                              },
+                              textGenerationProviders,
+                            ),
+                          });
+                        }}
+                      />
+                    ) : null}
+                  </div>
+                )
+              }
+            />
+          </>
+        ) : null}
         <AdvancedSettings
-          targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
+          targetIds={
+            isProductFeatureShown("textGeneration")
+              ? [setting("thread-title-instructions").id, setting("response-streaming").id]
+              : [setting("response-streaming").id]
+          }
         >
-          <ThreadTitleInstructionsSettings />
+          {isProductFeatureShown("textGeneration") ? <ThreadTitleInstructionsSettings /> : null}
           <SettingsRow
             serverScoped
             settingKeys={["responseStreamingMode"]}

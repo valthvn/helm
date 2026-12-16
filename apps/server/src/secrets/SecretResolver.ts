@@ -4,13 +4,15 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { BUILT_IN_SECRET_PROVIDER_DRIVER_LIST } from "./secretProviderDefinitions.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 import * as Settings from "../serverSettings.ts";
 
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverSettings = yield* Settings.ServerSettingsService;
+    const onePasswordShown = yield* isProductFeatureShown("onePassword");
     return SecretResolverCore.layer({
-      drivers: BUILT_IN_SECRET_PROVIDER_DRIVER_LIST,
+      drivers: onePasswordShown ? BUILT_IN_SECRET_PROVIDER_DRIVER_LIST : [],
       secretProviders: serverSettings.getSettings.pipe(
         Effect.map((settings) => settings.secretProviders),
         Effect.orElseSucceed((): ServerSettings["secretProviders"] => ({})),

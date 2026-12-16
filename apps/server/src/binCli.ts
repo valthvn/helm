@@ -78,7 +78,12 @@ const connectUnavailableCommand = Command.make("connect", {
   ),
 );
 
-export const makeCli = ({ cloudEnabled = hasCloudPublicConfig, triage = true } = {}) =>
+export const makeCli = ({
+  cloudEnabled = hasCloudPublicConfig,
+  triage = true,
+  managedPolicy = true,
+  workflows = true,
+} = {}) =>
   Command.make("helm", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
       "Run Helm in this terminal and open it in your browser. To use it from your other devices, run `helm remote`.",
@@ -103,7 +108,8 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig, triage = true } =
       projectCommand,
       threadCommand,
       feedbackCommand,
-      workflowCommand,
+      // TypeScript workflows are a flagged feature; hide the CLI when the product does not show it.
+      workflows ? workflowCommand : workflowCommand.pipe(Command.unlisted),
       upCommand,
       statusCommand,
       serviceCommand,
@@ -127,7 +133,8 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig, triage = true } =
       tasksCommand,
       traceCommand,
       doctorCommand,
-      policyCommand,
+      // Managed policy is an administrator feature; a product that hides it keeps the command off.
+      managedPolicy ? policyCommand : policyCommand.pipe(Command.unlisted),
       // Triage files reports upstream; a product that hides it keeps the command off the help.
       triage ? triageCommand : triageCommand.pipe(Command.unlisted),
       cloudEnabled ? connectCommand : connectUnavailableCommand,
@@ -156,7 +163,14 @@ export function runCli(
     Effect.catchDefect(() => Effect.succeed(true)),
     Effect.flatMap((proceed) =>
       proceed
-        ? Command.run(makeCli({ triage: product.flags.triage }), { version: packageJson.version })
+        ? Command.run(
+            makeCli({
+              triage: product.flags.triage,
+              managedPolicy: product.flags.managedPolicy,
+              workflows: product.flags.workflows,
+            }),
+            { version: packageJson.version },
+          )
         : Effect.sync(() => {
             process.exitCode = 130;
           }),

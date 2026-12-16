@@ -4,6 +4,7 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { isProductFeatureShown } from "../../product/productFlags";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -36,6 +37,7 @@ export function UsageProviderSettings({
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [adding, setAdding] = useState<"cliproxy" | "http" | null>(null);
   const entries = Object.entries(sources);
+  if (!isProductFeatureShown("usageLimits")) return null;
 
   return (
     <>

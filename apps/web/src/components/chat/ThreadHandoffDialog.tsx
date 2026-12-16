@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
+import { isProductFeatureShown } from "~/product/productFlags";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useEnvironmentMachines } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
@@ -32,7 +33,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 
 export function ThreadHandoffDialogHost() {
   const threadRef = useAtomValue(threadHandoffDialogThreadAtom);
-  if (threadRef === null) return null;
+  if (!isProductFeatureShown("linkedEnvironments") || threadRef === null) return null;
   return (
     <ThreadHandoffDialog
       key={`${threadRef.environmentId}:${threadRef.threadId}`}

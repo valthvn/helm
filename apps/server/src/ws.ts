@@ -1486,6 +1486,7 @@ export const layerWsRpc = (
 ) =>
   Layer.effectContext(
     Effect.gen(function* () {
+      const product = yield* ServerProduct;
       const currentSessionId = currentSession.sessionId;
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -1993,11 +1994,11 @@ export const layerWsRpc = (
           threadSnapshotPagination: true,
           threadFind: true,
           threadFindProgressive: true,
-          secretProviderSettings: true,
+          secretProviderSettings: product.flags.onePassword,
           secretReferences: true,
           secretRequestReferences: true,
           featureFlags: {
-            secretProviders: featureFlags.secretProviders,
+            secretProviders: product.flags.onePassword && featureFlags.secretProviders,
             tanstackSource: featureFlags.tanstackSource,
           },
           ...Option.match(scratchWorkspaceRoot, {

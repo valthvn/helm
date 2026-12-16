@@ -35,6 +35,7 @@ import { HttpServerRequest } from "effect/http";
 import { threadLinkAppUrlConfig } from "../cloud/publicConfig.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as PayloadSigner from "./PayloadSigner.ts";
@@ -267,8 +268,9 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const digester = yield* Digest.Digest;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const linkedEnvironmentsShown = yield* isProductFeatureShown("linkedEnvironments");
   const linksEnabled = serverSettings.getSettings.pipe(
-    Effect.map((settings) => settings.linkedEnvironmentsEnabled),
+    Effect.map((settings) => linkedEnvironmentsShown && settings.linkedEnvironmentsEnabled),
     Effect.orElseSucceed(() => false),
   );
   const signer = yield* PayloadSigner.fromSecret(

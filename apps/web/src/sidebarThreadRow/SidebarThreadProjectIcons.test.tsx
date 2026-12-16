@@ -51,7 +51,10 @@ const PROJECTS = [
 
 const state = vi.hoisted(() => ({ projects: [] as ReadonlyArray<unknown> }));
 
-vi.mock("../product/productFlags", () => ({ productSurface: () => "upcomputer" }));
+vi.mock("../product/productFlags", () => ({
+  isProductFeatureShown: () => true,
+  productSurface: () => "upcomputer",
+}));
 vi.mock("../product/ProductSlots", () => ({
   ProductThreadRowAccessory: (props: { fallback: unknown }) => props.fallback,
 }));

@@ -43,6 +43,7 @@ export { registerTurnContextResolver, TurnContextRefusal } from "./orchestration
 export { registerThreadProjectMoveGate } from "./orchestration-v2/ThreadProjectMoveGate.ts";
 export { forkParked } from "./serverActivation.ts";
 export {
+  HELM_PRODUCT_FLAGS,
   UPCOMPUTER_PRODUCT_FLAGS,
   UPSTREAM_PRODUCT_FLAGS,
   type ProductFlags,

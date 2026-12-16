@@ -24,6 +24,7 @@ import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m } from "~/i18n/messages";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
+import { isProductFeatureShown } from "~/product/productFlags";
 import { checkReachability, readLinkState } from "~/cloud/linkEnvironmentAtoms";
 import { isManagedTunnelActive } from "~/cloud/t3ConnectState";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
@@ -72,6 +73,7 @@ const requestAtom = Atom.make<{ readonly environmentId: EnvironmentId | null } |
 
 /** Opens the wizard for `environmentId`, or for the one Sharing & access picks when null. */
 export function openUseInAnotherApp(environmentId: EnvironmentId | null): void {
+  if (!isProductFeatureShown("outsideAgents")) return;
   appAtomRegistry.set(requestAtom, { environmentId });
 }
 
@@ -80,12 +82,14 @@ const close = () => appAtomRegistry.set(requestAtom, null);
 /** Hosted once at the root, so Cmd-K and Settings can open it from anywhere. */
 export function UseInAnotherAppDialogHost() {
   const request = useAtomValue(requestAtom);
+  if (!isProductFeatureShown("outsideAgents")) return null;
   return request === null ? null : <UseInAnotherAppDialog requested={request.environmentId} />;
 }
 
 function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
   const gt = useGT();
+  if (!isProductFeatureShown("outsideAgents")) return null;
   const title = `${gt("Use Helm in another app (MCP)")} · ${label ?? "Helm"}`;
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : close())}>

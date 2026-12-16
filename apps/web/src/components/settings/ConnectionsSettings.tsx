@@ -1388,7 +1388,7 @@ function ConnectionsSettingsContent({
                 }
               />
             ) : null}
-            {isPrimaryAccess && accessEnvironment ? (
+            {isProductFeatureShown("outsideAgents") && isPrimaryAccess && accessEnvironment ? (
               <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
             ) : null}
             {accessServerConfig?.environment.capabilities.previewTunnelSetting ? (
@@ -1427,7 +1427,7 @@ function ConnectionsSettingsContent({
             ) : null}
           </SettingsSection>
 
-          {canReadAccess || canWriteAccess ? (
+          {isProductFeatureShown("outsideAgents") && (canReadAccess || canWriteAccess) ? (
             <FoldedSettingsSection
               id="authorized-clients"
               title={gt("Authorized clients")}
@@ -1811,95 +1811,97 @@ function ConnectionsSettingsContent({
           <LocalEnvironmentSetting />
         </SettingsSection>
       ) : null}
-      <SettingsSection
-        {...searchableSetting("remote-environments")}
-        title={gt("Environments")}
-        titleAction={
-          roomForMap ? (
-            <ToggleGroup
-              aria-label={gt("Show environments as")}
-              value={[environmentsView]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "map" || value === "list") setPickedEnvironmentsView(value);
-              }}
-            >
-              <Toggle value="map">
-                {gt("Map", { $context: "view switch: show machines as a diagram" })}
-              </Toggle>
-              <Toggle value="list">
-                {gt("List", { $context: "view switch: show items as a list" })}
-              </Toggle>
-            </ToggleGroup>
-          ) : null
-        }
-        headerAction={
-          <div className="flex items-center gap-1">
-            {savedServerUpdateTargets.length > 0 ? (
-              <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
-            ) : null}
-            {/* Actions on several machines at once, such as linking several, go here. */}
-            <AddEnvironmentDialog
-              key={`${addPrefill?.environmentId ?? "any"}:${addBackendHost}`}
-              open={addBackendDialogOpen || addPrefill !== null}
-              prefill={addPrefill}
-              routeTarget={routeTarget}
-              initialHost={addBackendHost}
-              error={savedBackendError}
-              savedEnvironments={savedEnvironments}
-              onOpenChange={handleAddBackendDialogOpenChange}
-              onErrorChange={setSavedBackendError}
+      {isProductFeatureShown("linkedEnvironments") ? (
+        <SettingsSection
+          {...searchableSetting("remote-environments")}
+          title={gt("Environments")}
+          titleAction={
+            roomForMap ? (
+              <ToggleGroup
+                aria-label={gt("Show environments as")}
+                value={[environmentsView]}
+                onValueChange={(next) => {
+                  const value = next[0];
+                  if (value === "map" || value === "list") setPickedEnvironmentsView(value);
+                }}
+              >
+                <Toggle value="map">
+                  {gt("Map", { $context: "view switch: show machines as a diagram" })}
+                </Toggle>
+                <Toggle value="list">
+                  {gt("List", { $context: "view switch: show items as a list" })}
+                </Toggle>
+              </ToggleGroup>
+            ) : null
+          }
+          headerAction={
+            <div className="flex items-center gap-1">
+              {savedServerUpdateTargets.length > 0 ? (
+                <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
+              ) : null}
+              {/* Actions on several machines at once, such as linking several, go here. */}
+              <AddEnvironmentDialog
+                key={`${addPrefill?.environmentId ?? "any"}:${addBackendHost}`}
+                open={addBackendDialogOpen || addPrefill !== null}
+                prefill={addPrefill}
+                routeTarget={routeTarget}
+                initialHost={addBackendHost}
+                error={savedBackendError}
+                savedEnvironments={savedEnvironments}
+                onOpenChange={handleAddBackendDialogOpenChange}
+                onErrorChange={setSavedBackendError}
+              />
+            </div>
+          }
+        >
+          {environmentsView === "map" ? (
+            <EnvironmentsMap
+              footerId={searchableSetting("linked-environments").id}
+              onAddEnvironment={openAddEnvironment}
+              renderSavedEnvironment={(environment) =>
+                listedEnvironments.some(
+                  (listed) => listed.environmentId === environment.environmentId,
+                ) ? (
+                  <SavedBackendListRow
+                    key={environment.environmentId}
+                    environment={environment}
+                    initialRoutesOpen
+                    removingEnvironmentId={removingSavedEnvironmentId}
+                    onSetEnabled={handleSetSavedBackendEnabled}
+                    onRemove={handleRemoveSavedBackend}
+                    onAddRoute={openAddRoute}
+                  />
+                ) : null
+              }
+              renderConnectMachine={(environmentId) => (
+                <CloudRemoteEnvironmentRows
+                  only={environmentId}
+                  primaryEnvironmentId={primaryEnvironmentId}
+                  savedEnvironments={savedEnvironments}
+                />
+              )}
             />
-          </div>
-        }
-      >
-        {environmentsView === "map" ? (
-          <EnvironmentsMap
-            footerId={searchableSetting("linked-environments").id}
-            onAddEnvironment={openAddEnvironment}
-            renderSavedEnvironment={(environment) =>
-              listedEnvironments.some(
-                (listed) => listed.environmentId === environment.environmentId,
-              ) ? (
+          ) : (
+            <>
+              {listedEnvironments.map((environment) => (
                 <SavedBackendListRow
                   key={environment.environmentId}
                   environment={environment}
-                  initialRoutesOpen
                   removingEnvironmentId={removingSavedEnvironmentId}
                   onSetEnabled={handleSetSavedBackendEnabled}
                   onRemove={handleRemoveSavedBackend}
                   onAddRoute={openAddRoute}
                 />
-              ) : null
-            }
-            renderConnectMachine={(environmentId) => (
+              ))}
               <CloudRemoteEnvironmentRows
-                only={environmentId}
                 primaryEnvironmentId={primaryEnvironmentId}
                 savedEnvironments={savedEnvironments}
               />
-            )}
-          />
-        ) : (
-          <>
-            {listedEnvironments.map((environment) => (
-              <SavedBackendListRow
-                key={environment.environmentId}
-                environment={environment}
-                removingEnvironmentId={removingSavedEnvironmentId}
-                onSetEnabled={handleSetSavedBackendEnabled}
-                onRemove={handleRemoveSavedBackend}
-                onAddRoute={openAddRoute}
-              />
-            ))}
-            <CloudRemoteEnvironmentRows
-              primaryEnvironmentId={primaryEnvironmentId}
-              savedEnvironments={savedEnvironments}
-            />
-          </>
-        )}
-      </SettingsSection>
-      {hasCloudPublicConfig() ? (
+            </>
+          )}
+        </SettingsSection>
+      ) : null}
+      {isProductFeatureShown("linkedEnvironments") && hasCloudPublicConfig() ? (
         <RemoveT3ConnectEnvironmentDialog
           environmentLabel={pendingT3ConnectRemoval?.label ?? null}
           environmentId={pendingT3ConnectRemoval?.environmentId ?? null}
@@ -1911,7 +1913,7 @@ function ConnectionsSettingsContent({
           }}
         />
       ) : null}
-      {environmentsView === "list"
+      {isProductFeatureShown("linkedEnvironments") && environmentsView === "list"
         ? peerLinkHosts.map((environment, index) => (
             <LinkedEnvironmentsSettings
               key={environment.environmentId}
@@ -1921,9 +1923,13 @@ function ConnectionsSettingsContent({
             />
           ))
         : null}
-      <LoadBalancingSettings environments={loadBalancingEnvironments} />
-      {isProductFeatureShown("pullRequests") ? (
-        <PullRequestRoutingSettings environments={loadBalancingEnvironments} />
+      {isProductFeatureShown("linkedEnvironments") ? (
+        <>
+          <LoadBalancingSettings environments={loadBalancingEnvironments} />
+          {isProductFeatureShown("pullRequests") ? (
+            <PullRequestRoutingSettings environments={loadBalancingEnvironments} />
+          ) : null}
+        </>
       ) : null}
     </SettingsPageContainer>
   );

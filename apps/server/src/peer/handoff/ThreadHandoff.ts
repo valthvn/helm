@@ -37,6 +37,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import { isProductFeatureShown } from "../../product/ServerProduct.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
@@ -128,6 +129,7 @@ const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
+  const linkedEnvironmentsShown = yield* isProductFeatureShown("linkedEnvironments");
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -520,8 +522,15 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     );
 
+  const linkedEnvironmentsOff = () =>
+    new ThreadHandoffError({
+      reason: "refused",
+      message: "Linked environments is off on this machine.",
+    });
+
   const options: ThreadHandoff["Service"]["options"] = Effect.fn("ThreadHandoff.options")(
     function* (threadId) {
+      if (!linkedEnvironmentsShown) return yield* linkedEnvironmentsOff();
       const records = yield* threads
         .getThreadRecords(threadId, [])
         .pipe(
@@ -633,6 +642,7 @@ const make = Effect.gen(function* () {
 
   const propose: ThreadHandoff["Service"]["propose"] = Effect.fn("ThreadHandoff.propose")(
     function* (scope, input) {
+      if (!linkedEnvironmentsShown) return yield* linkedEnvironmentsOff();
       if (scope.thread === undefined) {
         return yield* new ThreadHandoffError({
           reason: "refused",
@@ -708,6 +718,7 @@ const make = Effect.gen(function* () {
 
   const start: ThreadHandoff["Service"]["start"] = Effect.fn("ThreadHandoff.start")(
     function* (input) {
+      if (!linkedEnvironmentsShown) return yield* linkedEnvironmentsOff();
       const records = yield* threads
         .getThreadRecords(input.threadId, ["runs"])
         .pipe(Effect.mapError(notFound));
@@ -852,6 +863,7 @@ const make = Effect.gen(function* () {
 
   const adopt: ThreadHandoff["Service"]["adopt"] = Effect.fn("ThreadHandoff.adopt")(
     function* (threadId) {
+      if (!linkedEnvironmentsShown) return yield* linkedEnvironmentsOff();
       const { thread } = yield* threads
         .getThreadRecords(threadId, [])
         .pipe(Effect.mapError(notFound));

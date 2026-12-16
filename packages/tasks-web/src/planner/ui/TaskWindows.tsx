@@ -26,6 +26,7 @@ import {
   MenuTrigger,
 } from "../../../../../apps/web/src/components/ui/menu.tsx";
 import { toastManager } from "../../../../../apps/web/src/components/ui/toast.tsx";
+import { isProductFeatureShown } from "../../../../../apps/web/src/product/productFlags.ts";
 import { useQueueInstancesByTaskId, useTaskById } from "../data/hooks.ts";
 import type { PlannerSnapshot } from "@t3tools/tasks-client/planner/plannerStore";
 import { todayKey } from "@t3tools/tasks-client/planner/dates";
@@ -93,6 +94,7 @@ export function TaskDetailWindow(
   const gt = useGT();
   const { store, windows, projects, preferences, agents, openInTable, openInPlanner } =
     usePlanner();
+  const plannerShown = isProductFeatureShown("planner");
   const window = props.window;
   const viewMode = window.kind === "detail" ? window.viewMode : "description";
   const task = useTaskById(store, props.snapshot, props.taskId);
@@ -187,8 +189,8 @@ export function TaskDetailWindow(
               <MenuItem disabled={!task} onClick={() => openInTable(props.taskId)}>
                 {gt("Open in table (runs)")}
               </MenuItem>
-              {routine ? null : <MenuSeparator />}
-              {routine ? null : task?.audience === "agent" ? (
+              {!plannerShown || routine ? null : <MenuSeparator />}
+              {!plannerShown || routine ? null : task?.audience === "agent" ? (
                 <MenuItem
                   onClick={() =>
                     void store.updateTask(task.id, { audience: "person" }).then((moved) => {

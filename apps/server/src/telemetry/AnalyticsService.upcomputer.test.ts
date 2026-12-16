@@ -43,6 +43,7 @@ const runServer = <A, E>(
     readonly envEnabled?: boolean;
     readonly policy?: ManagedPolicyDocument;
     readonly hostEnv?: NodeJS.ProcessEnv;
+    readonly telemetryConfigured?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -66,8 +67,12 @@ const runServer = <A, E>(
             ConfigProvider.layer(
               ConfigProvider.fromUnknown({
                 T3CODE_TELEMETRY_ENABLED: options.envEnabled ?? true,
-                T3CODE_TELEMETRY_KEY: "phc_test_key",
-                T3CODE_TELEMETRY_HOST: "http://localhost",
+                ...(options.telemetryConfigured === false
+                  ? {}
+                  : {
+                      T3CODE_TELEMETRY_KEY: "phc_test_key",
+                      T3CODE_TELEMETRY_HOST: "http://localhost",
+                    }),
               }),
             ),
           ),
@@ -93,6 +98,29 @@ const tempBaseDir = Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
 );
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("telemetry preference", (it) => {
+  it.effect("sends nothing and stays off without explicit telemetry configuration", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* tempBaseDir;
+      const { result, sent } = yield* runServer(
+        baseDir,
+        (analytics) =>
+          Effect.gen(function* () {
+            yield* analytics.record("test.default");
+            yield* analytics.recordMilestone("app.first_message_sent");
+            const sentNow = yield* analytics.sendNow("test.explicit", {});
+            yield* analytics.flush;
+            return { preference: yield* analytics.preference, sentNow };
+          }),
+        { telemetryConfigured: false },
+      );
+      assert.deepEqual(result, {
+        preference: { enabled: false, lockedBy: "environment" },
+        sentNow: false,
+      });
+      assert.deepEqual(sent, []);
+    }),
+  );
+
   it.effect("an environment opt-out or a policy wins over the setting", () =>
     Effect.gen(function* () {
       const baseDir = yield* tempBaseDir;

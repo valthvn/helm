@@ -28,6 +28,12 @@ export default defineConfig({
           new URL("./node_modules/gt-react/dist/index.client.mjs", import.meta.url),
         ),
       },
+      {
+        find: /^(?:\.\.\/product|\.)\/productEntry$/,
+        replacement: NodeURL.fileURLToPath(
+          new URL("../../apps/web/test/coreProductEntry.ts", import.meta.url),
+        ),
+      },
     ],
     hookTimeout: 60_000,
     testTimeout: 60_000,

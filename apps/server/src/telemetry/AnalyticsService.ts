@@ -124,9 +124,7 @@ const TelemetryEnvConfig = Config.all({
     // Helm ships no analytics project key; telemetry needs an explicit key to send.
     Config.withDefault(""),
   ),
-  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
-    Config.withDefault("https://us.i.posthog.com"),
-  ),
+  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(Config.withDefault("")),
   enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.option),
   flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
   maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
@@ -268,8 +266,14 @@ export const make = Effect.gen(function* () {
   const telemetryConfig = yield* TelemetryEnvConfig;
   const hostEnvironment = yield* HostProcess.Environment;
   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
-  const enabledByDefault = !isCiEnvironment(hostEnvironment);
-  const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
+  const ingestKey = telemetryConfig.ingestKey.trim();
+  const ingestHost = telemetryConfig.ingestHost.trim();
+  // Helm ships no analytics project key or host: telemetry needs explicit configuration.
+  const telemetryConfigured = ingestKey !== "" && ingestHost !== "";
+  const enabledByDefault = telemetryConfigured && !isCiEnvironment(hostEnvironment);
+  const enabledAtStartup = telemetryConfigured
+    ? Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault)
+    : false;
   const environmentAllowsAtStartup = enabledAtStartup && !isDoNotTrackSet(hostEnvironment);
   // A managed policy can switch analytics off over the environment, never on.
   const policyAllows =
@@ -406,10 +410,10 @@ export const make = Effect.gen(function* () {
     events: ReadonlyArray<BufferedAnalyticsEvent>,
   ) {
     const sendAs = distinctId;
-    if (!(yield* telemetryEnabled) || !sendAs) return;
+    if (!telemetryConfigured || !(yield* telemetryEnabled) || !sendAs) return;
 
     const payload = {
-      api_key: telemetryConfig.ingestKey,
+      api_key: ingestKey,
       batch: events.map((event) => ({
         uuid: event.uuid,
         event: event.event,
@@ -447,7 +451,7 @@ export const make = Effect.gen(function* () {
       })),
     };
 
-    yield* HttpClientRequest.post(`${telemetryConfig.ingestHost}/batch/`).pipe(
+    yield* HttpClientRequest.post(`${ingestHost}/batch/`).pipe(
       HttpClientRequest.bodyJson(payload),
       Effect.flatMap(httpClient.execute),
       Effect.flatMap(HttpClientResponse.filterStatusOk),
@@ -457,6 +461,7 @@ export const make = Effect.gen(function* () {
 
   const sendNow: AnalyticsService["Service"]["sendNow"] = Effect.fn("AnalyticsService.sendNow")(
     function* (event, properties, options) {
+      if (!telemetryConfigured) return false;
       const uuid = yield* crypto.uuidV7();
       const capturedAt = DateTime.formatIso(yield* DateTime.now);
       if (!options?.anonymous && distinctId !== null && (yield* telemetryEnabled)) {
@@ -472,8 +477,8 @@ export const make = Effect.gen(function* () {
         properties: { ...properties, ...ANONYMOUS_EVENT_PROPERTIES },
         timestamp: capturedAt,
       };
-      yield* HttpClientRequest.post(`${telemetryConfig.ingestHost}/batch/`).pipe(
-        HttpClientRequest.bodyJson({ api_key: telemetryConfig.ingestKey, batch: [entry] }),
+      yield* HttpClientRequest.post(`${ingestHost}/batch/`).pipe(
+        HttpClientRequest.bodyJson({ api_key: ingestKey, batch: [entry] }),
         Effect.flatMap(httpClient.execute),
         Effect.flatMap(HttpClientResponse.filterStatusOk),
         Effect.timeout(SEND_TIMEOUT),

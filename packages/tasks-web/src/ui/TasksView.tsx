@@ -36,6 +36,7 @@ import {
   type ScopedTaskAgentRun,
   type ScopedTaskRow,
 } from "../state/index.ts";
+import { isProductFeatureShown } from "../../../../apps/web/src/product/productFlags.ts";
 import { stackedThreadToast, toastManager } from "../../../../apps/web/src/components/ui/toast.tsx";
 import {
   Select,
@@ -1359,7 +1360,8 @@ export function TasksView(props: TasksViewProps) {
                 >
                   {gt("Copy task ID")}
                 </MenuItem>
-                {selectedTask.kind !== "routine" &&
+                {isProductFeatureShown("planner") &&
+                selectedTask.kind !== "routine" &&
                 props.canMutateEnvironment(selectedTask.environmentId) ? (
                   <MenuItem
                     disabled={updatingField === "audience"}

@@ -29,6 +29,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, LinkIcon, MinusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { isProductFeatureShown } from "../../product/productFlags";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
 import { mintPairingCodeOn } from "../../state/peerPairingCode";
 import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
@@ -60,6 +61,7 @@ export function LinkRequestCard(props: {
 }) {
   const { item } = props;
   const messages = useMessages();
+  if (!isProductFeatureShown("linkedEnvironments")) return null;
   const display = linkRequestDisplay(
     item,
     props.visibility,

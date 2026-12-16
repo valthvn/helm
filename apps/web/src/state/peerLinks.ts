@@ -14,6 +14,7 @@ import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { useContext, useEffect, useEffectEvent } from "react";
 
+import { isProductFeatureShown } from "../product/productFlags";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
@@ -33,9 +34,12 @@ export const peerLinkListsAtom = environmentAtomList("peer-links:lists", (enviro
 
 /** Whether `environmentId` offers links, so its threads may name another machine. */
 export const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get) =>
-    offersLinkedEnvironments(get(environmentPresentations.serverConfigsAtom).get(environmentId)),
-  ).pipe(Atom.withLabel(`peer-links:offered:${environmentId}`)),
+  Atom.make((get) => {
+    if (!isProductFeatureShown("linkedEnvironments")) return false;
+    return offersLinkedEnvironments(
+      get(environmentPresentations.serverConfigsAtom).get(environmentId),
+    );
+  }).pipe(Atom.withLabel(`peer-links:offered:${environmentId}`)),
 );
 
 const offersNoLinksAtom = Atom.make(false).pipe(Atom.withLabel("peer-links:offered:none"));
@@ -73,11 +77,13 @@ export function useLinkedEnvironments(
 
 export function usePeerLinkHosts() {
   const { environments } = useEnvironments();
-  const supported = environments.filter(
-    (environment) =>
-      environment.connection.phase === "connected" &&
-      offersLinkedEnvironments(environment.serverConfig),
-  );
+  const supported = isProductFeatureShown("linkedEnvironments")
+    ? environments.filter(
+        (environment) =>
+          environment.connection.phase === "connected" &&
+          offersLinkedEnvironments(environment.serverConfig),
+      )
+    : [];
   const readable = useEnvironmentsWithScope(supported, AuthAccessReadScope);
   return supported.filter((environment) => readable.has(environment.environmentId));
 }
@@ -89,6 +95,7 @@ export function usePeerLinkHosts() {
  * whether it answers.
  */
 export function useLinkableMachines(environmentId: EnvironmentId, enabled: boolean) {
+  const requestEnabled = enabled && isProductFeatureShown("linkedEnvironments");
   const { environments } = useEnvironments();
   const discovery = useAtomValue(relayEnvironmentDiscovery.stateValueAtom);
   const refreshDiscovery = useAtomCommand(relayEnvironmentDiscovery.refresh, {
@@ -100,16 +107,16 @@ export function useLinkableMachines(environmentId: EnvironmentId, enabled: boole
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discovery follows the picker's visibility, which a card's mount or a dialog's open sets
   useEffect(() => {
-    if (enabled) discoverIfUnasked();
-  }, [enabled]);
+    if (requestEnabled) discoverIfUnasked();
+  }, [requestEnabled]);
   const links = useEnvironmentQuery(
-    enabled ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,
+    requestEnabled ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,
   );
   return linkableMachines({
     environments,
     threadEnvironmentId: environmentId,
-    links: links.data?.links ?? [],
-    connect: discovery.environments,
+    links: requestEnabled ? (links.data?.links ?? []) : [],
+    connect: requestEnabled ? discovery.environments : new Map(),
   });
 }
 
@@ -122,16 +129,18 @@ export function useLinkThroughRoutes(sourceId: EnvironmentId, enabled: boolean) 
   const { environments } = useEnvironments();
   const writable = useEnvironmentsWithScope(environments, AuthAccessWriteScope);
   const nowMinute = useNowMinute();
-  const hosts = environments
-    .filter(
-      (environment) =>
-        enabled &&
-        environment.environmentId !== sourceId &&
-        environment.connection.phase === "connected" &&
-        offersLinkedEnvironments(environment.serverConfig) &&
-        writable.has(environment.environmentId),
-    )
-    .map((environment) => environment.environmentId);
+  const hosts = isProductFeatureShown("linkedEnvironments")
+    ? environments
+        .filter(
+          (environment) =>
+            enabled &&
+            environment.environmentId !== sourceId &&
+            environment.connection.phase === "connected" &&
+            offersLinkedEnvironments(environment.serverConfig) &&
+            writable.has(environment.environmentId),
+        )
+        .map((environment) => environment.environmentId)
+    : [];
   const lists = useAtomValue(peerLinkListsAtom(environmentIdsKey(hosts)));
   return linkThroughRoutes({
     sourceEnvironmentId: sourceId,
@@ -169,6 +178,7 @@ export function useLinkBackOffers(
   const listed = targets
     .filter(
       (target) =>
+        isProductFeatureShown("linkedEnvironments") &&
         enabled &&
         target.connection.phase === "connected" &&
         offersLinkedEnvironments(target.serverConfig) &&

@@ -24,6 +24,7 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "../components/WorkspaceBreadcrumb";
+import { isProductFeatureShown } from "../product/productFlags";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { NoProjectIcon } from "../sidebarProjects/sidebarProjectIcons";
@@ -77,10 +78,13 @@ export const ThreadHeaderProjects = memo(function ThreadHeaderProjects(props: {
   const [query, setQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
 
+  const multiRepos = isProductFeatureShown("multiRepos");
   const scratchRoot = scratchWorkspaceRootFor(environmentId);
   const isScratch = threadProject !== null && isScratchProject(threadProject, scratchRoot);
   const ownProject = threadProject && !isScratch ? threadProject : null;
-  const linkedProjectIds = serverThread?.linkedProjectIds ?? EMPTY_PROJECT_IDS;
+  const linkedProjectIds = multiRepos
+    ? (serverThread?.linkedProjectIds ?? EMPTY_PROJECT_IDS)
+    : EMPTY_PROJECT_IDS;
   const linkedProjects = resolveLinkedProjects({
     projects,
     environmentId,
@@ -88,12 +92,14 @@ export const ThreadHeaderProjects = memo(function ThreadHeaderProjects(props: {
     linkedProjectIds,
   });
   // The chat's own project first, then the others, most recently active first.
-  const otherProjects = projects.filter(
-    (project) =>
-      project.environmentId === environmentId &&
-      project.id !== ownProject?.id &&
-      !isScratchProject(project, scratchRoot),
-  );
+  const otherProjects = multiRepos
+    ? projects.filter(
+        (project) =>
+          project.environmentId === environmentId &&
+          project.id !== ownProject?.id &&
+          !isScratchProject(project, scratchRoot),
+      )
+    : [];
   const menuProjects = [
     ...(ownProject ? [ownProject] : []),
     ...(open ? sortScopedProjectsForSidebar(otherProjects, threads, "updated_at") : otherProjects),
@@ -106,10 +112,12 @@ export const ThreadHeaderProjects = memo(function ThreadHeaderProjects(props: {
     ...(ownProject ? [ownProject.id as string] : []),
     ...linkedProjects.map((project) => project.id as string),
   ];
-  const choiceEffect = resolveProjectChoiceEffect({
-    isServerThread: serverThread !== null,
-    isScratch,
-  });
+  const choiceEffect = multiRepos
+    ? resolveProjectChoiceEffect({
+        isServerThread: serverThread !== null,
+        isScratch,
+      })
+    : null;
 
   if (serverThread === null && draftThread === null) return null;
 

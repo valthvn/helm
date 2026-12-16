@@ -1,5 +1,6 @@
 import { msg, useMessages } from "gt-react";
 import { m } from "~/i18n/messages";
+import { isProductFeatureShown } from "~/product/productFlags";
 import type {
   EnvironmentId,
   ProviderInstanceId,
@@ -34,6 +35,7 @@ export function useUsageLimitsPanel(input: {
     sources,
   } = input;
   const messages = useMessages();
+  const shown = isProductFeatureShown("usageLimits");
   const [panel, setPanel] = useState<{
     readonly key: string;
     readonly threadKey: string;
@@ -43,11 +45,15 @@ export function useUsageLimitsPanel(input: {
     setPanel(null);
   }
   const report =
-    panel !== null && panelKey !== null && panel.key === panelKey && providerInstanceId !== null
+    shown &&
+    panel !== null &&
+    panelKey !== null &&
+    panel.key === panelKey &&
+    providerInstanceId !== null
       ? collectProviderUsageLimits(providerInstanceId, providers, sources, panel.now, model)
       : null;
   const banner =
-    report !== null && panel !== null
+    shown && report !== null && panel !== null
       ? // A fresh id per opening: the stack keeps the last dismissed id as "exiting".
         usageLimitsBannerItem(
           `usage-limits:${panel.key}:${panel.now}`,
@@ -59,9 +65,10 @@ export function useUsageLimitsPanel(input: {
       : null;
   // Intercept /usage-limits only when Limits has selected-provider data.
   const offered =
-    providerDriver !== null && hasProviderUsageLimits(providerDriver, providers, sources);
+    shown && providerDriver !== null && hasProviderUsageLimits(providerDriver, providers, sources);
 
   const open = useStableCallback(() => {
+    if (!shown) return false;
     const now = Date.now();
     const nextReport =
       providerInstanceId !== null && panelKey !== null

@@ -3,9 +3,11 @@ import type { ComponentProps } from "react";
 import { ExternalLinkIcon } from "lucide-react";
 import { CHATGPT_USAGE_URL } from "@t3tools/shared/usageLimits";
 import { ensureLocalApi } from "../../localApi";
+import { isProductFeatureShown } from "../../product/productFlags";
 import { Button } from "../ui/button";
 
 export function ChatGptUsageButton(props: Omit<ComponentProps<typeof Button>, "onClick">) {
+  if (!isProductFeatureShown("usageLimits")) return null;
   return (
     <Button
       variant="ghost-muted"

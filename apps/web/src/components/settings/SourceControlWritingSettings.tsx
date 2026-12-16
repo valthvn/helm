@@ -45,7 +45,7 @@ import {
 } from "./settingsLayout";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { useSearchableSetting } from "./settingsSearch";
-import { areReviewGuidesShown } from "../../product/productFlags";
+import { areReviewGuidesShown, isProductFeatureShown } from "../../product/productFlags";
 
 const MODE_OPTIONS: Record<SourceControlWritingStyleMode, { label: string; description: string }> =
   {
@@ -201,6 +201,8 @@ export function SourceControlWritingSettingsSection() {
   const reviewGuideInstanceEntry = instanceEntries.find(
     (entry) => entry.instanceId === reviewGuideSelection.instanceId,
   );
+
+  if (!isProductFeatureShown("textGeneration")) return null;
 
   return (
     <SettingsSection id="source-control-text-generation" title={gt("Commits & pull requests")}>

@@ -24,6 +24,7 @@ import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { isProductFeatureShown } from "~/product/productFlags";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -48,7 +49,7 @@ function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShar
 
 export function GuestShareDialogHost() {
   const threadRef = useAtomValue(guestShareDialogThreadAtom);
-  if (threadRef === null) return null;
+  if (!isProductFeatureShown("guestLinks") || threadRef === null) return null;
   return (
     <GuestShareDialog
       key={`${threadRef.environmentId}:${threadRef.threadId}`}
@@ -192,7 +193,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
     label: "stop guest share",
   });
   const [closing, setClosing] = useState(false);
-  if (share === null) return null;
+  if (!isProductFeatureShown("guestLinks") || share === null) return null;
   return (
     <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
       <UserIcon aria-hidden className="size-3.5" />
@@ -269,7 +270,7 @@ export function GuestPendingMessages({
       return url ? [[image.id, url] as const] : [];
     }),
   );
-  if (share === null || pending.length === 0) return null;
+  if (!isProductFeatureShown("guestLinks") || share === null || pending.length === 0) return null;
   const guestName = share.guestName ?? gt("Guest");
   const openImage = (attachment: ChatAttachment) => {
     const preview = buildExpandedImagePreview(

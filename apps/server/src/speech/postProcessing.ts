@@ -11,6 +11,7 @@ import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serve
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import { isProductFeatureShown } from "../product/ServerProduct.ts";
 import { buildTranscriptionPostProcessingPrompt } from "../textGeneration/TranscriptionPostProcessing.ts";
 import { applySpeechAliases } from "./customWords.ts";
 import { SpeechOperationError } from "./SpeechService.ts";
@@ -29,10 +30,13 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const textGeneration = yield* TextGeneration.TextGeneration;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+  const textGenerationShown = yield* isProductFeatureShown("textGeneration");
   return SpeechPostProcessing.of({
     process: Effect.fn("SpeechPostProcessing.process")(
       function* (input) {
-        if (input.transcript.trim().length === 0) return { text: input.transcript };
+        if (input.transcript.trim().length === 0 || !textGenerationShown) {
+          return { text: applySpeechAliases(input.transcript, input.options.speechCustomWords) };
+        }
         const settings = yield* settingsService.getSettings;
         const providers = yield* providerRegistry.getProviders;
         const { mode, customInstructions } = input.options.speechPostProcessingPrompt;

@@ -85,6 +85,7 @@ import {
   getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionState,
 } from "../../modelSelection";
+import { isProductFeatureShown } from "../../product/productFlags";
 import { useTextGenerationTargets } from "../../textGenerators";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
 import { useEnvironmentScope } from "../../state/session";
@@ -1830,106 +1831,108 @@ export function VoiceSettingsPanel() {
         <ProjectDictionaryRow />
       </SettingsSection>
 
-      <SettingsSection id={setting("speech-post-processing").id} title={gt("Cleanup")}>
-        <SettingsRow
-          title={gt("Clean up transcripts")}
-          description={gt(
-            "Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.",
-          )}
-          control={
-            <Switch
-              aria-label={gt("Clean up transcripts")}
-              checked={cleanupEnabled}
-              onCheckedChange={chooseTranscriptCleanup}
-            />
-          }
-        />
-        {cleanupEnabled ? (
+      {isProductFeatureShown("textGeneration") ? (
+        <SettingsSection id={setting("speech-post-processing").id} title={gt("Cleanup")}>
           <SettingsRow
-            title={gt("Instructions")}
-            description={
-              settings.speechPostProcessingPrompt.mode === "custom"
-                ? gt("Your own instructions for cleanup.")
-                : gt("Fix punctuation, numbers, lists, and spoken corrections.")
-            }
+            title={gt("Clean up transcripts")}
+            description={gt(
+              "Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.",
+            )}
             control={
-              <Select
-                value={settings.speechPostProcessingPrompt.mode}
-                onValueChange={(value) => {
-                  if (value === "default" || value === "custom")
-                    void updateClientSettings({
-                      speechPostProcessingPrompt: {
-                        mode: value,
-                        customInstructions:
-                          value === "custom" &&
-                          !settings.speechPostProcessingPrompt.customInstructions.trim()
-                            ? DEFAULT_SPEECH_POST_PROCESSING_PROMPT
-                            : settings.speechPostProcessingPrompt.customInstructions,
-                      },
-                    });
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={gt("Cleanup instructions")}>
-                  <SelectValue>
-                    {settings.speechPostProcessingPrompt.mode === "custom"
-                      ? gt("Custom")
-                      : gt("Built-in")}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="default">
-                    <T>Built-in</T>
-                  </SelectItem>
-                  <SelectItem value="custom">
-                    <T>Custom</T>
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-            }
-          >
-            {settings.speechPostProcessingPrompt.mode === "custom" ? (
-              <div className="mt-3 pb-2">
-                <Textarea
-                  aria-label={gt("Custom cleanup instructions")}
-                  maxLength={10_000}
-                  value={settings.speechPostProcessingPrompt.customInstructions}
-                  onChange={(event) =>
-                    void updateClientSettings({
-                      speechPostProcessingPrompt: {
-                        mode: "custom",
-                        customInstructions: event.target.value,
-                      },
-                    })
-                  }
-                />
-              </div>
-            ) : null}
-          </SettingsRow>
-        ) : null}
-        {cleanupEnabled && settingsScope !== null ? <CleanupModelRow /> : null}
-        {cleanupEnabled ? (
-          <SettingsRow
-            {...setting("speech-correction-word")}
-            title={gt("Correction cue")}
-            description={gt("The phrase you say to fix a mistake, like “scratch that”.")}
-            control={
-              <Input
-                key={settings.speechCorrectionWord}
-                defaultValue={settings.speechCorrectionWord}
-                maxLength={50}
-                placeholder="sorry"
-                aria-label={gt("Correction cue")}
-                className="@min-[32rem]/settings-row:w-40"
-                onBlur={(event) => {
-                  const next = event.target.value.trim();
-                  if (next !== settings.speechCorrectionWord)
-                    void updateClientSettings({ speechCorrectionWord: next });
-                }}
+              <Switch
+                aria-label={gt("Clean up transcripts")}
+                checked={cleanupEnabled}
+                onCheckedChange={chooseTranscriptCleanup}
               />
             }
           />
-        ) : null}
-      </SettingsSection>
+          {cleanupEnabled ? (
+            <SettingsRow
+              title={gt("Instructions")}
+              description={
+                settings.speechPostProcessingPrompt.mode === "custom"
+                  ? gt("Your own instructions for cleanup.")
+                  : gt("Fix punctuation, numbers, lists, and spoken corrections.")
+              }
+              control={
+                <Select
+                  value={settings.speechPostProcessingPrompt.mode}
+                  onValueChange={(value) => {
+                    if (value === "default" || value === "custom")
+                      void updateClientSettings({
+                        speechPostProcessingPrompt: {
+                          mode: value,
+                          customInstructions:
+                            value === "custom" &&
+                            !settings.speechPostProcessingPrompt.customInstructions.trim()
+                              ? DEFAULT_SPEECH_POST_PROCESSING_PROMPT
+                              : settings.speechPostProcessingPrompt.customInstructions,
+                        },
+                      });
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt("Cleanup instructions")}>
+                    <SelectValue>
+                      {settings.speechPostProcessingPrompt.mode === "custom"
+                        ? gt("Custom")
+                        : gt("Built-in")}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="default">
+                      <T>Built-in</T>
+                    </SelectItem>
+                    <SelectItem value="custom">
+                      <T>Custom</T>
+                    </SelectItem>
+                  </SelectPopup>
+                </Select>
+              }
+            >
+              {settings.speechPostProcessingPrompt.mode === "custom" ? (
+                <div className="mt-3 pb-2">
+                  <Textarea
+                    aria-label={gt("Custom cleanup instructions")}
+                    maxLength={10_000}
+                    value={settings.speechPostProcessingPrompt.customInstructions}
+                    onChange={(event) =>
+                      void updateClientSettings({
+                        speechPostProcessingPrompt: {
+                          mode: "custom",
+                          customInstructions: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              ) : null}
+            </SettingsRow>
+          ) : null}
+          {cleanupEnabled && settingsScope !== null ? <CleanupModelRow /> : null}
+          {cleanupEnabled ? (
+            <SettingsRow
+              {...setting("speech-correction-word")}
+              title={gt("Correction cue")}
+              description={gt("The phrase you say to fix a mistake, like “scratch that”.")}
+              control={
+                <Input
+                  key={settings.speechCorrectionWord}
+                  defaultValue={settings.speechCorrectionWord}
+                  maxLength={50}
+                  placeholder="sorry"
+                  aria-label={gt("Correction cue")}
+                  className="@min-[32rem]/settings-row:w-40"
+                  onBlur={(event) => {
+                    const next = event.target.value.trim();
+                    if (next !== settings.speechCorrectionWord)
+                      void updateClientSettings({ speechCorrectionWord: next });
+                  }}
+                />
+              }
+            />
+          ) : null}
+        </SettingsSection>
+      ) : null}
     </SettingsPageContainer>
   );
 }

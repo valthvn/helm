@@ -15,6 +15,7 @@ import { ArrowUpRightIcon, MonitorUpIcon, TriangleAlertIcon } from "lucide-react
 import { useState } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
+import { isProductFeatureShown } from "~/product/productFlags";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useConnectedEnvironmentIds } from "~/state/environments";
 import {
@@ -58,7 +59,12 @@ export function ThreadHandoffFollower({
 }) {
   const connected = useConnectedEnvironmentIds();
   const handoff = shell?.handoff;
-  if (shell == null || handoff?.state !== "departed") return null;
+  if (
+    !isProductFeatureShown("linkedEnvironments") ||
+    shell == null ||
+    handoff?.state !== "departed"
+  )
+    return null;
   const there = scopeThreadRef(handoff.environmentId, handoff.threadId);
   return connected.includes(handoff.environmentId) ? (
     <Navigate to="/$environmentId/$threadId" params={buildThreadRouteParams(there)} replace />
@@ -95,6 +101,7 @@ export function useThreadHandoffBannerItem(
     threadHandoffEnvironment.adopt.permissionAtom(shell?.environmentId ?? null),
   );
   const handoff = shell?.handoff ?? null;
+  if (!isProductFeatureShown("linkedEnvironments")) return null;
   if (shell != null && handoff === null && threadAwaitsAdoption(shell)) {
     const origin = shell.linkOrigin?.label ?? "";
     return {

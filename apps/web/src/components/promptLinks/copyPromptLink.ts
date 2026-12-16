@@ -18,6 +18,7 @@ import {
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { draftModelSelectionApplies } from "~/lib/chatThreadActions";
+import { isProductFeatureShown } from "~/product/productFlags";
 
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { errorToastDescription } from "~/components/errors/ErrorDetails";
@@ -33,6 +34,7 @@ export function promptLinkFor(
     readonly model: string | null;
   },
 ): string | null {
+  if (!isProductFeatureShown("promptLinks")) return null;
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : prompt.trim();
   if (trimmed.length === 0 || trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   // Without a configured hosted app (desktop and local builds) the link points at the Helm repository.
