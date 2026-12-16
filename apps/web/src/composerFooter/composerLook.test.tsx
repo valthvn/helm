@@ -231,6 +231,18 @@ describe("the composer look's colors", () => {
   const LITERAL =
     /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\b(?:white|black)\b|-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/i;
 
+  it("frosts the card with token-only blur and an opaque fallback", () => {
+    const classes = new Set(COMPOSER_CARD_CLASS.split(" "));
+    expect(classes.has("backdrop-blur-(--glass-blur)")).toBe(true);
+    expect(classes.has("backdrop-saturate-(--glass-saturation)")).toBe(true);
+    expect(
+      [...classes].some(
+        (name) =>
+          name.startsWith("not-supports-") && name.endsWith(":bg-(--composer-surface-opaque)"),
+      ),
+    ).toBe(true);
+  });
+
   it("takes every color from theme tokens, in the composer and the row under it", () => {
     const classes = [
       ...Object.entries(ComposerLookStyles),

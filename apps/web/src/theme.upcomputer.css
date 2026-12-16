@@ -1,7 +1,8 @@
-/* Up.computer theme tokens that are not color roles. Colors live in the
- * palette (packages/shared/src/upcomputerTheme.ts); this file sets existing
- * upstream variables, scoped to the theme id so upstream themes and the stock
- * look stay untouched, and the composer tokens below. */
+/* Helm (the upstream `upcomputer` theme id) tokens and material that are not
+ * color roles. Colors live in the palette
+ * (packages/shared/src/upcomputerTheme.ts); this file sets existing upstream
+ * variables, scoped to the theme id so upstream themes and the stock look stay
+ * untouched, and the composer tokens below. */
 
 /* The composer look of the `composerFooter` and `composerContextRow`
  * surfaces (`composerFooter/composerLookStyles.ts`,
@@ -10,91 +11,333 @@
  * does: the card is the raised surface in dark (upstream's
  * `--chat-composer-glass-surface`), separators and the send button are the
  * theme's ink. Separators are not the theme's border: some themes draw it
- * darker than their raised surface. The Up.computer theme pins V1's values
- * below. Shadow ink and bevels are V1's in every theme: they are lighting,
- * not a theme color. */
+ * darker than their raised surface. Shadow ink and bevels are lighting, not a
+ * theme color. */
 :root {
-  --composer-surface: var(--card);
+  --composer-surface-opaque: var(--card);
+  --composer-surface: var(--composer-surface-opaque);
   --composer-shadow: 0 4px 14.4px rgb(9 9 9 / 3.5%);
   /* Controls at rest, and on hover, while open or pressed. */
   --composer-muted: var(--muted-foreground);
   --composer-bright: var(--foreground);
   --composer-separator: color-mix(in srgb, var(--foreground) 35%, transparent);
   /* The send button when a click would send, and when it would not (at 40% opacity). */
-  --composer-send: var(--foreground);
-  --composer-send-idle: color-mix(in srgb, var(--foreground) 27%, var(--composer-surface));
-  --composer-send-foreground: var(--composer-surface);
+  --composer-send: var(--message-action);
+  --composer-send-idle: color-mix(
+    in srgb,
+    var(--message-action) 27%,
+    var(--composer-surface-opaque)
+  );
+  --composer-send-foreground: var(--message-action-foreground);
   --composer-send-shadow:
     inset 0 -1px 1px rgb(255 255 255 / 20%), inset 0 1px 1px rgb(255 255 255 / 20%);
 
   @variant dark {
-    --composer-surface: var(--surface-raised);
+    --composer-surface-opaque: var(--surface-raised);
     --composer-shadow:
       inset -1px -1px 1px color-mix(in srgb, var(--foreground) 6%, transparent),
       inset 1px 1px 1px color-mix(in srgb, var(--foreground) 12%, transparent),
       0 4px 14.4px rgb(9 9 9 / 8%);
     --composer-separator: color-mix(in srgb, var(--foreground) 12%, transparent);
-    --composer-send: color-mix(in srgb, var(--foreground) 85%, var(--composer-surface));
-    --composer-send-idle: var(--composer-send);
+    --composer-send-idle: color-mix(
+      in srgb,
+      var(--message-action) 27%,
+      var(--composer-surface-opaque)
+    );
     --composer-send-shadow: inset 0 -1px 1px rgb(0 0 0 / 17%), inset 0 1px 1px rgb(255 255 255);
   }
 }
 
-/* V1's composer, exactly: its grey send button in light, and in dark its
- * #1e1e1e card, white text tones and white separators (its dark border, which
- * on this canvas is the palette's border too). */
-html[data-theme-id="upcomputer"] {
-  --composer-send: #222222;
-  --composer-send-idle: #c4c4c4;
-  --composer-send-foreground: #ffffff;
-
-  @variant dark {
-    --composer-surface: #1e1e1e;
-    --composer-shadow:
-      inset -1px -1px 1px rgb(255 255 255 / 6%), inset 1px 1px 1px rgb(255 255 255 / 12%),
-      0 4px 14.4px rgb(9 9 9 / 8%);
-    --composer-muted: rgb(255 255 255 / 50%);
-    --composer-bright: rgb(255 255 255 / 86%);
-    --composer-separator: rgb(255 255 255 / 6%);
-    --composer-send: #d4d4d4;
-    --composer-send-idle: #d4d4d4;
-    --composer-send-foreground: #171717;
-  }
-}
-
-html[data-theme-id="upcomputer"] {
-  /* The Up.computer look has no fractal-noise grain on its surfaces. */
+/* Helm material. Everything derives from the palette's semantic variables and
+ * the user's glass settings (`--glass-blur`, `--glass-opacity`,
+ * `--glass-saturation`); the theme never pins colors here. */
+:root[data-theme-id="upcomputer"] {
+  --radius: 0.75rem;
+  --control-radius: 0.75rem;
   --surface-grain: none;
-}
 
-/* Sidebar text and icons are black or white ink with alpha, not greys, so over
- * the translucent desktop sidebar they take the material's tint. `:root` outranks
- * index.css's `html[data-theme-id] [data-app-sidebar]`, which is declared later. */
-:root[data-theme-id="upcomputer"] [data-app-sidebar] {
-  --sidebar-foreground: rgb(0 0 0 / 88%);
-  --sidebar-muted-foreground: rgb(0 0 0 / 70%);
-  --sidebar-icon-color: rgb(0 0 0 / 60%);
+  --helm-glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  --helm-glass-border: color-mix(in srgb, var(--border) 78%, transparent);
+  --helm-glass-highlight: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --helm-canvas-glass: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
+  --helm-sidebar-glass: color-mix(in srgb, var(--sidebar) var(--glass-opacity), transparent);
+  --helm-header-glass: color-mix(
+    in srgb,
+    var(--toolbar-background) var(--glass-opacity),
+    transparent
+  );
+  --helm-panel-glass: color-mix(in srgb, var(--card) var(--glass-opacity), transparent);
+  --helm-overlay-glass: color-mix(in srgb, var(--popover) var(--glass-opacity), transparent);
+  --helm-modal-glass: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
+  --helm-control-glass: color-mix(
+    in srgb,
+    var(--toolbar-control) var(--glass-opacity),
+    transparent
+  );
+  --helm-backdrop: color-mix(in srgb, var(--background) 48%, transparent);
+  --helm-elevation-shadow:
+    0 24px 64px -24px rgb(0 0 0 / 26%), inset 0 1px var(--helm-glass-highlight);
+  --helm-aurora-jade: color-mix(in oklab, var(--terminal-cursor) 9%, transparent);
+  --helm-aurora-copper: color-mix(in oklab, var(--message-action) 8%, transparent);
+  --helm-aurora-teal: color-mix(in oklab, var(--sidebar-row-selected) 50%, transparent);
+
+  --composer-surface: color-mix(
+    in srgb,
+    var(--composer-surface-opaque) var(--glass-opacity),
+    transparent
+  );
 
   @variant dark {
-    --sidebar-foreground: rgb(255 255 255 / 95%);
-    --sidebar-muted-foreground: rgb(255 255 255 / 85%);
-    --sidebar-icon-color: rgb(255 255 255 / 80%);
+    --helm-glass-border: color-mix(in srgb, var(--border) 62%, transparent);
+    --helm-glass-highlight: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --helm-backdrop: color-mix(in srgb, var(--background) 56%, transparent);
+    --helm-elevation-shadow:
+      0 28px 72px -22px rgb(0 0 0 / 72%), inset 0 1px var(--helm-glass-highlight);
+    --helm-aurora-jade: color-mix(in oklab, var(--terminal-cursor) 16%, transparent);
+    --helm-aurora-copper: color-mix(in oklab, var(--message-action) 11%, transparent);
+    --helm-aurora-teal: color-mix(in oklab, var(--sidebar-row-selected) 70%, transparent);
   }
 }
 
-/* Sidebar vibrancy, with V1's values. The macOS desktop window paints native
- * vibrancy behind the page (`apps/desktop/src/window/UpcomputerWindowVibrancy.ts`),
- * and `sidebarVibrancy/sidebarVibrancy.ts` marks the document there. Only with
- * this theme, and only while the app's sidebar is mounted, the page lets it show
- * through the sidebar: html and body drop their opaque chrome (the boot script
- * and the theme set it inline, hence `!important`), and the sidebar wears V1's
- * tint: white 25% in light, the #131313 canvas at 34% in dark. Rows and
- * borders are V1's black or white ink with alpha: the sidebar border token at
- * 10%, and the outer edge at V1's fainter 4% (light) and 3% (dark). Text is the
- * sidebar's ink above. Legibility leans on the native material, as it did in V1. The
- * chat area and every other surface keep their own opaque backgrounds. Another
- * theme drops the whole block, so the page paints opaque again at once, and
- * coming back restores it. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  :root[data-theme-id="upcomputer"] {
+    --composer-surface: var(--composer-surface-opaque);
+  }
+}
+
+/* One static aurora behind the whole app. It is fixed and never animates:
+ * every frost surface above it samples this image. The inline chrome
+ * background-color stays the opaque canvas, so the aurora layers over it. */
+:root[data-theme-id="upcomputer"] body {
+  background-color: var(--app-chrome-background);
+  background-image:
+    radial-gradient(58% 46% at 12% 0%, var(--helm-aurora-jade), transparent 70%),
+    radial-gradient(50% 42% at 92% 8%, var(--helm-aurora-copper), transparent 68%),
+    radial-gradient(60% 55% at 55% 110%, var(--helm-aurora-teal), transparent 72%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* Frosted chrome: sidebar, workspace, topbar, panels and overlays. */
+:root[data-theme-id="upcomputer"] [data-slot="sidebar-inner"],
+:root[data-theme-id="upcomputer"] [data-slot="sidebar"][data-mobile="true"],
+:root[data-theme-id="upcomputer"] [data-app-modal] nav.bg-sidebar {
+  background-color: var(--helm-sidebar-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+}
+
+:root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] {
+  background-color: var(--helm-canvas-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+}
+
+/* Large opaque page shells give way to the workspace frost; compact cards,
+ * chips and controls keep their own backgrounds. */
+:root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] div:has(> [data-chat-column]),
+:root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] [data-workspace-area="conversation"],
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  > div.bg-background.flex.min-h-0.min-w-0.flex-1.flex-col,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background[class~="@container/issue-list"],
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background[class~="@container/pr-list"],
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background.relative.flex.h-full.min-h-0.w-full.flex-col,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background.flex.h-full.min-h-0.flex-col.overflow-hidden,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background.min-h-0.min-w-0.flex-1.flex-col,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  aside.bg-background.min-h-0.w-full.shrink-0,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background.absolute.inset-0.z-30.flex.min-h-0.flex-col,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background.flex.h-full.min-w-0.flex-col,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background.min-h-0.flex-1.overflow-hidden,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  aside.bg-background.relative.flex.min-w-0.flex-col,
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-background.h-10.min-h-10.shrink-0 {
+  background-color: transparent;
+}
+
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  header:not(:has([data-chat-header-hidden])) {
+  background-color: var(--helm-header-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+  border-bottom: 1px solid var(--helm-glass-border);
+}
+
+:root[data-theme-id="upcomputer"] [data-chat-header] [data-slot="button"],
+:root[data-theme-id="upcomputer"] [data-chat-header] [data-slot="menu-trigger"],
+:root[data-theme-id="upcomputer"] [data-chat-header] [data-toolbar-control] {
+  background-color: var(--helm-control-glass);
+  border-color: var(--helm-glass-border);
+  box-shadow: inset 0 1px var(--helm-glass-highlight);
+}
+
+:root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] div.sticky.bg-background {
+  background-color: var(--helm-panel-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+}
+
+:root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] [data-preview-panel-mode] {
+  background-color: var(--helm-panel-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+  border-color: var(--helm-glass-border);
+}
+
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  div.bg-card:not([class*="size-"]):not(.rounded-sm):not([class*="rounded-full"]),
+:root[data-theme-id="upcomputer"]
+  [data-app-modal]
+  div.bg-card:not([class*="size-"]):not(.rounded-sm):not([class*="rounded-full"]),
+:root[data-theme-id="upcomputer"] [data-slot="settings-group"][class*="bg-card/40"] {
+  background-color: var(--helm-panel-glass);
+}
+
+:root[data-theme-id="upcomputer"] [data-slot="settings-group"][class*="bg-card/40"] {
+  border-color: var(--helm-glass-border);
+  box-shadow: inset 0 1px var(--helm-glass-highlight);
+}
+
+/* Overlays: dialogs, command palette, menus, select popups, sheets. */
+:root[data-theme-id="upcomputer"] .dialog-glass {
+  background: var(--helm-overlay-glass);
+  border-color: var(--helm-glass-border);
+  box-shadow: var(--helm-elevation-shadow);
+}
+
+:root[data-theme-id="upcomputer"] .dropdown-glass {
+  background: var(--helm-overlay-glass);
+  border-color: var(--helm-glass-border);
+  box-shadow: var(--helm-elevation-shadow);
+}
+
+:root[data-theme-id="upcomputer"] [data-slot="sheet-popup"],
+:root[data-theme-id="upcomputer"] [data-slot="autocomplete-positioner"] > span {
+  background-color: var(--helm-overlay-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+  border-color: var(--helm-glass-border);
+  box-shadow: var(--helm-elevation-shadow);
+}
+
+:root[data-theme-id="upcomputer"] [data-app-modal] {
+  background-color: var(--helm-modal-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+  border-color: var(--helm-glass-border);
+  box-shadow: var(--helm-elevation-shadow);
+}
+
+:root[data-theme-id="upcomputer"] [data-app-modal] header {
+  background-color: var(--helm-header-glass);
+  border-color: var(--helm-glass-border);
+}
+
+:root[data-theme-id="upcomputer"] :is(.dialog-backdrop, [data-slot="sheet-backdrop"]) {
+  background-color: var(--helm-backdrop);
+  -webkit-backdrop-filter: blur(6px) saturate(var(--glass-saturation));
+  backdrop-filter: blur(6px) saturate(var(--glass-saturation));
+}
+
+/* The docked composer's fade stays light enough to show the frost behind it. */
+:root[data-theme-id="upcomputer"] [data-composer-backdrop-fade="true"] > div {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--background) 42%, transparent) 22%,
+    color-mix(in srgb, var(--background) 72%, transparent) 100%
+  );
+}
+
+/* Opaque fallback wherever the browser cannot blur. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  :root[data-theme-id="upcomputer"] [data-slot="sidebar-inner"],
+  :root[data-theme-id="upcomputer"] [data-slot="sidebar"][data-mobile="true"],
+  :root[data-theme-id="upcomputer"] [data-app-modal] nav.bg-sidebar {
+    background-color: var(--sidebar) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] {
+    background-color: var(--background) !important;
+  }
+
+  :root[data-theme-id="upcomputer"]
+    [data-slot="sidebar-inset"]
+    header:not(:has([data-chat-header-hidden])) {
+    background-color: var(--toolbar-background) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] [data-chat-header] [data-slot="button"],
+  :root[data-theme-id="upcomputer"] [data-chat-header] [data-slot="menu-trigger"],
+  :root[data-theme-id="upcomputer"] [data-chat-header] [data-toolbar-control] {
+    background-color: var(--toolbar-control) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] div.sticky.bg-background,
+  :root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] [data-preview-panel-mode],
+  :root[data-theme-id="upcomputer"] [data-slot="sidebar-inset"] div.bg-card,
+  :root[data-theme-id="upcomputer"] [data-app-modal] div.bg-card,
+  :root[data-theme-id="upcomputer"] [data-slot="settings-group"][class*="bg-card/40"] {
+    background-color: var(--card) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] .dialog-glass,
+  :root[data-theme-id="upcomputer"] .dropdown-glass {
+    background: var(--popover) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] [data-slot="sheet-popup"],
+  :root[data-theme-id="upcomputer"] [data-slot="autocomplete-positioner"] > span {
+    background-color: var(--popover) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] [data-app-modal] {
+    background-color: var(--background) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] [data-app-modal] header {
+    background-color: var(--toolbar-background) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] :is(.dialog-backdrop, [data-slot="sheet-backdrop"]) {
+    background-color: var(--background) !important;
+  }
+
+  :root[data-theme-id="upcomputer"] [data-composer-backdrop-fade="true"] > div {
+    background-image: linear-gradient(to bottom, var(--background), var(--background)) !important;
+  }
+}
+
+/* macOS desktop vibrancy. The native window material shows through the
+ * sidebar only: html and body drop their opaque chrome (the boot script and
+ * the theme set it inline, hence `!important`), the sidebar wears the
+ * material's tint instead of a backdrop filter, and the workspace stays
+ * opaque. Another theme drops the whole block, so the page paints opaque
+ * again at once, and coming back restores it. */
 html.electron[data-upcomputer-sidebar-vibrancy][data-theme-id="upcomputer"]:has([data-app-sidebar]),
 html.electron[data-upcomputer-sidebar-vibrancy][data-theme-id="upcomputer"]:has([data-app-sidebar])
   body {
@@ -116,17 +359,25 @@ html.electron[data-upcomputer-sidebar-vibrancy][data-theme-id="upcomputer"] [dat
   }
 }
 
-/* V1's `.upcomputer-sidebar-glass`, on the same element, without its backdrop
- * filter: that cannot sample the native material behind the transparent page,
- * so it changed no pixel and only re-ran on every repaint of the sidebar. */
+/* The native material does the blur; a backdrop filter there changed no pixel
+ * and only re-ran on every repaint of the sidebar. */
 html.electron[data-upcomputer-sidebar-vibrancy][data-theme-id="upcomputer"]
   [data-app-sidebar]
   [data-slot="sidebar-inner"] {
   background-color: rgb(255 255 255 / 25%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 
   @variant dark {
     background-color: color-mix(in srgb, var(--background) 34%, transparent);
   }
+}
+
+html.electron[data-upcomputer-sidebar-vibrancy][data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"] {
+  background-color: var(--background);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* The compact undo tile floats over the column on the sidebar's opaque colour, which

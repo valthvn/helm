@@ -85,16 +85,28 @@ describe("Helm theme", () => {
     ).toThrow('The theme id "upcomputer" is reserved.');
   });
 
-  it("is the default for a fresh install and follows the OS appearance", async () => {
+  it("is the default for a fresh install and resolves to dark Helm regardless of the OS", async () => {
     expect(DEFAULT_THEME_PREFERENCE).toBe(UPCOMPUTER_THEME.id);
+    expect(UPCOMPUTER_THEME.appearance).toBe("dark");
 
     const fresh = await loadThemeHook();
     const theme = fresh.readThemePreference();
     expect(theme).toBe(UPCOMPUTER_THEME.id);
     const mode = fresh.readAppearanceModePreference(theme);
-    expect(mode).toBe("system");
-    expect(resolveThemeAppearance(theme, true, true, mode)).toBe("dark");
-    expect(resolveThemeAppearance(theme, false, true, mode)).toBe("light");
+    expect(mode).toBe("dark");
+    expect(resolveThemeAppearance(theme, true, false, mode)).toBe("dark");
+    expect(resolveThemeAppearance(theme, false, false, mode)).toBe("dark");
+  });
+
+  it("keeps light selectable and lets an explicit system mode follow the OS", async () => {
+    expect(resolveThemeAppearance(UPCOMPUTER_THEME.id, false, false, "light")).toBe("light");
+    expect(resolveThemeAppearance(UPCOMPUTER_THEME.id, true, false, "light")).toBe("light");
+    expect(resolveThemeAppearance(UPCOMPUTER_THEME.id, false, true, "system")).toBe("light");
+    expect(resolveThemeAppearance(UPCOMPUTER_THEME.id, true, true, "system")).toBe("dark");
+    expect(resolveThemeAppearance(UPCOMPUTER_THEME.id, true, true, undefined)).toBe("dark");
+
+    const light = await loadThemeHook({ "t3code:theme-appearance-mode": "light" });
+    expect(light.readAppearanceModePreference(UPCOMPUTER_THEME.id)).toBe("light");
   });
 
   it("replaces a preference that no longer resolves", async () => {
@@ -129,32 +141,21 @@ describe("Helm theme", () => {
     expect(themeAllowsSidebarArtwork(UPCOMPUTER_THEME.id)).toBe(false);
   });
 
-  it("keeps the V1 surfaces and sidebar states", () => {
-    const light = UPCOMPUTER_THEME.colors;
-    const dark = UPCOMPUTER_THEME.variants!.dark!;
-    const expectations = [
-      [light, { canvas: "#fefefe", sidebar: "#fdfdfd", sidebarBorder: "#e4e4e4" }],
-      [dark, { canvas: "#131313", sidebar: "#131313", sidebarBorder: "#2b2b2b" }],
-    ] as const;
-    for (const [colors, expected] of expectations) {
-      for (const [role, value] of Object.entries(expected)) {
-        expect(asHex(colors[role as keyof typeof colors])).toBe(value);
-      }
-    }
-    expect(asHex(light.sidebarRowSelected)).toBe("#f0f0f0");
-    expect(asHex(dark.sidebarRowSelected)).toBe("#242424");
-    expect(asHex(light.codeBackground)).toBe("#f0f0f0");
-    expect(asHex(dark.codeBackground)).toBe("#1c1c1c");
+  it("uses the dark palette as its base and the light variant for light, with distinct row states", () => {
+    const dark = getThemeColorsForMode(UPCOMPUTER_THEME, "dark")!;
+    const light = getThemeColorsForMode(UPCOMPUTER_THEME, "light")!;
+    expect(dark).toBe(UPCOMPUTER_THEME.colors);
+    expect(light).not.toBe(dark);
+    expect(Object.keys(light).toSorted()).toEqual(Object.keys(dark).toSorted());
+    expect(asHex(dark.canvas)).not.toBe(asHex(light.canvas));
     for (const colors of [light, dark]) {
-      // One tone for every row state.
-      expect(colors.sidebarRowHover).toBe(colors.sidebarRowSelected);
-      expect(colors.sidebarRowActive).toBe(colors.sidebarRowSelected);
-      expect(colors.sidebarControlSurface).toBe(colors.sidebarRowSelected);
+      expect(colors.sidebarRowHover).not.toBe(colors.sidebarRowActive);
+      expect(colors.sidebarRowHover).not.toBe(colors.sidebarRowSelected);
+      expect(colors.sidebarControlSurface).not.toBe(colors.sidebarRowSelected);
     }
-    // Muted sidebar text is V1's row text: the foreground at 72% (light) and
-    // 82% (dark) over the sidebar.
-    expect(asHex(light.sidebarMutedForeground)).toBe("#636365");
-    expect(asHex(dark.sidebarMutedForeground)).toBe("#cccccc");
+    expect(
+      new Set([dark.sidebarRowHover, dark.sidebarRowActive, dark.sidebarRowSelected]).size,
+    ).toBe(3);
   });
 
   it("passes the contrast floors upstream holds its built-in palettes to", () => {

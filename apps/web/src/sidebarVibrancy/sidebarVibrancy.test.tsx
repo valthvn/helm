@@ -147,6 +147,7 @@ interface Painted {
   readonly border: Rgba;
   readonly text: Rgba;
   readonly insetAlpha: number;
+  readonly insetFilter: string;
   readonly pulseAnimation: string;
 }
 
@@ -174,6 +175,7 @@ function measurePainted(): Painted {
     border: toRgba(style("[data-sub-border]").borderLeftColor),
     text: toRgba(style('[data-sidebar="menu-button"]').color),
     insetAlpha: toRgba(style('[data-slot="sidebar-inset"]').backgroundColor)[3],
+    insetFilter: style('[data-slot="sidebar-inset"]').backdropFilter,
     pulseAnimation: style("[data-pulse]").animationName,
   };
   probe.remove();
@@ -211,8 +213,8 @@ function expectColor(actual: Rgba, expected: Rgba): void {
   });
 }
 
-/** V1's sidebar (`upcomputer` checkout, theme.upcomputer.css) in each mode. */
-const V1_SIDEBAR = {
+/** The macOS native vibrancy sidebar (theme.upcomputer.css) in each mode. */
+const HELM_VIBRANCY = {
   light: { sidebar: [255, 255, 255, 0.25], ink: [0, 0, 0] },
   dark: {
     sidebar: rgbaOf(getThemeColorsForMode(UPCOMPUTER_THEME, "dark")!.canvas, 0.34),
@@ -220,20 +222,24 @@ const V1_SIDEBAR = {
   },
 } as const;
 
-function expectV1Sidebar(painted: Painted, mode: "light" | "dark"): void {
-  const v1 = V1_SIDEBAR[mode];
-  const [r, g, b] = v1.ink;
+function expectHelmVibrancySidebar(painted: Painted, mode: "light" | "dark"): void {
+  const vibrancy = HELM_VIBRANCY[mode];
+  const [r, g, b] = vibrancy.ink;
   expect(painted.htmlAlpha).toBe(0);
   expect(painted.bodyAlpha).toBe(0);
   expect(painted.insetAlpha).toBe(1);
-  expectColor(painted.sidebar, v1.sidebar);
+  expect(painted.insetFilter).toBe("none");
+  expectColor(painted.sidebar, vibrancy.sidebar);
   // The native material does the blur; a backdrop filter there changed no pixel.
   expect(painted.sidebarFilter).toBe("none");
   expectColor(painted.row, [r, g, b, mode === "light" ? 0.05 : 0.07]);
   expectColor(painted.edge, [r, g, b, mode === "light" ? 0.04 : 0.03]);
   expectColor(painted.border, [r, g, b, 0.1]);
-  // Row text is the sidebar ink (theme.upcomputer.css), not the theme foreground.
-  expectColor(painted.text, [r, g, b, mode === "light" ? 0.88 : 0.95]);
+  // Row text is the palette's muted sidebar ink, not an alpha ink override.
+  expectColor(
+    painted.text,
+    rgbaOf(getThemeColorsForMode(UPCOMPUTER_THEME, mode)!.sidebarMutedForeground),
+  );
   expect(painted.pulseAnimation).toBe("none");
 }
 
@@ -282,10 +288,10 @@ describe.skipIf(browser === null)("sidebar vibrancy CSS (real styles in Chromium
   }
 
   it.each(["light", "dark"] as const)(
-    "paints the %s Helm sidebar with V1's values, and only the sidebar shows the window",
+    "paints the %s Helm native vibrancy sidebar, and only the sidebar shows the window",
     async (mode) => {
       const painted = await paint({ theme: UPCOMPUTER_THEME, mode });
-      expectV1Sidebar(painted, mode);
+      expectHelmVibrancySidebar(painted, mode);
       expect(await windowAlphaAt(page, 100, 400)).toBeCloseTo(painted.sidebar[3], 1);
       expect(await windowAlphaAt(page, 800, 400)).toBe(1);
     },
@@ -295,7 +301,7 @@ describe.skipIf(browser === null)("sidebar vibrancy CSS (real styles in Chromium
     ["light", "dark"],
     ["dark", "light"],
   ] as const)(
-    "paints opaque on another theme and restores V1's values on the way back (%s, then %s)",
+    "paints opaque on another theme and restores Helm's material on the way back (%s, then %s)",
     async (first, second) => {
       await paint({ theme: UPCOMPUTER_THEME, mode: first });
       const other = await switchTheme(T3_CHAT_THEME, first);
@@ -305,21 +311,29 @@ describe.skipIf(browser === null)("sidebar vibrancy CSS (real styles in Chromium
       expect(await windowAlphaAt(page, 100, 400)).toBe(1);
 
       for (const mode of [first, second]) {
-        expectV1Sidebar(await switchTheme(UPCOMPUTER_THEME, mode), mode);
-        expect(await windowAlphaAt(page, 100, 400)).toBeCloseTo(V1_SIDEBAR[mode].sidebar[3], 1);
+        expectHelmVibrancySidebar(await switchTheme(UPCOMPUTER_THEME, mode), mode);
+        expect(await windowAlphaAt(page, 100, 400)).toBeCloseTo(HELM_VIBRANCY[mode].sidebar[3], 1);
       }
     },
   );
 
-  it("keeps the sidebar opaque outside the macOS desktop app", async () => {
+  it("frosts the sidebar and workspace outside the macOS desktop app", async () => {
     for (const input of [
       { theme: UPCOMPUTER_THEME, mode: "light", electron: false },
       { theme: UPCOMPUTER_THEME, mode: "dark", vibrancy: false },
     ] as const) {
       const painted = await paint(input);
-      expect(painted).toMatchObject({ htmlAlpha: 1, bodyAlpha: 1, sidebarFilter: "none" });
-      expect(painted.sidebar[3]).toBe(1);
+      expect(painted).toMatchObject({ htmlAlpha: 1, bodyAlpha: 1 });
+      expect(painted.sidebar[3]).toBeLessThan(1);
+      expect(painted.sidebar[3]).toBeGreaterThan(0);
+      expect(painted.sidebarFilter).not.toBe("none");
+      expect(painted.insetAlpha).toBeLessThan(1);
+      expect(painted.insetAlpha).toBeGreaterThan(0);
+      expect(painted.insetFilter).not.toBe("none");
+      expect(painted.pulseAnimation).not.toBe("none");
+      // The page itself stays opaque, so the window shows no transparency.
       expect(await windowAlphaAt(page, 100, 400)).toBe(1);
+      expect(await windowAlphaAt(page, 800, 400)).toBe(1);
     }
   });
 });

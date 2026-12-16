@@ -73,14 +73,12 @@ export const COMPOSER_EDITOR_CLASS = "min-h-8";
 export const COMPOSER_PLACEHOLDER_CLASS = "truncate text-muted-foreground/35";
 
 /**
- * V1's composer card: opaque, a border in light and an inset highlight in
- * dark. Its corners (25px at the default interface size) are the footer's
- * inset, the light border and the 32px button's radius, and half the compact
- * row's height, so that row is a pill and the footer's buttons sit in the same
- * spot in both forms. Rem-based, so it follows the interface font size.
+ * V1's composer card: a border in light and an inset highlight in dark, now
+ * frosted over the workspace. Its corners are the footer's inset and half the
+ * compact row's height. Without backdrop-filter support it stays opaque.
  */
 export const COMPOSER_CARD_CLASS =
-  "rounded-[calc(1.5rem+1px)] bg-(--composer-surface) shadow-(--composer-shadow) not-dark:border not-dark:border-border";
+  "rounded-[calc(1.5rem+1px)] bg-(--composer-surface) shadow-(--composer-shadow) backdrop-blur-(--glass-blur) backdrop-saturate-(--glass-saturation) not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:bg-(--composer-surface-opaque) not-dark:border not-dark:border-border";
 
 /**
  * On upstream's composer shell: its translucent glass backdrop and the host's

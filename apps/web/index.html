@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0c1c1a" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -20,7 +20,7 @@
         const THEME_APPEARANCE_MODE_STORAGE_KEY = "t3code:theme-appearance-mode";
         const THEME_HALVES_STORAGE_KEY = "t3code:theme-halves:v1";
         // Mirrors the runtime's DEFAULT_THEME_PREFERENCE: a missing or
-        // unresolvable preference wears this theme and follows the OS.
+        // unresolvable preference wears this theme in its own base appearance.
         const DEFAULT_THEME_ID = "upcomputer";
         const SPLASH_COLORS = {
           light: {
@@ -57,16 +57,16 @@
         const BUILT_IN_THEME_PALETTES = {
           upcomputer: {
             light: {
-              background: "oklch(0.997025 0 0)",
-              foreground: "oklch(0.273936 0.005477 286.033)",
-              accent: "oklch(0.487701 0.217531 264.105)",
-              chrome: "oklch(0.997025 0 0)",
+              background: "oklch(0.976778 0.004478 134.85)",
+              foreground: "oklch(0.257301 0.022527 171.695)",
+              accent: "oklch(0.527905 0.103191 38.215)",
+              chrome: "oklch(0.976778 0.004478 134.85)",
             },
             dark: {
-              background: "oklch(0.186741 0 0)",
-              foreground: "oklch(0.970151 0 0)",
-              accent: "oklch(0.570912 0.210134 263.99)",
-              chrome: "oklch(0.186741 0 0)",
+              background: "oklch(0.211479 0.022195 185.464)",
+              foreground: "oklch(0.967782 0.00748 164.94)",
+              accent: "oklch(0.695559 0.092699 43.159)",
+              chrome: "oklch(0.211479 0.022195 185.464)",
             },
           },
           "t3-chat": {
@@ -260,7 +260,7 @@
               window.localStorage.setItem(THEME_APPEARANCE_MODE_STORAGE_KEY, upcomputerV1Theme);
             }
           } catch {
-            // Without writable storage the default theme follows the OS.
+            // Without writable storage the default theme keeps its base appearance.
           }
           const rawStoredTheme = window.localStorage.getItem("t3code:theme");
           const rawThemeId =
@@ -293,7 +293,11 @@
             themeModes !== null;
           const theme = isKnownTheme && storedTheme ? storedTheme : "system";
           const isThemed = isKnownTheme && themeModes !== null;
-          const baseAppearance = customTheme ? customTheme.appearance : "light";
+          const baseAppearance = customTheme
+            ? customTheme.appearance
+            : themeId === DEFAULT_THEME_ID
+              ? "dark"
+              : "light";
           const systemMode = prefersDark ? "dark" : "light";
           const storedAppearanceMode = window.localStorage.getItem(
             THEME_APPEARANCE_MODE_STORAGE_KEY,
@@ -307,7 +311,7 @@
               ? "system"
               : storedFollowSystem === "false"
                 ? preferenceMode
-                : theme === "system" || theme === DEFAULT_THEME_ID
+                : theme === "system"
                   ? "system"
                   : preferenceMode;
           // A valid mix half for the wanted appearance takes over: it decides
@@ -424,17 +428,12 @@
           }
           setThemeColor(chromeColor);
         } catch {
-          // Mirror the runtime's storage-failure fallback: the default theme,
-          // following the OS.
-          let prefersDark = true;
-          try {
-            prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          } catch {}
+          // Mirror the runtime's storage-failure fallback: the default theme in
+          // its base appearance.
           document.documentElement.dataset.themeId = DEFAULT_THEME_ID;
           delete document.documentElement.dataset.themeSelected;
-          document.documentElement.classList.toggle("dark", prefersDark);
-          const fallbackColor =
-            BUILT_IN_THEME_PALETTES[DEFAULT_THEME_ID][prefersDark ? "dark" : "light"].chrome;
+          document.documentElement.classList.toggle("dark", true);
+          const fallbackColor = BUILT_IN_THEME_PALETTES[DEFAULT_THEME_ID].dark.chrome;
           document.documentElement.style.backgroundColor = fallbackColor;
           setThemeColor(fallbackColor);
         }
@@ -450,15 +449,15 @@
       }
 
       body {
-        background: #ffffff;
-        color: #262626;
+        background: #0c1c1a;
+        color: #f0f6f3;
         font-family:
           -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
       }
 
       html.dark body {
-        background: #000000;
-        color: #f5f5f5;
+        background: #0c1c1a;
+        color: #f0f6f3;
       }
 
       #boot-shell {
@@ -510,8 +509,8 @@
       }
 
       #boot-error {
-        --boot-error-fg: #262626;
-        --boot-error-bg: #ffffff;
+        --boot-error-fg: #f0f6f3;
+        --boot-error-bg: #0c1c1a;
         --boot-error-line: color-mix(in srgb, currentColor 12%, transparent);
         display: flex;
         flex-direction: column;
@@ -524,8 +523,8 @@
       }
 
       html.dark #boot-error {
-        --boot-error-fg: #f5f5f5;
-        --boot-error-bg: #000000;
+        --boot-error-fg: #f0f6f3;
+        --boot-error-bg: #0c1c1a;
       }
 
       html[data-theme-selected="true"] #boot-error {

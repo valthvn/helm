@@ -717,8 +717,8 @@ interface MeasuredText {
 
 /**
  * Runs in the page: the text colour and weight of each named row label, the
- * Search row's placeholder for "Search", and V1's row tone (`text-foreground`
- * at `alpha`), each painted on the sidebar background.
+ * Search row's placeholder for "Search", and the palette's row tone, each
+ * painted on the sidebar background.
  */
 function measureText(input: { readonly names: ReadonlyArray<string>; readonly ink: string }) {
   const sidebar = document.querySelector('[data-slot="sidebar-inner"]')!;
@@ -772,10 +772,14 @@ const RESTING_ROWS = ["Workers", "Helm", "No project", "More"];
 const RESTING_THREADS = THREAD_TITLES.slice(1);
 
 describe.skipIf(browser === null)("sidebar text under the Helm theme (Chromium)", () => {
-  // Row text is ink with alpha (theme.upcomputer.css): black 70%, and white 85% in dark.
+  // Row text is the palette's muted sidebar ink (`sidebarMutedForeground`).
+  const HELM_ROW_INK = {
+    light: getThemeColorsForMode(UPCOMPUTER_THEME, "light")!.sidebarMutedForeground,
+    dark: getThemeColorsForMode(UPCOMPUTER_THEME, "dark")!.sidebarMutedForeground,
+  } as const;
   it.each([
-    ["light", "rgb(0 0 0 / 70%)"],
-    ["dark", "rgb(255 255 255 / 85%)"],
+    ["light", HELM_ROW_INK.light],
+    ["dark", HELM_ROW_INK.dark],
   ] as const)(
     "gives Search and every resting row one tone and weight, in %s",
     async (mode, ink) => {

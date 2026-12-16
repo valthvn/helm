@@ -128,7 +128,7 @@ function runtimeResolvedAppearance(
           ? "system"
           : followRaw === "false"
             ? null
-            : theme === "system" || theme === DEFAULT_THEME_PREFERENCE
+            : theme === "system"
               ? "system"
               : null;
     const followSystem = appearanceMode === "system";
@@ -188,6 +188,27 @@ describe("index.html boot script", () => {
     prefersDark: boolean;
   }> = [
     { name: "no stored preference on a dark OS", storage: {}, prefersDark: true },
+    {
+      name: "no stored preference on a light OS still paints dark Helm",
+      storage: {},
+      prefersDark: false,
+    },
+    {
+      name: "an explicit light Helm choice stays light on a dark OS",
+      storage: {
+        [THEME_STORAGE_KEY]: UPCOMPUTER_THEME.id,
+        [THEME_APPEARANCE_MODE_STORAGE_KEY]: "light",
+      },
+      prefersDark: true,
+    },
+    {
+      name: "an explicit system Helm mode follows a light OS",
+      storage: {
+        [THEME_STORAGE_KEY]: UPCOMPUTER_THEME.id,
+        [THEME_APPEARANCE_MODE_STORAGE_KEY]: "system",
+      },
+      prefersDark: false,
+    },
     {
       name: "T3 Chat follows a dark OS",
       storage: { [THEME_STORAGE_KEY]: "t3-chat", [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
@@ -259,7 +280,7 @@ describe("index.html boot script", () => {
       prefersDark: true,
     },
     {
-      name: "a removed custom theme falls back to system",
+      name: "a removed custom theme falls back to dark Helm",
       storage: { [THEME_STORAGE_KEY]: "gone-theme" },
       prefersDark: true,
     },
@@ -352,7 +373,7 @@ describe("index.html boot script", () => {
       EMBER_THEME,
       IRIS_THEME,
     ]) {
-      expect(theme.appearance).toBe("light");
+      expect(theme.appearance).toBe(theme === UPCOMPUTER_THEME ? "dark" : "light");
       for (const mode of ["light", "dark"] as const) {
         const colors = getThemeColorsForMode(theme, mode);
         expect(colors).not.toBeNull();
@@ -438,21 +459,35 @@ describe("index.html boot script", () => {
     expect(boot.metaContent).toBe(DEFAULT_DARK_CHROME);
   });
 
-  it("puts missing and unknown preferences on the default theme, following the OS", () => {
-    for (const storage of [{}, { [THEME_STORAGE_KEY]: "gone-theme" }]) {
-      const boot = runBootScript({ storage, prefersDark: true });
-      expect(boot.themeId).toBe(DEFAULT_THEME_PREFERENCE);
+  it.each([
+    ["dark", true],
+    ["light", false],
+  ] as const)(
+    "puts missing and unknown preferences on the default dark Helm theme on a %s OS",
+    (_, prefersDark) => {
+      const darkChrome = getThemeColorsForMode(UPCOMPUTER_THEME, "dark")!.chrome;
+      for (const storage of [{}, { [THEME_STORAGE_KEY]: "gone-theme" }]) {
+        const boot = runBootScript({ storage, prefersDark });
+        expect(boot.themeId).toBe(DEFAULT_THEME_PREFERENCE);
+        expect(boot.isDark).toBe(true);
+        expect(boot.themeSelected).toBe("true");
+        expect(boot.bootVariables["--boot-background"]).toBe(
+          getThemeColorsForMode(UPCOMPUTER_THEME, "dark")!.canvas,
+        );
+        expect(boot.backgroundColor).toBe(darkChrome);
+        expect(boot.metaContent).toBe(darkChrome);
+      }
+    },
+  );
+  it("forces the dark Helm theme when storage is unavailable, regardless of the OS", () => {
+    const darkChrome = getThemeColorsForMode(UPCOMPUTER_THEME, "dark")!.chrome;
+    for (const prefersDark of [false, true]) {
+      const boot = runBootScript({ storageThrows: true, prefersDark });
       expect(boot.isDark).toBe(true);
-      expect(boot.backgroundColor).toBe(UPCOMPUTER_THEME.variants!.dark!.chrome);
+      expect(boot.themeId).toBe(DEFAULT_THEME_PREFERENCE);
+      expect(boot.themeSelected).toBeUndefined();
+      expect(boot.backgroundColor).toBe(darkChrome);
+      expect(boot.metaContent).toBe(darkChrome);
     }
-  });
-  it("follows the OS appearance when storage is unavailable", () => {
-    const light = runBootScript({ storageThrows: true, prefersDark: false });
-    expect(light.isDark).toBe(false);
-    expect(light.themeId).toBe(DEFAULT_THEME_PREFERENCE);
-    expect(light.backgroundColor).toBe(UPCOMPUTER_THEME.colors.chrome);
-
-    const dark = runBootScript({ storageThrows: true, prefersDark: true });
-    expect(dark.isDark).toBe(true);
   });
 });

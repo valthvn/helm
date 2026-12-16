@@ -431,26 +431,19 @@ describe.skipIf(browser === null)("composer colors follow the theme", () => {
     return page.evaluate(measureComposerColors);
   }
 
-  it("keeps V1's exact composer in the Helm theme", async () => {
-    const dark = await colorsIn(UPCOMPUTER_THEME, "dark");
-    expect(dark.card).toEqual([30, 30, 30, 255]);
-    expect(dark.cardShadow).toContain("rgba(255, 255, 255, 0.06) -1px -1px 1px 0px inset");
-    expect(dark.cardShadow).toContain("rgba(255, 255, 255, 0.12) 1px 1px 1px 0px inset");
-    expect(dark.cardShadow).toContain("rgba(9, 9, 9, 0.08) 0px 4px 14.4px 0px");
-    expect(dark.muted).toEqual([255, 255, 255, 128]);
-    expect(dark.rowIcon).toEqual([255, 255, 255, 128]);
-    expect(dark.separator).toEqual([255, 255, 255, 15]);
-    expect(dark.send).toEqual([212, 212, 212, 255]);
-    expect(dark.sendIdle).toEqual([212, 212, 212, 255]);
-    expect(dark.sendForeground).toEqual([23, 23, 23, 255]);
-    expect(dark.sendShadow).toContain("rgba(0, 0, 0, 0.17) 0px -1px 1px 0px inset");
-
-    const light = await colorsIn(UPCOMPUTER_THEME, "light");
-    expect(light.card).toEqual([255, 255, 255, 255]);
-    expect(light.cardShadow).toContain("rgba(9, 9, 9, 0.035) 0px 4px 14.4px 0px");
-    expect(light.send).toEqual([34, 34, 34, 255]);
-    expect(light.sendIdle).toEqual([196, 196, 196, 255]);
-    expect(light.sendForeground).toEqual([255, 255, 255, 255]);
+  it("keeps Helm's composer frosted and palette-derived", async () => {
+    for (const appearance of ["dark", "light"] as const) {
+      const colors = await colorsIn(UPCOMPUTER_THEME, appearance);
+      expect(colors.card[3], `${appearance} card alpha`).toBeLessThan(255);
+      expect(colors.card[3], `${appearance} card alpha`).toBeGreaterThan(0);
+      expect(colors.cardShadow.length, `${appearance} card shadow`).toBeGreaterThan(0);
+      expect(colors.sendShadow.length, `${appearance} send shadow`).toBeGreaterThan(0);
+      const card = over(colors.card, colors.background);
+      expect(contrast(over(colors.muted, card), card)).toBeGreaterThanOrEqual(3);
+      expect(contrast(over(colors.separator, card), card)).toBeGreaterThan(1.15);
+      expect(contrast(colors.sendForeground, colors.send)).toBeGreaterThanOrEqual(4.5);
+      expect(colors.sendIdleOpacity).toBe("0.4");
+    }
   });
 
   const themes = [
@@ -469,8 +462,13 @@ describe.skipIf(browser === null)("composer colors follow the theme", () => {
     "reads well in %s",
     async (_, { theme, appearance }) => {
       const colors = await colorsIn(theme, appearance);
-      const card = colors.card.slice(0, 3);
-      expect(colors.card[3]).toBe(255);
+      if (theme === UPCOMPUTER_THEME) {
+        expect(colors.card[3]).toBeLessThan(255);
+        expect(colors.card[3]).toBeGreaterThan(0);
+      } else {
+        expect(colors.card[3]).toBe(255);
+      }
+      const card = over(colors.card, colors.background);
       // The card stands out from the chat in dark; in light its border does.
       if (appearance === "dark") {
         expect(contrast(card, colors.background.slice(0, 3))).toBeGreaterThan(1.05);
