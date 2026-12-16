@@ -6399,8 +6399,9 @@
     " von diesem Gerät entfernen?"
   ],
   "e4881cc289fa945c": "Dadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen.",
-  "be22005582da389a": [
-    "Er bleibt in deinem Helm-Connect-Konto und belegt weiter seinen Host-Platz. Melde ihn unter ",
+  "f603c42a76727d3d": [
+    "Er bleibt in deinem Helm-Connect-Konto und belegt weiter seinen Host-Platz. Melde ihn unter",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -9270,9 +9271,8 @@
   "e1fcc4b74faaae02": "Tastenkürzel entfernen…",
   "efa55bbb1d3aa45e": "Änderungen prüfen",
   "3e02b74615e20d82": "Manuelle Einrichtung",
-  "2e2f4210ced9d914": [
-    "Schalte die Aufnahme in Helm aus, um sie zu beenden. Entferne das Tastenkürzel aus",
-    " ",
+  "8da6574d8083a017": [
+    "Schalte die Aufnahme in Helm aus, um sie zu beenden. Entferne das Tastenkürzel aus ",
     {
       "i": 1,
       "k": "_gt_value_1",

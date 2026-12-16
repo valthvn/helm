@@ -6399,8 +6399,9 @@
     " from this device?"
   ],
   "e4881cc289fa945c": "This forgets its pairing, credentials, and cached threads here.",
-  "be22005582da389a": [
-    "It stays on your Helm Connect account and keeps its host space. Deregister it in ",
+  "f603c42a76727d3d": [
+    "It stays on your Helm Connect account and keeps its host space. Deregister it in",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -9276,9 +9277,8 @@
   "e1fcc4b74faaae02": "Remove shortcut…",
   "efa55bbb1d3aa45e": "Review changes",
   "3e02b74615e20d82": "Manual setup",
-  "2e2f4210ced9d914": [
-    "Turn capture off in Helm to stop it. Remove the shortcut from",
-    " ",
+  "8da6574d8083a017": [
+    "Turn capture off in Helm to stop it. Remove the shortcut from ",
     {
       "i": 1,
       "k": "_gt_value_1",

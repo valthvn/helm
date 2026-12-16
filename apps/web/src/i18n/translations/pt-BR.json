@@ -6397,8 +6397,9 @@
     " deste dispositivo?"
   ],
   "e4881cc289fa945c": "Isso esquece o pareamento, as credenciais e as threads em cache dele aqui.",
-  "be22005582da389a": [
-    "Ele continua na sua conta do Helm Connect e mantém a vaga de host. Cancele o registro em ",
+  "f603c42a76727d3d": [
+    "Ele continua na sua conta do Helm Connect e mantém a vaga de host. Cancele o registro em",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -9269,9 +9270,8 @@
   "e1fcc4b74faaae02": "Remover atalho…",
   "efa55bbb1d3aa45e": "Revisar alterações",
   "3e02b74615e20d82": "Configuração manual",
-  "2e2f4210ced9d914": [
-    "Desative a captura no Helm para interrompê-la. Remova o atalho de",
-    " ",
+  "8da6574d8083a017": [
+    "Desative a captura no Helm para interrompê-la. Remova o atalho de ",
     {
       "i": 1,
       "k": "_gt_value_1",

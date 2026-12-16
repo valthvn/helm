@@ -6397,8 +6397,9 @@
     " de este dispositivo?"
   ],
   "e4881cc289fa945c": "Esto olvida aquí su emparejamiento, sus credenciales y sus hilos en caché.",
-  "be22005582da389a": [
-    "Sigue en tu cuenta de Helm Connect y conserva su espacio de host. Dalo de baja en ",
+  "f603c42a76727d3d": [
+    "Sigue en tu cuenta de Helm Connect y conserva su espacio de host. Dalo de baja en",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -9269,9 +9270,8 @@
   "e1fcc4b74faaae02": "Quitar atajo…",
   "efa55bbb1d3aa45e": "Revisar cambios",
   "3e02b74615e20d82": "Configuración manual",
-  "2e2f4210ced9d914": [
-    "Desactiva la captura en Helm para detenerla. Quita el atajo de",
-    " ",
+  "8da6574d8083a017": [
+    "Desactiva la captura en Helm para detenerla. Quita el atajo de ",
     {
       "i": 1,
       "k": "_gt_value_1",

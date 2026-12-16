@@ -6398,8 +6398,9 @@
     " de cet appareil ?"
   ],
   "e4881cc289fa945c": "Cela oublie ici son appairage, ses identifiants et ses fils en cache.",
-  "be22005582da389a": [
-    "Il reste sur votre compte Helm Connect et conserve son emplacement d’hôte. Désinscrivez-le dans ",
+  "f603c42a76727d3d": [
+    "Il reste sur votre compte Helm Connect et conserve son emplacement d’hôte. Désinscrivez-le dans",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -9270,9 +9271,8 @@
   "e1fcc4b74faaae02": "Supprimer le raccourci…",
   "efa55bbb1d3aa45e": "Vérifier les modifications",
   "3e02b74615e20d82": "Configuration manuelle",
-  "2e2f4210ced9d914": [
-    "Désactivez la capture dans Helm pour l’arrêter. Supprimez le raccourci de",
-    " ",
+  "8da6574d8083a017": [
+    "Désactivez la capture dans Helm pour l’arrêter. Supprimez le raccourci de ",
     {
       "i": 1,
       "k": "_gt_value_1",

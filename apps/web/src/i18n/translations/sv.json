@@ -6398,8 +6398,9 @@
     " från den här enheten?"
   ],
   "e4881cc289fa945c": "Det här glömmer dess parkoppling, autentiseringsuppgifter och cachade trådar här.",
-  "be22005582da389a": [
-    "Den finns kvar på ditt Helm Connect-konto och behåller sin värdplats. Avregistrera den i ",
+  "f603c42a76727d3d": [
+    "Den finns kvar på ditt Helm Connect-konto och behåller sin värdplats. Avregistrera den i",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -9275,9 +9276,8 @@
   "e1fcc4b74faaae02": "Ta bort kortkommando…",
   "efa55bbb1d3aa45e": "Granska ändringar",
   "3e02b74615e20d82": "Manuell konfiguration",
-  "2e2f4210ced9d914": [
-    "Stäng av inspelning i Helm för att stoppa den. Ta bort kortkommandot från",
-    " ",
+  "8da6574d8083a017": [
+    "Stäng av inspelning i Helm för att stoppa den. Ta bort kortkommandot från ",
     {
       "i": 1,
       "k": "_gt_value_1",

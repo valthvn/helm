@@ -6399,8 +6399,9 @@
     " z tego urządzenia?"
   ],
   "e4881cc289fa945c": "To usuwa tutaj jego parowanie, poświadczenia i zbuforowane wątki.",
-  "be22005582da389a": [
-    "Pozostaje na Twoim koncie Helm Connect i zajmuje swoje miejsce na hosta. Wyrejestruj go w ",
+  "f603c42a76727d3d": [
+    "Pozostaje na Twoim koncie Helm Connect i zajmuje swoje miejsce na hosta. Wyrejestruj go w",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -9276,9 +9277,8 @@
   "e1fcc4b74faaae02": "Usuń skrót…",
   "efa55bbb1d3aa45e": "Przejrzyj zmiany",
   "3e02b74615e20d82": "Konfiguracja ręczna",
-  "2e2f4210ced9d914": [
-    "Wyłącz przechwytywanie w Helm, aby je zatrzymać. Usuń skrót z",
-    " ",
+  "8da6574d8083a017": [
+    "Wyłącz przechwytywanie w Helm, aby je zatrzymać. Usuń skrót z ",
     {
       "i": 1,
       "k": "_gt_value_1",
