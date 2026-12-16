@@ -86,6 +86,12 @@ CLI as `helm`; Up.computer's standalone install scripts are not published for He
 Product usage telemetry is off by default in Helm. Up.computer's PostHog project key was removed.
 See [Product usage data](./docs/user/telemetry.md).
 
+## Known limits
+
+- Voice calls are turn by turn, not full duplex, with a 60 second limit per turn. They need a speech recognition model and either a manual Piper install with a voice model or an OpenAI API key. See [Voice calls](./docs/user/voice-calls.md).
+- The interface opens in French. Choose English or another language in **Settings → General → Language**.
+- Helm Connect is not hosted by the fork yet, so reaching a computer from another network needs your own relay, local network or Tailscale. See [Remote access](./docs/user/remote-access.md).
+
 ## Feedback
 
 Found a bug or have an idea? Open an [issue on GitHub](https://github.com/valthvn/helm/issues).
@@ -93,7 +99,7 @@ Large feature work should start with an issue before a pull request.
 
 ## Run From Source
 
-Requirements: Vite+ (`vp`), Node 24.13.1 or newer, Git, and at least one coding agent installed and
+Requirements: Vite+ (`vp`), Node 26.13.1, Git, and at least one coding agent installed and
 signed in.
 
 ```bash

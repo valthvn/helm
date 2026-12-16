@@ -1,8 +1,16 @@
 import { gtFallback } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveWebLocaleSelection } from "./locales";
+import { resolveWebLocaleSelection, SUPPORTED_LOCALES } from "./locales";
 import ru from "./translations/ru.json";
+
+describe("SUPPORTED_LOCALES", () => {
+  it("lists French first, then English, then the other locales", () => {
+    expect(SUPPORTED_LOCALES.slice(0, 2)).toEqual(["fr", "en"]);
+    expect(new Set(SUPPORTED_LOCALES).size).toBe(SUPPORTED_LOCALES.length);
+    expect(SUPPORTED_LOCALES).toContain("de");
+  });
+});
 
 describe("resolveWebLocaleSelection", () => {
   it.each([

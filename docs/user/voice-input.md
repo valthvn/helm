@@ -2,6 +2,8 @@
 
 Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
 
+For spoken back-and-forth with a bot, see [Voice calls](./voice-calls.md).
+
 ## Choose where audio goes
 
 - **Web and desktop**: Nothing is recorded or sent until you choose a destination in **Settings → Voice → Transcribe with**:

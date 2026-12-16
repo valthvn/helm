@@ -41,6 +41,10 @@ the bot's chat, where you give it.
 A bot's chat uses a compact one-line composer. To get the full composer with its model controls,
 turn on **Settings → Chat → Full composer in bot chats**.
 
+## Call a bot
+
+From a bot's chat, click **Call** to talk to it by voice and hear its replies. Each spoken turn and reply is recorded in the bot's chat. Calls need speech recognition and a voice configured in **Settings → Voice**; see [Voice calls](./voice-calls.md) for setup and limits.
+
 ## Change a bot
 
 Hover the bot's row and click its settings button to open its page. There you change:

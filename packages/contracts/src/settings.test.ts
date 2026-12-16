@@ -570,6 +570,15 @@ describe("requiredScopesForProjectMutation", () => {
   });
 });
 
+describe("language setting", () => {
+  it("defaults to French while keeping explicit and system languages", () => {
+    expect(decodeClientSettings({}).language).toBe("fr");
+    expect(decodeClientSettings({ language: "en" }).language).toBe("en");
+    expect(decodeClientSettings({ language: "system" }).language).toBe("system");
+    expect(decodeClientSettings({ language: "de" }).language).toBe("de");
+  });
+});
+
 describe("voice settings", () => {
   it("does not import voice consent from ordinary device preferences", () => {
     const imported = {

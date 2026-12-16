@@ -25,6 +25,7 @@
 - [Keyboard shortcuts](./user/keybindings.md)
 - [Keyboard focus](./user/keyboard-focus.md)
 - [Voice input](./user/voice-input.md)
+- [Voice calls](./user/voice-calls.md): Turn-by-turn calls with a bot, local Piper or OpenAI voices, and call limits.
 - [Text generation models](./user/text-generation.md)
 - [Workflows](./user/workflows.md)
 - [MCP servers and skills](./user/tools.md)
