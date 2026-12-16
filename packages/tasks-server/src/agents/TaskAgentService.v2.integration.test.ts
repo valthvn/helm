@@ -31,13 +31,17 @@ import {
   BotsRpcGroup,
   BotWriteInput,
   defaultBotAppearance,
+  TASK_AUTOMATIONS_RPC_METHODS,
   TASKS_RPC_METHODS,
   TaskAgentId,
+  TaskAutomationId,
+  TaskAutomationsRpcGroup,
   TaskId,
   TasksRpcGroup,
   type Task,
   type TaskAgent,
 } from "@t3tools/tasks-contracts/v1";
+import { HELM_PRODUCT_FLAGS } from "@t3tools/shared/productFlags";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -93,6 +97,8 @@ import { TASK_TOOL_SPECS } from "../tools/TaskToolDefinitions.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { TASKS_SERVER_FEATURE } from "../serverFeature.ts";
 import { TaskAgentService } from "./TaskAgentService.ts";
+import { TaskAutomationService } from "../automations/TaskAutomationService.ts";
+import { BotMentions } from "../bots/BotMentions.ts";
 import { BotService } from "../bots/BotService.ts";
 import { SOURCE_SETTLE_MS, TaskSourceWake } from "./TaskSourceWake.ts";
 
@@ -444,6 +450,10 @@ const task: Task = {
 };
 
 const TASKS_PRODUCT = composeExperimentalServerFeatures([TASKS_SERVER_FEATURE]);
+/** The tasks feature under Helm's product flags, as the shipped server composes it. */
+const HELM_TASKS_PRODUCT = composeExperimentalServerFeatures([TASKS_SERVER_FEATURE], {
+  flags: HELM_PRODUCT_FLAGS,
+});
 
 /** A product event the server recorded. */
 interface RecordedEvent {
@@ -456,6 +466,8 @@ interface SliceOptions {
   readonly providerSessionIdleTimeoutMs?: number;
   /** Records product events here, with the test instance configured as Codex. */
   readonly analytics?: Ref.Ref<ReadonlyArray<RecordedEvent>>;
+  /** The server product the feature is composed under. */
+  readonly product?: typeof TASKS_PRODUCT;
 }
 
 const layerAnalytics = (recorded: Ref.Ref<ReadonlyArray<RecordedEvent>>) =>
@@ -522,15 +534,17 @@ function makeLayer(
     Layer.provideMerge(McpServer.McpServer.layer),
     Layer.provideMerge(productFeatureLayer),
     Layer.provideMerge(core),
-    Layer.provide(Layer.succeed(ServerProduct, TASKS_PRODUCT)),
+    Layer.provide(Layer.succeed(ServerProduct, options.product ?? TASKS_PRODUCT)),
   );
   // Feature services are erased at the product boundary; the tests read them.
   return composed as Layer.Layer<
     | Layer.Success<typeof composed>
     | TaskRepository
     | TaskAgentService
+    | TaskAutomationService
     | TaskSourceWake
-    | BotService,
+    | BotService
+    | BotMentions,
     Layer.Error<typeof composed>,
     Layer.Services<typeof composed>
   >;
@@ -629,7 +643,9 @@ const runSlice = <A, E>(
     E,
     | TaskRepository
     | BotService
+    | BotMentions
     | TaskAgentService
+    | TaskAutomationService
     | TaskSourceWake
     | SqlClient.SqlClient
     | McpServer.McpServer
@@ -2189,14 +2205,47 @@ it.live("task tools start or continue runs only within the calling thread's mode
 
 /** The tasks RPC group as the WebSocket server serves it: with core's scope middleware. */
 const servedTasksGroup = TasksRpcGroup.middleware(RpcScopeAuthorization);
-const tasksRpcClient = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+const tasksRpcClient = (
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+  product: typeof TASKS_PRODUCT = TASKS_PRODUCT,
+) =>
   RpcTest.makeClient(servedTasksGroup).pipe(
     Effect.provide(
       Layer.mergeAll(
-        rpcContributionHandlersLayer(TASKS_PRODUCT.rpc, {
+        rpcContributionHandlersLayer(product.rpc, {
           currentSessionId: AuthSessionId.make("session:task-agents-v2"),
         }) as Layer.Layer<Rpc.ToHandler<RpcGroup.Rpcs<typeof TasksRpcGroup>>>,
-        RpcAuthorization.layer(scopes, rpcContributionScopes(TASKS_PRODUCT.rpc)),
+        RpcAuthorization.layer(scopes, rpcContributionScopes(product.rpc)),
+      ),
+    ),
+  );
+
+const botsRpcClient = (
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+  product: typeof TASKS_PRODUCT = TASKS_PRODUCT,
+) =>
+  RpcTest.makeClient(BotsRpcGroup.middleware(RpcScopeAuthorization)).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        rpcContributionHandlersLayer(product.rpc, {
+          currentSessionId: AuthSessionId.make("session:task-agents-v2"),
+        }) as Layer.Layer<Rpc.ToHandler<RpcGroup.Rpcs<typeof BotsRpcGroup>>>,
+        RpcAuthorization.layer(scopes, rpcContributionScopes(product.rpc)),
+      ),
+    ),
+  );
+
+const automationsRpcClient = (
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+  product: typeof TASKS_PRODUCT = TASKS_PRODUCT,
+) =>
+  RpcTest.makeClient(TaskAutomationsRpcGroup.middleware(RpcScopeAuthorization)).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        rpcContributionHandlersLayer(product.rpc, {
+          currentSessionId: AuthSessionId.make("session:task-agents-v2"),
+        }) as Layer.Layer<Rpc.ToHandler<RpcGroup.Rpcs<typeof TaskAutomationsRpcGroup>>>,
+        RpcAuthorization.layer(scopes, rpcContributionScopes(product.rpc)),
       ),
     ),
   );
@@ -3386,5 +3435,353 @@ it.live("bot tools answer invalid arguments with what is wrong and what is allow
       });
       assert.isFalse(history.isError, history.text);
     }),
+  ),
+);
+
+it.live(
+  "under Helm flags a bot saves over RPC, keeps memory and answers a mention from another chat",
+  () =>
+    runSlice(
+      "helm-bots-memory-mention",
+      ({ threads, started, cwd }) =>
+        Effect.gen(function* () {
+          const projects = yield* ProjectStore.ProjectStoreV2;
+          yield* projects.apply({
+            sequence: 1,
+            eventId: EventId.make("helm-bots:project"),
+            aggregateKind: "project",
+            aggregateId: projectId,
+            occurredAt: timestamp,
+            commandId: null,
+            causationEventId: null,
+            correlationId: null,
+            metadata: {},
+            type: "project.created",
+            payload: {
+              projectId,
+              title: "Helm bots",
+              workspaceRoot: cwd,
+              defaultModelSelection: agentModel,
+              scripts: [],
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            },
+          });
+          const originThreadId = ThreadIdBrand.make("thread:helm-origin");
+          yield* threads.dispatch({
+            type: "thread.create",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make("command:helm-origin"),
+            threadId: originThreadId,
+            projectId,
+            title: "Origin chat",
+            modelSelection: agentModel,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+          });
+
+          const operator = yield* botsRpcClient(
+            [AuthOrchestrationReadScope, AuthOrchestrationOperateScope],
+            HELM_TASKS_PRODUCT,
+          );
+          const reader = yield* botsRpcClient([AuthOrchestrationReadScope], HELM_TASKS_PRODUCT);
+          const bot = yield* operator[BOTS_RPC_METHODS.save]({
+            id: TaskAgentId.make("helm-bot"),
+            projectId,
+            allowedProjectIds: [projectId],
+            name: "Helm bot",
+            config: {
+              ...agent.config,
+              modelSelection: { ...agentModel, model: "helm-bot-model" },
+            },
+          });
+          const memory = yield* operator[BOTS_RPC_METHODS.remember]({
+            agentId: bot.agent.id,
+            id: "helm-fact",
+            projectId,
+            text: "HELM-MEMORY-CREATED",
+            source: "user",
+          });
+          assert.equal(memory.text, "HELM-MEMORY-CREATED");
+          yield* operator[BOTS_RPC_METHODS.remember]({
+            agentId: bot.agent.id,
+            id: "helm-fact",
+            projectId,
+            text: "HELM-MEMORY-UPDATED",
+            source: "user",
+          });
+          const memories = yield* reader[BOTS_RPC_METHODS.memory]({ agentId: bot.agent.id });
+          assert.deepStrictEqual(
+            memories.map((entry) => [entry.id, entry.text]),
+            [["helm-fact", "HELM-MEMORY-UPDATED"]],
+          );
+
+          const mentioned = yield* operator[BOTS_RPC_METHODS.mention]({
+            agentId: bot.agent.id,
+            threadId: originThreadId,
+            messageId: MessageId.make("message:helm-mention"),
+            text: "@Helm bot, what do you remember?",
+          });
+          assert.isTrue(mentioned.repliesHere);
+          const turn = yield* eventually(
+            "the mentioned bot's turn",
+            Ref.get(started).pipe(
+              Effect.map((turns) =>
+                Option.fromNullishOr(turns.find((entry) => entry.threadId === bot.threadId)),
+              ),
+            ),
+          );
+          assert.equal(turn.model, "helm-bot-model");
+          assert.include(turn.text, "HELM-MEMORY-UPDATED");
+          assert.include(turn.text, "<bot_mention>");
+          const reply = yield* eventually(
+            "the mention reply in the origin chat",
+            threads
+              .getThreadRecords(originThreadId, ["turnItems"], {
+                turnItemTypes: ["notification"],
+              })
+              .pipe(
+                Effect.map((records) =>
+                  Option.fromNullishOr(
+                    records.turnItems.find(
+                      (item) =>
+                        item.type === "notification" &&
+                        item.source.kind === "bot_mention" &&
+                        item.source.step === "reply",
+                    ),
+                  ),
+                ),
+              ),
+          );
+          assert(reply.type === "notification");
+          assert.equal(reply.outcome, "completed");
+          assert.include(reply.detail ?? "", "Done.");
+          yield* operator[BOTS_RPC_METHODS.forget]({ agentId: bot.agent.id, id: "helm-fact" });
+          assert.deepStrictEqual(
+            yield* reader[BOTS_RPC_METHODS.memory]({ agentId: bot.agent.id }),
+            [],
+          );
+        }).pipe(Effect.scoped),
+      { product: HELM_TASKS_PRODUCT },
+    ),
+);
+
+it.live("under Helm flags a bot chat has task tools and can delegate to a worker agent", () =>
+  runSlice(
+    "helm-task-tools-delegation",
+    ({ repository, threads, cwd, sendAsPerson, v2Runs }) =>
+      Effect.gen(function* () {
+        const projects = yield* ProjectStore.ProjectStoreV2;
+        yield* projects.apply({
+          sequence: 1,
+          eventId: EventId.make("helm-delegation:project"),
+          aggregateKind: "project",
+          aggregateId: projectId,
+          occurredAt: timestamp,
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId,
+            title: "Helm delegation",
+            workspaceRoot: cwd,
+            defaultModelSelection: agentModel,
+            scripts: [],
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+        });
+        const server = yield* McpServer.McpServer;
+        const toolNames = new Set(server.tools.map(({ tool }) => tool.name));
+        for (const name of [
+          "task_context",
+          "task_create",
+          "task_update",
+          "task_get",
+          "agent_create",
+          "agent_run_message",
+          "bot_create",
+          "automation_create",
+          "bot_memory",
+          "bot_remember",
+        ]) {
+          assert.isTrue(toolNames.has(name), `${name} is registered under Helm flags`);
+        }
+        yield* repository.upsertAgent(agent);
+        const operator = yield* botsRpcClient(
+          [AuthOrchestrationReadScope, AuthOrchestrationOperateScope],
+          HELM_TASKS_PRODUCT,
+        );
+        const bot = yield* operator[BOTS_RPC_METHODS.save]({
+          id: TaskAgentId.make("helm-delegating-bot"),
+          projectId,
+          allowedProjectIds: [projectId],
+          name: "Delegate bot",
+          config: agent.config,
+        });
+        const held = yield* sendAsPerson(bot.threadId, `Delegate this work. ${HOLD}`);
+        yield* eventually(
+          "the bot chat's held run",
+          v2Runs(bot.threadId).pipe(
+            Effect.map((runs) =>
+              Option.fromNullishOr(
+                runs.find((run) => run.id === held.run.id && run.status === "running"),
+              ),
+            ),
+          ),
+        );
+        const context = yield* callTaskTool(bot.threadId, "task_context", {
+          include: ["agentCreation", "automationCreation"],
+        });
+        assert.isFalse(context.isError, context.text);
+        assert.include(context.text, "triggerRules");
+        const created = yield* callTaskTool(bot.threadId, "task_create", {
+          title: "Delegate under Helm",
+          description: "Do the delegated work.",
+          status: "To Do",
+          audience: "agent",
+          verbose: true,
+        });
+        assert.isFalse(created.isError, created.text);
+        const taskId = TaskId.make(JSON.parse(created.text).task.id);
+        const run = yield* eventually(
+          "the worker run to start",
+          repository
+            .searchAgentRuns({ taskId, limit: 1 })
+            .pipe(Effect.map((runs) => Option.fromNullishOr(runs[0]))),
+        );
+        assert.equal(run.agentId, agent.id);
+        assert.notEqual(run.threadId, bot.threadId);
+        yield* eventually(
+          "the worker run to complete",
+          repository
+            .searchAgentRuns({ taskId, limit: 1 })
+            .pipe(
+              Effect.map((runs) =>
+                Option.fromNullishOr(runs.find((candidate) => candidate.status === "completed")),
+              ),
+            ),
+        );
+        const stored = Option.getOrThrow(yield* repository.getById({ id: taskId }));
+        assert.equal(stored.sourceThreadId, bot.threadId);
+        assert.equal(stored.status, "Needs Review");
+        yield* threads.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("command:helm-delegation:interrupt"),
+          threadId: bot.threadId,
+          runId: held.run.id,
+        });
+      }).pipe(Effect.scoped),
+    { product: HELM_TASKS_PRODUCT },
+  ),
+);
+
+it.live("under Helm flags an enabled routine creates a task and launches its worker", () =>
+  runSlice(
+    "helm-routine-task-launch",
+    ({ repository, cwd }) =>
+      Effect.gen(function* () {
+        const projects = yield* ProjectStore.ProjectStoreV2;
+        yield* projects.apply({
+          sequence: 1,
+          eventId: EventId.make("helm-routine:project"),
+          aggregateKind: "project",
+          aggregateId: projectId,
+          occurredAt: timestamp,
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId,
+            title: "Helm routines",
+            workspaceRoot: cwd,
+            defaultModelSelection: agentModel,
+            scripts: [],
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+        });
+        yield* repository.upsertAgent(agent);
+        const operator = yield* automationsRpcClient(
+          [AuthOrchestrationReadScope, AuthOrchestrationOperateScope],
+          HELM_TASKS_PRODUCT,
+        );
+        const reader = yield* automationsRpcClient(
+          [AuthOrchestrationReadScope],
+          HELM_TASKS_PRODUCT,
+        );
+        const automation = yield* operator[TASK_AUTOMATIONS_RPC_METHODS.upsert]({
+          id: TaskAutomationId.make("helm-routine"),
+          projectId,
+          name: "Helm routine",
+          status: "enabled",
+          schedule: { cron: "0 9 * * *", timezone: "UTC" },
+          template: {
+            title: "Routine task under Helm",
+            description: "Created by the scheduled routine.",
+            status: "To Do",
+            priority: null,
+            tags: [],
+          },
+          catchUpPolicy: "fire-once",
+          skipIfOpen: true,
+        });
+        // Make the routine due now without waiting for its next cron slot.
+        yield* repository.upsertAutomation({
+          ...automation,
+          nextRunAt: "2020-01-01T09:00:00.000Z",
+        });
+        const automations = yield* TaskAutomationService;
+        yield* automations.tick;
+        const fired = yield* eventually(
+          "the routine to fire",
+          repository
+            .getAutomationById({ id: automation.id })
+            .pipe(
+              Effect.map((found) =>
+                Option.isSome(found) && found.value.lastTaskId !== null
+                  ? Option.some(found.value)
+                  : Option.none(),
+              ),
+            ),
+        );
+        const listing = yield* reader[TASK_AUTOMATIONS_RPC_METHODS.search]({ projectId });
+        assert.equal(listing.automations[0]?.lastTaskId, fired.lastTaskId);
+        const taskId = fired.lastTaskId!;
+        const task = Option.getOrThrow(yield* repository.getById({ id: taskId }));
+        assert.equal(task.title, "Routine task under Helm");
+        assert.equal(task.createdBy, `automation:${automation.id}`);
+        assert.equal(task.sourceThreadId, null);
+        const run = yield* eventually(
+          "the routine task's worker run to start",
+          repository
+            .searchAgentRuns({ taskId, limit: 1 })
+            .pipe(Effect.map((runs) => Option.fromNullishOr(runs[0]))),
+        );
+        assert.equal(run.agentId, agent.id);
+        yield* eventually(
+          "the routine task's worker run to complete",
+          repository
+            .searchAgentRuns({ taskId, limit: 1 })
+            .pipe(
+              Effect.map((runs) =>
+                Option.fromNullishOr(runs.find((candidate) => candidate.status === "completed")),
+              ),
+            ),
+        );
+        const runs = yield* reader[TASK_AUTOMATIONS_RPC_METHODS.searchRuns]({
+          automationId: automation.id,
+        });
+        assert.equal(runs.runs[0]?.outcome, "created");
+        assert.equal(runs.runs[0]?.taskId, taskId);
+      }).pipe(Effect.scoped),
+    { product: HELM_TASKS_PRODUCT },
   ),
 );

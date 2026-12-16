@@ -3588,15 +3588,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
           <SidebarComputersSection />
           {productSurface("sidebarProjects") === "upcomputer" ? (
-            <>
-              <SidebarProjectsSection
-                projectGroups={sidebarProjectRowsShown ? projectGroups : EMPTY_PROJECT_GROUPS}
-                onAddProject={openAddProjectCommandPalette}
-                loaded={sidebarProjectRowsShown}
-              />
-              <ProductSidebarSections />
-            </>
+            <SidebarProjectsSection
+              projectGroups={sidebarProjectRowsShown ? projectGroups : EMPTY_PROJECT_GROUPS}
+              onAddProject={openAddProjectCommandPalette}
+              loaded={sidebarProjectRowsShown}
+            />
           ) : null}
+          <ProductSidebarSections />
         </SidebarGroup>
         <SidebarGroup className="flex-1" role="presentation" data-sidebar-thread-list="">
           {isSearchingThreads ? (

@@ -22,6 +22,7 @@ const UPCOMPUTER_LEGACY_DOM_TESTS: Array<string> = [
   "apps/web/src/composerFooter/composerLookChromium.test.tsx",
   "apps/web/src/onboardingSurface/FirstRunAgent.test.tsx",
   "apps/web/src/onboardingSurface/UpComputerOnboarding.test.tsx",
+  "apps/web/src/product/sidebarBots.upcomputer.test.tsx",
   "apps/web/src/product/tasksSurface.test.tsx",
   "apps/web/src/product/terminalSurface.test.tsx",
   "apps/web/src/product/terminalSurfaceTab.test.tsx",
