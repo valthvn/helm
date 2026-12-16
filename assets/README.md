@@ -5,7 +5,7 @@ The Helm icon SVGs are the single artwork source for every application icon:
 - `helm/helm-icon.svg`: production, night blue and amber
 - `helm/helm-blueprint-icon.svg`: development and preview, blueprint blue
 
-Both files use the same ship-wheel and H monogram geometry in a 1024 viewBox.
+Both files use the same lighthouse artwork in a 1024 viewBox.
 
 Run `vp run icons:export` from the repository root to regenerate the tracked desktop, mobile and
 web assets from those SVGs. The script writes:

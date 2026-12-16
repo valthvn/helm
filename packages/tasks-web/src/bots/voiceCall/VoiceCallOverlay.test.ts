@@ -149,6 +149,13 @@ function findButton(label: string): ReactTestInstance {
   return button;
 }
 
+function findPanel(): ReactTestInstance {
+  const panel = renderer!.root.find(
+    (node) => typeof node.type === "string" && node.props["data-voice-call-panel"] !== undefined,
+  );
+  return panel;
+}
+
 async function click(label: string) {
   const button = findButton(label);
   await act(async () => {
@@ -180,10 +187,17 @@ function completeCapture(result: VoiceCallCaptureResult = captureResult) {
   act(() => capture.callbacks.onComplete(result));
 }
 
-function pressKey(key: string) {
-  const event = { key, preventDefault: vi.fn() };
+function pressKeyOnPanel(key: string, insidePanel = true) {
+  const panel = findPanel();
+  const event = {
+    key,
+    preventDefault: vi.fn(),
+    defaultPrevented: false,
+    currentTarget: { contains: () => insidePanel },
+    target: {},
+  };
   act(() => {
-    for (const listener of state.keydown) listener(event);
+    panel.props.onKeyDown(event);
   });
   return event;
 }
@@ -217,10 +231,50 @@ beforeEach(() => {
 afterEach(() => {
   if (renderer) act(() => renderer!.unmount());
   renderer = undefined;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe("VoiceCallOverlay", () => {
+  it("renders a compact non-modal floating panel with a scrollable transcript", async () => {
+    await mount();
+    const panel = findPanel();
+    expect(panel.props.role).toBe("dialog");
+    expect(panel.props["aria-modal"]).toBe("false");
+    expect(panel.props.tabIndex).toBe(-1);
+    expect(panel.props["data-voice-call-panel"]).toBeTruthy();
+    const className = String(panel.props.className);
+    expect(className).toContain("dialog-glass");
+    expect(className).toContain("fixed");
+    expect(className).toContain("z-40");
+    expect(className).toContain("[-webkit-app-region:no-drag]");
+    expect(className).not.toContain("inset-0");
+    expect(panel.props.style).toBeUndefined();
+
+    const title = renderer!.root.findByType("h2");
+    expect(panel.props["aria-labelledby"]).toBe(title.props.id);
+    expect(textContent(title)).toBe("Nova");
+    expect(panel.findAll((node) => node.props?.role === "status")).toHaveLength(1);
+
+    const backdrop = renderer!.root.findAll(
+      (node) =>
+        node.props?.style?.backgroundColor === "var(--helm-backdrop)" ||
+        (typeof node.props?.className === "string" &&
+          node.props.className.includes("dialog-backdrop")),
+    );
+    expect(backdrop).toHaveLength(0);
+
+    const transcript = panel.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        typeof node.props.className === "string" &&
+        node.props.className.includes("overflow-y-auto"),
+    );
+    expect(transcript).toHaveLength(1);
+    expect(transcript[0]!.props.className).toContain("max-h-");
+    expect(state.keydown.size).toBe(0);
+  });
+
   it("shows a full turn with the user text, reply text and playback, then listens again", async () => {
     await mount();
     expect(state.captures).toHaveLength(1);
@@ -344,7 +398,22 @@ describe("VoiceCallOverlay", () => {
     expect(state.captures).toHaveLength(1);
   });
 
-  it("closes on Escape only when no turn is active", async () => {
+  it("closes on Escape only from inside the panel and when no turn is active", async () => {
+    const { onClose } = await mount();
+    expect(state.keydown.size).toBe(0);
+
+    const outsideEscape = pressKeyOnPanel("Escape", false);
+    expect(outsideEscape.preventDefault).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    const listeningEscape = pressKeyOnPanel("Escape");
+    expect(listeningEscape.preventDefault).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(state.captures[0]!.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not close on panel Escape while processing, thinking or playing", async () => {
+    vi.useFakeTimers();
     let pendingResolve!: (value: BotCallTurnResult) => void;
     state.callTurn.mockReturnValue(
       new Promise<BotCallTurnResult>((resolve) => {
@@ -352,21 +421,34 @@ describe("VoiceCallOverlay", () => {
       }),
     );
     const { onClose } = await mount();
-    const listeningEscape = pressKey("Escape");
-    expect(listeningEscape.preventDefault).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
-    act(() => renderer!.unmount());
-    renderer = undefined;
-
-    const second = await mount();
     completeCapture();
     await flush();
     expect(renderedText()).toContain("Sending your recording");
-    const activeEscape = pressKey("Escape");
-    expect(activeEscape.preventDefault).not.toHaveBeenCalled();
-    expect(second.onClose).not.toHaveBeenCalled();
+
+    const processingEscape = pressKeyOnPanel("Escape");
+    expect(processingEscape.preventDefault).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(800));
+    await flush();
+    expect(renderedText()).toContain("Thinking…");
+    const thinkingEscape = pressKeyOnPanel("Escape");
+    expect(thinkingEscape.preventDefault).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
     pendingResolve(reply);
     await flush();
+    expect(renderedText()).toContain("Speaking…");
     expect(renderedText()).toContain("All green.");
+    const playingEscape = pressKeyOnPanel("Escape");
+    expect(playingEscape.preventDefault).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => state.playbacks[0]!.resolve());
+    await flush();
+    expect(renderedText()).toContain("Listening…");
+    const listeningEscape = pressKeyOnPanel("Escape");
+    expect(listeningEscape.preventDefault).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

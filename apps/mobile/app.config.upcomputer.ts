@@ -16,7 +16,7 @@ const UPSTREAM_BUNDLE_IDENTIFIER = "com.t3tools.t3code";
 // suffix so an iPhone app running on a Mac never shares the desktop's state.
 export const UPCOMPUTER_MOBILE_BUNDLE_IDENTIFIER = "dev.valthvn.helm.mobile";
 
-// Cut from the iOS icon (assets/prod/helm-ios-1024.png): the ship-wheel mark is
+// Cut from the iOS icon (assets/prod/helm-ios-1024.png): the lighthouse mark is
 // centred so round launcher masks keep it whole. Dev and preview builds use the
 // blueprint-blue artwork so they stand apart on a phone.
 const ANDROID_SHARED_ASSETS = {

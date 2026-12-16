@@ -20,9 +20,8 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { PhoneCallIcon, PlusIcon, SettingsIcon } from "lucide-react";
+import { PlusIcon, SettingsIcon } from "lucide-react";
 import { useGT, useMessages } from "gt-react";
-import { createPortal } from "react-dom";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -40,7 +39,6 @@ import {
   usePrimaryEnvironmentId,
 } from "../../../../apps/web/src/state/environments.ts";
 import { useLocalStorage } from "../../../../apps/web/src/hooks/useLocalStorage.ts";
-import { Button } from "../../../../apps/web/src/components/ui/button.tsx";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -107,6 +105,7 @@ import {
 } from "../ui/TaskThreadRunCounts.tsx";
 import { botRowMenuEntries } from "./botMenu.ts";
 import { VoiceCallOverlay } from "./voiceCall/VoiceCallOverlay.tsx";
+import { setVoiceCallOpen, useVoiceCallOpen } from "./voiceCall/voiceCallStore.ts";
 import { BOTS_ORDER_STORAGE_KEY, botOrderKey, moveBotInOrder, orderBots } from "./botOrder.ts";
 import { botsInProjectScope } from "./botProjectScope.ts";
 import {
@@ -660,14 +659,24 @@ export function BotHeader({
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }) {
-  const gt = useGT();
   const navigate = useNavigate();
   const { bots, loaded, enabled } = useBots(environmentId);
   const bot = enabled && loaded ? bots.find((item) => item.threadId === threadId) : undefined;
   const isBotChat = bot !== undefined;
   const canCall = useExperimentalFeatureRpcPermission(environmentId, BOTS_RPC_METHODS.callTurn);
-  const [callOpen, setCallOpen] = useState(false);
-  const chatKey = isBotChat ? scopedThreadKey(scopeThreadRef(environmentId, threadId)) : null;
+  const threadKey = scopedThreadKey(scopeThreadRef(environmentId, threadId));
+  const chatKey = isBotChat ? threadKey : null;
+  const callOpen = useVoiceCallOpen(chatKey);
+  const canCallBot = isBotChat && canCall;
+  const previousThreadKey = useRef(threadKey);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the call store when its bot chat loses access or changes
+  useEffect(() => {
+    if (previousThreadKey.current !== threadKey) {
+      setVoiceCallOpen(previousThreadKey.current, false);
+      previousThreadKey.current = threadKey;
+    }
+    if (!canCallBot) setVoiceCallOpen(threadKey, false);
+  }, [threadKey, canCallBot]);
   // A bot chat runs for days: its minimap shows one tick per day.
   useTimelineMinimapByDay(chatKey);
   useCompactComposerChat(chatKey);
@@ -675,38 +684,17 @@ export function BotHeader({
   return (
     <>
       <span hidden data-chat-header-hidden />
-      {canCall && bot && typeof document !== "undefined"
-        ? createPortal(
-            <>
-              {callOpen ? null : (
-                <div className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[calc(var(--workspace-controls-right)+6.25rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]">
-                  <Button
-                    variant="glass"
-                    size="sm-pill"
-                    className="pointer-events-auto"
-                    aria-label={gt("Call {name}", { name: bot.agent.name })}
-                    onClick={() => setCallOpen(true)}
-                  >
-                    <PhoneCallIcon />
-                    {gt("Call")}
-                  </Button>
-                </div>
-              )}
-              {callOpen ? (
-                <VoiceCallOverlay
-                  environmentId={environmentId}
-                  bot={bot}
-                  onClose={() => setCallOpen(false)}
-                  onOpenSettings={() => {
-                    setCallOpen(false);
-                    void navigate({ to: "/settings/voice" });
-                  }}
-                />
-              ) : null}
-            </>,
-            document.body,
-          )
-        : null}
+      {callOpen && canCallBot && bot ? (
+        <VoiceCallOverlay
+          environmentId={environmentId}
+          bot={bot}
+          onClose={() => setVoiceCallOpen(threadKey, false)}
+          onOpenSettings={() => {
+            setVoiceCallOpen(threadKey, false);
+            void navigate({ to: "/settings/voice" });
+          }}
+        />
+      ) : null}
     </>
   );
 }

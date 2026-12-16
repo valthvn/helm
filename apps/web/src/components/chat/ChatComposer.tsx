@@ -171,6 +171,7 @@ import { useDictationShortcut } from "../../speech/useDictationShortcut";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import { useEnvironmentSpeechInput } from "../../speech/useEnvironmentSpeechInput";
 import { ComposerSpeechButton, ComposerSpeechRecordingPill } from "./ComposerSpeechButton";
+import { ProductComposerSpeechAccessory } from "../../product/ProductSlots";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
@@ -4044,6 +4045,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             onStart={() => void speechInput.start()}
           />
         </>
+      ) : null}
+      {speechInput.state.phase === "idle" ? (
+        <ProductComposerSpeechAccessory environmentId={environmentId} threadId={activeThreadId} />
       ) : null}
       <VoiceInputSetup
         environmentId={speechInput.transcriptionEnvironmentId}

@@ -1,0 +1,96 @@
+/* Helm shell chrome: a floating topbar capsule and the timeline rail, scoped
+ * to the Helm theme id so other themes keep the stock shell. */
+
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  header[data-chat-header]:not(:has([data-chat-header-hidden])),
+:root[data-theme-id="upcomputer"] header[data-workspace-page-header]:not(:empty) {
+  position: relative;
+  isolation: isolate;
+  padding-block: 0.25rem;
+  border-bottom: none;
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+:root[data-theme-id="upcomputer"]
+  [data-slot="sidebar-inset"]
+  header[data-chat-header]:not(:has([data-chat-header-hidden]))::before,
+:root[data-theme-id="upcomputer"] header[data-workspace-page-header]:not(:empty)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.25rem 0.375rem;
+  border: 1px solid var(--helm-glass-border);
+  border-radius: 1rem;
+  background-color: var(--helm-header-glass);
+  -webkit-backdrop-filter: var(--helm-glass-filter);
+  backdrop-filter: var(--helm-glass-filter);
+  box-shadow:
+    var(--helm-glass-shadow),
+    inset 0 1px 0 var(--helm-glass-highlight);
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  :root[data-theme-id="upcomputer"]
+    [data-slot="sidebar-inset"]
+    header[data-chat-header]:not(:has([data-chat-header-hidden]))::before,
+  :root[data-theme-id="upcomputer"] header[data-workspace-page-header]:not(:empty)::before {
+    inset: 0.25rem 0.5rem;
+  }
+}
+
+:root[data-theme-id="upcomputer"] header[data-workspace-page-header]:empty {
+  border-bottom: none;
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  :root[data-theme-id="upcomputer"]
+    [data-slot="sidebar-inset"]
+    header[data-chat-header]:not(:has([data-chat-header-hidden])),
+  :root[data-theme-id="upcomputer"] header[data-workspace-page-header]:not(:empty) {
+    background-color: transparent !important;
+  }
+
+  :root[data-theme-id="upcomputer"]
+    [data-slot="sidebar-inset"]
+    header[data-chat-header]:not(:has([data-chat-header-hidden]))::before,
+  :root[data-theme-id="upcomputer"] header[data-workspace-page-header]:not(:empty)::before {
+    background-color: var(--toolbar-background);
+  }
+}
+
+/* Timeline rail: a thin spine beside the reading column, with the in-view
+ * graduations picked out in the theme accent. */
+:root[data-theme-id="upcomputer"] [data-testid="timeline-minimap"] [data-minimap-rail]::before {
+  content: "";
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  right: 0;
+  width: 1px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--helm-glass-border) 12%,
+    var(--helm-glass-border) 88%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+:root[data-theme-id="upcomputer"] [data-testid="timeline-minimap"] [data-minimap-strip] {
+  width: 1rem;
+}
+
+:root[data-theme-id="upcomputer"] [data-testid="timeline-minimap"] [data-minimap-strip]::after {
+  background-color: var(--primary);
+}

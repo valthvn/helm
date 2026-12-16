@@ -834,9 +834,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onCitationListLoad();
     setFindListReady(true);
   };
-  // A preview docked over the chat's right side covers that part of the
-  // timeline, so the minimap sits left of it and measures the gutter without it.
-  const minimapInsetEnd = canvas?.layout.chat.insetEnd ?? 0;
+  const [minimapGutterStart, setMinimapGutterStart] = useState(0);
   const [minimapHasPersistentGutter, setMinimapHasPersistentGutter] = useState(false);
   // Every full-screen viewer reports false when it unmounts, so a row that leaves the list
   // while full screen releases its pin too.
@@ -1059,13 +1057,15 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   const measureTimelineGutter = (viewportElement: HTMLElement) => {
     const lane = viewportElement.querySelector<HTMLElement>("[data-timeline-root]");
-    // ChatCanvas can shift the lane off center, so measure the gutter the minimap sits in.
-    // Up.computer: that is the right gutter, left of a preview docked over the chat.
+    // ChatCanvas can shift the lane off center, so measure the gutter beside the reading column.
     const sideGutter = lane
-      ? viewportElement.getBoundingClientRect().right -
-        minimapInsetEnd -
-        lane.getBoundingClientRect().right
+      ? Math.max(
+          0,
+          lane.getBoundingClientRect().left - viewportElement.getBoundingClientRect().left,
+        )
       : 0;
+    const nextGutterStart = Number.isFinite(sideGutter) ? Math.floor(sideGutter) : 0;
+    setMinimapGutterStart((current) => (current === nextGutterStart ? current : nextGutterStart));
     const nextHasPersistentGutter = resolveTimelineMinimapHasPersistentGutter(sideGutter);
     setMinimapHasPersistentGutter((current) =>
       current === nextHasPersistentGutter ? current : nextHasPersistentGutter,
@@ -1522,7 +1522,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               items={minimapItems}
               hasPersistentGutter={minimapHasPersistentGutter}
               hitStrip={minimapHitStrip}
-              insetEnd={minimapInsetEnd}
+              gutterStart={minimapGutterStart}
               currentIndex={minimapCurrentIndex}
               atEnd={minimapAtEnd}
               stripMap={minimapStripMap}

@@ -60,13 +60,13 @@ describe("Helm product flags", () => {
     }
   });
 
-  it("starts with upstream's surfaces", () => {
+  it("uses the composer surfaces and keeps upstream for the rest", () => {
     expect(HELM_PRODUCT_SURFACES).toEqual({
       sidebarProjects: "upstream",
       sidebarThreadRow: "upstream",
       sidebarHeader: "upstream",
-      composerFooter: "upstream",
-      composerContextRow: "upstream",
+      composerFooter: "upcomputer",
+      composerContextRow: "upcomputer",
       sidebarVibrancy: "upstream",
       sidebarNotifications: "upstream",
       sidebarLayout: "upstream",

@@ -11,7 +11,7 @@ import {
   SquareIcon,
   Volume2Icon,
 } from "lucide-react";
-import { useEffect, useId, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { BotAvatar } from "../botData.tsx";
@@ -358,6 +358,7 @@ function CallBody({
 }) {
   const gt = useGT();
   const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
   const botName = bot.agent.name;
   const statusReady = state.status?.stt.state === "ready" && state.status?.tts.state === "ready";
   const unavailableStatus =
@@ -370,180 +371,181 @@ function CallBody({
   const readyToRetry =
     state.phase === "ready" && statusReady && error !== null && error.source === "microphone";
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves focus into the floating panel when it opens so its controls and scoped Escape are reachable
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <div
+      ref={panelRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal="false"
       aria-labelledby={titleId}
-      className="fixed inset-0 flex items-center justify-center p-3 sm:p-6 [-webkit-app-region:no-drag]"
-      style={{ zIndex: 120 }}
+      tabIndex={-1}
+      data-voice-call-panel
+      className="dialog-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex max-h-[70dvh] flex-col overflow-hidden rounded-2xl border text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:left-auto sm:right-[max(1rem,env(safe-area-inset-right))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:max-h-[min(38rem,calc(100dvh-2rem))] sm:w-[min(23rem,calc(100vw-1.5rem))] [-webkit-app-region:no-drag]"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        if (state.phase === "processing" || state.phase === "thinking" || state.phase === "playing")
+          return;
+        event.preventDefault();
+        onClose();
+      }}
     >
-      <div
-        aria-hidden
-        className="fixed inset-0"
-        style={{
-          backgroundColor: "var(--helm-backdrop)",
-          backdropFilter: "var(--helm-glass-filter)",
-          WebkitBackdropFilter: "var(--helm-glass-filter)",
-        }}
-      />
-      <div
-        className="dialog-glass relative flex max-h-[min(44rem,100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border text-foreground"
-        style={{ zIndex: 1 }}
-      >
-        <div className="flex items-center gap-4 border-b border-border/60 px-5 py-4 sm:px-6">
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-muted/50">
-            <BotAvatar
-              id={bot.agent.id}
-              appearance={bot.appearance}
-              state={avatarState(state.phase)}
-              size={50}
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="truncate text-lg font-semibold">
-              {botName}
-            </h2>
-            <p
-              role="status"
-              aria-live="polite"
-              className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground"
-            >
-              {state.phase === "listening" ? (
-                <MicIcon className="size-3.5 shrink-0" aria-hidden />
-              ) : state.phase === "playing" ? (
-                <Volume2Icon className="size-3.5 shrink-0" aria-hidden />
-              ) : null}
-              {phaseLabel(state.phase, gt)}
+      <div className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/50">
+          <BotAvatar
+            id={bot.agent.id}
+            appearance={bot.appearance}
+            state={avatarState(state.phase)}
+            size={36}
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="truncate text-base font-semibold">
+            {botName}
+          </h2>
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            {state.phase === "listening" ? (
+              <MicIcon className="size-3.5 shrink-0" aria-hidden />
+            ) : state.phase === "playing" ? (
+              <Volume2Icon className="size-3.5 shrink-0" aria-hidden />
+            ) : null}
+            {phaseLabel(state.phase, gt)}
+          </p>
+        </div>
+      </div>
+
+      <div className="scrollbar-gutter-both flex max-h-[min(24rem,55dvh)] min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
+        {unavailableStatus ? (
+          <StatusIssues
+            status={unavailableStatus}
+            onOpenSettings={onOpenSettings}
+            onRetry={onRefreshStatus}
+          />
+        ) : null}
+        {error ? (
+          <CallErrorPanel error={error} onOpenSettings={onOpenSettings} onClose={onClose} />
+        ) : null}
+        {state.autoplayBlocked ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-muted/60 p-4 text-sm"
+          >
+            <p className="font-medium text-foreground">
+              {gt("Your browser blocked audio playback")}
+            </p>
+            <p className="text-muted-foreground">
+              {gt("Start the reply to hear it, or read it above.")}
             </p>
           </div>
-        </div>
+        ) : null}
 
-        <div className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4 sm:px-6">
-          {unavailableStatus ? (
-            <StatusIssues
-              status={unavailableStatus}
-              onOpenSettings={onOpenSettings}
-              onRetry={onRefreshStatus}
-            />
-          ) : null}
-          {error ? (
-            <CallErrorPanel error={error} onOpenSettings={onOpenSettings} onClose={onClose} />
-          ) : null}
-          {state.autoplayBlocked ? (
-            <div
-              role="alert"
-              className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-muted/60 p-4 text-sm"
-            >
-              <p className="font-medium text-foreground">
-                {gt("Your browser blocked audio playback")}
-              </p>
-              <p className="text-muted-foreground">
-                {gt("Start the reply to hear it, or read it above.")}
-              </p>
-            </div>
-          ) : null}
-
-          {state.turns.length > 0 ? (
-            <div className="flex flex-col gap-3">
-              {state.turns.map((turn) => (
-                <div key={turn.id} className="flex flex-col gap-2">
-                  <div className="ms-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-sm text-primary-foreground shadow-xs">
-                    <p className="whitespace-pre-wrap break-words">{turn.userText}</p>
-                  </div>
-                  <div className="me-auto max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/80 px-3.5 py-2 text-sm text-foreground">
-                    <p className="whitespace-pre-wrap break-words">{turn.replyText}</p>
-                  </div>
+        {state.turns.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {state.turns.map((turn) => (
+              <div key={turn.id} className="flex flex-col gap-2">
+                <div className="ms-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-sm text-primary-foreground shadow-xs">
+                  <p className="whitespace-pre-wrap break-words">{turn.userText}</p>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <p className="m-auto max-w-sm py-6 text-center text-sm text-muted-foreground">
-              {emptyHint(state.phase, botName, gt)}
-            </p>
-          )}
+                <div className="me-auto max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/80 px-3.5 py-2 text-sm text-foreground">
+                  <p className="whitespace-pre-wrap break-words">{turn.replyText}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="m-auto max-w-sm py-6 text-center text-sm text-muted-foreground">
+            {emptyHint(state.phase, botName, gt)}
+          </p>
+        )}
 
-          {listening ? (
-            <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-muted/30 p-3">
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{state.speaking ? gt("Hearing you…") : gt("Speak now")}</span>
-                <span>{gt("Up to 60 seconds")}</span>
-              </div>
-              <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-75"
-                  style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, state.level))})` }}
-                />
-              </div>
-              <meter
-                aria-label={gt("Microphone input level")}
-                min={0}
-                max={1}
-                value={state.level}
-                className="sr-only"
-              />
-              <p className="text-xs text-muted-foreground">
-                {gt("Pause when you finish to send automatically, or end the turn yourself.")}
-              </p>
+        {listening ? (
+          <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-muted/30 p-3">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>{state.speaking ? gt("Hearing you…") : gt("Speak now")}</span>
+              <span>{gt("Up to 60 seconds")}</span>
             </div>
+            <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-75"
+                style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, state.level))})` }}
+              />
+            </div>
+            <meter
+              aria-label={gt("Microphone input level")}
+              min={0}
+              max={1}
+              value={state.level}
+              className="sr-only"
+            />
+            <p className="text-xs text-muted-foreground">
+              {gt("Pause when you finish to send automatically, or end the turn yourself.")}
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-background/40 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {listening ? (
+            <Button size="sm" onClick={onEndTurn}>
+              <SquareIcon />
+              {gt("End turn")}
+            </Button>
+          ) : null}
+          {readyToRetry || (state.phase === "ready" && statusReady) ? (
+            <Button size="sm" onClick={onSpeakAgain}>
+              <MicIcon />
+              {error?.source === "microphone" && readyToRetry
+                ? gt("Try microphone again")
+                : gt("Speak again")}
+            </Button>
+          ) : null}
+          {state.phase === "unavailable" && !unavailableStatus ? (
+            <Button size="sm" onClick={onRefreshStatus}>
+              <RotateCcwIcon />
+              {gt("Check again")}
+            </Button>
+          ) : null}
+          {playing && state.autoplayBlocked ? (
+            <Button size="sm" onClick={onResumePlayback}>
+              <PlayIcon />
+              {gt("Play reply")}
+            </Button>
+          ) : null}
+          {playing ? (
+            <Button size="sm" variant="outline" onClick={onStopPlayback}>
+              <SquareIcon />
+              {gt("Stop playback")}
+            </Button>
+          ) : null}
+          {busyTurn && !playing ? (
+            <p className="text-xs text-muted-foreground">
+              {state.phase === "thinking"
+                ? gt("Waiting for the bot's reply. Hang up to stop waiting.")
+                : gt("Sending your recording. Hang up to stop.")}
+            </p>
           ) : null}
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-background/40 px-5 py-4 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            {listening ? (
-              <Button size="sm" onClick={onEndTurn}>
-                <SquareIcon />
-                {gt("End turn")}
-              </Button>
-            ) : null}
-            {readyToRetry || (state.phase === "ready" && statusReady) ? (
-              <Button size="sm" onClick={onSpeakAgain}>
-                <MicIcon />
-                {error?.source === "microphone" && readyToRetry
-                  ? gt("Try microphone again")
-                  : gt("Speak again")}
-              </Button>
-            ) : null}
-            {state.phase === "unavailable" && !unavailableStatus ? (
-              <Button size="sm" onClick={onRefreshStatus}>
-                <RotateCcwIcon />
-                {gt("Check again")}
-              </Button>
-            ) : null}
-            {playing && state.autoplayBlocked ? (
-              <Button size="sm" onClick={onResumePlayback}>
-                <PlayIcon />
-                {gt("Play reply")}
-              </Button>
-            ) : null}
-            {playing ? (
-              <Button size="sm" variant="outline" onClick={onStopPlayback}>
-                <SquareIcon />
-                {gt("Stop playback")}
-              </Button>
-            ) : null}
-            {busyTurn && !playing ? (
-              <p className="text-xs text-muted-foreground">
-                {state.phase === "thinking"
-                  ? gt("Waiting for the bot's reply. Hang up to stop waiting.")
-                  : gt("Sending your recording. Hang up to stop.")}
-              </p>
-            ) : null}
-          </div>
-          <Button size="sm" variant="destructive-outline" onClick={onClose}>
-            <PhoneOffIcon />
-            {gt("Hang up")}
-          </Button>
-        </div>
+        <Button size="sm" variant="destructive-outline" onClick={onClose}>
+          <PhoneOffIcon />
+          {gt("Hang up")}
+        </Button>
       </div>
     </div>
   );
 }
 
 /**
- * Full-screen voice call with a bot. Mounted only while open; unmounting disposes the
- * controller, releasing the microphone, timers and reply playback.
+ * Compact floating voice call panel with a bot. Mounted only while open; unmounting disposes
+ * the controller, releasing the microphone, timers and reply playback.
  */
 export function VoiceCallOverlay({
   environmentId,
@@ -587,20 +589,6 @@ export function VoiceCallOverlay({
     controller.dispose();
     onOpenSettings();
   };
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the window Escape listener in step with the open call
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      const current = controller.getState().phase;
-      if (current === "processing" || current === "thinking" || current === "playing") return;
-      event.preventDefault();
-      controller.dispose();
-      onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [controller, onClose]);
 
   if (typeof document === "undefined") return null;
   return createPortal(

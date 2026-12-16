@@ -67,7 +67,7 @@ The file name and export name are kept as upstream's internal identifiers.
 | ------------------------ | ----------------------------------------------------------------------------------------------- |
 | Bundle id                | `dev.valthvn.helm.mobile`, `.dev`, `.preview`; not the desktop's id                             |
 | Android package          | the same as the bundle id per variant                                                           |
-| Android artwork          | `apps/mobile/assets/helm/`: the Helm wheel mark on variant backgrounds                          |
+| Android artwork          | `apps/mobile/assets/helm/`: the Helm lighthouse mark on variant backgrounds                     |
 | Extensions and app group | `<bundle id>.widgets` (widgets and Live Activities), `<bundle id>.sharing`, `group.<bundle id>` |
 | Display name             | `Helm`, `Helm Dev`, `Helm Preview`                                                              |
 | URL schemes              | `helm`, `helm-dev`, `helm-preview`                                                              |

@@ -2,6 +2,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
+import { converter } from "culori/fn";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -94,11 +95,13 @@ describe("Helm glass material", () => {
   });
 
   it("derives every frost surface from the glass user settings", () => {
-    expect(helmCss).toContain(
-      "--helm-glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));",
+    expect(helmCss).toMatch(
+      /--helm-glass-filter:\s*blur\(calc\(var\(--glass-blur\) \+ 10px\)\)\s*saturate\(calc\(var\(--glass-saturation\) \+ 0\.16\)\);/,
     );
     expect(helmCss).toContain("--composer-surface: color-mix(");
-    expect(helmCss).toContain("var(--composer-surface-opaque) var(--glass-opacity)");
+    expect(helmCss).toMatch(
+      /var\(--composer-surface-opaque\)\s+78%,\s*transparent\)\s+var\(--glass-opacity\)/,
+    );
     for (const token of [
       "--helm-canvas-glass",
       "--helm-sidebar-glass",
@@ -109,6 +112,17 @@ describe("Helm glass material", () => {
       "--helm-control-glass",
     ]) {
       expect(helmCss, token).toContain(`${token}:`);
+    }
+    // Each surface lowers its tint through a nested color-mix over the user opacity.
+    for (const tint of [
+      "var(--background) 35%",
+      "var(--sidebar) 65%",
+      "var(--toolbar-background) 75%",
+      "var(--card) 88%",
+      "var(--popover) 90%",
+      "var(--toolbar-control) 75%",
+    ]) {
+      expect(helmCss, tint).toContain(tint);
     }
     // User settings stay upstream's; the theme only reads them.
     expect(helmCss).not.toMatch(/--glass-(?:blur|opacity|saturation)\s*:/);
@@ -140,13 +154,27 @@ describe("Helm glass material", () => {
     expect(fallback).toContain("background-color: var(--toolbar-background) !important;");
   });
 
-  it("paints one static aurora behind the app with no continuous animation", () => {
+  it("keeps an opaque body behind the static app-owned nautical backdrop", () => {
     const body = blockAfter(helmCss, ':root[data-theme-id="upcomputer"] body {');
-    expect(body).toContain("background-image:");
-    expect(body).toContain("radial-gradient(");
-    expect(body).toContain("background-attachment: fixed");
+    expect(body).toContain("background-color: var(--app-chrome-background);");
+    expect(body).toContain("background-image: none;");
+    expect(body).not.toContain("radial-gradient(");
     expect(body).not.toMatch(/\banimation\b/);
     expect(body).not.toMatch(/\btransition\b/);
+    expect(helmCss).not.toContain("--helm-aurora");
+
+    // The chart colors vary by appearance through variables on the backdrop.
+    expect(helmCss).toContain(':root[data-theme-id="upcomputer"] .helm-backdrop {');
+    for (const variable of [
+      "--helm-backdrop-top",
+      "--helm-backdrop-halo",
+      "--helm-backdrop-copper",
+      "--helm-backdrop-glow",
+      "--helm-backdrop-line",
+      "--helm-backdrop-grid",
+    ]) {
+      expect(helmCss, variable).toContain(`${variable}:`);
+    }
 
     // The Helm sheet adds no keyframes or motion; vibrancy only turns motion off.
     expect(helmCss).not.toContain("@keyframes");
@@ -156,6 +184,20 @@ describe("Helm glass material", () => {
       .replace(/transition\s*:\s*none\s*;/g, "");
     expect(motion).not.toMatch(/\banimation\s*:/);
     expect(motion).not.toMatch(/\btransition\s*:/);
+  });
+
+  it("keeps the Helm palette off the green hue band in both appearances", () => {
+    const toOklch = converter("oklch");
+    for (const mode of ["light", "dark"] as const) {
+      const colors = getThemeColorsForMode(UPCOMPUTER_THEME, mode)!;
+      for (const [role, value] of Object.entries(colors)) {
+        const parsed = toOklch(value);
+        expect(parsed, `${mode} ${role}`).toBeDefined();
+        if ((parsed?.c ?? 0) < 0.03) continue;
+        const hue = parsed?.h ?? 0;
+        expect(hue < 150 || hue > 190, `${mode} ${role} hue ${hue.toFixed(1)}`).toBe(true);
+      }
+    }
   });
 
   it("keeps the workspace, sidebar, headers and overlays on the frost rules", () => {
@@ -177,7 +219,16 @@ describe("Helm glass material", () => {
   });
 
   it("keeps main-surface text at WCAG AA over the composited glass in both modes", () => {
-    const glass = 0.8;
+    // Conservative effective tints at the default 80% glass opacity, below the
+    // real sidebar 52%, panel/message 70%, overlay 72% and header/control 60%.
+    const glass = {
+      sidebar: 0.5,
+      panel: 0.65,
+      overlay: 0.7,
+      toolbar: 0.55,
+      control: 0.55,
+      message: 0.65,
+    } as const;
     const checks: ReadonlyArray<{
       readonly name: string;
       readonly foreground: ThemeColorRole;
@@ -192,7 +243,7 @@ describe("Helm glass material", () => {
         foreground: "text",
         background: [
           ["canvas", 1],
-          ["surface", glass],
+          ["surface", glass.panel],
         ],
       },
       {
@@ -200,7 +251,7 @@ describe("Helm glass material", () => {
         foreground: "mutedForeground",
         background: [
           ["canvas", 1],
-          ["surface", glass],
+          ["surface", glass.panel],
         ],
       },
       {
@@ -208,7 +259,7 @@ describe("Helm glass material", () => {
         foreground: "text",
         background: [
           ["canvas", 1],
-          ["surfaceOverlay", glass],
+          ["surfaceOverlay", glass.overlay],
         ],
       },
       {
@@ -216,7 +267,7 @@ describe("Helm glass material", () => {
         foreground: "sidebarForeground",
         background: [
           ["canvas", 1],
-          ["sidebar", glass],
+          ["sidebar", glass.sidebar],
         ],
       },
       {
@@ -224,7 +275,7 @@ describe("Helm glass material", () => {
         foreground: "sidebarMutedForeground",
         background: [
           ["canvas", 1],
-          ["sidebar", glass],
+          ["sidebar", glass.sidebar],
         ],
       },
       {
@@ -232,7 +283,7 @@ describe("Helm glass material", () => {
         foreground: "sidebarMutedForeground",
         background: [
           ["canvas", 1],
-          ["sidebar", glass],
+          ["sidebar", glass.sidebar],
           ["sidebarRowSelected", 1],
         ],
       },
@@ -241,7 +292,7 @@ describe("Helm glass material", () => {
         foreground: "toolbarForeground",
         background: [
           ["canvas", 1],
-          ["toolbar", glass],
+          ["toolbar", glass.toolbar],
         ],
       },
       {
@@ -249,8 +300,8 @@ describe("Helm glass material", () => {
         foreground: "toolbarControlForeground",
         background: [
           ["canvas", 1],
-          ["toolbar", glass],
-          ["toolbarControl", glass],
+          ["toolbar", glass.toolbar],
+          ["toolbarControl", glass.control],
         ],
       },
       {
@@ -258,7 +309,7 @@ describe("Helm glass material", () => {
         foreground: "messageForeground",
         background: [
           ["canvas", 1],
-          ["messageSurface", glass],
+          ["messageSurface", glass.message],
         ],
       },
       {

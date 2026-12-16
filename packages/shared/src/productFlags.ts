@@ -295,13 +295,13 @@ export const UPSTREAM_PRODUCT_SURFACES: ProductSurfaces = Object.freeze({
   connectOnboarding: "upstream",
 });
 
-/** Helm starts from upstream's UI; M3/M5 replace surfaces in later milestones. */
+/** Helm keeps upstream's UI except the composer surfaces, which use V1's compact look. */
 export const HELM_PRODUCT_SURFACES: ProductSurfaces = Object.freeze({
   sidebarProjects: "upstream",
   sidebarThreadRow: "upstream",
   sidebarHeader: "upstream",
-  composerFooter: "upstream",
-  composerContextRow: "upstream",
+  composerFooter: "upcomputer",
+  composerContextRow: "upcomputer",
   sidebarVibrancy: "upstream",
   sidebarNotifications: "upstream",
   sidebarLayout: "upstream",

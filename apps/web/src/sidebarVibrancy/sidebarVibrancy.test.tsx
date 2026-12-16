@@ -227,18 +227,19 @@ function expectHelmVibrancySidebar(painted: Painted, mode: "light" | "dark"): vo
   const [r, g, b] = vibrancy.ink;
   expect(painted.htmlAlpha).toBe(0);
   expect(painted.bodyAlpha).toBe(0);
-  expect(painted.insetAlpha).toBe(1);
-  expect(painted.insetFilter).toBe("none");
+  expect(painted.insetAlpha).toBeGreaterThan(0);
+  expect(painted.insetAlpha).toBeLessThan(1);
+  expect(painted.insetFilter).not.toBe("none");
   expectColor(painted.sidebar, vibrancy.sidebar);
   // The native material does the blur; a backdrop filter there changed no pixel.
   expect(painted.sidebarFilter).toBe("none");
   expectColor(painted.row, [r, g, b, mode === "light" ? 0.05 : 0.07]);
   expectColor(painted.edge, [r, g, b, mode === "light" ? 0.04 : 0.03]);
   expectColor(painted.border, [r, g, b, 0.1]);
-  // Row text is the palette's muted sidebar ink, not an alpha ink override.
+  // The active row's text is the palette's sidebar foreground ink, not an alpha ink override.
   expectColor(
     painted.text,
-    rgbaOf(getThemeColorsForMode(UPCOMPUTER_THEME, mode)!.sidebarMutedForeground),
+    rgbaOf(getThemeColorsForMode(UPCOMPUTER_THEME, mode)!.sidebarForeground),
   );
   expect(painted.pulseAnimation).toBe("none");
 }
@@ -288,12 +289,12 @@ describe.skipIf(browser === null)("sidebar vibrancy CSS (real styles in Chromium
   }
 
   it.each(["light", "dark"] as const)(
-    "paints the %s Helm native vibrancy sidebar, and only the sidebar shows the window",
+    "paints the %s Helm vibrancy sidebar and lets the workspace show the app backdrop through glass",
     async (mode) => {
       const painted = await paint({ theme: UPCOMPUTER_THEME, mode });
       expectHelmVibrancySidebar(painted, mode);
       expect(await windowAlphaAt(page, 100, 400)).toBeCloseTo(painted.sidebar[3], 1);
-      expect(await windowAlphaAt(page, 800, 400)).toBe(1);
+      expect(await windowAlphaAt(page, 800, 400)).toBeCloseTo(painted.insetAlpha, 1);
     },
   );
 

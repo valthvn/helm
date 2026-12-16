@@ -2,6 +2,7 @@
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "./theme.upcomputer.css";
+@import "./helmShell.css";
 /* Tailwind scans only apps/web by default; these feature packages render here too. */
 @source "../../../packages/tasks-web/src";
 @source "../../../packages/computer-use-web/src";

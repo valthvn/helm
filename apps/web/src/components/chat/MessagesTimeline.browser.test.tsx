@@ -1283,7 +1283,7 @@ describe("MessagesTimeline messages", () => {
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
   });
 
-  it("keeps the minimap off the copy button when the chat lane is shifted left", async () => {
+  it("keeps the minimap in the left gutter when the chat lane is shifted left", async () => {
     setup();
     const pageSize = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(1280, 800);
@@ -1315,10 +1315,10 @@ describe("MessagesTimeline messages", () => {
     });
 
     const jump = screen.buttons(/^Jump to message/)[0]!;
-    // UpComputer: the minimap sits in the right gutter.
+    // Up.computer: the minimap sits in the left gutter beside the reading column.
     await vi.waitFor(() =>
-      expect(jump.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-        lane.getBoundingClientRect().right,
+      expect(jump.getBoundingClientRect().right).toBeLessThanOrEqual(
+        lane.getBoundingClientRect().left,
       ),
     );
   });
@@ -1355,11 +1355,27 @@ describe("MessagesTimeline messages", () => {
     const jump = screen.buttons(/^Jump to message/)[0]!;
     await vi.waitFor(() => {
       expect(lane.getBoundingClientRect().width).toBe(laneWidth);
-      // UpComputer: the minimap sits in the right gutter.
-      expect(jump.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-        lane.getBoundingClientRect().right,
+      // Up.computer: the minimap sits in the left gutter beside the reading column.
+      expect(jump.getBoundingClientRect().right).toBeLessThanOrEqual(
+        lane.getBoundingClientRect().left,
       );
     });
+  });
+
+  it("hides the minimap rail when the reading column leaves no left gutter", async () => {
+    setup();
+    const entries = Array.from({ length: 6 }, (_, index) => [
+      message(`Question ${index}`, {}, `user-${index}`),
+      message(`Answer ${index}`, { role: "assistant" }, `assistant-${index}`),
+    ]).flat();
+    await using screen = await renderTimeline(entries);
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector("[data-testid=timeline-minimap]")).not.toBeNull(),
+    );
+    screen.container.style.width = "700px";
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector("[data-testid=timeline-minimap]")).toBeNull(),
+    );
   });
 
   it("enables the minimap's next turn button on a thread restored above its bottom", async () => {

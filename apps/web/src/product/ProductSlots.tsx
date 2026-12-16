@@ -15,6 +15,7 @@ import { cn } from "../lib/utils";
 import { WEB_PRODUCT } from "./productEntry";
 import { useHiddenRightPanelSurfaces } from "./rightPanelSurfaceVisibility";
 import type {
+  ExperimentalWebComposerAccessoryProps,
   ExperimentalWebRightPanelSurfaceContribution,
   ExperimentalWebRightPanelSurfaceProps,
   ExperimentalWebThreadAccessoryProps,
@@ -47,6 +48,17 @@ export function chatHeaderAccessoryElements(
   return product.features.flatMap((feature) =>
     feature.chatHeaderAccessory
       ? [createElement(feature.chatHeaderAccessory, { ...props, key: feature.id })]
+      : [],
+  );
+}
+
+function composerSpeechAccessoryElements(
+  product: ExperimentalWebProductComposition,
+  props: ExperimentalWebComposerAccessoryProps,
+): ReadonlyArray<ReactNode> {
+  return product.features.flatMap((feature) =>
+    feature.composerSpeechAccessory
+      ? [createElement(feature.composerSpeechAccessory, { ...props, key: feature.id })]
       : [],
   );
 }
@@ -166,6 +178,10 @@ export function ProductThreadRowAccessory(props: ExperimentalWebThreadRowAccesso
 
 export function ProductChatHeaderAccessory(props: ExperimentalWebThreadAccessoryProps) {
   return chatHeaderAccessoryElements(WEB_PRODUCT, props);
+}
+
+export function ProductComposerSpeechAccessory(props: ExperimentalWebComposerAccessoryProps) {
+  return composerSpeechAccessoryElements(WEB_PRODUCT, props);
 }
 
 export function ProductSidebarSections() {

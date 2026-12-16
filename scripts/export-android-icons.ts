@@ -27,28 +27,106 @@ const canvasSvg = (size: number, inner: string) =>
 const centered = (scale: number, inner: string) =>
   `<g transform="translate(512 512) scale(${scale}) translate(-512 -512)">${inner}</g>`;
 
-// Starship wheel mark shared by both Helm source SVGs (geometry in a 1024 viewBox).
+// Helm lighthouse mark (geometry in a 1024 viewBox), monochrome via stroke and fill.
 const mark = (stroke: string, fill: string) => `
-  <g transform="rotate(22.5 512 512)" stroke="${stroke}" stroke-width="44" stroke-linecap="round">
-    <line x1="512" y1="94" x2="512" y2="204"/>
-    <line x1="512" y1="820" x2="512" y2="930"/>
-    <line x1="94" y1="512" x2="204" y2="512"/>
-    <line x1="820" y1="512" x2="930" y2="512"/>
-    <line x1="216.4" y1="216.4" x2="294.2" y2="294.2"/>
-    <line x1="729.8" y1="729.8" x2="807.6" y2="807.6"/>
-    <line x1="807.6" y1="216.4" x2="729.8" y2="294.2"/>
-    <line x1="294.2" y1="729.8" x2="216.4" y2="807.6"/>
+  <g transform="translate(0 -52)" stroke="${stroke}" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M404 396 L236 334 M404 442 L236 494" fill="none"/>
+    <path d="M620 396 L788 334 M620 442 L788 494" fill="none"/>
+    <path d="M386 848 L436 486 H588 L638 848 Z" fill="${fill}" stroke="${stroke}"/>
+    <path d="M407 676 H617 M400 758 H624" fill="none" stroke-width="26"/>
+    <rect x="402" y="444" width="220" height="44" rx="18" fill="${stroke}" stroke="none"/>
+    <rect x="448" y="330" width="128" height="114" rx="20" fill="${stroke}" stroke="none"/>
+    <rect x="474" y="354" width="76" height="66" rx="12" fill="${fill}" stroke="none"/>
+    <path d="M420 330 L512 208 L604 330 Z" fill="${stroke}" stroke="${stroke}" stroke-width="20"/>
+    <circle cx="512" cy="190" r="18" fill="${stroke}" stroke="none"/>
+    <path d="M286 880 Q364 838 446 866 Q512 834 578 866 Q660 838 738 880 L738 914 H286 Z" fill="${stroke}" stroke="none"/>
+    <path d="M330 958 H694" fill="none" stroke-width="26"/>
   </g>
-  <circle cx="512" cy="512" r="278" fill="none" stroke="${stroke}" stroke-width="58"/>
-  <path d="M356 356h84v156h144V356h84v312h-84V584H440v84h-84z" fill="${fill}"/>
 `;
 
+// FigCraft Helm SVGs draw the full-bleed plot inside one wrapping <g>: base
+// gradient, ambient glow, optional blueprint grid, ground and water, then the
+// lighthouse. Keep the plot layers and drop the lighthouse and its light beams.
 const backgroundInner = (svg: string): string => {
   const defs = svg.match(/<defs>[\s\S]*?<\/defs>/)?.[0] ?? "";
-  const rects = (svg.match(/<rect[^>]*\/>/g) ?? [])
-    .map((rect) => rect.replace(/\s+rx="[^"]*"/g, ""))
-    .join("");
-  return `${defs}${rects}`;
+  const artworkStart = svg.indexOf("<g>");
+  if (artworkStart === -1) return defs;
+  let depth = 0;
+  let cursor = artworkStart;
+  let contentStart = -1;
+  let contentEnd = -1;
+  while (cursor < svg.length) {
+    const nextOpen = svg.indexOf("<g", cursor);
+    const nextClose = svg.indexOf("</g>", cursor);
+    if (nextClose === -1) break;
+    if (nextOpen !== -1 && nextOpen < nextClose) {
+      depth += 1;
+      if (depth === 1) contentStart = svg.indexOf(">", nextOpen) + 1;
+      cursor = nextOpen + 2;
+    } else {
+      depth -= 1;
+      if (depth === 0) {
+        contentEnd = nextClose;
+        break;
+      }
+      cursor = nextClose + 4;
+    }
+  }
+  if (contentStart === -1 || contentEnd === -1) return defs;
+  const content = svg.slice(contentStart, contentEnd);
+
+  const children: string[] = [];
+  let index = 0;
+  while (index < content.length) {
+    const start = content.indexOf("<", index);
+    if (start === -1) break;
+    if (content.startsWith("<path", start)) {
+      const end = content.indexOf("/>", start);
+      if (end === -1) break;
+      children.push(content.slice(start, end + 2));
+      index = end + 2;
+    } else if (content.startsWith("<g", start)) {
+      let groupDepth = 0;
+      let scan = start;
+      let end = -1;
+      while (scan < content.length) {
+        const open = content.indexOf("<g", scan);
+        const close = content.indexOf("</g>", scan);
+        if (close === -1) break;
+        if (open !== -1 && open < close) {
+          groupDepth += 1;
+          scan = open + 2;
+        } else {
+          groupDepth -= 1;
+          if (groupDepth === 0) {
+            end = close + 4;
+            break;
+          }
+          scan = close + 4;
+        }
+      }
+      if (end === -1) break;
+      children.push(content.slice(start, end));
+      index = end;
+    } else {
+      index = start + 1;
+    }
+  }
+
+  const gradientIds = (element: string) =>
+    Array.from(element.matchAll(/url\(#paint(\d+)\)/g), (match) => Number(match[1]));
+  const layers: string[] = [];
+  for (const child of children) {
+    const ids = gradientIds(child);
+    if (ids.includes(1)) {
+      layers.push('<rect width="1024" height="1024" fill="url(#paint1)"/>');
+      continue;
+    }
+    if (ids.some((id) => id >= 8)) break;
+    if (ids.some((id) => id >= 4 && id <= 6)) continue;
+    layers.push(child.replace(/\s+clip-path="url\(#clip2\)"/g, ""));
+  }
+  return `${defs}${layers.join("")}`;
 };
 
 const rasterize = (layer: string, svg: string, size: number) =>

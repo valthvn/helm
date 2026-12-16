@@ -13,6 +13,7 @@ import {
   isProductKeybindingShown,
   isProductSettingsSearchItemVisible,
   isSettingsPathShown,
+  productSurface,
   terminalCommandTarget,
   withoutHiddenProductSurfaces,
 } from "./productFlags.ts";
@@ -66,6 +67,13 @@ describe("Helm product flags in the web app", () => {
     ] as const) {
       expect(isProductFeatureShown(flag), flag).toBe(false);
     }
+  });
+
+  it("uses the composer surfaces and keeps upstream for the rest", () => {
+    expect(productSurface("composerFooter")).toBe("upcomputer");
+    expect(productSurface("composerContextRow")).toBe("upcomputer");
+    expect(productSurface("sidebarProjects")).toBe("upstream");
+    expect(productSurface("onboarding")).toBe("upstream");
   });
 
   it("hides the settings pages and shortcuts of deferred features", () => {

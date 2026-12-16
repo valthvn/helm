@@ -14,6 +14,7 @@ import { msg } from "gt-react";
 // may reach web state at module load. The UI below loads on first render.
 import {
   defineExperimentalWebFeature,
+  type ExperimentalWebComposerAccessoryProps,
   type ExperimentalWebNotificationCardProps,
   type ExperimentalWebThreadAccessoryProps,
   type ExperimentalWebThreadRowAccessoryProps,
@@ -81,6 +82,19 @@ export const isBotChatThread = (thread: ExperimentalWebThreadAccessoryProps) =>
 const LazyBotHeader = lazy(() =>
   import("./bots/Bots.tsx").then((module) => ({ default: module.BotHeader })),
 );
+const LazyBotCallButton = lazy(() =>
+  import("./bots/voiceCall/BotCallButton.tsx").then((module) => ({
+    default: module.BotCallButton,
+  })),
+);
+
+function BotCallButtonSlot(props: ExperimentalWebComposerAccessoryProps) {
+  return (
+    <Suspense fallback={null}>
+      <LazyBotCallButton {...props} />
+    </Suspense>
+  );
+}
 
 const LazyBotMentionNotificationCard = lazy(() =>
   import("./bots/BotMentionNotificationCard.tsx").then((module) => ({
@@ -153,6 +167,7 @@ export const TASKS_WEB_FEATURE = defineExperimentalWebFeature({
   rpcGroups: [TasksWebRpcGroup],
   threadRowAccessory: ThreadRowRunCounts,
   chatHeaderAccessory: ChatHeaderRunCounts,
+  composerSpeechAccessory: BotCallButtonSlot,
   threadActions: (thread) => botMenu?.botThreadActions(thread) ?? [],
   composerRecipients: (context) => botRecipients?.botComposerRecipients(context) ?? [],
   subscribeComposerRecipients: subscribeBotRecipients,

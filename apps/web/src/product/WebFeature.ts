@@ -139,6 +139,12 @@ export interface ExperimentalWebThreadRowAccessoryProps extends ExperimentalWebT
   readonly fallback: ReactNode;
 }
 
+/** The composer's thread context; the thread is null on a draft. */
+export interface ExperimentalWebComposerAccessoryProps {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId | null;
+}
+
 export interface ExperimentalWebRightPanelSurfaceProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -178,6 +184,8 @@ export interface ExperimentalWebFeatureContribution {
   readonly threadRowAccessory?: ComponentType<ExperimentalWebThreadRowAccessoryProps>;
   /** Follows the open thread's title in the chat header. */
   readonly chatHeaderAccessory?: ComponentType<ExperimentalWebThreadAccessoryProps>;
+  /** Beside the open chat's composer dictation button. */
+  readonly composerSpeechAccessory?: ComponentType<ExperimentalWebComposerAccessoryProps>;
   /**
    * Entries for a thread's action menu, asked each time it opens. The menu shows at once, so
    * answer from state the feature already holds. Like the menu's other thread changes they

@@ -36,7 +36,7 @@ function onMouseButtonsReleased(onRelease: () => void): () => void {
 export function TimelineMinimap({
   hasPersistentGutter,
   hitStrip: { left: hitStripInset, width: hitStripWidth },
-  insetEnd,
+  gutterStart,
   currentIndex,
   atEnd,
   items,
@@ -46,7 +46,7 @@ export function TimelineMinimap({
 }: {
   hasPersistentGutter: boolean;
   hitStrip: { left: number; width: number };
-  insetEnd: number;
+  gutterStart: number;
   currentIndex: number | null;
   atEnd: boolean;
   items: ReadonlyArray<TimelineMinimapItem>;
@@ -87,6 +87,10 @@ export function TimelineMinimap({
       : resolveTimelineMinimapTopPercent(resolvedActiveIndex, items.length);
   const resolvedCurrentIndex =
     currentIndex !== null && currentIndex >= 0 && currentIndex < items.length ? currentIndex : null;
+  const currentItem = resolveTimelineMinimapPreview(
+    resolvedCurrentIndex === null ? null : (items[resolvedCurrentIndex] ?? null),
+  );
+  const jumpLabelItem = activeItem ?? currentItem;
   const previousItem =
     resolvedCurrentIndex === null ? null : (items[resolvedCurrentIndex - 1] ?? null);
   const nextItem =
@@ -126,22 +130,17 @@ export function TimelineMinimap({
     });
   };
 
-  if (items.length < TIMELINE_MINIMAP_MIN_ITEMS) {
+  if (items.length < TIMELINE_MINIMAP_MIN_ITEMS || !hasPersistentGutter) {
     return null;
   }
 
   return (
     <div
-      className={cn(
-        "group/minimap pointer-events-none absolute inset-y-0 right-0 z-40 w-18",
-        hasPersistentGutter
-          ? "opacity-100"
-          : "hidden opacity-0 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100 [@media(pointer:fine)]:block",
-      )}
+      className="group/minimap pointer-events-none absolute inset-y-0 left-0 z-30"
       data-testid="timeline-minimap"
-      data-persistent-gutter={hasPersistentGutter ? "true" : "false"}
+      data-persistent-gutter="true"
       ref={wheelTargetRef}
-      style={insetEnd > 0 ? { right: insetEnd } : undefined}
+      style={gutterStart > 0 ? { width: gutterStart } : undefined}
     >
       <div className="relative h-full w-full select-none">
         <div
@@ -149,6 +148,7 @@ export function TimelineMinimap({
             "absolute top-1/2 -translate-y-1/2",
             hitStripWidth > 0 && !passThrough ? "pointer-events-auto" : "pointer-events-none",
           )}
+          data-minimap-rail
           ref={railRef}
           onMouseDown={() => {
             if (pressedOnStripRef.current) return;
@@ -178,7 +178,7 @@ export function TimelineMinimap({
           />
           <button
             aria-label={gt("Jump to message: {text}", {
-              text: activeItem?.userText ?? gt("User message"),
+              text: jumpLabelItem?.userText ?? gt("User message"),
             })}
             className="absolute inset-y-0 right-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             onBlur={() => setActiveIndex(null)}
@@ -260,7 +260,7 @@ export function TimelineMinimap({
             {activeItem ? (
               // Display-only: it overlaps the message column, and the strip keeps tracking beneath it.
               <span
-                className="pointer-events-none absolute right-8 w-80 -translate-y-1/2"
+                className="pointer-events-none absolute left-full ml-4 w-80 -translate-y-1/2"
                 style={{ top: `${activeTopPercent}%` }}
               >
                 <span className="dropdown-glass block rounded-xl p-3 text-left text-popover-foreground shadow-xl shadow-black/25">
