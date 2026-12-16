@@ -71,7 +71,7 @@ it("gives sign-in commands by the path each installer uses", () => {
   );
   expect(installLine).toContain("`~/.local/bin/claude auth login`");
   expect(installLine).toContain("`~/.local/bin/codex login`");
-  expect(installLine).toContain("`~/.grok/bin/grok login`");
+  expect(installLine).not.toMatch(/grok|x\.ai|@xai/i);
 });
 
 it("leaves the free agent's setup to its own block", () => {
@@ -91,6 +91,19 @@ it("signs a newly installed agent in through the chat first", () => {
   expect(upgraded).toMatch(/^Then call provider_sign_in for it/);
   expect(DEFAULT_CUSTOM_INSTRUCTIONS).toContain(upgraded);
   expect(upgradeCustomInstructions(upgraded)).toBe(upgraded);
+
+  const previouslyShipped =
+    "Then call provider_sign_in for it, which opens its sign-in in this chat. Without that tool, tell the user to sign in from a new Terminal window with the full path, `~/.local/bin/claude auth login`, `~/.local/bin/codex login` or `~/.grok/bin/grok login` (Windows: `claude auth login`, `codex login`, `grok login`), to turn Grok on in Settings → Providers, and to press Refresh provider status there.";
+  expect(upgradeCustomInstructions(previouslyShipped)).toMatch(
+    /^Then call provider_sign_in for it/,
+  );
+  expect(upgradeCustomInstructions(previouslyShipped)).not.toMatch(/grok|x\.ai/i);
+});
+
+it("never puts xAI, Grok or X search in the default instructions", () => {
+  for (const text of [DEFAULT_CUSTOM_INSTRUCTIONS, FREE_AGENT_SETUP_INSTRUCTIONS]) {
+    expect(text).not.toMatch(/x\.ai|@xai|xai|grok|\bX search\b|x_search/i);
+  }
 });
 
 describe("FREE_AGENT_SETUP_INSTRUCTIONS", () => {

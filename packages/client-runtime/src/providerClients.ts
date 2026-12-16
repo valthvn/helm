@@ -49,6 +49,7 @@ export const providerClients = makeProviderClientRegistry([
   {
     driverKind: ProviderDriverKind.make("antigravity"),
     label: "Antigravity",
+    featured: false,
     modelFamilies: ["Gemini "],
     acpRegistryAgentIds: ["antigravity-acp"],
     settingsSchema: AntigravitySettings,

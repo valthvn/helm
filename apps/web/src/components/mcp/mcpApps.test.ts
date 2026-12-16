@@ -29,4 +29,10 @@ describe("MCP app links", () => {
     expect(appLink?.protocol ?? null).toBe(app.id === "grok-bot" ? "grokbot:" : null);
     if (appLink) expect(appLink.searchParams.get("text")).toBe(action?.copy?.text);
   });
+
+  it("keeps Grok Bot out of the default app grid", () => {
+    const grok = MCP_APPS.find((app) => app.id === "grok-bot");
+    expect(grok?.hidden).toBe(true);
+    expect(MCP_APPS.filter((app) => !app.hidden).map((app) => app.id)).not.toContain("grok-bot");
+  });
 });

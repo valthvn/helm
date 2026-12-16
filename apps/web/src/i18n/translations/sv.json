@@ -3987,7 +3987,7 @@
   "98c872631de94974": "Länkade projekt: {projects}",
   "6423cdc31bbf0455": "Länkade projekt",
   "3f3473da2ef7738d": "Kunde inte börja konfigurera din agent. Kontrollera anslutningen och försök igen.",
-  "afe0c746c2eeebf5": "Claude Code, Codex, Antigravity, Grok, OpenCode och Hermes",
+  "7d3f5b481994e115": "Claude Code, Codex, Antigravity, OpenCode och Hermes",
   "8dc3eb83b9428241": "Jag hjälper dig gärna att konfigurera dina agenter. Vilken vill du börja med?",
   "a8e5fce4177595b0": "Du kan be mig konfigurera dina agenter när som helst.",
   "99bb5856baffe88f": "Konfigurera dina agenter",
@@ -8885,10 +8885,10 @@
   "51b46e7723ed52d4": "Leverantörsinstansen lades till",
   "aa8f5750220309d2": "{provider}-instansen ''{instanceId}'' lades till.",
   "6f7bec643199dcf9": "Lägg till leverantör",
-  "2d01359dca42e2ef": "Fler leverantörer",
   "cdecc0a608e64602": "Ange manuellt",
   "23da097d98d265ed": "Kör en installerad ACP-fil på {environment}.",
   "aac615bb3f6cf0f4": "Ange ett officiellt register-ID och eventuell lokal körbar fil eller autentiseringsöverstyrning.",
+  "2d01359dca42e2ef": "Fler leverantörer",
   "f129782ff48cb542": "Öppna dokumentationen för {name} ({id})",
   "e6a579858c8ac661": "Öppna källkoden för {name} ({id})",
   "d9e2b48056764871": "Källkod",
@@ -8930,8 +8930,8 @@
     },
     "."
   ],
-  "28988b067c83383c": [
-    "Visa kvoten för alla Codex-, Claude- och Grok-konton som hubben samlar, bredvid leverantörerna på",
+  "432e85a50e2e7964": [
+    "Visa kvoten för alla konton som hubben samlar, bredvid leverantörerna på",
     " ",
     {
       "i": 1,
@@ -13377,7 +13377,7 @@
   "fea2dc36585c4a20": "Simlock-enhetsvärdar (alfa)",
   "9d834d178130180e": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
   "bcb520297a9ae143": "beta snabb worktree utcheckning klon apfs copy-on-write cache macos hastighet",
-  "4c83ac419da342bd": "skicka mikrofonljud diktering mål tal röst stt transkribering miljö dator samtycke integritet moln OpenAI Grok OpenRouter",
+  "7af873bc96d2c9f9": "skicka mikrofonljud diktering mål tal röst stt transkribering miljö dator samtycke integritet moln OpenAI OpenRouter",
   "f9c000e92379d027": "mikrofon indata ljud enhet ordning prioritet föredragen",
   "22811f405e0b4b28": "tal röst tangentbord snabbtangent håll växla auto",
   "e27bccf50397d9fe": "tal röst översätt engelska identifiera automatiskt",

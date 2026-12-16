@@ -101,6 +101,7 @@ export const MCP_APPS: readonly McpApp[] = [
     steps: [msg("Send this message to any of your Grok Bots.")],
     note: msg("Shared with all your Grok Bots."),
     docs: "https://docs.x.ai/grok-bot/computer-and-apps",
+    hidden: true,
   },
   {
     id: "gemini",

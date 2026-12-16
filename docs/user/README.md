@@ -9,14 +9,14 @@ Helm is an open-source control plane for coding agents. It gives the coding agen
 ### Core concepts
 
 - **Host (Environment) vs. Clients**: A Helm **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
-- **Helm is not a harness**: It drives the agent harnesses you already have—Claude Code, Codex, Cursor, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
+- **Helm is not a harness**: It drives the agent harnesses you already have. Claude Code, Codex, OpenCode and [ACP](./providers-acp.md) agents are first-class and tested; Cursor, Antigravity, Kiro, Pi, Muse Code and fx are inherited and untested; Grok Build is optional and off by default. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
 - **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
 
 ## Prerequisites and expectations
 
-- **Bring your own subscription or API keys**: Helm is free and does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex via ChatGPT and Google Antigravity can install and sign in directly from Helm).
+- **Bring your own subscription or API keys**: Helm is free and does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (OpenCode and Codex can install and sign in directly from Helm).
 - **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through Helm servers.
 - **Your host must stay awake**: Your phone and `github.com/valthvn/helm` are remote controls. If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
 - **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click PRs require a Git repository (and a signed-in host CLI or token for PRs/issues).
@@ -79,17 +79,25 @@ Helm is an open-source control plane for coding agents. It gives the coding agen
 
 ### Providers
 
+First-class, tested harnesses:
+
 - [Codex](./providers-codex.md) — ChatGPT sign-in, CLI/shadow-home multi-account, image generation, async questions, Daybreak.
 - [Claude](./providers-claude.md) — Multi-account `CLAUDE_CONFIG_DIR`, idle compaction, skills, MCP OAuth, Claude in Chrome, OpenRouter.
-- [Cursor](./cursor.md) — Local Cursor SDK sign-in, MCP/plugins, and Windows sandbox notes.
-- [Grok Build](./providers-grok.md) — Grok CLI setup, `XAI_API_KEY`, `GROK_HOME`, and permissions.
-- [Antigravity](./providers-antigravity.md) — Managed runtime, Google/Vertex sign-in methods, skills, and quotas.
 - [OpenCode](./providers-opencode.md) — OpenCode 1.x/2.x, local vs. external servers, compaction, and approvals.
+- [ACP providers](./providers-acp.md) — ACP Registry agents and local ACP commands.
+
+Inherited, untested harnesses:
+
+- [Cursor](./cursor.md) — Local Cursor SDK sign-in, MCP/plugins, and Windows sandbox notes.
+- [Antigravity](./providers-antigravity.md) — Managed runtime, Google/Vertex sign-in methods, skills, and quotas.
 - [Kiro](./providers-kiro.md) — Kiro CLI V3, custom agents, and permissions.
 - [Pi](./providers-pi.md) — Pi setup, extensions, thinking/speed tiers, and folder trust.
 - [Muse Code](./providers-muse.md) — Muse CLI, `META_API_KEY`, and limitations.
 - [fx](./providers-fx.md) — fx backends, effort, skills, and permissions.
-- [ACP providers](./providers-acp.md) — ACP Registry agents and local ACP commands.
+
+Optional, off by default:
+
+- [Grok Build](./providers-grok.md) — Grok CLI setup, `XAI_API_KEY`, `GROK_HOME`, and permissions.
 
 ### Remote, mobile & integrations
 

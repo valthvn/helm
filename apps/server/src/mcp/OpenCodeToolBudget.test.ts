@@ -13,6 +13,7 @@ import {
 import { BotToolkit } from "../../../../packages/tasks-server/src/bots/BotToolDefinitions.ts";
 import { TASK_TOOL_SPECS } from "../../../../packages/tasks-server/src/tools/TaskToolDefinitions.ts";
 import { WorkspaceToolkit } from "../linkedProjects/WorkspaceMcpTools.ts";
+import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import { DeviceToolkit } from "./toolkits/device/tools.ts";
@@ -99,6 +100,20 @@ const withinLimit = (sent: ReadonlyArray<string>) =>
   expect(sent.length + OPENCODE_OWN_TOOLS_ALLOWANCE).toBeLessThanOrEqual(API_TOOL_LIMIT);
 
 describe("OpenCode session tools", () => {
+  it("ship no X search tool and no Grok or xAI tool copy", () => {
+    expect(upComputerT3Tools.map((tool) => tool.name)).not.toContain("x_search");
+    for (const tool of upComputerT3Tools) {
+      expect(`${tool.name} ${tool.description}`).not.toMatch(
+        /x_search|\bX search\b|\bgrok\b|\bx\.ai\b|\bxai\b/i,
+      );
+    }
+    for (const tool of Object.values(ProviderToolkit.tools)) {
+      expect(JSON.stringify(advertisedJsonSchema(tool))).not.toMatch(
+        /x_search|\bX search\b|\bgrok\b|\bx\.ai\b|\bxai\b/i,
+      );
+    }
+  });
+
   it("ask the T3 MCP server for the core listing and deny none of its tools", () => {
     expect(openCodeT3McpHeaders("Bearer token")).toEqual({
       Authorization: "Bearer token",

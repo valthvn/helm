@@ -59,11 +59,12 @@ account. Sign in to Claude Code with `claude auth login`. For Codex, connect wit
 
 ## Which agents are supported?
 
-Codex, Claude Code, Cursor, Grok Build, OpenCode, Google Antigravity, Pi, Kiro, Muse Code and fx.
-You can also add any agent from the ACP Registry, or a local ACP command, with **Add provider** in
-**Settings → Providers**. Codex and Claude are on by default. Turn the others on in
-**Settings → Providers**. See [Install](./install.md#providers) and
-[ACP providers](./providers-acp.md).
+Claude Code, Codex, OpenCode and [ACP Registry](./providers-acp.md) agents are the first-class,
+tested harnesses. Cursor, Antigravity, Kiro, Pi, Muse Code and fx are inherited and untested.
+Grok Build is optional, off by default, and no Helm feature depends on it. You can add any agent
+from the ACP Registry, or a local ACP command, with **Add provider** in **Settings → Providers**.
+Claude Code, Codex and OpenCode are on by default. Turn the others on in **Settings → Providers**.
+See [Install](./install.md#providers) and [ACP providers](./providers-acp.md).
 
 ## Can I use an API key or OpenRouter instead?
 

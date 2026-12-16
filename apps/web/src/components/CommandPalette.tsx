@@ -1861,7 +1861,6 @@ function OpenCommandPaletteDialog(props: {
         "poke",
         "claude",
         "chatgpt",
-        "grok",
         "muse",
         "instinct",
         "openclaw",

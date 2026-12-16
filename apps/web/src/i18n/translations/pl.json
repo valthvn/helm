@@ -3987,7 +3987,7 @@
   "98c872631de94974": "Powiązane projekty: {projects}",
   "6423cdc31bbf0455": "Powiązane projekty",
   "3f3473da2ef7738d": "Nie udało się rozpocząć konfiguracji agenta. Sprawdź połączenie i spróbuj ponownie.",
-  "afe0c746c2eeebf5": "Claude Code, Codex, Antigravity, Grok, OpenCode i Hermes",
+  "7d3f5b481994e115": "Claude Code, Codex, Antigravity, OpenCode i Hermes",
   "8dc3eb83b9428241": "Mogę pomóc Ci skonfigurować agentów. Od którego chcesz zacząć?",
   "a8e5fce4177595b0": "Możesz poprosić mnie o konfigurację agentów w dowolnym momencie.",
   "99bb5856baffe88f": "Skonfiguruj swoich agentów",
@@ -8886,10 +8886,10 @@
   "51b46e7723ed52d4": "Dodano instancję dostawcy",
   "aa8f5750220309d2": "Dodano instancję {provider} ''{instanceId}''.",
   "6f7bec643199dcf9": "Dodaj dostawcę",
-  "2d01359dca42e2ef": "Więcej dostawców",
   "cdecc0a608e64602": "Wprowadź ręcznie",
   "23da097d98d265ed": "Uruchom zainstalowany plik wykonywalny ACP na {environment}.",
   "aac615bb3f6cf0f4": "Wprowadź identyfikator z oficjalnego rejestru oraz dowolny lokalny plik wykonywalny lub nadpisanie uwierzytelniania.",
+  "2d01359dca42e2ef": "Więcej dostawców",
   "f129782ff48cb542": "Otwórz dokumentację {name} ({id})",
   "e6a579858c8ac661": "Otwórz kod źródłowy {name} ({id})",
   "d9e2b48056764871": "Źródło",
@@ -8931,8 +8931,8 @@
     },
     "."
   ],
-  "28988b067c83383c": [
-    "Pokazuj limit każdego konta Codex, Claude i Grok z puli huba obok dostawców na ",
+  "432e85a50e2e7964": [
+    "Pokazuj limit każdego konta z puli huba obok dostawców na ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -13378,7 +13378,7 @@
   "fea2dc36585c4a20": "Host urządzeń Simlock (alfa)",
   "9d834d178130180e": "beta alfa simlock callstack symulator emulator ios android pula dzierżawa brama",
   "bcb520297a9ae143": "beta szybki worktree checkout klon apfs copy-on-write pamięć podręczna macos szybkość",
-  "4c83ac419da342bd": "wyślij mikrofon audio dyktowanie cel mowa głos stt transkrypcja środowisko maszyna zgoda prywatność chmura OpenAI Grok OpenRouter",
+  "7af873bc96d2c9f9": "wyślij mikrofon audio dyktowanie cel mowa głos stt transkrypcja środowisko maszyna zgoda prywatność chmura OpenAI OpenRouter",
   "f9c000e92379d027": "mikrofon wejście urządzenie audio kolejność priorytet preferowany",
   "22811f405e0b4b28": "mowa głos klawiatura skrót przytrzymaj przełącz auto",
   "e27bccf50397d9fe": "mowa głos tłumacz angielski auto wykryj",

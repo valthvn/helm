@@ -3988,7 +3988,7 @@
   "98c872631de94974": "Verknüpfte Projekte: {projects}",
   "6423cdc31bbf0455": "Verknüpfte Projekte",
   "3f3473da2ef7738d": "Die Einrichtung deines Agenten konnte nicht gestartet werden. Prüfe deine Verbindung und versuch es noch einmal.",
-  "afe0c746c2eeebf5": "Claude Code, Codex, Antigravity, Grok, OpenCode und Hermes",
+  "7d3f5b481994e115": "Claude Code, Codex, Antigravity, OpenCode und Hermes",
   "8dc3eb83b9428241": "Ich helfe dir gern, deine Agenten einzurichten. Mit welchem möchtest du anfangen?",
   "a8e5fce4177595b0": "Du kannst mich jederzeit bitten, deine Agenten einzurichten.",
   "99bb5856baffe88f": "Agenten einrichten",
@@ -8878,10 +8878,10 @@
   "51b46e7723ed52d4": "Anbieterinstanz hinzugefügt",
   "aa8f5750220309d2": "{provider}-Instanz ''{instanceId}'' wurde hinzugefügt.",
   "6f7bec643199dcf9": "Anbieter hinzufügen",
-  "2d01359dca42e2ef": "Weitere Anbieter",
   "cdecc0a608e64602": "Manuell eingeben",
   "23da097d98d265ed": "Eine installierte ACP-Programmdatei auf {environment} ausführen.",
   "aac615bb3f6cf0f4": "Gib eine offizielle Registry-ID und ggf. eine lokale Programmdatei oder Auth-Überschreibung ein.",
+  "2d01359dca42e2ef": "Weitere Anbieter",
   "f129782ff48cb542": "Dokumentation für {name} ({id}) öffnen",
   "e6a579858c8ac661": "Quellcode für {name} ({id}) öffnen",
   "d9e2b48056764871": "Quellcode",
@@ -8923,8 +8923,8 @@
     },
     " abrufen."
   ],
-  "28988b067c83383c": [
-    "Zeige das Kontingent jedes Codex-, Claude- und Grok-Kontos, das der Hub bündelt, neben den Anbietern auf",
+  "432e85a50e2e7964": [
+    "Zeige das Kontingent jedes Kontos, das der Hub bündelt, neben den Anbietern auf",
     " ",
     {
       "i": 1,
@@ -13371,7 +13371,7 @@
   "fea2dc36585c4a20": "Simlock-Geräte-Hosts (Alpha)",
   "9d834d178130180e": "beta alpha simlock callstack aufrufliste simulator emulator ios android pool lease gateway",
   "bcb520297a9ae143": "beta schneller worktree checkout klonen apfs copy-on-write cache macos geschwindigkeit",
-  "4c83ac419da342bd": "mikrofon audio senden diktat ziel sprache spracheingabe stt transkription umgebung rechner einwilligung datenschutz cloud OpenAI Grok OpenRouter",
+  "7af873bc96d2c9f9": "mikrofon audio senden diktat ziel sprache spracheingabe stt transkription umgebung rechner einwilligung datenschutz cloud OpenAI OpenRouter",
   "f9c000e92379d027": "mikrofon eingabe audio gerät reihenfolge priorität bevorzugt",
   "22811f405e0b4b28": "sprache spracheingabe tastatur hotkey halten umschalten auto",
   "e27bccf50397d9fe": "sprache spracheingabe übersetzen englisch automatisch erkennen",

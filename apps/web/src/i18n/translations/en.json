@@ -3987,7 +3987,7 @@
   "98c872631de94974": "Linked projects: {projects}",
   "6423cdc31bbf0455": "Linked projects",
   "3f3473da2ef7738d": "Could not start setting up your agent. Check your connection and try again.",
-  "afe0c746c2eeebf5": "Claude Code, Codex, Antigravity, Grok, OpenCode and Hermes",
+  "7d3f5b481994e115": "Claude Code, Codex, Antigravity, OpenCode and Hermes",
   "8dc3eb83b9428241": "I'm ready to help you set up your agents. Which one do you want to start with?",
   "a8e5fce4177595b0": "You can ask me to set up your agents anytime.",
   "99bb5856baffe88f": "Set up your agents",
@@ -8886,10 +8886,10 @@
   "51b46e7723ed52d4": "Provider instance added",
   "aa8f5750220309d2": "{provider} instance ''{instanceId}'' was added.",
   "6f7bec643199dcf9": "Add provider",
-  "2d01359dca42e2ef": "More providers",
   "cdecc0a608e64602": "Enter manually",
   "23da097d98d265ed": "Run an installed ACP executable on {environment}.",
   "aac615bb3f6cf0f4": "Enter an official registry ID and any local executable or auth override.",
+  "2d01359dca42e2ef": "More providers",
   "f129782ff48cb542": "Open documentation for {name} ({id})",
   "e6a579858c8ac661": "Open source for {name} ({id})",
   "d9e2b48056764871": "Source",
@@ -8931,8 +8931,9 @@
     },
     "."
   ],
-  "28988b067c83383c": [
-    "Show the quota of every Codex, Claude, and Grok account the hub pools, next to the providers on ",
+  "432e85a50e2e7964": [
+    "Show the quota of every account the hub pools, next to the providers on",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
@@ -13378,7 +13379,7 @@
   "fea2dc36585c4a20": "Simlock device hosts (alpha)",
   "9d834d178130180e": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "bcb520297a9ae143": "beta fast worktree checkout clone apfs copy-on-write cache macos speed",
-  "4c83ac419da342bd": "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI Grok OpenRouter",
+  "7af873bc96d2c9f9": "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI OpenRouter",
   "f9c000e92379d027": "mic input audio device order priority preferred",
   "22811f405e0b4b28": "speech voice keyboard hotkey hold toggle auto",
   "e27bccf50397d9fe": "speech voice translate english auto detect",

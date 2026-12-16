@@ -153,12 +153,16 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const OFF = "off";
 const DEVICE = "device";
+const CLOUD_SPEECH_PROVIDERS = CloudSpeechProvider.literals.filter(
+  (provider) => provider !== "xai",
+);
 function CloudSpeechLogo({ provider }: { provider: CloudSpeechProvider }) {
   if (provider === "openrouter")
     return <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4 shrink-0" />;
+  if (provider === "xai") return null;
   return (
     <ProviderInstanceIcon
-      driverKind={ProviderDriverKind.make(provider === "openai" ? "codex" : "grok")}
+      driverKind={ProviderDriverKind.make("codex")}
       displayName={CLOUD_SPEECH_LABELS[provider]}
       iconClassName="size-4"
     />
@@ -1409,7 +1413,7 @@ export function VoiceSettingsPanel() {
     )
     .map((environment) => ({
       environment,
-      choices: CloudSpeechProvider.literals.map((provider) => ({
+      choices: CLOUD_SPEECH_PROVIDERS.map((provider) => ({
         environment,
         provider,
         value: JSON.stringify(["cloud", environment.environmentId, provider]),

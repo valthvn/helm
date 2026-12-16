@@ -228,11 +228,16 @@ export function CloudVoiceConfiguration({
   const modelChosen = isModelId(model) && (listedModels?.some((m) => m.id === model) ?? false);
   const keyReady = draft.trim() ? credential !== undefined : Boolean(saved);
   const modelChanged = model !== (currentModel ?? "");
-  const destination = (): CloudDestination =>
+  const destination = (): CloudDestination | null =>
     routed && isModelId(model)
       ? { kind: "cloud", provider: "openrouter", environmentId: id, model }
-      : { kind: "cloud", provider: provider as "openai" | "xai", environmentId: id };
-  const enable = () => chooseAudioDestination(destination());
+      : provider === "openai"
+        ? { kind: "cloud", provider: "openai", environmentId: id }
+        : null;
+  const enable = () => {
+    const next = destination();
+    if (next) chooseAudioDestination(next);
+  };
   const canSubmit = routed
     ? modelChosen && keyReady && (!active || modelChanged || keyChanged)
     : credential !== undefined;
@@ -242,7 +247,8 @@ export function CloudVoiceConfiguration({
     setError("");
     setBusy(true);
     try {
-      const commit = thenEnable ? pendingCloudAudioChoice(destination()) : null;
+      const next = destination();
+      const commit = thenEnable && next ? pendingCloudAudioChoice(next) : null;
       await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, value));
       refresh();
       commit?.();

@@ -3987,7 +3987,7 @@
   "98c872631de94974": "Projets liés : {projects}",
   "6423cdc31bbf0455": "Projets liés",
   "3f3473da2ef7738d": "Impossible de lancer la configuration de votre agent. Vérifiez votre connexion et réessayez.",
-  "afe0c746c2eeebf5": "Claude Code, Codex, Antigravity, Grok, OpenCode et Hermes",
+  "7d3f5b481994e115": "Claude Code, Codex, Antigravity, OpenCode et Hermes",
   "8dc3eb83b9428241": "Je suis prêt à t'aider à configurer tes agents. Par lequel veux-tu commencer ?",
   "a8e5fce4177595b0": "Tu peux me demander de configurer tes agents à tout moment.",
   "99bb5856baffe88f": "Configurer vos agents",
@@ -8880,10 +8880,10 @@
   "51b46e7723ed52d4": "Instance du fournisseur ajoutée",
   "aa8f5750220309d2": "L’instance {provider} ''{instanceId}'' a été ajoutée.",
   "6f7bec643199dcf9": "Ajouter un fournisseur",
-  "2d01359dca42e2ef": "Plus de fournisseurs",
   "cdecc0a608e64602": "Saisir manuellement",
   "23da097d98d265ed": "Exécuter un exécutable ACP installé sur {environment}.",
   "aac615bb3f6cf0f4": "Saisissez un ID du registre officiel et, si besoin, un exécutable local ou un remplacement d’authentification.",
+  "2d01359dca42e2ef": "Plus de fournisseurs",
   "f129782ff48cb542": "Ouvrir la documentation de {name} ({id})",
   "e6a579858c8ac661": "Ouvrir le code source de {name} ({id})",
   "d9e2b48056764871": "Source",
@@ -8925,8 +8925,8 @@
     },
     "."
   ],
-  "28988b067c83383c": [
-    "Affichez le quota de chaque compte Codex, Claude et Grok regroupé par le hub, à côté des fournisseurs sur",
+  "432e85a50e2e7964": [
+    "Affichez le quota de chaque compte regroupé par le hub, à côté des fournisseurs sur",
     " ",
     {
       "i": 1,
@@ -13369,7 +13369,7 @@
   "fea2dc36585c4a20": "Hôtes d’appareils Simlock (alpha)",
   "9d834d178130180e": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "bcb520297a9ae143": "bêta rapide worktree extraction clone apfs copie sur écriture cache macos vitesse",
-  "4c83ac419da342bd": "envoyer microphone audio dictée destination parole voix stt transcription environnement machine consentement confidentialité cloud OpenAI Grok OpenRouter",
+  "7af873bc96d2c9f9": "envoyer microphone audio dictée destination parole voix stt transcription environnement machine consentement confidentialité cloud OpenAI OpenRouter",
   "f9c000e92379d027": "micro entrée audio appareil ordre priorité préféré",
   "22811f405e0b4b28": "parole voix clavier raccourci maintenir basculer auto",
   "e27bccf50397d9fe": "parole voix traduire anglais détection auto",

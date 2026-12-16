@@ -15,6 +15,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
   idleCompactionPatch,
+  isUnconfiguredDefaultInstanceEnabled,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
@@ -374,6 +375,27 @@ describe("provider enabled defaults", () => {
     const codex = ProviderDriverKind.make("codex");
     expect(resolveProviderInstanceEnabled({ driver: grok, config: {} })).toBe(false);
     expect(resolveProviderInstanceEnabled({ driver: codex, config: {} })).toBe(true);
+    expect(
+      resolveProviderInstanceEnabled({ driver: ProviderDriverKind.make("opencode"), config: {} }),
+    ).toBe(true);
+    expect(
+      resolveProviderInstanceEnabled({
+        driver: ProviderDriverKind.make("opencode"),
+        config: { enabled: false },
+      }),
+    ).toBe(false);
+    expect(
+      resolveProviderInstanceEnabled({
+        driver: ProviderDriverKind.make("acpRegistry"),
+        config: {},
+      }),
+    ).toBe(true);
+    expect(
+      resolveProviderInstanceEnabled({ driver: ProviderDriverKind.make("cursor"), config: {} }),
+    ).toBe(false);
+    expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("opencode"))).toBe(true);
+    expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("claudeAgent"))).toBe(true);
+    expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("grok"))).toBe(false);
     expect(
       resolveProviderInstanceEnabled({ driver: ProviderDriverKind.make("ollama"), config: {} }),
     ).toBe(true);

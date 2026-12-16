@@ -23,7 +23,6 @@ import { NO_AGENT_SETUP_PROMPT } from "./noAgentSetupPrompt";
 const COPIED_NOTE_MS = 4_000;
 
 const openCodeIcon = providerClients.get(ProviderDriverKind.make("opencode"))?.icon;
-const grokIcon = providerClients.get(ProviderDriverKind.make("grok"))?.icon;
 
 /**
  * A new user's first screen when no coding agent is on the Mac: three ways to
@@ -369,12 +368,6 @@ const TILES: ReadonlyArray<{
   },
   { name: "Antigravity", rotate: -4, lift: 3, mark: <AntigravityIcon className="size-8" /> },
   {
-    name: "Grok",
-    rotate: 7,
-    lift: -5,
-    mark: grokIcon ? <ProviderPackageIcon icon={grokIcon} className="size-[29px]" /> : null,
-  },
-  {
     name: "OpenCode",
     rotate: -6,
     lift: 2,
@@ -394,7 +387,7 @@ function AgentIconStack() {
     <div
       className="flex h-[4.5rem] items-center justify-center"
       role="img"
-      aria-label={gt("Claude Code, Codex, Antigravity, Grok, OpenCode and Hermes")}
+      aria-label={gt("Claude Code, Codex, Antigravity, OpenCode and Hermes")}
     >
       {TILES.map((tile, index) => (
         <span

@@ -54,16 +54,16 @@ To use your own agents, set up the ones you want:
   [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
 - Claude Code: install [Claude Code](https://claude.com/product/claude-code) and run
   `claude auth login`.
-- Cursor: sign in from **Settings → Providers → Cursor**, or set `CURSOR_API_KEY`. No Cursor CLI
-  is needed.
-- Grok Build: install the [Grok Build CLI](https://x.ai/cli) and run `grok login`.
 - OpenCode: install [OpenCode](https://opencode.ai) and run `opencode auth login`.
-- Antigravity: install it and sign in with Google from its provider settings. No CLI is needed.
-- Pi, Kiro, Muse Code and fx: see the [provider setup table](./docs/user/install.md#providers).
 - Other agents: choose **Add provider** in **Settings → Providers** to add an agent from the
   [ACP Registry](https://agentclientprotocol.com/get-started/registry) or a local ACP command.
 
-Codex and Claude are on by default. Turn the others on in **Settings → Providers**.
+Codex, Claude Code, OpenCode and ACP Registry agents are the first-class, tested harnesses.
+Cursor, Antigravity, Pi, Kiro, Muse Code and fx are inherited and untested; their guides are in the
+[provider setup table](./docs/user/install.md#providers). Grok Build is optional and off by
+default, and no Helm feature depends on it.
+
+Codex, Claude Code and OpenCode are on by default. Turn the others on in **Settings → Providers**.
 
 Homebrew, winget and AUR are not official install paths yet. The desktop app installs its bundled
 CLI as `helm`; Up.computer's standalone install scripts are not published for Helm yet.

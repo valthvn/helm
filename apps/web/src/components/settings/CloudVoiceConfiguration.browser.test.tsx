@@ -178,20 +178,35 @@ it("uses a provider's saved key without writing it, and turns dictation off", as
   await withVoicePanel(
     (url) =>
       url.pathname === "/api/voice/cloud/keys"
+        ? Promise.resolve(Response.json({ openai: true, xai: true }))
+        : null,
+    async (screen) => {
+      const destination = screen.getByRole("combobox", { name: "Transcribe with" });
+      await destination.click();
+      await page.getByRole("option", { name: "OpenAI via Laptop" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Use OpenAI" }).click();
+      await expect.element(destination).toHaveTextContent("OpenAI via Laptop");
+      await destination.click();
+      await page.getByRole("option", { name: "Off", exact: true }).click();
+      await expect.element(destination).toHaveTextContent("Off");
+    },
+  );
+});
+
+it("does not offer xAI dictation", async () => {
+  chooseAudioDestination({ kind: "environment", environmentId: id });
+  await withVoicePanel(
+    (url) =>
+      url.pathname === "/api/voice/cloud/keys"
         ? Promise.resolve(Response.json({ openai: false, xai: true }))
         : null,
     async (screen) => {
       const destination = screen.getByRole("combobox", { name: "Transcribe with" });
       await destination.click();
-      await page.getByRole("option", { name: "Grok Voice Transcribe via Laptop" }).click();
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Use Grok Voice Transcribe" })
-        .click();
-      await expect.element(destination).toHaveTextContent("Grok Voice Transcribe via Laptop");
-      await destination.click();
-      await page.getByRole("option", { name: "Off", exact: true }).click();
-      await expect.element(destination).toHaveTextContent("Off");
+      await expect
+        .element(page.getByRole("option", { name: "OpenAI via Laptop" }))
+        .toBeInTheDocument();
+      await expect.element(page.getByRole("option", { name: /Grok|xAI/i })).not.toBeInTheDocument();
     },
   );
 });

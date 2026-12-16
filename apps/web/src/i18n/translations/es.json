@@ -3987,7 +3987,7 @@
   "98c872631de94974": "Proyectos vinculados: {projects}",
   "6423cdc31bbf0455": "Proyectos vinculados",
   "3f3473da2ef7738d": "No se pudo empezar a configurar tu agente. Revisa tu conexión e inténtalo de nuevo.",
-  "afe0c746c2eeebf5": "Claude Code, Codex, Antigravity, Grok, OpenCode y Hermes",
+  "7d3f5b481994e115": "Claude Code, Codex, Antigravity, OpenCode y Hermes",
   "8dc3eb83b9428241": "Estoy listo para ayudarte a configurar tus agentes. ¿Con cuál quieres empezar?",
   "a8e5fce4177595b0": "Puedes pedirme que configure tus agentes en cualquier momento.",
   "99bb5856baffe88f": "Configura tus agentes",
@@ -8879,10 +8879,10 @@
   "51b46e7723ed52d4": "Instancia del proveedor añadida",
   "aa8f5750220309d2": "Se añadió la instancia ''{instanceId}'' de {provider}.",
   "6f7bec643199dcf9": "Añadir proveedor",
-  "2d01359dca42e2ef": "Más proveedores",
   "cdecc0a608e64602": "Introducir manualmente",
   "23da097d98d265ed": "Ejecuta un ejecutable ACP instalado en {environment}.",
   "aac615bb3f6cf0f4": "Introduce un ID oficial del registro y cualquier ejecutable local o ajuste de autenticación que lo sustituya.",
+  "2d01359dca42e2ef": "Más proveedores",
   "f129782ff48cb542": "Abrir la documentación de {name} ({id})",
   "e6a579858c8ac661": "Abrir el código fuente de {name} ({id})",
   "d9e2b48056764871": "Código fuente",
@@ -8924,8 +8924,8 @@
     },
     "."
   ],
-  "28988b067c83383c": [
-    "Muestra la cuota de cada cuenta de Codex, Claude y Grok que agrupa el hub, junto a los proveedores en",
+  "432e85a50e2e7964": [
+    "Muestra la cuota de cada cuenta que agrupa el hub, junto a los proveedores en",
     " ",
     {
       "i": 1,
@@ -13364,7 +13364,7 @@
   "fea2dc36585c4a20": "Hosts de dispositivos Simlock (alfa)",
   "9d834d178130180e": "beta alfa simlock callstack simulador emulador ios android grupo préstamo gateway",
   "bcb520297a9ae143": "beta worktree rápido checkout clonar apfs copy-on-write caché macos velocidad",
-  "4c83ac419da342bd": "enviar audio del micrófono dictado destino voz habla stt transcripción entorno máquina consentimiento privacidad nube OpenAI Grok OpenRouter",
+  "7af873bc96d2c9f9": "enviar audio del micrófono dictado destino voz habla stt transcripción entorno máquina consentimiento privacidad nube OpenAI OpenRouter",
   "f9c000e92379d027": "micrófono entrada audio dispositivo orden prioridad preferido",
   "22811f405e0b4b28": "voz habla teclado atajo mantener alternar automático",
   "e27bccf50397d9fe": "voz habla traducir inglés detectar automáticamente",

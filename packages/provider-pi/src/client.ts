@@ -6,6 +6,7 @@ import { PiSettings } from "./settings.ts";
 export const piClient = defineProviderClient({
   driverKind: ProviderDriverKind.make("pi"),
   label: "Pi",
+  featured: false,
   acpRegistryAgentIds: ["pi-acp"],
   settingsSchema: PiSettings,
   icon: {

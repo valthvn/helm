@@ -46,6 +46,7 @@ import {
 
 type CloudDestination = Extract<VoiceTranscriptionDestination, { kind: "cloud" }>;
 type Props = { environment: EnvironmentPresentation; active: CloudDestination | null };
+const CLOUD_SPEECH_PROVIDERS = CloudSpeechProvider.literals.filter((provider) => provider !== "xai");
 const isApiKey = Schema.is(CloudSpeechApiKey);
 const isModelId = Schema.is(CloudSpeechModelId);
 const MODEL_ROWS = 6;
@@ -293,7 +294,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
             environment: environment.label,
           })}
         >
-          {CloudSpeechProvider.literals.map((provider, index) => {
+          {CLOUD_SPEECH_PROVIDERS.map((provider, index) => {
             const label = CLOUD_SPEECH_LABELS[provider];
             const routed = provider === "openrouter";
             const key = saved[provider];
@@ -304,9 +305,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
                 label={label}
                 leading={
                   <ProviderIcon
-                    provider={
-                      provider === "openai" ? "codex" : provider === "xai" ? "grok" : provider
-                    }
+                    provider={provider === "openai" ? "codex" : provider}
                     size={20}
                   />
                 }

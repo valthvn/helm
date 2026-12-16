@@ -817,7 +817,6 @@ function AgentsSection({
           open
           environmentId={environmentId}
           environmentLabel={label}
-          showMoreProviders
           onOpenChange={setAddingProvider}
           onCreated={(_instanceId, driver) => {
             void refreshProviders({ environmentId, input: {} });
