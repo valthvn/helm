@@ -95,7 +95,7 @@ Some upstream UI is replaced rather than hidden. `ProductSurfaces` in the same m
 
 ## Mobile app
 
-The mobile app is not a flag: `apps/mobile` is in the pnpm workspace, so CI typechecks, lints and tests it with everything else. Upstream's mobile workflows (EAS builds, dev clients, fingerprints, native lint) need T3's Expo account or a macOS runner and run only in `pingdotgg/t3code`.
+The mobile app is not a flag: `apps/mobile` is upstream's app, kept in the tree for upstream syncs but excluded from Helm's pnpm workspace, builds, CI, check-branding and tests. Upstream's mobile workflows (EAS builds, dev clients, fingerprints, native lint) need T3's Expo account or a macOS runner and run only upstream.
 
 ## Sync rule
 

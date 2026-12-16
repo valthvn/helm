@@ -50,16 +50,18 @@ upstream's for a cheap sync; their values are Helm's.
 
 Support email is `support@valthvn.dev`. Website and hosted app links in the app and docs point at the
 GitHub repository because Helm has no separate hosted domain yet. The marketing site in
-`apps/marketing` is branded by hand for `https://helm.valthvn.dev`, which is also not deployed yet;
-its identity files are pinned by check-branding.
+`apps/marketing` was branded by hand for `https://helm.valthvn.dev`, which is also not deployed
+yet. It is excluded from the Helm workspace, builds, CI and check-branding; its files stay in the
+tree for upstream syncs.
 
 ## iPhone and Android app
 
 `apps/mobile` is upstream's Expo app, renamed for Helm. iOS and Android both carry Helm's
 identity. `apps/mobile/app.config.upcomputer.ts` applies it to upstream's finished Expo config
 (`app.config.ts` calls it on its last line), and `apps/mobile/app.config.upcomputer.test.ts` fails
-if a T3 id, Up.computer id, host or upstream artwork reaches the config. The file name and export
-name are pinned internal identifiers.
+if a T3 id, Up.computer id, host or upstream artwork reaches the config. The app is excluded from
+the Helm workspace, builds, CI and check-branding; its files stay in the tree for upstream syncs.
+The file name and export name are kept as upstream's internal identifiers.
 
 | Identity                 | Value                                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------------------------- |
@@ -82,10 +84,10 @@ likewise has no verified app links and no Play record; it gets FCM push only fro
 
 - **Copy:** `scripts/apply-branding.ts` rewrites "T3 Code", "T3 Connect", Up.computer names and
   related phrases to Helm in the web app, desktop shell, server, shared packages and the relay's
-  push text, plus translation catalogs and native Kotlin and Swift strings. Rules, scope and the
-  protocol lines it keeps are in `scripts/lib/branding.ts`. Comments are left as upstream wrote
-  them, except local Helm notes where needed.
-- **Translations:** the gt catalogs in `apps/{web,mobile,desktop}/src/i18n/translations` carry the
+  push text, plus translation catalogs. Rules, scope and the protocol lines it keeps are in
+  `scripts/lib/branding.ts`. Comments are left as upstream wrote them, except local Helm notes
+  where needed. `apps/mobile` and `apps/marketing` are outside this pass.
+- **Translations:** the gt catalogs in `apps/{web,desktop}/src/i18n/translations` carry the
   translated copy. After source copy changes, regenerate catalogs and migrate locale entries before
   running `node --experimental-strip-types scripts/i18n-check.ts`. Legacy brand tokens in locales
   were scrubbed to Helm; `T3 Chat` and `t3.chat` stay because they name a different product.
@@ -119,16 +121,13 @@ likewise has no verified app links and no Play record; it gets FCM push only fro
 - **Artwork:** `assets/helm/helm-icon.svg` (night blue and amber) and
   `assets/helm/helm-blueprint-icon.svg` (blueprint blue) are the single artwork source.
   `scripts/export-brand-icons.ts` renders them into every `assets/prod/helm-*`, `assets/dev/helm-*`
-  and web public icon. `scripts/lib/brand-assets.ts`, `DesktopAssets.ts`, the dev launcher, mobile
-  brand assets and the DMG backgrounds point at Helm's icons. Up.computer's old
-  `assets/prod/upcomputer-*`, `assets/dev/upcomputer-*` and upstream's Icon Composer files stay in
-  the tree untouched.
-  `scripts/export-android-icons.ts` renders the Android artwork into `apps/mobile/assets/helm/`.
-- **Marketing site:** `apps/marketing` uses the Helm name, GitHub repository and release assets
-  (`Helm-<version>-<arch>.<ext>`, `Helm-x86_64.AppImage`), `helm.valthvn.dev` metadata, and Helm's
-  icons and Open Graph card. The download page lists desktop builds only because Helm has no
-  published mobile app. Its Astro pages sit outside the automated copy pass, so check-branding pins
-  the main identity files and the rest is edited by hand after a sync.
+  and web public icon. `scripts/lib/brand-assets.ts`, `DesktopAssets.ts`, the dev launcher and the
+  DMG backgrounds point at Helm's icons. Up.computer's old `assets/prod/upcomputer-*`,
+  `assets/dev/upcomputer-*` and upstream's Icon Composer files stay in the tree untouched.
+  Upstream's `scripts/export-android-icons.ts` is also kept in the tree for the mobile app.
+- **Marketing site:** `apps/marketing` was branded by hand and kept for upstream syncs. It is
+  outside the Helm workspace, builds, CI and check-branding, so its files are not validated by
+  Helm checks.
 - **Build workflow conflict:** `.github/workflows` was intentionally left untouched in the
   initial branding pass. `deploy-relay.yml` still has the Up.computer workflow name
   **Deploy UpComputer Connect relay**, and release jobs still reference upstream package filters.

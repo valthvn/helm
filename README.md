@@ -102,20 +102,20 @@ vp install
 vp run dev
 ```
 
-Other development commands: `vp run dev:web`, `vp run dev:server`, `vp run dev:desktop` and
-`vp run dev:marketing`. See the [development runbook](./docs/operations/00_development.md) for
-worktrees, ports and test data.
+Other development commands: `vp run dev:web`, `vp run dev:server` and `vp run dev:desktop`. See the
+[development runbook](./docs/operations/00_development.md) for worktrees, ports and test data.
 
 ## Repository Layout
 
 - `apps/desktop`: Electron desktop shell and release integration.
 - `apps/server`: Node.js server that runs agent sessions and serves the web app.
 - `apps/web`: React/Vite app for the main product UI.
-- `apps/marketing`: Astro marketing and download site (upstream copy, not the Helm site).
+- `apps/marketing`: Astro marketing and download site, kept for upstream syncs and outside the
+  Helm workspace.
 - `packages/contracts`: Shared Effect Schema contracts for provider events, the WebSocket
   protocol, settings and sessions.
 - `packages/shared`: Runtime utilities shared by server and clients.
-- `packages/client-runtime`: Client code shared by web and mobile.
+- `packages/client-runtime`: Client code shared by web and desktop.
 - `packages/effect-acp` and `packages/effect-codex-app-server`: Agent protocol clients.
 - `packages/provider-*`: Provider adapters.
 - `packages/source-control-*`: Git hosting integrations.
@@ -126,7 +126,8 @@ worktrees, ports and test data.
 
 Not shipped by Helm yet:
 
-- `apps/mobile`: React Native client carrying Helm's mobile identity, kept for future builds.
+- `apps/mobile`: React Native client carrying Helm's mobile identity, kept for future builds and
+  outside the Helm workspace.
 - `infra/relay`: Connect relay from upstream, not deployed under Helm accounts.
 - Up.computer's hosted services, telemetry and standalone install scripts.
 

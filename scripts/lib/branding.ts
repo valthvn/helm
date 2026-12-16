@@ -80,28 +80,6 @@ const CURRENT_CLI_ENV_ALIAS_RULE: CopyRule = {
 const isCliFile = (path: string): boolean =>
   path.startsWith("apps/server/src/cli/") && !path.endsWith(".test.ts");
 
-/** T3 standing alone for the app in the iPhone app's copy ("Open T3", "T3 Account"); T3 Chat is another product. */
-const MOBILE_PRODUCT_RULE: CopyRule = {
-  pattern: /(?<![\w./@$'`-]|"(?=T3"))T3(?=[\s,;:!?"`]|'s\b|\.(?!\w)|$)(?! Chat\b)/g,
-  replacement: "Helm",
-};
-
-/** The app's name as a message argument (`msg("Open {app}", { app: "T3" })`), as in the widgets. */
-const MOBILE_APP_ARGUMENT_RULE: CopyRule = {
-  pattern: /\bapp: "T3"/g,
-  replacement: 'app: "Helm"',
-};
-
-/**
- * The app's native strings (Kotlin, Swift): photo album names, alerts, clipboard labels. Only the
- * phrase rules apply there; "T3" alone in native logs and task names is internal.
- */
-const NATIVE_COPY_FILE = /^apps\/mobile\/modules\/.+\.(kt|swift)$/;
-
-// Catalogs also carry shared packages' copy, which the app rule does not rebrand at its source.
-const isMobileFile = (path: string): boolean =>
-  path.startsWith("apps/mobile/") && !TRANSLATION_FILE.test(path) && !NATIVE_COPY_FILE.test(path);
-
 export const COPY_RULES: ReadonlyArray<CopyRule> = [
   REMOTE_COMMAND_RULE,
   CLI_COMMAND_RULE,
@@ -183,8 +161,6 @@ const COPY_ROOTS = [
   "apps/desktop/scripts/",
   "apps/server/src/",
   "packages/",
-  // The mobile app, iOS and Android.
-  "apps/mobile/src/",
   // Push notification and Live Activity text from the Connect relay. The rest
   // of infra/relay runs as upstream ships it.
   "infra/relay/src/agentActivity/",
@@ -192,8 +168,8 @@ const COPY_ROOTS = [
 
 const COPY_EXTENSIONS = /\.(ts|tsx|mjs|cjs|js|html|md)$/;
 
-/** The web, desktop and iPhone apps' UI translations (gt catalogs), in every language. */
-const TRANSLATION_FILE = /^apps\/(web|desktop|mobile)\/src\/i18n\/translations\/[\w-]+\.json$/;
+/** The web and desktop apps' UI translations (gt catalogs), in every language. */
+const TRANSLATION_FILE = /^apps\/(web|desktop)\/src\/i18n\/translations\/[\w-]+\.json$/;
 
 /**
  * User docs, on top of the copy rules: the home directory, the hosted app, the
@@ -234,7 +210,7 @@ const COPY_EXCLUDED = [
 ] as const;
 
 export function isCopyFile(path: string): boolean {
-  if (TRANSLATION_FILE.test(path) || NATIVE_COPY_FILE.test(path)) return true;
+  if (TRANSLATION_FILE.test(path)) return true;
   return (
     COPY_ROOTS.some((root) => path === root || path.startsWith(root)) &&
     COPY_EXTENSIONS.test(path) &&
@@ -351,7 +327,6 @@ export function rebrandLine(line: string, path = ""): string {
     ...(isCliFile(path)
       ? [CLI_PROSE_RULE, CLI_PRODUCT_RULE, CLI_ENV_ALIAS_RULE, CURRENT_CLI_ENV_ALIAS_RULE]
       : []),
-    ...(isMobileFile(path) ? [MOBILE_PRODUCT_RULE, MOBILE_APP_ARGUMENT_RULE] : []),
   ].reduce((text, rule) => text.replace(rule.pattern, rule.replacement), line);
 }
 
@@ -773,162 +748,10 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
     requires: ['? data.title : "Helm";'],
     forbids: ['"Up.computer"'],
   },
-  // The mobile app: identity in its own config layer, artwork and the thread-link host.
-  {
-    path: "apps/mobile/app.config.ts",
-    requires: ["export default applyUpcomputerAppConfig(config, APP_VARIANT, repoEnv);"],
-    forbids: ["assets/upcomputer/", "computer.up.upcomputer", "Up.computer"],
-  },
-  {
-    path: "apps/mobile/app.config.upcomputer.ts",
-    requires: [
-      'UPCOMPUTER_MOBILE_BUNDLE_IDENTIFIER = "dev.valthvn.helm.mobile"',
-      '"./assets/helm/android-icon-foreground.png"',
-      '"./assets/helm/android-icon-monochrome.png"',
-      '"./assets/helm/android-notification-icon.png"',
-      '"./assets/helm/android-icon-background-dev.png"',
-      '"./assets/helm/android-icon-background-preview.png"',
-      '"./assets/helm/android-icon-background.png"',
-      '"./assets/helm/android-splash-icon-dev.png"',
-      '"./assets/helm/android-splash-icon-preview.png"',
-      '"./assets/helm/android-splash-icon.png"',
-      "Allow Helm to access your Face ID biometric data.",
-    ],
-    forbids: [
-      "computer.up.upcomputer",
-      "assets/upcomputer/",
-      "Allow Up.computer",
-      "assets/prod/upcomputer",
-    ],
-  },
-  {
-    path: "apps/mobile/src/features/agent-awareness/capabilities.ts",
-    requires: ["agentAwarenessPushEnabled !== false"],
-  },
-  {
-    path: "apps/mobile/src/components/T3Wordmark.tsx",
-    requires: ['accessibilityLabel="Helm"'],
-    forbids: ["M33.4509", "M12 0a12", "UPCOMPUTER_MARK_PATH"],
-  },
-  {
-    path: "apps/mobile/modules/t3-agent-notifications/android/src/main/res/drawable/agent_activity_mark.xml",
-    requires: ["Helm"],
-    forbids: ["M33.4509", "Up.computer"],
-  },
-  {
-    path: "apps/mobile/src/components/brandAssets.ts",
-    requires: ["assets/dev/helm-blueprint-ios-1024.png", "assets/prod/helm-ios-1024.png"],
-    forbids: ["black-ios-1024", "nightly-ios", "upcomputer-"],
-  },
-  {
-    path: "apps/mobile/src/components/CompactBrandTitle.tsx",
-    requires: ['const WORDMARK_SUFFIX = "Helm";'],
-    forbids: ['const WORDMARK_SUFFIX = "Up.computer";'],
-  },
-  {
-    path: "apps/mobile/plugins/withWidgetLogoAsset.cjs",
-    requires: ['"HelmMark.svg"'],
-    forbids: ["UpcomputerMark.svg"],
-  },
-  {
-    path: "apps/mobile/package.json",
-    requires: ["--scheme helm-dev", "--scheme helm-preview", "--scheme helm"],
-    forbids: ["upcomputer"],
-  },
-  {
-    path: "apps/mobile/README.md",
-    requires: [
-      "# Helm Mobile",
-      "not published to the App Store or Google Play yet",
-      "~/.cache/helm/native-clients/artifacts",
-    ],
-    forbids: [
-      "# T3 Code Mobile",
-      "To install the released app from the App Store",
-      "~/.cache/t3code",
-    ],
-  },
-  {
-    path: "apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt",
-    requires: ['"${Environment.DIRECTORY_PICTURES}/Helm"'],
-    forbids: ["Pictures/T3 Code"],
-  },
-  {
-    path: "apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift",
-    requires: ['"Allow Helm to add photos in Settings."'],
-    forbids: ['"Allow Up.computer to add photos'],
-  },
-  {
-    path: "apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift",
-    requires: ['"Allow Helm to add photos in Settings."'],
-    forbids: ['"Allow Up.computer to add photos'],
-  },
-  {
-    path: "scripts/mobile-behavior/device.ts",
-    requires: ['APP_ID = "dev.valthvn.helm.mobile.dev"', 'SCHEME = "helm-dev"'],
-    forbids: ["computer.up.upcomputer", "upcomputer-dev"],
-  },
-  {
-    path: "scripts/mobile-behavior/run.ts",
-    requires: ["Drives the Helm iOS dev client"],
-    forbids: ["Drives the T3 Code iOS dev client"],
-  },
-  {
-    path: "scripts/mobile-native-client.ts",
-    requires: [
-      'const bundleId = "dev.valthvn.helm.mobile.dev";',
-      'ios: "HelmDev.app"',
-      'path.join(mobile, "ios/HelmDev.xcworkspace")',
-      '"valthvn/helm"',
-      '".cache/helm/native-clients/artifacts"',
-      '".cache/helm/native-clients"',
-    ],
-    forbids: [
-      "com.t3tools.t3code.dev",
-      "T3CodeDev",
-      '"pingdotgg/t3code"',
-      '".cache/t3code/',
-      "t3code-dev://",
-    ],
-  },
-  {
-    path: "scripts/mobile-showcase.ts",
-    requires: [
-      'const ANDROID_PACKAGE = "dev.valthvn.helm.mobile";',
-      'const APP_SCHEME = "helm";',
-      "/Debug-iphonesimulator/Helm.app",
-      'NodePath.join(MOBILE_ROOT, "ios/Helm.xcworkspace")',
-    ],
-    forbids: ["com.t3tools.t3code", "t3code-dev", "T3Code.app", "T3Code.xcworkspace"],
-  },
-  {
-    path: "scripts/mobile-showcase-environment.ts",
-    requires: [
-      'title: "Helm"',
-      'repositoryUrl: "https://github.com/valthvn/helm.git"',
-      'id: "helm"',
-    ],
-    forbids: ["pingdotgg/t3code", "T3 Code", "Up.computer"],
-  },
-  {
-    path: "scripts/mobile-e2e/device.ts",
-    requires: ['BUNDLE_ID = "dev.valthvn.helm.mobile.dev"', "helm-dev://expo-development-client/"],
-    forbids: ["com.t3tools.t3code.dev", "t3code-dev://"],
-  },
   {
     path: "scripts/e2e.config.ts",
     requires: ['"../.helm/scenarios"', 'bundleId: "dev.valthvn.helm.mobile.dev"'],
     forbids: ["../.t3/scenarios", "com.t3tools.t3code.dev"],
-  },
-  {
-    path: "scripts/scenarios/t3-mobile.ts",
-    requires: [
-      'APP_ID = "dev.valthvn.helm.mobile.dev"',
-      'SCHEME = "helm-dev"',
-      '".cache/helm/native-clients/artifacts/ios/development"',
-      '"HelmDev.app"',
-    ],
-    forbids: ["com.t3tools.t3code.dev", "t3code-dev", ".cache/t3code", "T3CodeDev.app"],
   },
   {
     path: "scripts/scenarios/start-app.ts",
@@ -1002,23 +825,6 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
     requires: ["# Helm Connect Relay", "Helm does not deploy a relay yet"],
     forbids: ["# UpComputer Connect Relay"],
   },
-  {
-    path: "scripts/mobile-behavior/README.md",
-    requires: ["Live Activities and notification taps (they need a Helm Connect relay"],
-    forbids: ["T3 Code", "Up.computer"],
-  },
-  {
-    path: "apps/mobile/src/features/settings/lib/legal-document-url.ts",
-    forbids: ['"https://t3.codes"'],
-  },
-  {
-    path: "apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorModule.swift",
-    forbids: ["app.t3.codes"],
-  },
-  {
-    path: "apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt",
-    forbids: ["app.t3.codes"],
-  },
   // Release and Connect workflows.
   {
     path: ".github/workflows/release.yml",
@@ -1053,49 +859,5 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   {
     path: "packaging/aur/scripts/release.sh",
     requires: ["repo='pingdotgg/t3code'", "pkgname='t3code-bin'"],
-  },
-  // The marketing site is branded by hand (its Astro pages are outside the copy
-  // pass); these pins keep its site identity, release feed and icons on Helm.
-  {
-    path: "apps/marketing/src/lib/site.ts",
-    requires: [
-      'GITHUB_REPOSITORY_URL = "https://github.com/valthvn/helm"',
-      'name: "Helm"',
-      "url: `${SITE_URL}/`",
-    ],
-    forbids: ["Up.computer", "krl-gr/upcomputer", "up.computer"],
-  },
-  {
-    path: "apps/marketing/src/lib/releases.ts",
-    requires: ['REPO = "valthvn/helm"', "`Helm-${suffix}`", "`Helm-${RELEASE_VERSION}-${suffix}`"],
-    forbids: ["Up.computer", "krl-gr/upcomputer"],
-  },
-  {
-    path: "apps/marketing/src/lib/blog.ts",
-    requires: ['SITE_URL = "https://helm.valthvn.dev"'],
-    forbids: ["up.computer"],
-  },
-  {
-    path: "apps/marketing/astro.config.mjs",
-    requires: ['allowedHosts: ["helm.valthvn.dev"]'],
-    forbids: ["up.computer"],
-  },
-  {
-    path: "apps/marketing/public/robots.txt",
-    requires: ["Sitemap: https://helm.valthvn.dev/sitemap.xml"],
-    forbids: ["up.computer"],
-  },
-  {
-    path: "apps/marketing/src/layouts/Layout.astro",
-    requires: [
-      'og:site_name" content="Helm"',
-      'aria-label="Helm home"',
-      "Helm. Unofficial fork of Up.computer.",
-    ],
-    forbids: [
-      'aria-label="Up.computer home"',
-      'content="Up.computer"',
-      "© {new Date().getFullYear()} Up.computer",
-    ],
   },
 ];

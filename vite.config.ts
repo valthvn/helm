@@ -4,7 +4,6 @@ import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
-import { mobileDepsInstalled } from "./scripts/lib/mobile-app.ts";
 
 // Up.computer tests written for jsdom and react-test-renderer before upstream
 // moved web DOM tests to the browser project. Move each to
@@ -44,13 +43,15 @@ const TEST_EXCLUDE = [
   "**/dist/**",
   "**/dist-electron/**",
   "**/.{idea,git,cache,output,temp}/**",
+  // Upstream apps kept for syncs, outside the Helm workspace.
+  "apps/mobile/**",
+  "apps/marketing/**",
 ];
 
 // Directories whose tests belong to a package's own test config. desktop also
 // owns the kde-snap-shot tests through its `include`.
 const TEST_CONFIG_PACKAGES = [
   "apps/desktop",
-  "apps/mobile",
   "apps/server",
   "apps/web",
   "packages/client-runtime",
@@ -77,12 +78,6 @@ const includesTestProject = (project: string) => ownedTestProjects?.has(project)
 
 const RESTRICTED_IMPORT_PATHS = [
   {
-    name: "react-native",
-    importNames: ["FlatList"],
-    message:
-      "Use LegendList from @legendapp/list/react-native, with renderScrollComponent={NativeScrollView} in a screen. Pass whatever renderItem reads through extraData: rows only re-render when their item or extraData changes.",
-  },
-  {
     name: "@t3tools/client-runtime",
     message:
       "Import from an explicit @t3tools/client-runtime/* subpath. The package has no root export.",
@@ -91,18 +86,6 @@ const RESTRICTED_IMPORT_PATHS = [
     name: "@pierre/diffs/react",
     importNames: ["CodeView"],
     message: "Use StyledDiffCodeView so web diff surfaces share styling and virtualized geometry.",
-  },
-  {
-    name: "react-native-screens",
-    importNames: ["ScrollViewMarker"],
-    message:
-      "Use NativeScrollViewMarker or NativeScrollView (src/native/NativeScrollViewMarker.tsx): they carry the header's scroll-edge blur under the Duo's vertical bar.",
-  },
-  {
-    name: "react-native",
-    importNames: ["RefreshControl"],
-    message:
-      "Use RefreshControl from src/components/ui/RefreshControl: Android bottom sheets own the pull at the top, so it steps aside there.",
   },
 ];
 
@@ -194,11 +177,7 @@ export default defineConfig({
     ...(isRepoRootTestRun
       ? {
           projects: [
-            ...TEST_CONFIG_PACKAGES.filter(
-              (dir) =>
-                includesTestProject(dir) &&
-                (dir !== "apps/mobile" || mobileDepsInstalled(import.meta.dirname)),
-            ),
+            ...TEST_CONFIG_PACKAGES.filter((dir) => includesTestProject(dir)),
             ...(includesTestProject("root")
               ? [
                   {
@@ -240,13 +219,9 @@ export default defineConfig({
       "**/*.graphql.ts",
       "packages/source-control-github/schema/**",
       "apps/server/schema/**",
-      "apps/mobile/android/**",
-      "apps/mobile/ios/**",
-      "apps/mobile/uniwind-types.d.ts",
-      // Vendored and generated C.
-      "apps/mobile/modules/t3-highlights/Vendor/**",
-      "apps/mobile/modules/t3-highlights/cpp/generated/**",
-      "apps/mobile/modules/t3-highlights/nitrogen/generated/**",
+      // Upstream apps kept for syncs, outside the Helm workspace.
+      "apps/mobile/**",
+      "apps/marketing/**",
       "*.icon/**",
     ],
     sortPackageJson: {},
@@ -273,9 +248,9 @@ export default defineConfig({
       "**/*.graphql.ts",
       "packages/source-control-github/schema/**",
       "apps/server/schema/**",
-      "apps/mobile/android/**",
-      "apps/mobile/ios/**",
-      "apps/mobile/uniwind-types.d.ts",
+      // Upstream apps kept for syncs, outside the Helm workspace.
+      "apps/mobile/**",
+      "apps/marketing/**",
     ],
     plugins: ["eslint", "oxc", "react", "unicorn", "typescript"],
     jsPlugins: ["./oxlint-plugin-t3code/index.ts", "@shadcn/lint"],
@@ -381,7 +356,7 @@ export default defineConfig({
         rules: { "t3code/prefer-effect-fn": "off" },
       },
       {
-        files: ["apps/web/src/**", "apps/mobile/src/**", "apps/desktop/src/**"],
+        files: ["apps/web/src/**", "apps/desktop/src/**"],
         // Users still pick their own project icon from the full Lucide set.
         excludeFiles: ["apps/web/src/projectIconOptions.ts"],
         rules: { "t3code/no-sparkles-icon": "error" },
@@ -403,8 +378,6 @@ export default defineConfig({
           "apps/desktop/src/app/DesktopCliCommand.ts",
           "apps/desktop/src/app/DesktopV1Upgrade.ts",
           "apps/desktop/src/window/UpcomputerWindowVibrancy.ts",
-          "apps/marketing/src/scripts/horizon-backdrop.ts",
-          "apps/marketing/src/scripts/story.ts",
           "apps/server/src/auth/RpcAuthorization.ts",
           "apps/server/src/cloud/RelayClock.ts",
           "apps/server/src/extensionApi.ts",
@@ -555,7 +528,7 @@ export default defineConfig({
         rules: { "t3code/no-dom-test-environment": "error" },
       },
       {
-        files: ["packages/client-runtime/src/state/**", "apps/{web,mobile,desktop}/src/**"],
+        files: ["packages/client-runtime/src/state/**", "apps/{web,desktop}/src/**"],
         rules: { "t3code/no-rpc-permission-bypass": ["error", { allowRawClientAccess: false }] },
       },
       {
@@ -573,7 +546,6 @@ export default defineConfig({
       {
         files: [
           "apps/web/src/components/settings/AuthorizedClientsSettings.tsx",
-          "apps/mobile/src/features/updates/app-updates.ts",
           "apps/web/src/components/device/DevicePhoneViewport.tsx",
           "apps/web/src/components/device/DeviceDuoViewport.tsx",
         ],
@@ -582,7 +554,7 @@ export default defineConfig({
       {
         // Product feature RPC groups are not core methods; the server authorizes them by the
         // scopes each feature declares (`rpcContributionScopes`).
-        files: ["apps/web/src/product/FeatureRpc.ts", "apps/mobile/src/features/tasks/tasksRpc.ts"],
+        files: ["apps/web/src/product/FeatureRpc.ts"],
         rules: { "t3code/no-rpc-permission-bypass": ["error", { allowRawClientAccess: true }] },
       },
       {
@@ -700,28 +672,6 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/mobile/src/**"],
-        rules: {
-          "t3code/no-mobile-uniwind-theme-escape-hatches": "error",
-          "t3code/require-registered-list-scroll": "error",
-        },
-      },
-      {
-        files: ["apps/mobile/src/**"],
-        excludeFiles: [
-          "apps/mobile/src/components/ui/AppSymbol.tsx",
-          "apps/mobile/src/components/ui/AppSymbol.android.tsx",
-          "apps/mobile/src/components/up-icons/upAndroidSymbol.ts",
-          "apps/mobile/src/features/pull-requests/pullRequestGlyphs.ts",
-        ],
-        rules: { "t3code/no-mobile-pull-request-glyph-literals": "error" },
-      },
-      {
-        files: ["apps/mobile/src/**"],
-        excludeFiles: ["**/*.test.{ts,tsx}"],
-        rules: { "t3code/no-ambiguous-detail-navigation": "error" },
-      },
-      {
         // Raw ResizeObserver state commits miss the paint; observeResize flushes derived layout together.
         files: ["apps/web/src/**"],
         excludeFiles: [
@@ -748,8 +698,6 @@ export default defineConfig({
           "**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
           "**/testkit/**",
           "**/_generated/**",
-          // Real user quotes stay verbatim.
-          "apps/marketing/src/lib/tweets.ts",
         ],
         rules: { "t3code/no-em-dash-copy": "error" },
       },
@@ -808,13 +756,12 @@ export default defineConfig({
       // Registered always so a disable comment for intentional English counts as used.
       // `vp run i18n:untranslated` counts what it flags.
       {
-        files: ["apps/web/src/**", "apps/mobile/src/**", "packages/client-runtime/src/**"],
+        files: ["apps/web/src/**", "packages/client-runtime/src/**"],
         excludeFiles: [
           "**/*.{test,spec,bench}.{ts,tsx}",
           "**/{test,testkit,testing,fixtures}/**",
           "**/*.test-fixtures.ts",
           "**/{test-fixtures,*TestFixtures}.ts",
-          "apps/mobile/src/features/development/**",
           "packages/client-runtime/src/rpc/**",
           // UpComputer: fixture states for UI captures and browser tests.
           "apps/web/src/uiStates/**",
@@ -846,23 +793,7 @@ export default defineConfig({
         },
       },
       {
-        // ESNext types allow APIs absent from Hermes; restrict shared client code, exempting Node tests.
-        files: [
-          "apps/mobile/src/**",
-          "packages/client-runtime/src/**",
-          "packages/contracts/src/**",
-          "packages/shared/src/**",
-        ],
-        excludeFiles: ["**/*.test.ts", "**/*.test.tsx"],
-        rules: { "t3code/no-hermes-unsupported-apis": "error" },
-      },
-      {
-        // Directives hide bailouts from mobile's compiler-coverage check; retain hooks until its allowlist is empty.
-        files: ["apps/mobile/src/**/*.{ts,tsx}"],
-        rules: { "t3code/no-manual-memo": ["error", { allowMemoHooks: true }] },
-      },
-      {
-        files: ["apps/web/src/**", "apps/mobile/src/**", "packages/*/src/**"],
+        files: ["apps/web/src/**", "packages/*/src/**"],
         rules: { "t3code/no-unreasoned-state-sync": "error" },
       },
       {
@@ -916,39 +847,9 @@ export default defineConfig({
       },
       {
         // React Compiler caches use* functions only if they call a hook.
-        files: ["apps/web/src/**/*.{ts,tsx}", "apps/mobile/src/**/*.{ts,tsx}"],
+        files: ["apps/web/src/**/*.{ts,tsx}"],
         excludeFiles: ["**/*.test.ts", "**/*.test.tsx"],
         rules: { "t3code/no-hookless-use-function": "error" },
-      },
-      {
-        files: [
-          "apps/mobile/src/features/archive/ArchivedThreadsScreen.tsx",
-          "apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx",
-          "apps/mobile/src/features/files/FileMarkdownPreview.tsx",
-          "apps/mobile/src/features/files/SourceFileSurface.tsx",
-          "apps/mobile/src/features/files/AttachmentFileScreen.tsx",
-          "apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx",
-          "apps/mobile/src/features/files/thread-file-navigator-pane.tsx",
-          "apps/mobile/src/features/layout/nested-stacks.tsx",
-          "apps/mobile/src/features/review/ReviewSheet.tsx",
-          "apps/mobile/src/features/review/useNativeReviewDiffBridge.ts",
-          "apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx",
-          "apps/mobile/src/features/threads/ThreadComposer.tsx",
-          "apps/mobile/src/components/ComposerSurface.tsx",
-          "apps/mobile/src/features/threads/ThreadFeed.tsx",
-          "apps/mobile/src/features/threads/ThreadQueueControl.tsx",
-          "apps/mobile/src/features/review/ReviewCommentCard.tsx",
-          "apps/mobile/src/features/threads/thread-list-v2-items.tsx",
-          "apps/mobile/src/components/ui/SecretTextInput.android.tsx",
-          "apps/mobile/src/lib/useMobileNavigationTheme.ts",
-          "apps/mobile/src/native/T3ComposerEditor.ios.tsx",
-          "apps/mobile/src/native/T3ComposerEditor.native.tsx",
-          "apps/mobile/src/native/SelectableMarkdownText.tsx",
-          "apps/mobile/src/native/useEnrichedLinkVariants.ts",
-        ],
-        rules: {
-          "t3code/no-mobile-uniwind-theme-escape-hatches": ["error", { allowUniwindTheme: true }],
-        },
       },
     ],
     options: {

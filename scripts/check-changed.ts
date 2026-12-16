@@ -40,7 +40,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { decide, readWorkspace } from "../.github/scripts/ci-changes.cjs";
 import { vitePlusCommand } from "./check-changed-command.ts";
-import { MOBILE_SKIPPED, mobileDepsInstalled, withoutMobile } from "./lib/mobile-app.ts";
 
 const GiB = 1024 ** 3;
 
@@ -143,8 +142,8 @@ export const gitLines = (cwd: string, args: ReadonlyArray<string>) =>
 
 // Ignored files that checks read: generated sources, declarations, and env files.
 const checkInput = /(^|\/)\.generated\/|\.d\.ts$|(^|\/)\.env[^/]*$/;
-// `astro check` (the marketing typecheck) rewrites .astro/ from tracked sources on every run, so
-// keying on it made the first passing run uncacheable. vp's typecheck task ignores it too.
+// `astro check` rewrites .astro/ from tracked sources on every run, so keying on it made the first
+// passing run uncacheable. vp's typecheck task ignores it too.
 const regeneratedByTypecheck = /(^|\/)\.astro\//;
 const inNodeModules = /(^|\/)node_modules\//;
 
@@ -303,8 +302,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     const hash = NodeCrypto.createHash("sha256");
     // CI changes test behavior (vite.config.ts rejects .only under CI).
     hash.update(`${process.version}\0${base}\0${ci}\0`);
-    // Installing the mobile dependencies brings back the mobile tests it skipped.
-    hash.update(`${mobileDepsInstalled(root)}\0`);
     hash.update(
       yield* git(root, [
         "diff",
@@ -367,45 +364,27 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   for (const test of docReaderTests(files)) tests.add(test);
   // It reads files other than the ones beside it, so no changed file selects it.
   if (affected.includes("t3")) tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
-  const { vitestTests: allVitestTests, nodeTests } = splitTests(tests);
-  const mobileInstalled = mobileDepsInstalled(root);
-  const vitest = withoutMobile(allVitestTests, mobileInstalled, (file) => file);
-  const vitestTests = vitest.kept;
+  const { vitestTests, nodeTests } = splitTests(tests);
 
   // React Compiler coverage compiles every client source file, so run only the
   // changed files' cases, in one extra step: a -t filter in the main test step
-  // would drop every other test. An app is skipped when the main step already
-  // runs its coverage file unfiltered. File filters mirror each coverage test.
-  const allCompilerApps = [
+  // would drop every other test. File filters mirror each coverage test.
+  const compilerApps = [
     {
       test: "apps/web/src/reactCompilerCoverage.test.ts",
       root: "apps/web/src/",
       // Test names keep the repo-relative path.
-      name: (file: string) => file,
       compiled: (file: string) =>
         /\.tsx?$/.test(file) && !/\.(test|browser)\.tsx?$/.test(file) && !file.endsWith(".gen.ts"),
-      // Web has only per-file cases.
-      always: [],
     },
-    {
-      test: "apps/mobile/src/reactCompilerCoverage.test.ts",
-      root: "apps/mobile/src/",
-      name: (file: string) => file.slice("apps/mobile/".length),
-      compiled: (file: string) => /\.tsx?$/.test(file) && !/\.(test\.tsx?|d\.ts)$/.test(file),
-      // The Metro, cache, and stale-allowlist cases check more than one file, deletions included.
-      always: ["^(?!.*compiles )"],
-    },
-  ].flatMap(({ test, root: appRoot, name, compiled, always }) => {
+  ].flatMap(({ test, root: appRoot, compiled }) => {
     const changed = files.filter((file) => file.startsWith(appRoot) && compiled(file));
     if (changed.length === 0 || tests.has(test)) return [];
     const names = changed
       .filter((file) => present.includes(file))
-      .map((file) => `compiles ${escapeRegExp(name(file))}$`);
-    const pattern = [...names, ...always];
-    return pattern.length > 0 ? [{ test, names, pattern }] : [];
+      .map((file) => `compiles ${escapeRegExp(file)}$`);
+    return names.length > 0 ? [{ test, names, pattern: names }] : [];
   });
-  const compiler = withoutMobile(allCompilerApps, mobileInstalled, (app) => app.test);
-  const compilerApps = compiler.kept;
 
   // knip:check cannot be scoped to a package. Any code change can leave a file,
   // export, or dependency unused (removing the last import of a helper does), so
@@ -423,7 +402,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       file === "pnpm-lock.yaml" ||
       file === ".pnpmfile.cjs" ||
       file.startsWith("patches/") ||
-      file.startsWith("apps/mobile/deps/") ||
       file.startsWith("apps/web/deps/") ||
       path.basename(file) === "package.json",
   );
@@ -451,7 +429,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ).pipe(Effect.catch((error) => Effect.succeed({ ok: false, output: error.message })));
 
   // Resolve without the lockfile in a temp copy to preserve the working tree and lockfile.
-  // Copy mobile modules too: they are file: dependencies, not workspace packages.
   // Cached registry metadata limits this to patches stranded by local changes, not registry drift.
   const checkPatches = Effect.scoped(
     Effect.gen(function* () {
@@ -464,14 +441,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       yield* copy("package.json");
       yield* copy("pnpm-workspace.yaml");
       for (const pkg of packages) yield* copy(`${pkg.dir}/package.json`);
-      const modulesDir = "apps/mobile/modules";
-      if (yield* fs.exists(inRoot(modulesDir))) {
-        for (const entry of yield* fs.readDirectory(inRoot(modulesDir))) {
-          const manifest = `${modulesDir}/${entry}/package.json`;
-          if (yield* fs.exists(inRoot(manifest))) yield* copy(manifest);
-        }
-      }
-      for (const extra of ["apps/mobile/deps", "apps/web/deps", "patches", ".pnpmfile.cjs"]) {
+      for (const extra of ["apps/web/deps", "patches", ".pnpmfile.cjs"]) {
         if (yield* fs.exists(inRoot(extra))) yield* copy(extra);
       }
       const result = yield* vp(["install", "--lockfile-only", "--ignore-scripts"], temp);
@@ -584,13 +554,11 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     "full test suites": outputs.test || outputs.test_web || outputs.test_server,
     build: outputs.build,
     rust: outputs.rust,
-    "mobile native lint": outputs.mobile_native,
     "release smoke": outputs.release_smoke,
   }).flatMap(([job, runs]) => (runs ? [job] : []));
   if (ciOnly.length > 0) summary.push(`  CI also runs: ${ciOnly.join(", ")}`);
   if (!runPatchCheck) summary.push("  unused patch check skipped: no dependency files changed");
   if (!runKnip) summary.push("  knip skipped: no code or manifest changed");
-  if (vitest.skipped || compiler.skipped) summary.push(`  ${MOBILE_SKIPPED}`);
   yield* Console.log(`\n${summary.join("\n")}`);
 
   if (results.some((result) => result.outcome !== "pass")) return false;

@@ -46,24 +46,6 @@ describe("check-branding", () => {
       "apps/server/src/cli/service.ts:1: T3 copy; run node scripts/apply-branding.ts",
     );
   });
-
-  it("reports a mobile or packaging identity that regressed to an upstream value", () => {
-    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "helm-branding-"));
-    temporaryDirectories.push(root);
-    NodeFS.mkdirSync(NodePath.join(root, "scripts"), { recursive: true });
-    NodeFS.writeFileSync(
-      NodePath.join(root, "scripts/mobile-native-client.ts"),
-      'const bundleId = "com.t3tools.t3code.dev";\n',
-    );
-
-    const problems = findBrandingProblems(root, ["scripts/mobile-native-client.ts"]);
-    expect(problems).toContain(
-      'scripts/mobile-native-client.ts: missing const bundleId = "dev.valthvn.helm.mobile.dev";',
-    );
-    expect(problems).toContain(
-      "scripts/mobile-native-client.ts: contains upstream com.t3tools.t3code.dev",
-    );
-  });
 });
 
 describe("apply-branding rules", () => {
@@ -150,27 +132,9 @@ describe("apply-branding rules", () => {
     );
   });
 
-  it("names the app where the mobile app says T3 alone, but not monograms", () => {
-    const source =
-      'const a = gt("T3 Account"); const b = "Open T3 to refresh"; const c = `${n} more in T3`; const d = ["t3code", "T3", "teal"]; const e = "Link T3 Chat"; const f = msg("Open {app}", { app: "T3" });';
-    expect(rebrandText(source, "apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(
-      'const a = gt("Helm Account"); const b = "Open Helm to refresh"; const c = `${n} more in Helm`; const d = ["t3code", "T3", "teal"]; const e = "Link T3 Chat"; const f = msg("Open {app}", { app: "Helm" });',
-    );
-    expect(isCopyFile("apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(true);
-    expect(isCopyFile("apps/mobile/src/widgets/SubscriptionUsage.android.tsx")).toBe(true);
-  });
-
-  it("rebrands the app's native strings but keeps T3 alone in native logs", () => {
-    const kotlin = "apps/mobile/modules/t3-native-controls/android/src/main/java/A.kt";
-    expect(isCopyFile(kotlin)).toBe(true);
-    expect(isCopyFile("apps/mobile/modules/t3-native-controls/ios/A.swift")).toBe(true);
-    expect(isCopyFile("apps/mobile/modules/t3-source-text/UPSTREAM.md")).toBe(false);
-    expect(
-      rebrandText(
-        'put(PATH, "Pictures/T3 Code"); beginBackgroundTask(withName: "T3 grace")',
-        kotlin,
-      ),
-    ).toBe('put(PATH, "Pictures/Helm"); beginBackgroundTask(withName: "T3 grace")');
+  it("leaves copy in undelivered applications out of the branding pass", () => {
+    expect(isCopyFile("apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(false);
+    expect(isCopyFile("apps/marketing/src/pages/index.astro")).toBe(false);
   });
 
   it("rewrites the HTML render tool copy", () => {

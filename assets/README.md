@@ -27,8 +27,8 @@ their files keep merging cleanly. They are no longer the source of Helm's icons.
 Android masks the central 72dp of a 108dp adaptive canvas, and the Android 12+ splash screen masks
 the central two thirds of a 288dp canvas, so the rounded-square desktop icons cannot be used
 directly: their silhouette gets framed again and the mark is cropped. Android artwork is instead
-rendered from the same Helm SVG sources by `vp run icons:export:android` into
-`apps/mobile/assets/helm/`:
+rendered from the same Helm SVG sources by upstream's `node scripts/export-android-icons.ts`
+into `apps/mobile/assets/helm/`:
 
 - `android-icon-foreground.png` and `android-icon-monochrome.png`: the shared transparent mark,
   sized to stay inside the safe zone for the adaptive foreground and Android's monochrome themed
@@ -39,4 +39,5 @@ rendered from the same Helm SVG sources by `vp run icons:export:android` into
 - `android-splash-icon-dev.png`, `android-splash-icon-preview.png` and `android-splash-icon.png`:
   the mark composed onto each variant background for the 288dp splash mask
 
-Rerun the export after changing either Helm SVG source.
+Rerun the export after changing either Helm SVG source when working on the retained mobile app.
+Helm has no root task for Android icon export until mobile ships.

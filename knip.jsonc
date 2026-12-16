@@ -27,17 +27,13 @@
       // runs by hand after an upstream merge (docs/branding.md). release-desktop.yml
       // bundles the Windows verify script with esbuild through a path knip does not
       // trace, electron-builder loads the macOS signer and the Linux afterPack hook by
-      // path, and mobile-e2e.ts runs
-      // agent-device's CLI by path, and mobile-behavior.ts spawns its runner by path.
-      // release-desktop.yml runs the desktop launch check through xvfb-run, which knip
+      // path. release-desktop.yml runs the desktop launch check through xvfb-run, which knip
       // does not trace.
       "entry": [
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
         "knip-schemas.ts",
         "linux-after-pack.ts",
-        "mobile-behavior/run.ts",
-        "mobile-native-client.ts",
         // e2e loads its config and the scenarios by path, and starts the app script.
         "e2e.config.ts",
         "prove-scenario.ts",
@@ -53,7 +49,18 @@
       // The `t3` npm package's files: copied into the package, never imported.
       // knip-schemas.test.ts writes a throwaway project to .knip-test-*, which a
       // knip run beside it in check:changed must not report.
-      "ignore": ["npm-launcher/**", ".knip-test-*/**"],
+      // The mobile scripts stay for upstream syncs but are outside the Helm workspace.
+      "ignore": [
+        "npm-launcher/**",
+        ".knip-test-*/**",
+        "export-android-icons.ts",
+        "metrics/mobile/**",
+        "mobile-audit.ts",
+        "mobile-behavior.ts",
+        "mobile-behavior/**",
+        "mobile-e2e.ts",
+        "mobile-e2e/**",
+      ],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.
@@ -86,10 +93,6 @@
         "open-computer-use",
         "playwright-core",
       ],
-    },
-    "apps/marketing": {
-      // Astro loads these through `<script src>` tags, which knip does not follow.
-      "entry": ["src/scripts/*.ts", "public/scripts/*.js"],
     },
     "apps/desktop": {
       // Electron loads these bundles by filename rather than importing them.
@@ -133,40 +136,6 @@
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
     },
-    "apps/marketing": {
-      // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
-      "ignoreDependencies": ["@astrojs/check"],
-      // Up.computer's site loads these by path from <script> tags, which knip does not trace.
-      "entry": ["src/scripts/*.ts", "public/scripts/*.js"],
-    },
-    "apps/mobile": {
-      // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
-      "entry": [
-        "index.ts!",
-        "fingerprint.config.js",
-        "plugins/*.cjs",
-        "scripts/generate-device-stream.mts",
-        "src/features/devices/device-stream.browser.ts!",
-        "src/features/browser/preview-stream.browser.ts!",
-      ],
-      // Upstream's chat filters, kept for upstream syncs; Up.computer's Chats list picks with
-      // its sidebar groups instead.
-      "ignore": ["src/features/home/ThreadListFilters.tsx"],
-      // Fonts are configured as asset paths; Expo autolinks the native packages.
-      "ignoreDependencies": [
-        "@expo-google-fonts/dm-sans",
-        "@t3tools/mobile-review-diff-native",
-        "@t3tools/mobile-terminal-native",
-      ],
-    },
-    "apps/mobile/modules/t3-highlights": {
-      // Nitrogen discovers HybridObject specifications by filename.
-      "entry": ["src/*.nitro.ts!"],
-    },
-    "apps/mobile/modules/t3-source-text": {
-      // React Native codegen discovers component specifications by filename.
-      "entry": ["src/*NativeComponent.ts!"],
-    },
     "infra/task-cache": {
       "ignore": ["vendor/**"],
       // The bootstrap and Vite+ hook are loaded by shell/package configuration.
@@ -193,6 +162,21 @@
       // React DOM pairs with the React this plug-in renders into the web host. Its
       // tsconfig loads vite/client types, which knip reads only from a tsc script.
       "ignoreDependencies": ["react-dom", "@types/react-dom", "vite"],
+    },
+    "packages/client-runtime": {
+      // Consumed only by the excluded upstream mobile app, kept for upstream syncs.
+      "ignoreIssues": {
+        "src/state/projectGrouping.ts": ["exports"],
+        "src/state/subagentRuntime.ts": ["exports"],
+        "src/work-log/presentation.ts": ["exports"],
+      },
+    },
+    "packages/shared": {
+      // Consumed only by the excluded upstream mobile and marketing apps, kept for syncs.
+      "ignoreIssues": {
+        "src/htmlRender.ts": ["exports"],
+        "src/t3ProjectFile.ts": ["exports"],
+      },
     },
     "packages/effect-acp": {
       "includeEntryExports": true,
