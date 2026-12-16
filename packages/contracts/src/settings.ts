@@ -1463,6 +1463,42 @@ export const CloudSpeechCredentials = Schema.Struct({
   openrouter: CloudSpeechCredential,
 });
 
+export const VoiceCallTtsProvider = Schema.Literals(["local", "openai"]);
+export type VoiceCallTtsProvider = typeof VoiceCallTtsProvider.Type;
+
+export const VoiceCallSettings = Schema.Struct({
+  ttsProvider: VoiceCallTtsProvider.pipe(
+    Schema.withDecodingDefault(Effect.succeed("local" as const)),
+  ),
+  /** Empty means `<stateDir>/speech/piper/piper`, then a `piper` binary on PATH. */
+  localBinaryPath: TrimmedString.check(Schema.isMaxLength(4096)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
+  /** Empty means the first `.onnx` voice under `<stateDir>/speech/piper/voices`. */
+  localModelPath: TrimmedString.check(Schema.isMaxLength(4096)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
+  openaiModel: TrimmedNonEmptyString.check(Schema.isMaxLength(120)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("gpt-4o-mini-tts")),
+  ),
+  openaiVoice: TrimmedNonEmptyString.check(Schema.isMaxLength(80)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("alloy")),
+  ),
+  /** Empty detects the language; otherwise a speech language such as `en` or `fr`. */
+  language: TrimmedString.check(Schema.isMaxLength(16)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
+});
+export type VoiceCallSettings = typeof VoiceCallSettings.Type;
+export const DEFAULT_VOICE_CALL_SETTINGS: VoiceCallSettings = {
+  ttsProvider: "local",
+  localBinaryPath: "",
+  localModelPath: "",
+  openaiModel: "gpt-4o-mini-tts",
+  openaiVoice: "alloy",
+  language: "",
+};
+
 export const ServerSettings = Schema.Struct({
   /**
    * The user's "all chats" instructions, added to every provider session (see
@@ -1511,6 +1547,10 @@ export const ServerSettings = Schema.Struct({
   enablePreviewTunnel: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   cloudSpeechCredentials: CloudSpeechCredentials.pipe(
     Schema.withDecodingDefault(Effect.succeed({ openai: "", xai: "", openrouter: "" })),
+  ),
+  /** Settings for voice calls with bots. OpenAI TTS reuses `cloudSpeechCredentials.openai`. */
+  voiceCall: VoiceCallSettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_VOICE_CALL_SETTINGS)),
   ),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
@@ -1998,6 +2038,16 @@ export const ServerSettingsPatch = Schema.Struct({
       openai: Schema.optionalKey(SettingsSecretValue),
       xai: Schema.optionalKey(SettingsSecretValue),
       openrouter: Schema.optionalKey(SettingsSecretValue),
+    }),
+  ),
+  voiceCall: Schema.optionalKey(
+    Schema.Struct({
+      ttsProvider: Schema.optionalKey(VoiceCallTtsProvider),
+      localBinaryPath: Schema.optionalKey(TrimmedString.check(Schema.isMaxLength(4096))),
+      localModelPath: Schema.optionalKey(TrimmedString.check(Schema.isMaxLength(4096))),
+      openaiModel: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+      openaiVoice: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+      language: Schema.optionalKey(TrimmedString.check(Schema.isMaxLength(16))),
     }),
   ),
   speechModelId: Schema.optionalKey(Schema.String),

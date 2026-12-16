@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+import { AuthSettingsWriteScope } from "./auth.ts";
 import { type CommandId, ProjectId } from "./baseSchemas.ts";
 import {
   ProviderDriverKind,
@@ -13,11 +14,13 @@ import {
   ClientServerSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
+  DEFAULT_VOICE_CALL_SETTINGS,
   globalIdleCompaction,
   idleCompactionPatch,
   isUnconfiguredDefaultInstanceEnabled,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   requiredScopesForProjectMutation,
+  requiredScopesForServerSettingsPatch,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
@@ -594,6 +597,49 @@ describe("voice settings", () => {
     expect(() => decodeClientSettingsPatch({ speechCorrectionWord: "x".repeat(51) })).toThrow();
     expect(DEFAULT_SERVER_SETTINGS.speechProjectCustomWords).toEqual([]);
     expect(PROJECT_SCOPED_SERVER_SETTING_KEYS).toContain("speechProjectCustomWords");
+  });
+
+  it("defaults voice call settings and decodes partial patches", () => {
+    expect(decodeServerSettings({}).voiceCall).toEqual(DEFAULT_VOICE_CALL_SETTINGS);
+    expect(DEFAULT_VOICE_CALL_SETTINGS).toEqual({
+      ttsProvider: "local",
+      localBinaryPath: "",
+      localModelPath: "",
+      openaiModel: "gpt-4o-mini-tts",
+      openaiVoice: "alloy",
+      language: "",
+    });
+    expect(decodeServerSettings({ voiceCall: {} }).voiceCall).toEqual(DEFAULT_VOICE_CALL_SETTINGS);
+    expect(
+      decodeServerSettings({
+        voiceCall: { ttsProvider: "openai", localModelPath: "/models/en.onnx", language: "fr" },
+      }).voiceCall,
+    ).toEqual({
+      ...DEFAULT_VOICE_CALL_SETTINGS,
+      ttsProvider: "openai",
+      localModelPath: "/models/en.onnx",
+      language: "fr",
+    });
+    expect(
+      decodeServerSettingsPatch({ voiceCall: { localBinaryPath: "/opt/piper/piper" } }),
+    ).toEqual({ voiceCall: { localBinaryPath: "/opt/piper/piper" } });
+    for (const invalid of [
+      { ttsProvider: "xai" },
+      { openaiVoice: " " },
+      { localBinaryPath: "x".repeat(4097) },
+      { language: "x".repeat(17) },
+    ]) {
+      expect(() => decodeServerSettingsPatch({ voiceCall: invalid })).toThrow();
+    }
+    expect(encodeServerSettings(decodeServerSettings({})).voiceCall).toEqual(
+      DEFAULT_VOICE_CALL_SETTINGS,
+    );
+  });
+
+  it("requires settings write scope for voice call changes", () => {
+    expect(requiredScopesForServerSettingsPatch({ voiceCall: { ttsProvider: "openai" } })).toEqual([
+      AuthSettingsWriteScope,
+    ]);
   });
 });
 

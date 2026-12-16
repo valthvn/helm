@@ -37,6 +37,15 @@ export {
   type RestartContinuationGate,
 } from "./orchestration-v2/RestartContinuationGate.ts";
 export { ServerSettingsService } from "./serverSettings.ts";
+export {
+  VoiceEngine,
+  VoiceModelMissingError,
+  VoiceBusyError,
+  VoiceInvalidAudioError,
+  VoiceUnavailableError,
+  type VoiceError,
+  type VoiceEngineStatus,
+} from "./speech/VoiceEngine.ts";
 export { AnalyticsService, type TelemetryMilestone } from "./telemetry/AnalyticsService.ts";
 export { registerHeartbeatCounts } from "./telemetry/HeartbeatCounts.ts";
 export { registerTurnContextResolver, TurnContextRefusal } from "./orchestration-v2/TurnContext.ts";

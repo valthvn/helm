@@ -119,6 +119,19 @@ export type SpeechModelUnloadTimeout = typeof SpeechModelUnloadTimeout.Type;
 export const SpeechLanguage = Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(16));
 export type SpeechLanguage = typeof SpeechLanguage.Type;
 
+/** Voice calls accept at most one minute of 16 kHz mono 16-bit PCM, raw or inside a WAV container. */
+export const VOICE_CALL_MAX_SECONDS = 60;
+export const VOICE_CALL_SAMPLE_RATE = 16_000;
+export const VOICE_CALL_MAX_PCM_BYTES =
+  VOICE_CALL_SAMPLE_RATE * Int16Array.BYTES_PER_ELEMENT * VOICE_CALL_MAX_SECONDS;
+/** Allows a WAV header around one minute of PCM while bounding the input before decoding. */
+export const VOICE_CALL_MAX_AUDIO_BYTES = 2_000_000;
+export const VOICE_CALL_MAX_AUDIO_BASE64_CHARS = Math.ceil(VOICE_CALL_MAX_AUDIO_BYTES / 3) * 4;
+/** A spoken reply is returned as one bounded audio response. */
+export const VOICE_CALL_MAX_TTS_AUDIO_BYTES = 10_000_000;
+export const VOICE_CALL_MAX_TTS_AUDIO_BASE64_CHARS =
+  Math.ceil(VOICE_CALL_MAX_TTS_AUDIO_BYTES / 3) * 4;
+
 export const SpeechGpuDevice = Schema.Struct({ id: Schema.String, name: Schema.String });
 
 export const SpeechBenchmarkTier = Schema.Literals(["cpu", "accelerated"]);

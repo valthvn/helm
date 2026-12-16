@@ -7,6 +7,8 @@ import {
   RuntimeMode,
   ThreadId,
   TrimmedNonEmptyString,
+  VOICE_CALL_MAX_AUDIO_BASE64_CHARS,
+  VOICE_CALL_MAX_TTS_AUDIO_BASE64_CHARS,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
@@ -294,6 +296,64 @@ export const BotMentionResult = Schema.Struct({
 });
 export type BotMentionResult = typeof BotMentionResult.Type;
 
+export const BotVoiceCallState = Schema.Literals([
+  "ready",
+  "missing-model",
+  "unsupported",
+  "unavailable",
+]);
+export type BotVoiceCallState = typeof BotVoiceCallState.Type;
+
+/** Speech to text readiness for a call. */
+export const BotSttCallStatus = Schema.Struct({
+  state: BotVoiceCallState,
+  provider: TrimmedNonEmptyString,
+  model: Schema.optionalKey(Schema.String),
+  reason: Schema.optionalKey(Schema.String),
+  message: Schema.optionalKey(Schema.String),
+});
+export type BotSttCallStatus = typeof BotSttCallStatus.Type;
+
+/** Text to speech readiness for a call. */
+export const BotTtsCallStatus = Schema.Struct({
+  state: BotVoiceCallState,
+  provider: Schema.Literals(["local", "openai"]),
+  model: Schema.optionalKey(Schema.String),
+  voice: Schema.optionalKey(Schema.String),
+  reason: Schema.optionalKey(Schema.String),
+  message: Schema.optionalKey(Schema.String),
+});
+export type BotTtsCallStatus = typeof BotTtsCallStatus.Type;
+
+export const BotVoiceCallStatus = Schema.Struct({
+  stt: BotSttCallStatus,
+  tts: BotTtsCallStatus,
+});
+export type BotVoiceCallStatus = typeof BotVoiceCallStatus.Type;
+
+/**
+ * One spoken turn, at most 60 seconds. `audioBase64` holds either raw 16-bit little-endian mono
+ * 16 kHz PCM or a mono 16-bit PCM WAV container (at most 2,000,000 decoded bytes). The audio is
+ * decoded and validated by the server, which answers bad audio with `voice_invalid_audio`.
+ */
+export const BotCallTurnInput = Schema.Struct({
+  agentId: TaskAgentId,
+  audioBase64: Schema.String.check(Schema.isMaxLength(VOICE_CALL_MAX_AUDIO_BASE64_CHARS)),
+  audioMimeType: Schema.optionalKey(Schema.Literals(["audio/wav", "audio/pcm"])),
+});
+export type BotCallTurnInput = typeof BotCallTurnInput.Type;
+
+export const BotCallTurnResult = Schema.Struct({
+  userText: TrimmedNonEmptyString,
+  replyText: TrimmedNonEmptyString,
+  audioBase64: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(VOICE_CALL_MAX_TTS_AUDIO_BASE64_CHARS),
+  ),
+  audioMimeType: Schema.Literals(["audio/wav", "audio/mpeg"]),
+});
+export type BotCallTurnResult = typeof BotCallTurnResult.Type;
+
 export const BOTS_RPC_NAMESPACE = "upcomputer.bots.v1";
 export const BOTS_RPC_METHODS = {
   list: `${BOTS_RPC_NAMESPACE}.list`,
@@ -308,6 +368,8 @@ export const BOTS_RPC_METHODS = {
   assign: `${BOTS_RPC_NAMESPACE}.assign`,
   extract: `${BOTS_RPC_NAMESPACE}.extract`,
   mention: `${BOTS_RPC_NAMESPACE}.mention`,
+  callStatus: `${BOTS_RPC_NAMESPACE}.callStatus`,
+  callTurn: `${BOTS_RPC_NAMESPACE}.callTurn`,
 } as const;
 const agentInput = Schema.Struct({ agentId: TaskAgentId });
 const entryInput = Schema.Struct({ ...agentInput.fields, id: TrimmedNonEmptyString });
@@ -348,6 +410,16 @@ export const BotsRpcGroup = RpcGroup.make(
   Rpc.make(BOTS_RPC_METHODS.mention, {
     payload: BotMentionInput,
     success: BotMentionResult,
+    error: TaskError,
+  }),
+  Rpc.make(BOTS_RPC_METHODS.callStatus, {
+    payload: agentInput,
+    success: BotVoiceCallStatus,
+    error: TaskError,
+  }),
+  Rpc.make(BOTS_RPC_METHODS.callTurn, {
+    payload: BotCallTurnInput,
+    success: BotCallTurnResult,
     error: TaskError,
   }),
   Rpc.make(BOTS_RPC_METHODS.assign, {

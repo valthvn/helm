@@ -91,6 +91,7 @@ import {
   rpcContributionHandlersLayer,
   rpcContributionScopes,
   ServerProduct,
+  VoiceEngine,
 } from "../../../../apps/server/src/extensionApi.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
 import { TASK_TOOL_SPECS } from "../tools/TaskToolDefinitions.ts";
@@ -522,6 +523,14 @@ function makeLayer(
     // The tasks Inbox reads these when it is built; these tests never create it.
     Layer.provideMerge(Layer.mock(ProjectService)({})),
     Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd } as never)),
+    Layer.provideMerge(
+      Layer.mock(VoiceEngine)({
+        status: Effect.succeed({
+          stt: { state: "ready", provider: "whisper.cpp" },
+          tts: { state: "ready", provider: "local" },
+        }),
+      }),
+    ),
     // A custom instance id runs only when it is configured.
     Layer.provideMerge(
       ServerSettings.layerTest({ providerInstances: { [instanceId]: { driver } } }).pipe(
@@ -3497,6 +3506,13 @@ it.live(
               ...agent.config,
               modelSelection: { ...agentModel, model: "helm-bot-model" },
             },
+          });
+          const voiceStatus = yield* reader[BOTS_RPC_METHODS.callStatus]({
+            agentId: bot.agent.id,
+          });
+          assert.deepStrictEqual(voiceStatus, {
+            stt: { state: "ready", provider: "whisper.cpp" },
+            tts: { state: "ready", provider: "local" },
           });
           const memory = yield* operator[BOTS_RPC_METHODS.remember]({
             agentId: bot.agent.id,
