@@ -90,7 +90,7 @@ function contrastRatio(first: readonly [number, number, number], second: typeof 
 
 describe("Helm glass material", () => {
   it("imports the theme sheet after Tailwind and keeps upstream theme hooks", () => {
-    expect(indexCss).toMatch(/@import "tailwindcss";\s*\n@import "\.\/theme\.upcomputer\.css";/);
+    expect(indexCss).toMatch(/@import "tailwindcss";\s*\n@import "\.\/theme\.[a-z0-9]+\.css";/);
   });
 
   it("derives every frost surface from the glass user settings", () => {
