@@ -27,6 +27,7 @@ import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings"
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ThemeLibrary } from "./ThemeSettings";
+import { BackdropGallery } from "./BackdropGallery";
 import {
   SettingResetButton,
   SettingsPageContainer,
@@ -175,6 +176,10 @@ export function AppearanceSettingsPanel() {
             onImportOpenChange={setIsImportThemeOpen}
           />
         </div>
+      </SettingsSection>
+
+      <SettingsSection id="appearance-backdrop" title={gt("Backdrops")}>
+        <BackdropGallery />
       </SettingsSection>
 
       <SettingsSection id="appearance-interface" title={gt("Interface")}>

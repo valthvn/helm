@@ -1,22 +1,51 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
+import { DEFAULT_HELM_BACKDROP_ID, HELM_BACKDROP_ROOT } from "../helmBackdrops";
 import { HelmBackdrop } from "./HelmBackdrop";
 
-const markup = renderToStaticMarkup(<HelmBackdrop />);
+const defaultMarkup = renderToStaticMarkup(<HelmBackdrop />);
+const chartMarkup = renderToStaticMarkup(<HelmBackdrop backdropId="chart" />);
+const videoMarkup = renderToStaticMarkup(
+  <HelmBackdrop backdropId="lighthouse--anim-shimmer-right" />,
+);
 
 describe("HelmBackdrop", () => {
-  it("renders a decorative, non-interactive fixed chart behind the shell", () => {
-    expect(markup).toContain('aria-hidden="true"');
-    expect(markup).toContain('data-helm-backdrop=""');
-    expect(markup).toContain("helm-backdrop");
-    expect(markup).toContain("fixed inset-0 z-0");
-    expect(markup).toContain("pointer-events-none");
-    expect(markup).toContain('viewBox="0 0 1600 1000"');
-    expect(markup).toContain('preserveAspectRatio="xMidYMid slice"');
+  it("renders a decorative, non-interactive full-viewport backdrop by default", () => {
+    expect(defaultMarkup).toContain('aria-hidden="true"');
+    expect(defaultMarkup).toContain('data-helm-backdrop=""');
+    expect(defaultMarkup).toContain('data-helm-backdrop-kind="image"');
+    expect(defaultMarkup).toContain(`data-helm-backdrop-id="${DEFAULT_HELM_BACKDROP_ID}"`);
+    expect(defaultMarkup).toContain("helm-backdrop");
+    expect(defaultMarkup).toContain("fixed inset-0 z-0");
+    expect(defaultMarkup).toContain("pointer-events-none");
+    expect(defaultMarkup).toContain(`${HELM_BACKDROP_ROOT}/${DEFAULT_HELM_BACKDROP_ID}.webp`);
+    expect(defaultMarkup).not.toContain("<script");
   });
 
-  it("draws the nautical chart layers and reads its colors from the theme variables", () => {
+  it("falls back to the default app-owned image for an unknown backdrop id", () => {
+    const unknown = renderToStaticMarkup(<HelmBackdrop backdropId="does-not-exist" />);
+    expect(unknown).toContain(`data-helm-backdrop-id="${DEFAULT_HELM_BACKDROP_ID}"`);
+    expect(unknown).toContain(`${HELM_BACKDROP_ROOT}/${DEFAULT_HELM_BACKDROP_ID}.webp`);
+  });
+
+  it("renders the animated Dither backdrop as a muted looping video over its poster", () => {
+    expect(videoMarkup).toContain('data-helm-backdrop-kind="video"');
+    expect(videoMarkup).toContain('data-helm-backdrop-id="lighthouse--anim-shimmer-right"');
+    expect(videoMarkup).toContain("<video");
+    expect(videoMarkup).toMatch(/autoplay/i);
+    expect(videoMarkup).toContain("loop");
+    expect(videoMarkup).toContain("muted");
+    expect(videoMarkup).toMatch(/playsinline/i);
+    expect(videoMarkup).toContain('type="video/webm"');
+    expect(videoMarkup).toContain('type="video/mp4"');
+    expect(videoMarkup).toContain(`${HELM_BACKDROP_ROOT}/lighthouse--anim-shimmer-right.webm`);
+    expect(videoMarkup).toContain(`${HELM_BACKDROP_ROOT}/lighthouse--dither.webp`);
+  });
+
+  it("keeps the hand-drawn chart available as an inline SVG fallback", () => {
+    expect(chartMarkup).toContain('viewBox="0 0 1600 1000"');
+    expect(chartMarkup).toContain('preserveAspectRatio="xMidYMid slice"');
     for (const layer of [
       "linearGradient",
       "radialGradient",
@@ -26,7 +55,7 @@ describe("HelmBackdrop", () => {
       "circle",
       "polygon",
     ]) {
-      expect(markup, layer).toContain(`<${layer}`);
+      expect(chartMarkup, layer).toContain(`<${layer}`);
     }
     for (const variable of [
       "var(--helm-backdrop-top)",
@@ -38,14 +67,10 @@ describe("HelmBackdrop", () => {
       "var(--helm-backdrop-grid)",
       "var(--helm-backdrop-vignette)",
     ]) {
-      expect(markup, variable).toContain(variable);
+      expect(chartMarkup, variable).toContain(variable);
     }
-  });
-
-  it("is a static inline drawing with no scripts, animation or remote assets", () => {
-    expect(markup).not.toContain("http://");
-    expect(markup).not.toContain("https://");
-    expect(markup).not.toMatch(/<(?:animate|animateTransform|animateMotion|set)\b/);
-    expect(markup).not.toContain("<script");
+    expect(chartMarkup).not.toContain("http://");
+    expect(chartMarkup).not.toContain("https://");
+    expect(chartMarkup).not.toMatch(/<(?:animate|animateTransform|animateMotion|set)\b/);
   });
 });

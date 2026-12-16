@@ -96,11 +96,11 @@ describe("Helm glass material", () => {
 
   it("derives every frost surface from the glass user settings", () => {
     expect(helmCss).toMatch(
-      /--helm-glass-filter:\s*blur\(calc\(var\(--glass-blur\) \+ 10px\)\)\s*saturate\(calc\(var\(--glass-saturation\) \+ 0\.16\)\);/,
+      /--helm-glass-filter:\s*blur\(calc\(var\(--glass-blur\) \+ 4px\)\)\s*saturate\(calc\(var\(--glass-saturation\) \+ 0\.42\)\);/,
     );
-    expect(helmCss).toContain("--composer-surface: color-mix(");
+    expect(helmCss).toContain("--composer-surface: var(--helm-composer-glass);");
     expect(helmCss).toMatch(
-      /var\(--composer-surface-opaque\)\s+78%,\s*transparent\)\s+var\(--glass-opacity\)/,
+      /var\(--composer-surface-opaque\)\s+34%,\s*transparent\)\s+var\(--glass-opacity\)/,
     );
     for (const token of [
       "--helm-canvas-glass",
@@ -110,17 +110,21 @@ describe("Helm glass material", () => {
       "--helm-overlay-glass",
       "--helm-modal-glass",
       "--helm-control-glass",
+      "--helm-message-glass",
+      "--helm-composer-glass",
     ]) {
       expect(helmCss, token).toContain(`${token}:`);
     }
     // Each surface lowers its tint through a nested color-mix over the user opacity.
     for (const tint of [
-      "var(--background) 35%",
-      "var(--sidebar) 65%",
-      "var(--toolbar-background) 75%",
-      "var(--card) 88%",
-      "var(--popover) 90%",
-      "var(--toolbar-control) 75%",
+      "var(--background) 10%",
+      "var(--sidebar) 28%",
+      "var(--toolbar-background) 24%",
+      "var(--card) 30%",
+      "var(--popover) 36%",
+      "var(--toolbar-control) 26%",
+      "var(--message-surface) 32%",
+      "var(--composer-surface-opaque) 34%",
     ]) {
       expect(helmCss, tint).toContain(tint);
     }
@@ -186,6 +190,21 @@ describe("Helm glass material", () => {
     expect(motion).not.toMatch(/\btransition\s*:/);
   });
 
+  it("renders backdrop media edge to edge with a readable scrim and reduced-motion fallback", () => {
+    expect(helmCss).toContain(':root[data-theme-id="upcomputer"] .helm-backdrop img,');
+    expect(helmCss).toContain(':root[data-theme-id="upcomputer"] .helm-backdrop video {');
+    expect(helmCss).toContain("object-fit: cover;");
+    expect(helmCss).toContain(':root[data-theme-id="upcomputer"] .helm-backdrop::after {');
+    expect(helmCss).toContain(':root.dark[data-theme-id="upcomputer"] .helm-backdrop::after {');
+    expect(helmCss).toContain("filter: brightness(1.55) saturate(1.2);");
+    // The sheet is imported before Tailwind's `@custom-variant dark` declaration,
+    // so it must key dark rules off `.dark` directly instead of `@variant dark`.
+    expect(helmCss).not.toContain("@variant");
+    expect(helmCss).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.helm-backdrop video \{[^}]*display: none;/,
+    );
+  });
+
   it("keeps the Helm palette off the green hue band in both appearances", () => {
     const toOklch = converter("oklch");
     for (const mode of ["light", "dark"] as const) {
@@ -219,8 +238,9 @@ describe("Helm glass material", () => {
   });
 
   it("keeps main-surface text at WCAG AA over the composited glass in both modes", () => {
-    // Conservative effective tints at the default 80% glass opacity, below the
-    // real sidebar 52%, panel/message 70%, overlay 72% and header/control 60%.
+    // Conservative effective tints at the default 80% glass opacity, above the
+    // real Katana-like values (sidebar ~22%, panel ~24%, overlay ~29%,
+    // header ~19%, control ~21%, message ~26%).
     const glass = {
       sidebar: 0.5,
       panel: 0.65,

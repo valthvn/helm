@@ -382,6 +382,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("colors borders interface")],
   },
   {
+    id: "helm-backdrop",
+    title: msg("Backdrops"),
+    to: "/settings/appearance",
+    searchTerms: [msg("background wallpaper ASCII Magic chart lighthouse animated Dither")],
+  },
+  {
     // Prefixed because the slider control already owns the `glass-opacity` id.
     id: "setting-glass-opacity",
     title: msg("Glass opacity"),

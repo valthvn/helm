@@ -1,9 +1,16 @@
-export function HelmBackdrop() {
+import { useEffect, useRef } from "react";
+
+import { useClientSettings } from "../hooks/useSettings";
+import { HELM_CHART_BACKDROP_ID, resolveHelmBackdrop } from "../helmBackdrops";
+
+function HelmChartBackdrop() {
   return (
     <div
       aria-hidden="true"
       className="helm-backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       data-helm-backdrop=""
+      data-helm-backdrop-id="chart"
+      data-helm-backdrop-kind="chart"
     >
       <svg
         aria-hidden="true"
@@ -196,6 +203,108 @@ export function HelmBackdrop() {
         />
         <rect width="1600" height="1000" fill="url(#helm-backdrop-vignette)" />
       </svg>
+    </div>
+  );
+}
+
+function AnimatedHelmBackdrop({
+  id,
+  videoUrl,
+  webmUrl,
+  posterUrl,
+}: {
+  readonly id: string;
+  readonly videoUrl: string;
+  readonly webmUrl?: string | undefined;
+  readonly posterUrl: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Keeps the video's playback in step with reduced-motion and document visibility.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- syncs an external media element with OS motion preference and tab visibility.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      if (media.matches || document.visibilityState !== "visible") {
+        video.pause();
+        return;
+      }
+      void video.play().catch(() => undefined);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      media.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="helm-backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      data-helm-backdrop=""
+      data-helm-backdrop-id={id}
+      data-helm-backdrop-kind="video"
+    >
+      <img
+        alt=""
+        className="h-full w-full object-cover"
+        decoding="async"
+        draggable={false}
+        src={posterUrl}
+      />
+      <video
+        ref={videoRef}
+        autoPlay
+        className="absolute inset-0 h-full w-full object-cover"
+        loop
+        muted
+        playsInline
+        poster={posterUrl}
+        preload="auto"
+      >
+        {webmUrl ? <source src={webmUrl} type="video/webm" /> : null}
+        <source src={videoUrl} type="video/mp4" />
+      </video>
+    </div>
+  );
+}
+
+export function HelmBackdrop({ backdropId }: { readonly backdropId?: string } = {}) {
+  const storedBackdrop = useClientSettings((settings) => settings.helmBackdrop);
+  const resolved = resolveHelmBackdrop(backdropId ?? storedBackdrop);
+  if (resolved.kind === "chart" && resolved.id === HELM_CHART_BACKDROP_ID) {
+    return <HelmChartBackdrop />;
+  }
+  if (resolved.kind === "video" && resolved.videoUrl && resolved.posterUrl) {
+    return (
+      <AnimatedHelmBackdrop
+        id={resolved.id}
+        posterUrl={resolved.posterUrl}
+        videoUrl={resolved.videoUrl}
+        webmUrl={resolved.webmUrl}
+      />
+    );
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className="helm-backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      data-helm-backdrop=""
+      data-helm-backdrop-id={resolved.id}
+      data-helm-backdrop-kind="image"
+    >
+      <img
+        alt=""
+        className="h-full w-full object-cover"
+        decoding="async"
+        draggable={false}
+        src={resolved.imageUrl}
+      />
     </div>
   );
 }
