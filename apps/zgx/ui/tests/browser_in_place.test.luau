@@ -234,7 +234,7 @@ end)
 test("the start page lists no dev servers and says no engine trouble: the panel's home has the session's ports", function()
 	local app = open_panel()
 	open_browser(app)
-	expect(app:has('~"Browse beside the chat"')).to_be(true)
+	expect(app:has('~"Browse beside the task"')).to_be(true)
 	app:set_state("previews", {
 		chat = "chat-1",
 		ready = true,
@@ -245,7 +245,7 @@ test("the start page lists no dev servers and says no engine trouble: the panel'
 		},
 	})
 	app:frames(10)
-	expect(app:has('~"Browse beside the chat"')).to_be(true)
+	expect(app:has('~"Browse beside the task"')).to_be(true)
 	expect(app:has('role:button "Open web preview"')).to_be(false)
 	expect(app:has('~"Preview your work"')).to_be(false)
 	expect(app:has('~"os error"')).to_be(false)

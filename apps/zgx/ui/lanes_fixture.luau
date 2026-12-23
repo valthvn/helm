@@ -1,5 +1,7 @@
 ui.theme.strict("warn")
 local ds = require("@ds")
+-- Closed until a test opens it, or asks for the default (main_screen.test.luau).
+require("@app/screens/settings/prefs").open_panel_with_task:set(false)
 ds.setup()
 local _stub = require("@app/files_stub")
 local sessions = require("@account/sessions")
@@ -125,7 +127,7 @@ end
 stub_sessions.fork = function(source: string, _parent: string?, id: string?): any
 	note(`fork:{source}:{id}`)
 	if fork_fails:peek() then
-		return settled(false, { message = "Wait for a completed response before starting a side chat" })
+		return settled(false, { message = "Wait for a completed response before starting a side task" })
 	end
 	if fork_hold:peek() then
 		return {

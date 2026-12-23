@@ -70,7 +70,7 @@ test("every sidebar view option draws a side chat's row and group header as the 
 				set(app, compact, organize, if off == "" then nil else off)
 				local case = `compact={compact} organize={table.concat(organize, ">")} off={off}`
 				local s = row(app, SIDE, "Tidy the tests")
-				local p = row(app, PANEL, "Open side chat Look into the flake", "Look into the flake")
+				local p = row(app, PANEL, "Open side task Look into the flake", "Look into the flake")
 				expect(`{case}: rows {s ~= nil} {p ~= nil}`).to_be(`{case}: rows true true`)
 				local sr, pr = s :: Row, p :: Row
 				expect(`{case} height {pr.h}`).to_be(`{case} height {sr.h}`)
@@ -97,10 +97,10 @@ test("side chats follow the sidebar's sort: last updated, or created", function(
 	local app = open()
 	set(app, true, {}, nil)
 	local function first(): string
-		local a = row(app, PANEL, "Open side chat Look into the flake") :: Row
-		local b = row(app, PANEL, "Open side chat Write the changelog") :: Row
-		local ay = app:tree(`{PANEL} >> role:button "Open side chat Look into the flake"`):match(" %-?%d+,(%-?%d+) ")
-		local by = app:tree(`{PANEL} >> role:button "Open side chat Write the changelog"`):match(" %-?%d+,(%-?%d+) ")
+		local a = row(app, PANEL, "Open side task Look into the flake") :: Row
+		local b = row(app, PANEL, "Open side task Write the changelog") :: Row
+		local ay = app:tree(`{PANEL} >> role:button "Open side task Look into the flake"`):match(" %-?%d+,(%-?%d+) ")
+		local by = app:tree(`{PANEL} >> role:button "Open side task Write the changelog"`):match(" %-?%d+,(%-?%d+) ")
 		local _ = a and b
 		return if tonumber(ay) < tonumber(by) then "flake" else "changelog"
 	end
@@ -114,7 +114,7 @@ end)
 
 test("a side chat's row archives from its corner under the pointer, as a sidebar row does", function()
 	local app = open()
-	app:hover(`{PANEL} >> role:button "Open side chat Write the changelog"`)
+	app:hover(`{PANEL} >> role:button "Open side task Write the changelog"`)
 	app:frames(10)
 	expect(app:has(`{PANEL} >> role:button "Archive"`)).to_be(true)
 	app:click(`{PANEL} >> role:button "Archive"`)

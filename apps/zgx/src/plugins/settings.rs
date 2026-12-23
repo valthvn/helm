@@ -578,11 +578,11 @@ mod tests {
     #[test]
     fn an_option_may_say_what_it_does() {
         let m = json!({ "settings": [{ "id": "dest", "kind": "choice", "options": [
-            { "value": "auto", "label": "Automatic", "description": "Use the open session." },
-            { "value": "new", "label": "New session" },
+            { "value": "auto", "label": "Automatic", "description": "Use the open task." },
+            { "value": "new", "label": "New task" },
         ] }] });
         let d = declared("x", &m, false);
-        assert_eq!(d[0].json["options"][0]["description"], "Use the open session.");
+        assert_eq!(d[0].json["options"][0]["description"], "Use the open task.");
         assert!(d[0].json["options"][1].get("description").is_none());
     }
 
@@ -649,7 +649,7 @@ mod tests {
 
     #[test]
     fn appshots_page_is_declarable() {
-        let m: Json = serde_json::from_str(r#"{"settings_description": "Set up once, one permission at a time. Screen Recording captures the window; Accessibility optionally adds off-screen application text.", "settings": [{"id": "enabled", "kind": "switch", "section": "Capture", "label": "Capture Appshots", "description": "Captures are staged for review and never sent automatically.", "default": false}, {"id": "sound", "kind": "switch", "section": "Capture", "label": "Capture sound", "description": "Play a sound when an Appshot is ready.", "default": true}, {"id": "shortcut", "kind": "shortcut", "section": "Capture", "label": "Global shortcut", "description": "The shortcut works while another application has focus.", "default": "ctrl+alt+space"}, {"id": "destination", "kind": "choice", "style": "select", "section": "Capture", "label": "Destination", "default": "automatic", "options": [{"value": "automatic", "label": "Automatic", "description": "Use the open session, or the new-session composer when no session is open."}, {"value": "last", "label": "Last session", "description": "Use the open session, or return to the last session used for an Appshot."}, {"value": "new", "label": "New session", "description": "Stage captures in a new-session composer, keeping existing drafts intact."}]}, {"kind": "permission", "permission": "screen-recording", "section": "Permissions"}, {"kind": "permission", "permission": "accessibility", "section": "Permissions"}]}"#).unwrap();
+        let m: Json = serde_json::from_str(r#"{"settings_description": "Set up once, one permission at a time. Screen Recording captures the window; Accessibility optionally adds off-screen application text.", "settings": [{"id": "enabled", "kind": "switch", "section": "Capture", "label": "Capture Appshots", "description": "Captures are staged for review and never sent automatically.", "default": false}, {"id": "sound", "kind": "switch", "section": "Capture", "label": "Capture sound", "description": "Play a sound when an Appshot is ready.", "default": true}, {"id": "shortcut", "kind": "shortcut", "section": "Capture", "label": "Global shortcut", "description": "The shortcut works while another application has focus.", "default": "ctrl+alt+space"}, {"id": "destination", "kind": "choice", "style": "select", "section": "Capture", "label": "Destination", "default": "automatic", "options": [{"value": "automatic", "label": "Automatic", "description": "Use the open session, or the new-session composer when no session is open."}, {"value": "last", "label": "Last session", "description": "Use the open session, or return to the last session used for an Appshot."}, {"value": "new", "label": "New task", "description": "Stage captures in a new-session composer, keeping existing drafts intact."}]}, {"kind": "permission", "permission": "screen-recording", "section": "Permissions"}, {"kind": "permission", "permission": "accessibility", "section": "Permissions"}]}"#).unwrap();
         let d = declared("appshots", &m, true);
         let ids: Vec<&str> = d.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(ids, ["enabled", "sound", "shortcut", "destination", "screen-recording", "accessibility"], "nothing left out");

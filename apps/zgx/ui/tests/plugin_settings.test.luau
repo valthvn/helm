@@ -304,7 +304,7 @@ test("a plugin's wallpaper is used from its own page, said on Appearance, and ta
 	app:frames(10)
 	expect(app:state("shell_wallpaper_plugin")).to_be("parallax-scenes")
 	expect(app:has(`{PAGE} >> role:button "Effect"`)).to_be(true)
-	expect(line(app, "A new chat opens on what Parallax scenes draws")).never.to_be("")
+	expect(line(app, "A new task opens on what Parallax scenes draws")).never.to_be("")
 	local name, switch = box_of(app, PAGE, 'text "Use as wallpaper"'), box_of(app, PAGE, 'switch "Use as wallpaper"')
 	expect((switch :: any).x > (name :: any).x + 300).to_be(true)
 	appearance_page(app)

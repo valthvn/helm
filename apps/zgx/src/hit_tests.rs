@@ -49,11 +49,11 @@ fn the_pointer_reaches_the_page_the_title_bar_and_the_composer() {
     let head = [
         "#titlebar >> role:button \"Toggle sidebar\"",
         "#shell-sidebar >> role:button \"Sidebar view options\"",
-        "#shell-sidebar >> role:button \"New chat\"",
+        "#shell-sidebar >> role:button \"New task\"",
         "#shell-sidebar >> role:button \"Search\"",
     ];
-    check(&mut app, "a new chat", &head, &mut wrong);
-    check(&mut app, "a new chat", &["role:textbox \"Message\""], &mut wrong);
+    check(&mut app, "a new task", &head, &mut wrong);
+    check(&mut app, "a new task", &["role:textbox \"Message\""], &mut wrong);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(30);
     let page = app.bounds("#shell-page");

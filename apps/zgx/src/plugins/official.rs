@@ -24,7 +24,7 @@ pub const OFFICIAL: &[Official] =
     &[Official { id: "zeron-v2", name: "Helm v2", description: "The single-page layout from before Helm v3." }];
 
 pub const DEFAULT_NAME: &str = "Helm v3";
-pub const DEFAULT_DESCRIPTION: &str = "The default interface. Chats can sit side by side.";
+pub const DEFAULT_DESCRIPTION: &str = "The default interface. Tasks can sit side by side.";
 
 pub fn find(id: &str) -> Option<Official> {
     OFFICIAL.iter().copied().find(|o| o.id == id)

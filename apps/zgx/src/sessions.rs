@@ -473,7 +473,7 @@ fn child_row(rows: &mut HashMap<String, Row>, c: &Json, id: &str, parent: &str, 
         .as_str()
         .filter(|t| !t.trim().is_empty())
         .or(c["lastMessagePreview"].as_str().filter(|t| !t.trim().is_empty()))
-        .unwrap_or("New side chat");
+        .unwrap_or("New side task");
     let value = Value::record([
         ("id", Value::from(id)),
         ("parent", Value::from(parent)),
@@ -1230,7 +1230,7 @@ impl Sessions {
 
     async fn fork(&self, args: Value) -> Result<Value, String> {
         let field = |key: &str| args.field(key).map(text).filter(|s| !s.is_empty());
-        let source = field("source").ok_or("Start a conversation before creating a side chat.")?;
+        let source = field("source").ok_or("Start the task before creating a side task.")?;
         let id = field("id").filter(|id| plain_id(id)).unwrap_or_else(new_id);
         let params = fork_params(&self.chats.borrow(), &id, &source, field("parent").as_deref());
         engine::get().call("ForkSideChat", params).await?;
@@ -1342,7 +1342,7 @@ fn fork_params(chats: &Json, id: &str, source: &str, parent: Option<&str>) -> Js
 }
 
 fn chat_title(title: Option<&str>) -> &str {
-    title.map(str::trim).filter(|t| !t.is_empty()).unwrap_or("New chat")
+    title.map(str::trim).filter(|t| !t.is_empty()).unwrap_or("New task")
 }
 
 fn project_icon(icon: &Json) -> Value {
@@ -1964,7 +1964,7 @@ mod tests {
         let kid_ids: Vec<String> = kids.iter().filter_map(|c| c.field("id").map(crate::auth::text)).collect();
         assert_eq!(kid_ids, vec!["b", "a"]);
         assert_eq!(kids[1].field("title").map(crate::auth::text).as_deref(), Some("Looking at the tests"));
-        assert_eq!(kids[0].field("title").map(crate::auth::text).as_deref(), Some("New side chat"));
+        assert_eq!(kids[0].field("title").map(crate::auth::text).as_deref(), Some("New side task"));
         assert_eq!(kids[1].field("status").map(crate::auth::text).as_deref(), Some("working"));
         assert_eq!(kids[1].field("parent").map(crate::auth::text).as_deref(), Some("p"));
         assert_eq!(kids[1].field("child_kind").map(crate::auth::text).as_deref(), Some("subagent"));

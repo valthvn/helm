@@ -1,6 +1,7 @@
 -- How the main window is laid out, as chosen: the sidebar collapsed away (kept across launches), and each session's panel open or not.
 
 local route = require("@app/screens/shell/route")
+local prefs = require("@app/screens/settings/prefs")
 
 local M = {}
 
@@ -29,6 +30,10 @@ local function sharing(id: string, peek: boolean?): { string }
 	end
 	return { id }
 end
+-- A task's panel starts open, on Preview, until it is closed there; the other pages' start closed.
+local function starts_open(id: string): boolean
+	return id ~= "home" and string.sub(id, 1, 5) ~= "page:" and prefs.open_panel_with_task:get() == true
+end
 M.files = ui.computed(function(): boolean
 	local id = session()
 	if id == nil then
@@ -36,7 +41,8 @@ M.files = ui.computed(function(): boolean
 	end
 	local open = M.panels:get()
 	for _, member in sharing(id) do
-		if open[member] == true then
+		local was = open[member]
+		if was == true or (was == nil and starts_open(member)) then
 			return true
 		end
 	end
@@ -51,7 +57,7 @@ function M.set_files(on: boolean)
 	local was_open = M.files:peek()
 	local now = table.clone(M.panels:peek())
 	for _, member in members do
-		now[member] = if on then true else nil
+		now[member] = if on then true elseif starts_open(member) then false else nil
 	end
 	M.panels:set(now)
 	if not on then

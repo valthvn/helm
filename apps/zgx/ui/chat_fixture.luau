@@ -1,5 +1,7 @@
 ui.theme.strict("warn")
 local ds = require("@ds")
+-- Closed until a test opens it, or asks for the default (main_screen.test.luau).
+require("@app/screens/settings/prefs").open_panel_with_task:set(false)
 ds.setup()
 local store = require("@app/screens/chat/store")
 local route = require("@app/screens/shell/route")

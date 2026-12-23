@@ -55,7 +55,7 @@ test("switching to a chat with its panel open or closed lands at once, no step",
 	show_chat(app, "Fix the build")
 	app:frames(1)
 	expect(panel_width(app)).to_be(open_w)
-	app:click('#shell-sidebar >> role:button "New chat"')
+	app:click('#shell-sidebar >> role:button "New task"')
 	app:frames(1)
 	expect(panel_width(app)).to_be(0)
 	show_chat(app, "Fix the build")

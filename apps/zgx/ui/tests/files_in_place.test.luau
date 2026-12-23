@@ -336,27 +336,27 @@ test("a row's menu adds the file, or each of the selection, to the chat", functi
 	app:click('role:treeitem "zeta.txt"')
 	app:frames(5)
 	app:key("shift+F10")
-	expect(app:wait('"Add to Chat"', { timeout_ms = 15000 })).to_be(true)
+	expect(app:wait('"Add to Task"', { timeout_ms = 15000 })).to_be(true)
 	app:wait('"nothing"', { timeout_ms = 400 })
-	app:click('"Add to Chat"')
+	app:click('"Add to Task"')
 	expect(eventually(app, function(): boolean
 		return string.find(calls(app), "add:zeta.txt@/proj", 1, true) ~= nil
 	end)).to_be(true)
 	app:key("shift+Down")
 	app:frames(5)
 	app:key("shift+F10")
-	expect(app:wait('"Add to Chat"', { timeout_ms = 15000 })).to_be(true)
+	expect(app:wait('"Add to Task"', { timeout_ms = 15000 })).to_be(true)
 	app:wait('"nothing"', { timeout_ms = 400 })
-	app:click('"Add to Chat"')
+	app:click('"Add to Task"')
 	expect(eventually(app, function(): boolean
 		return string.find(calls(app), "add:zeta.txt+zwide.txt@/proj", 1, true) ~= nil
 	end)).to_be(true)
 	app:click('role:treeitem "src"')
 	app:frames(5)
 	app:key("shift+F10")
-	expect(app:wait('"Add to Chat"', { timeout_ms = 15000 })).to_be(true)
+	expect(app:wait('"Add to Task"', { timeout_ms = 15000 })).to_be(true)
 	app:wait('"nothing"', { timeout_ms = 400 })
-	app:click('"Add to Chat"')
+	app:click('"Add to Task"')
 	expect(eventually(app, function(): boolean
 		return string.find(calls(app), "add:src@/proj", 1, true) ~= nil
 	end)).to_be(true)

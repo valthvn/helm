@@ -75,6 +75,7 @@ type BrowserModule = {
 	page_has_keyboard: (tab: state.Tab) -> boolean,
 	open_find: (tab: state.Tab) -> (),
 	focus_address: (tab: state.Tab) -> boolean,
+	opened_quietly: (id: string) -> (),
 	close: (tab: state.Tab) -> (),
 	Browser: (props: { key: string, tab: string, project: any?, session: any?, open_url: ((url: string) -> ())? }) -> Node,
 }
@@ -418,6 +419,8 @@ local LABEL_MAX = 160
 local SLOT = 20
 local CHIP_INSET = (CHIP_H - SLOT) / 2
 local BAND_H = Dock.head()
+local STRIP_H = CHIP_H + 8
+local PLACES_ROOMY = 350
 local STRIP_EDGE = (BAND_H - CHIP_H) / 2
 local STRIP_START = ui.raw(STRIP_EDGE, "a strip's tabs as far in from the card's side as from its top")
 local CARD_EDGE = 1
@@ -575,6 +578,28 @@ local function title_of(tab: Tab): (string, boolean)
 		end
 	end
 	return ui.t("panel.tab.terminal", { n = tab.n or 1 }):get(), false
+end
+
+-- The four views a task's panel always offers, each one press away whatever else is open.
+type Place = "preview" | "changes" | "files" | "terminal"
+local PLACES: { { id: Place, icon: Icon.Name, kind: state.Kind } } = {
+	{ id = "preview", icon = "global", kind = "browser" },
+	{ id = "changes", icon = "file-diff", kind = "plugin" },
+	{ id = "files", icon = "folder-with-files", kind = "files" },
+	{ id = "terminal", icon = "terminal", kind = "terminal" },
+}
+local CHANGES = { plugin = "git", kind = "git-changes" }
+
+local function place_of(tab: Tab?): Place?
+	if not tab then
+		return nil
+	end
+	for _, place in PLACES do
+		if place.kind == tab.kind and (place.kind ~= "plugin" or (tab.plugin == CHANGES.plugin and tab.plugin_kind == CHANGES.kind)) then
+			return place.id
+		end
+	end
+	return nil
 end
 
 export type Props = { project: any?, session: any?, page: any?, visible: (() -> boolean)?, on_last_closed: (() -> ())?, content: { [any]: any }?, [any]: any }
@@ -748,6 +773,7 @@ M.Panel = ui.component(function(props: Props): Node
 		end
 	end
 
+	local files = if shell_view then shell_view.files else nil
 	local chip_refs: { [string]: any } = {}
 	local chip_faces: { [string]: () -> Node } = {}
 	local chips_mounted = ui.use_state(0)
@@ -1165,17 +1191,142 @@ M.Panel = ui.component(function(props: Props): Node
 		pinned_now = needs > room + threshold
 		return pinned_now
 	end)
-	local strip_row = ui.row(strip.zone {
-		id = "panel-strip",
+	local function chat_id(k: string?): string?
+		return if k then string.match(k, "^chat:(.+)$") else nil
+	end
+	local function go_to(place: typeof(PLACES[1]))
+		local k = key:peek()
+		if not k then
+			return
+		end
+		finish(k)
+		for _, seen in state.of(k).visited do
+			local tab = state.find(k, seen)
+			if place_of(tab) == place.id then
+				state.activate(k, seen)
+				return
+			end
+		end
+		local chat = chat_id(k)
+		if place.id ~= "changes" then
+			state.open(k, place.kind)
+		elseif chat then
+			M.open_plugin_tab(chat, {
+				plugin = CHANGES.plugin,
+				kind = CHANGES.kind,
+				title = ui.t("panel.places.changes"):get(),
+				icon = "file-diff",
+				data = { session = chat },
+			})
+		end
+	end
+	local function has_place(place: Place): boolean
+		local k = key:get()
+		if place == "changes" then
+			return chat_id(k) ~= nil
+		elseif place == "files" then
+			return k ~= nil and k ~= state.NO_PROJECT
+		end
+		return k ~= nil
+	end
+	local places_view = ui.ref()
+	local function roomy(): boolean
+		local w = places_view.width or 0
+		return w <= 0 or w >= PLACES_ROOMY
+	end
+	local function place_button(place: typeof(PLACES[1])): Node
+		local ref = ui.ref()
+		local label = ui.t(`panel.places.{place.id}`)
+		local function on(): boolean
+			local k = key:get()
+			local a = active()
+			return k ~= nil and a ~= nil and place_of(state.find(k, a)) == place.id
+		end
+		return ui.show(function(): boolean
+			return has_place(place.id)
+		end, ui.row {
+			id = `panel-place-{place.id}`,
+			ref = ref,
+			role = "tab",
+			label = label,
+			selected = on,
+			focusable = true,
+			focus = control.ring,
+			h = CHIP_H,
+			min_w = 0,
+			px = "$space.2",
+			gap = "$zeron.space.tight",
+			items = "center",
+			rounded = "$radius.lg",
+			cursor = "pointer",
+			bg = function(): string
+				return if on() then "$zeron.selected.flat.bg" else "transparent"
+			end,
+			color = function(): string
+				return if on() then "$text.primary" else "$text.secondary"
+			end,
+			hover = { bg = "$hover", color = "$text.primary" },
+			active = { bg = "$pressed" },
+			on_click = function()
+				go_to(place)
+			end,
+			on_key = function(e: any): boolean?
+				if (e.key == "Enter" or e.key == " ") and not (e.cmd or e.ctrl or e.alt) then
+					go_to(place)
+					return true
+				end
+				return nil
+			end,
+			ui.show(roomy, Icon { name = place.icon, size = 14 }),
+			ui.text { label, min_w = 0, truncate = true, text_size = "$font.size.sm", weight = "$font.weight.medium" },
+		})
+	end
+	local places: { [any]: any } = {
+		id = "panel-places",
+		ref = places_view,
 		role = "tablist",
-		label = ui.t("panel.strip.label"),
+		label = ui.t("panel.places.label"),
 		w_full = true,
 		h = BAND_H,
 		shrink = 0,
 		pl = STRIP_START,
 		pr = STRIP_START,
+		gap = "$zeron.space.hair",
 		items = "center",
 		window_drag = true,
+	}
+	for _, place in PLACES do
+		table.insert(places, place_button(place))
+	end
+	local places_row = ui.row(places)
+
+	-- A task's panel first shown is on Preview. Once anything was opened or closed there, it is left as it was.
+	ui.effect(function()
+		local k = key:get()
+		if not k or not chat_id(k) or not Browser or state.sessions:get()[k] ~= nil then
+			return
+		end
+		if not (files and files:get() == true) or require("@app/screens/settings/prefs").open_panel_with_task:get() ~= true then
+			return
+		end
+		ui.batch(function()
+			Browser.opened_quietly(state.open(k, "browser"))
+		end)
+	end)
+
+	local strip_row = ui.row(strip.zone {
+		id = "panel-strip",
+		role = "tablist",
+		label = ui.t("panel.strip.label"),
+		w_full = true,
+		h = STRIP_H,
+		shrink = 0,
+		pl = STRIP_START,
+		pr = STRIP_START,
+		items = "center",
+		hidden = function(): boolean
+			return #tabs() == 0
+		end,
 		strip.Frame(ui.scroll_x {
 			ref = strip_ref,
 			offset = strip_offset,
@@ -1350,7 +1501,6 @@ M.Panel = ui.component(function(props: Props): Node
 
 	local own = ui.ref()
 	local measured: { width: number? }? = nil
-	local files = if shell_view then shell_view.files else nil
 	local function showing(): boolean
 		if files and files:get() == true then
 			return true
@@ -1561,7 +1711,7 @@ M.Panel = ui.component(function(props: Props): Node
 		w_full = true,
 		grow = 1,
 		min_h = 0,
-		ui.column { w_full = true, shrink = 0, hidden = closed, strip_row },
+		ui.column { w_full = true, shrink = 0, hidden = closed, places_row, strip_row },
 		panes,
 	}
 	for k, v in props.content or {} do

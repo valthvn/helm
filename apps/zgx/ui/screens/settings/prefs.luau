@@ -19,6 +19,7 @@ end
 M.dictation_keep = ui.persist("settings_dictation_keep", 300)
 M.dictation_clean = ui.persist("settings_dictation_clean", false)
 M.escape_stops = ui.persist("settings_escape_stops", false)
+M.open_panel_with_task = ui.persist("settings_open_panel_with_task", true)
 M.close_panel_with_last_tab = ui.persist("settings_close_panel_with_last_tab", true)
 M.compact_transcript = ui.persist("settings_compact_transcript", false)
 local compact_shown = ui.shared("chat.compact", false)

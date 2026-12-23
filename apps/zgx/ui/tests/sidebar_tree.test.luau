@@ -14,6 +14,8 @@ local function set(app: any, organize: { string }, compact: boolean)
 	app:set_state(`{K}shell_sidebar_organize`, organize)
 	app:set_state(`{K}shell_sidebar_compact`, compact)
 	app:set_state(`{K}shell_sidebar_folded`, {})
+	app:set_state(`{K}shell_sidebar_show_location`, true)
+	app:set_state(`{K}shell_sidebar_show_branch`, true)
 	app:frames(40)
 end
 
@@ -134,7 +136,7 @@ test("every Organize setting, both densities: the tree's rows, levels, ⌘ order
 			expect(`{case}: {labels(app)}`).to_be(`{case}: {st.rows}`)
 			expect(`{case} ⌘: {order(app)}`).to_be(`{case} ⌘: {st.order}`)
 			if not compact then
-				expect(`{case} second: {second(app, "Fix the build")}`).to_be(`{case} second: {st.second}`)
+				expect(`{case} second: {second(app, "Fix the build")}`).to_be(`{case} second: Claude · Working · {st.second}`)
 			end
 			if #st.organize == 2 then
 				local outer = if st.organize[1] == "project" then "Atlas" else "MacBook Pro"

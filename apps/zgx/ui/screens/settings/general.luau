@@ -19,6 +19,7 @@ search.index(M.ID, ui.t("settings.general.title"), ui.t("settings.general.terms"
 	{ key = "send_with", title = ui.t("settings.general.send_with.label"), terms = ui.t("settings.general.send_with.terms") },
 	{ key = "compact_mode", title = ui.t("settings.general.compact_mode.label"), terms = ui.t("settings.general.compact_mode.terms") },
 	{ key = "escape_stops", title = ui.t("settings.general.escape_stops.label"), terms = ui.t("settings.general.escape_stops.terms") },
+	{ key = "open_panel", title = ui.t("settings.general.open_panel.label"), terms = ui.t("settings.general.open_panel.terms") },
 	{ key = "close_panel", title = ui.t("settings.general.close_panel.label"), terms = ui.t("settings.general.close_panel.terms") },
 	{ key = "keep_running", title = ui.t("settings.general.keep_running.label"), terms = ui.t("settings.general.keep_running.terms") },
 	{ key = "hide_emails", title = ui.t("settings.general.hide_emails.label"), section = ui.t("settings.general.privacy"), terms = ui.t("settings.general.hide_emails.terms") },
@@ -232,6 +233,11 @@ function M.view(): Node
 					label = ui.t("settings.general.escape_stops.label"),
 					description = ui.t("settings.general.escape_stops.description"),
 					control = ds.Switch { value = prefs.escape_stops, label = ui.t("settings.general.escape_stops.label") },
+				}),
+				row("open_panel", {
+					label = ui.t("settings.general.open_panel.label"),
+					description = ui.t("settings.general.open_panel.description"),
+					control = ds.Switch { value = prefs.open_panel_with_task, label = ui.t("settings.general.open_panel.label") },
 				}),
 				row("close_panel", {
 					label = ui.t("settings.general.close_panel.label"),

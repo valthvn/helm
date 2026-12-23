@@ -422,7 +422,10 @@ fn command_e_and_j_toggle_the_panels_files_and_terminal() {
     w.app.click("#shell-sidebar >> role:button \"Fix the build\"");
     w.app.frames(20);
     let open = |w: &mut Window| w.app.bounds("#shell-files").width > 0.;
-    let tabs = |w: &mut Window, name: &str| w.app.tree().matches(&format!(" tab \"{name}\"")).count();
+    let tabs = |w: &mut Window, name: &str| {
+        let tab = format!(" tab \"{name}\"");
+        w.app.tree().lines().filter(|l| l.contains(&tab) && !l.contains("#panel-place-")).count()
+    };
     let front = |w: &mut Window| -> Option<String> {
         let shows = |w: &mut Window, target: &str| {
             let t = zgx_script::driver::parse(target).unwrap();

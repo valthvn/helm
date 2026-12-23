@@ -1,5 +1,7 @@
 ui.theme.strict("warn")
 local ds = require("@ds")
+-- Closed until a test opens it, or asks for the default (main_screen.test.luau).
+require("@app/screens/settings/prefs").open_panel_with_task:set(false)
 ds.setup()
 local _stub = require("@app/files_stub")
 local sessions = require("@account/sessions")
@@ -207,7 +209,7 @@ end
 
 ui.command { id = "many", title = "Many lanes", run = function()
 	for i = 1, 300 do
-		table.insert(children, { id = `side-{i}`, parent = "chat-1", title = `Side chat {i}`, device = "d", status = if i == 250 then "input" else nil, updated = NOW - 3000 - i, created = NOW - 9000 })
+		table.insert(children, { id = `side-{i}`, parent = "chat-1", title = `Side task {i}`, device = "d", status = if i == 250 then "input" else nil, updated = NOW - 3000 - i, created = NOW - 9000 })
 	end
 	publish()
 	for i = 3, 202 do

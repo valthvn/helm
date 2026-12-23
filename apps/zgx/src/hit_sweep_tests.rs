@@ -139,7 +139,7 @@ fn states(w: f32, h: f32) -> Vec<(String, usize, Vec<Covered>)> {
         let (n, covered) = sweep(app, w, h);
         out.push((format!("{state} at {w}×{h}"), n, covered));
     };
-    take(&mut app, "a new chat");
+    take(&mut app, "a new task");
     if app.find("#shell-sidebar >> role:button \"Fix the build\"").is_some() {
         app.click("#shell-sidebar >> role:button \"Fix the build\"");
     } else {
