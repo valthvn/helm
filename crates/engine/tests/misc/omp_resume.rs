@@ -15,7 +15,7 @@ fn core(dir: &std::path::Path) -> EngineCore {
             .with_session_store(dir.join("index"))
             .with_graces(Duration::from_millis(50), Duration::from_millis(100)),
     ));
-    EngineCore::assemble(dir, Arc::new(registry), HarnessId::Omp, None).unwrap()
+    EngineCore::assemble(dir, Arc::new(registry), HarnessId::Omp).unwrap()
 }
 
 fn request(prompt: &str, cwd: &std::path::Path) -> RunRequest {
@@ -147,7 +147,7 @@ async fn real_omp_command_after_a_turn_asks_and_takes_the_answer() {
             .with_agent_dir(&agent)
             .with_session_store(dir.path().join("index")),
     ));
-    let core = EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Omp, None).unwrap();
+    let core = EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Omp).unwrap();
     let chat = "omp-parked-command";
     let handle = core.doc_host.open(chat).unwrap();
     let status = |core: &EngineCore| core.sessions.session_status(chat).map(|s| s.status);

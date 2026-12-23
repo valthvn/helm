@@ -56,7 +56,6 @@ export type Now = {
 	children: { [string]: { Child } }?,
 	places: Places,
 	places_ready: boolean,
-	connection: string?,
 }
 
 M.now = ui.shared("sessions", {
@@ -86,9 +85,6 @@ M.state = ui.computed(function(): string
 end)
 M.archived = ui.computed(function(): { Chat }
 	return M.now:get().archived or {}
-end)
-M.connection = ui.computed(function(): string?
-	return M.now:get().connection
 end)
 
 local function quietly(): (any) -> ()

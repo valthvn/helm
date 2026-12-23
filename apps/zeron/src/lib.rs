@@ -2,7 +2,6 @@
 pub mod allocator;
 pub mod background;
 pub mod engine_commands;
-pub mod ipc_cli;
 pub mod mcp_cli;
 pub mod plugin_cli;
 pub mod status_cli;

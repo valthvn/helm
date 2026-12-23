@@ -26,13 +26,6 @@ pub fn parse_pending_ref(path: &str) -> Option<(&str, &str)> {
     (!id.is_empty() && !name.is_empty()).then_some((id, name))
 }
 
-#[derive(Debug, Clone, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AttachmentTransfer {
-    pub upload_id: String,
-    pub file_name: String,
-}
-
 pub fn rewrite_pending_ref(prompt: &str, reference: &str, absolute: &str) -> String {
     let attribute = |path: &str| format!("image=\"{}\"", xml_attribute_escape(path));
     prompt
@@ -203,25 +196,6 @@ impl Uploads {
         }
         let _ = std::fs::remove_dir_all(&dir);
         Ok(path.to_string_lossy().to_string())
-    }
-
-    pub fn commit_fetched(
-        &self,
-        upload_id: &str,
-        file_name: &str,
-        bytes: &[u8],
-    ) -> Result<String, EngineError> {
-        self.staging_dir(upload_id)?;
-        if bytes.len() as u64 > MAX_BYTES {
-            return Err(EngineError::Other("Upload too large".into()));
-        }
-        std::fs::create_dir_all(&self.inner.dir)?;
-        std::fs::create_dir_all(&self.inner.tmp)?;
-        let target = self.pending_target(upload_id, file_name);
-        let part = self.inner.tmp.join(format!("{upload_id}.fetched"));
-        std::fs::write(&part, bytes)?;
-        std::fs::rename(&part, &target)?;
-        Ok(target.to_string_lossy().to_string())
     }
 
     pub fn pending_target(&self, upload_id: &str, file_name: &str) -> PathBuf {
@@ -996,22 +970,6 @@ mod tests {
             rewrite_pending_ref(plain, "pending://u1/a.png", "/a&b/a.png"),
             "<appshot image=\"/a&amp;b/a.png\">\n- /a&b/a.png"
         );
-    }
-
-    #[test]
-    fn fetched_bytes_land_where_the_ref_resolves() {
-        let dir = tempfile::tempdir().unwrap();
-        let uploads = Uploads::new(dir.path());
-        let reference = pending_ref("abcd1234-rest", "my photo (1).png");
-        assert_eq!(uploads.resolve_pending(&reference), None);
-
-        let path = uploads
-            .commit_fetched("abcd1234-rest", "my photo (1).png", b"png")
-            .unwrap();
-        assert_eq!(uploads.resolve_pending(&reference).as_deref(), Some(path.as_str()));
-        assert_eq!(std::fs::read(&path).unwrap(), b"png");
-        assert_eq!(std::fs::read_dir(dir.path().join("uploads/tmp")).unwrap().count(), 0);
-        assert!(uploads.commit_fetched("../evil", "a.png", b"png").is_err());
     }
 
     #[test]

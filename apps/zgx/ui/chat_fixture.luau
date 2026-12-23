@@ -464,33 +464,6 @@ end
 stub.retry = function(id: string, message: string)
 	note(`retry:{id}:{message}`)
 end
-local no_removal = false
-ui.command {
-	id = "engine_without_removal",
-	title = "The engine can't take a send out of its outbox",
-	run = function()
-		no_removal = true
-	end,
-}
-stub.remove_held = function(id: string, item: string, message: string?): any
-	note(`remove_held:{id}:{item}:{message or "-"}`)
-	if no_removal then
-		return { after = function(_self: any, _ok: any, err: (any) -> ()) err({ message = "unsupported" }) end }
-	end
-	local s = META[id]
-	local kept, found = {}, false
-	for _, w in (s and s.waiting) or {} do
-		if w.id == item then
-			found = true
-		else
-			table.insert(kept, w)
-		end
-	end
-	if found then
-		publish(id, { waiting = kept })
-	end
-	return settled(found)
-end
 local REFS: { [string]: { any } } = {
 	["/tmp/atlas"] = {
 		{ name = "main", current = true },
@@ -832,36 +805,6 @@ ui.command {
 	end,
 }
 ui.command {
-	id = "waiting_old",
-	title = "A message sent three days ago, not yet taken",
-	run = function()
-		if opened then
-			publish(opened, { waiting = { { id = "w1", message = "m-w1", text = "Sent long ago", sent = os.time() - 3 * 86400, expires = os.time() + 4 * 86400 } } })
-		end
-	end,
-}
-ui.command {
-	id = "waiting_expired",
-	title = "A message that waited past its week",
-	run = function()
-		if opened then
-			publish(opened, { waiting = { { id = "w2", message = "m-w2", text = "Too late", sent = os.time() - 8 * 86400, expires = os.time() - 86400 } } })
-		end
-	end,
-}
-ui.command {
-	id = "waiting_outbox",
-	title = "Two sends in this device's outbox",
-	run = function()
-		if opened then
-			publish(opened, { waiting = {
-				{ id = "o-up", message = "m-up", text = "Still uploading", sent = os.time(), held = true },
-				{ id = "o-stop", message = "m-stop", text = "Gave up", sent = os.time(), held = true, failure = "upload failed" },
-			} })
-		end
-	end,
-}
-ui.command {
 	id = "queue_old",
 	title = "A message queued three days ago",
 	run = function()
@@ -1050,17 +993,6 @@ local function seed()
 	}) :: any)
 end
 seed()
-for _, c in { { "connection_reconnecting", "reconnecting" }, { "connection_offline", "offline" }, { "connection_back", nil } } do
-	ui.command {
-		id = c[1],
-		title = `The connection: {c[2] or "back"}`,
-		run = function()
-			local now = table.clone(sessions.now:peek() :: any)
-			now.connection = c[2]
-			sessions.now:set(now)
-		end,
-	}
-end
 local made_chats = 0
 local sessions_stub = sessions :: any
 local CREATE_FAILS = ui.state("fixture_create_fails", false)

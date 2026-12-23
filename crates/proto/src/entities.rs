@@ -1655,30 +1655,6 @@ pub enum TerminalEvent {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct TransferProgress {
-    pub upload_id: String,
-    pub file_name: String,
-    pub done: u64,
-    pub total: u64,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HeldSendStatus {
-    pub id: String,
-    pub chat_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message_id: Option<String>,
-    pub prompt: String,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub queue_row: bool,
-    pub created_at: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub failure: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct WaitingMessage {
     pub id: String,
     pub chat_id: String,
@@ -1689,59 +1665,6 @@ pub struct WaitingMessage {
     pub sent_at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<i64>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub held: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub failure: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Connectivity {
-    pub state: ConnectivityState,
-    #[serde(default)]
-    pub retry_at_ms: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_failure: Option<String>,
-    #[serde(default)]
-    pub chats: Vec<ChatConnectivity>,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ConnectivityState {
-    #[default]
-    Disabled,
-    Offline,
-    Reconnecting,
-    Connected,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ChatSyncState {
-    Local,
-    Waiting,
-    Connecting,
-    Synced,
-    Offline,
-    StorageError,
-    #[default]
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChatConnectivity {
-    pub chat_id: String,
-    #[serde(default)]
-    pub sync_state: ChatSyncState,
-    pub connected: bool,
-    #[serde(default)]
-    pub delivery_live: bool,
-    #[serde(default)]
-    pub pending_pushes: u64,
 }
 
 #[cfg(test)]
@@ -1759,20 +1682,6 @@ mod tests {
             WorkspaceReadOnlyReason::Symlink,
             "older peers keep parsing every reason they knew"
         );
-    }
-
-    #[test]
-    fn legacy_chat_connectivity_has_no_live_delivery_proof() {
-        let chat: ChatConnectivity = serde_json::from_value(serde_json::json!({
-            "chatId": "remote",
-            "connected": true,
-            "syncState": "synced"
-        }))
-        .unwrap();
-        assert!(!chat.delivery_live);
-        let mut live = chat;
-        live.delivery_live = true;
-        assert_eq!(serde_json::to_value(live).unwrap()["deliveryLive"], true);
     }
 
     #[test]

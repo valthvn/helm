@@ -35,7 +35,6 @@ async fn preview_watch_follows_the_session_checkout() {
         &root.join("engine"),
         Arc::new(HarnessRegistry::new()),
         HarnessId::Mock,
-        None,
     )
     .unwrap();
     core.workspace

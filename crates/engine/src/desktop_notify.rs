@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use zeron_proto::view::{Indicator, effective_indicator};
-use zeron_proto::{Chat, ConnectivityState, HarnessUpdatePhase, HarnessUpdateStatus, Session};
+use zeron_proto::{Chat, HarnessUpdatePhase, HarnessUpdateStatus, Session};
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -61,54 +61,6 @@ impl SessionNotificationState {
             return Some(Ping::Done);
         }
         None
-    }
-}
-
-pub fn connectivity_ping_since(
-    current: ConnectivityState,
-    previous: ConnectivityState,
-) -> Option<Ping> {
-    let degraded = matches!(
-        current,
-        ConnectivityState::Offline | ConnectivityState::Reconnecting
-    );
-    let was_degraded = matches!(
-        previous,
-        ConnectivityState::Offline | ConnectivityState::Reconnecting
-    );
-    (degraded && !was_degraded).then_some(Ping::Attention)
-}
-
-#[derive(Debug, Default)]
-pub struct ConnectivityNotificationState {
-    previous: Option<ConnectivityState>,
-    first_observed_at: Option<Instant>,
-    armed: bool,
-}
-
-impl ConnectivityNotificationState {
-    const STARTUP_QUIET: Duration = Duration::from_secs(5);
-
-    pub fn update(
-        &mut self,
-        current: ConnectivityState,
-        observed: bool,
-        now: Instant,
-    ) -> Option<Ping> {
-        if !observed {
-            *self = Self::default();
-            return None;
-        }
-        let first = *self.first_observed_at.get_or_insert(now);
-        let previous = self.previous.replace(current);
-        if !self.armed {
-            if now.duration_since(first) >= Self::STARTUP_QUIET {
-                self.armed = true;
-                return previous.and_then(|previous| connectivity_ping_since(current, previous));
-            }
-            return None;
-        }
-        previous.and_then(|previous| connectivity_ping_since(current, previous))
     }
 }
 
@@ -282,7 +234,6 @@ struct Notifier {
     post: Post,
     baselines: HashMap<String, SessionNotificationState>,
     settling: HashMap<String, (String, chrono::DateTime<chrono::Utc>)>,
-    connectivity: ConnectivityNotificationState,
     updates_seen: HashSet<String>,
 }
 
@@ -295,7 +246,6 @@ impl Notifier {
             post,
             baselines: HashMap::new(),
             settling: HashMap::new(),
-            connectivity: ConnectivityNotificationState::default(),
             updates_seen: HashSet::new(),
         }
     }
@@ -379,17 +329,6 @@ impl Notifier {
         }
     }
 
-    fn connectivity(&mut self, state: ConnectivityState, now: Instant) {
-        if self.connectivity.update(state, true, now).is_none() || self.allowed().is_none() {
-            return;
-        }
-        let body = match state {
-            ConnectivityState::Offline => "Your device is offline",
-            _ => "Helm is trying to reconnect",
-        };
-        (self.post)("Connection unavailable", body, None);
-    }
-
     fn unseen_updates(&mut self, statuses: &[HarnessUpdateStatus]) -> Vec<String> {
         for status in statuses {
             if matches!(
@@ -438,7 +377,6 @@ pub(crate) fn spawn(core: &crate::EngineCore, data_dir: PathBuf) -> tokio::task:
         .workspace
         .merged_sessions_watch(core.sessions.watch_sessions());
     let mut chats = core.workspace.watch_chats();
-    let mut connectivity = core.doc_host.watch_connectivity();
     let mut updates = core.harness_updates.watch();
     let mut notifier = Notifier::new(
         data_dir,
@@ -453,7 +391,6 @@ pub(crate) fn spawn(core: &crate::EngineCore, data_dir: PathBuf) -> tokio::task:
             &chats.borrow_and_update(),
             chrono::Utc::now(),
         );
-        notifier.connectivity(connectivity.borrow_and_update().state, Instant::now());
         let mut updates_due: Option<tokio::time::Instant> =
             Some(tokio::time::Instant::now() + UPDATE_DEBOUNCE);
         loop {
@@ -468,11 +405,6 @@ pub(crate) fn spawn(core: &crate::EngineCore, data_dir: PathBuf) -> tokio::task:
                     if changed.is_err() { break; }
                     let chats = chats.borrow_and_update().clone();
                     notifier.sessions(&sessions.borrow(), &chats, chrono::Utc::now());
-                }
-                changed = connectivity.changed() => {
-                    if changed.is_err() { break; }
-                    let state = connectivity.borrow_and_update().state;
-                    notifier.connectivity(state, Instant::now());
                 }
                 changed = updates.changed() => {
                     if changed.is_err() { break; }
@@ -575,32 +507,6 @@ mod tests {
     }
 
     #[test]
-    fn durable_connectivity_degradation_pings_once_per_outage() {
-        use zeron_proto::ConnectivityState as State;
-
-        assert_eq!(
-            connectivity_ping_since(State::Connected, State::Disabled),
-            None
-        );
-        assert_eq!(
-            connectivity_ping_since(State::Reconnecting, State::Connected),
-            Some(Ping::Attention)
-        );
-        assert_eq!(
-            connectivity_ping_since(State::Offline, State::Reconnecting),
-            None
-        );
-        assert_eq!(
-            connectivity_ping_since(State::Connected, State::Offline),
-            None
-        );
-        assert_eq!(
-            connectivity_ping_since(State::Offline, State::Connected),
-            Some(Ping::Attention)
-        );
-    }
-
-    #[test]
     fn ordinary_queue_completions_survive_coalesced_working_states() {
         let first = baseline(Indicator::Working, None);
         let second = baseline(Indicator::Working, Some("first"));
@@ -630,55 +536,6 @@ mod tests {
         assert_eq!(stale.ping_since(&before, false), None);
         let refreshed = baseline(Indicator::Working, Some("old"));
         assert_eq!(refreshed.ping_since(&stale, false), None);
-    }
-
-    #[test]
-    fn connectivity_boot_outages_seed_silently_then_later_outages_alert() {
-        use zeron_proto::ConnectivityState as State;
-        let t0 = Instant::now();
-
-        let mut warm = ConnectivityNotificationState::default();
-        assert_eq!(warm.update(State::Disabled, false, t0), None);
-        assert_eq!(warm.update(State::Offline, true, t0), None);
-        assert_eq!(
-            warm.update(State::Connected, true, t0 + Duration::from_secs(6)),
-            None
-        );
-        assert_eq!(
-            warm.update(State::Offline, true, t0 + Duration::from_secs(7)),
-            Some(Ping::Attention)
-        );
-
-        let mut cold = ConnectivityNotificationState::default();
-        assert_eq!(cold.update(State::Connected, true, t0), None);
-        assert_eq!(
-            cold.update(State::Offline, true, t0 + Duration::from_secs(4)),
-            None
-        );
-        assert_eq!(
-            cold.update(State::Connected, true, t0 + Duration::from_secs(5)),
-            None
-        );
-        assert_eq!(
-            cold.update(State::Reconnecting, true, t0 + Duration::from_secs(6)),
-            Some(Ping::Attention)
-        );
-
-        let mut healthy = ConnectivityNotificationState::default();
-        assert_eq!(healthy.update(State::Connected, true, t0), None);
-        assert_eq!(
-            healthy.update(State::Offline, true, t0 + Duration::from_secs(6)),
-            Some(Ping::Attention)
-        );
-
-        assert_eq!(
-            healthy.update(State::Disabled, false, t0 + Duration::from_secs(7)),
-            None
-        );
-        assert_eq!(
-            healthy.update(State::Offline, true, t0 + Duration::from_secs(7)),
-            None
-        );
     }
 
     #[test]

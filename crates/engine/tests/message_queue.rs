@@ -243,7 +243,7 @@ async fn setup_with(
 fn assemble_at(path: &std::path::Path, harness: Arc<HeldHarness>) -> EngineCore {
     let registry = HarnessRegistry::new();
     registry.register(harness);
-    let core = EngineCore::assemble(path, Arc::new(registry), HarnessId::Mock, None)
+    let core = EngineCore::assemble(path, Arc::new(registry), HarnessId::Mock)
         .expect("engine core assembles");
     core.sessions.set_no_ipc_port();
     core
@@ -1838,7 +1838,6 @@ async fn pending_update_does_not_stall_another_chats_queue_flush() {
         &tmp.path().join("data"),
         registry.clone(),
         HarnessId::ClaudeCode,
-        None,
     )
     .expect("engine core assembles");
     create_chat(&core).await;
@@ -2026,7 +2025,7 @@ async fn a_send_issued_before_the_running_turn_started_is_the_next_turn_not_a_st
     doc.doc()
         .queue_command(&sent("second", "second, sent while away", 58_000))
         .unwrap();
-    core.doc_host.enqueue_wakeup(CHAT).expect("wake the host");
+    core.doc_host.kick_drains();
     wait_for(
         || queue_texts(&core) == vec!["second, sent while away"],
         "the second to wait for the first turn",
@@ -2124,7 +2123,7 @@ async fn setup_two_providers() -> (
     let registry = HarnessRegistry::new();
     registry.register(codex.clone());
     registry.register(ag.clone());
-    let core = EngineCore::assemble(&path.join("data"), Arc::new(registry), HarnessId::Codex, None)
+    let core = EngineCore::assemble(&path.join("data"), Arc::new(registry), HarnessId::Codex)
         .expect("engine core assembles");
     core.sessions.set_no_ipc_port();
     create_chat(&core).await;
@@ -2200,7 +2199,6 @@ async fn queued_provider_switch_drains_onto_new_provider_with_switch_seam() {
             "try neon next",
             Vec::new(),
             true,
-            Vec::new(),
             Some(antigravity_config()),
         )
         .expect("queue switched message");
@@ -2261,7 +2259,6 @@ async fn send_queued_now_with_provider_switch_interrupts_and_switches() {
             "interrupt with neon",
             Vec::new(),
             true,
-            Vec::new(),
             Some(antigravity_config()),
         )
         .expect("queue switched message");
@@ -2344,7 +2341,6 @@ async fn steer_queued_now_with_provider_switch_never_steers_into_old_provider() 
             "do not feed codex",
             Vec::new(),
             true,
-            Vec::new(),
             Some(antigravity_config()),
         )
         .expect("queue switched message");

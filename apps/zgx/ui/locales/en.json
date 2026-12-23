@@ -2310,11 +2310,6 @@
         "new_project": "New project",
         "all_projects": "All projects"
       },
-      "connection": {
-        "unsaved": "Changes could not be saved",
-        "offline": "Offline — sends are saved",
-        "reconnecting": "Reconnecting…"
-      },
       "update_notice": "The update notice",
       "star": "Star on GitHub",
       "copied": "{what} copied",
@@ -2695,10 +2690,6 @@
       "action": "Add a project"
     },
     "link_notice": {
-      "offline_intent": "Offline — messages will send when you're back online.",
-      "offline": "Offline",
-      "reconnecting_intent": "Reconnecting — messages will send once the connection recovers.",
-      "reconnecting": "Reconnecting…",
       "the_host": "the host",
       "unreachable": "Can't reach {host} — messages will send when it's reachable."
     },
@@ -2793,7 +2784,6 @@
       "edit_not_saved": "Your edit wasn't saved",
       "didnt_send": "Your message didn't send",
       "file_too_large": "That file is too large to upload (24 MB max).",
-      "didnt_remove": "Couldn't remove that message",
       "starting": "Starting the chat…",
       "didnt_start": "The chat didn't start",
       "attach_files": "Attach files",
@@ -2849,9 +2839,7 @@
       "failed": "Couldn't answer that subagent",
       "stop_failed": "Couldn't stop that subagent"
     },
-    "outbox": {
-      "uploading": "Uploading…",
-      "failed": "Didn't send",
+    "queue_age": {
       "ago_minutes": "{n, plural, one {# minute ago} other {# minutes ago}}",
       "ago_hours": "{n, plural, one {# hour ago} other {# hours ago}}",
       "ago_days": "{n, plural, one {# day ago} other {# days ago}}"

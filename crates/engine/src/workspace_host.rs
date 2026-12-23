@@ -1,4 +1,5 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(test)]
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use chrono::Utc;
@@ -7,80 +8,15 @@ use tokio::sync::watch;
 use zeron_doc::{DeletedSpace, REGISTRY_DOC_ID, RegistryDoc, WorkspaceDoc};
 use zeron_proto::projectless;
 use zeron_proto::{Chat, ChatConfig, Device, HarnessId, Session, SidebarPreferencesState, Space};
-use zeron_sync::{DocsStore, RegistryClient, RegistryTuning};
+use zeron_sync::DocsStore;
 
-use crate::doc_host::EdgeConfig;
-use crate::http_error::describe_http_error;
-use crate::{EngineError, now_ms};
+use crate::EngineError;
 
 pub const WORKSPACE_DOC_ID: &str = "workspace2";
 const LEGACY_WORKSPACE_DOC_ID: &str = "workspace";
 pub const DEFAULT_ORG_ID: &str = "dev-org";
 pub const DEFAULT_USER_ID: &str = "dev-user";
-const PRESENCE_INTERVAL_MS: u64 = 15_000;
-const DIAL_GATE_WARMUP_MS: i64 = 60_000;
-const DIAL_GATE_DARK_MS: i64 = 5 * 60_000;
-
-const PRESENCE_FRESH_MS: i64 = 45_000;
-const RELAY_PROBE_INTERVAL_MS: u64 = 30_000;
-fn relay_probe_every(quiet_ms: i64) -> std::time::Duration {
-    const MINUTE: i64 = 60_000;
-    let secs = match quiet_ms {
-        ms if ms < 10 * MINUTE => RELAY_PROBE_INTERVAL_MS / 1000,
-        ms if ms < 60 * MINUTE => 120,
-        ms if ms < 24 * 60 * MINUTE => 300,
-        _ => 600,
-    };
-    std::time::Duration::from_secs(secs)
-}
-
-const RELAY_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 const SNAPSHOT_DEBOUNCE_MS: u64 = 1_000;
-const REMOTE_SNAPSHOT_DEBOUNCE_MS: u64 = 30_000;
-
-pub(crate) const JOIN_RETRY_BASE: std::time::Duration = std::time::Duration::from_millis(500);
-pub(crate) const JOIN_RETRY_CAP: std::time::Duration = std::time::Duration::from_secs(16);
-
-pub(crate) async fn token_changed(changes: &mut Option<tokio::sync::watch::Receiver<u64>>) {
-    match changes {
-        Some(changes) => {
-            let _ = changes.changed().await;
-        }
-        None => std::future::pending::<()>().await,
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PeerLiveness {
-    Live,
-    Dark,
-    Unknown,
-}
-
-async fn token_revoked(token: &Option<Arc<dyn zeron_rpc::TokenSource>>) -> bool {
-    match token {
-        Some(token) => matches!(token.token().await, Err(zeron_rpc::TokenError::SignedOut)),
-        None => false,
-    }
-}
-
-const REGISTRY_PROBE_QUIET: std::time::Duration = std::time::Duration::from_secs(900);
-const PRESENCE_DEAF_REDIAL_MS: i64 = 60_000;
-
-#[derive(Default)]
-struct PresenceWatch {
-    armed: bool,
-    dark_since_ms: i64,
-    probed: bool,
-}
-
-pub(crate) fn join_retry_jitter() -> std::time::Duration {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.subsec_nanos())
-        .unwrap_or(0);
-    std::time::Duration::from_millis(u64::from(nanos) % 500)
-}
 
 fn new_projectless_cwd(
     chat_id: &str,
@@ -93,14 +29,6 @@ fn new_projectless_cwd(
     }
 }
 
-fn device_capabilities() -> Vec<String> {
-    let mut capabilities = zeron_proto::capabilities::current();
-    if crate::doc_host::relay_layer_enabled() {
-        capabilities.push(zeron_proto::relay_gen::CHAT_RELAY_CAPABILITY.to_string());
-    }
-    capabilities
-}
-
 #[derive(Debug, Clone)]
 pub struct WorkspaceHostConfig {
     pub device_id: String,
@@ -108,8 +36,6 @@ pub struct WorkspaceHostConfig {
     pub platform: String,
     pub org_id: String,
     pub user_id: String,
-    pub edge: Option<EdgeConfig>,
-    pub local_only: bool,
 }
 
 struct WorkspaceHostInner {
@@ -121,15 +47,8 @@ struct WorkspaceHostInner {
     sessions_tx: watch::Sender<Vec<Session>>,
     spaces_tx: watch::Sender<Vec<Space>>,
     sidebar_preferences_tx: watch::Sender<SidebarPreferencesState>,
-    room: Mutex<Option<Arc<RegistryClient>>>,
-    registry_synced_tx: watch::Sender<bool>,
     changed_tx: watch::Sender<u64>,
-    presence_seen: Mutex<std::collections::HashMap<String, i64>>,
     claimed: Mutex<std::collections::HashSet<String>>,
-    peer_alive: Mutex<Option<PeerAliveHook>>,
-    presence_watch: Mutex<PresenceWatch>,
-    room_joined_at: std::sync::atomic::AtomicI64,
-    local_unsaved: AtomicBool,
     registry_base: Mutex<Option<RegistryBase>>,
     published: Mutex<Option<PublishedVersions>>,
     #[cfg(test)]
@@ -171,8 +90,6 @@ pub(crate) fn load_registry(store: &DocsStore, device_id: &str) -> Result<Option
     }
     Ok(Some(doc))
 }
-
-pub type PeerAliveHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -246,7 +163,7 @@ impl WorkspaceHost {
                 doc
             }
         };
-        doc.set_local_only(config.local_only);
+        doc.set_local_only(true);
         store.delete_snapshot(LEGACY_WORKSPACE_DOC_ID).ok();
 
         let now = Utc::now();
@@ -265,7 +182,7 @@ impl WorkspaceHost {
             created_at: existing.and_then(|d| d.created_at).or(Some(now)),
             version: Some(env!("CARGO_PKG_VERSION").to_string()),
             cursor_sdk_version: Some(zeron_harness::CursorHarness::sdk_version().into()),
-            capabilities: device_capabilities(),
+            capabilities: zeron_proto::capabilities::current(),
         })?;
 
         let state = doc.read_all()?;
@@ -287,7 +204,6 @@ impl WorkspaceHost {
                 .unwrap_or_default(),
         });
         let (changed_tx, changed_rx) = watch::channel(0u64);
-        let edge_less = config.edge.is_none();
 
         let host = Self {
             inner: Arc::new(WorkspaceHostInner {
@@ -299,15 +215,8 @@ impl WorkspaceHost {
                 sessions_tx,
                 spaces_tx,
                 sidebar_preferences_tx,
-                room: Mutex::new(None),
-                registry_synced_tx: watch::Sender::new(edge_less),
                 changed_tx,
-                presence_seen: Mutex::new(std::collections::HashMap::new()),
                 claimed: Mutex::default(),
-                peer_alive: Mutex::new(None),
-                presence_watch: Mutex::new(PresenceWatch::default()),
-                room_joined_at: std::sync::atomic::AtomicI64::new(0),
-                local_unsaved: AtomicBool::new(false),
                 registry_base: Mutex::new(None),
                 published: Mutex::new(None),
                 #[cfg(test)]
@@ -321,136 +230,8 @@ impl WorkspaceHost {
         }
         let store = host.inner.store.clone();
         tokio::task::spawn_blocking(move || store.reclaim_free_space());
-        host.join_room();
         tokio::spawn(workspace_task(Arc::downgrade(&host.inner), changed_rx));
-        if host.inner.config.edge.is_some() {
-            tokio::spawn(relay_probe_task(Arc::downgrade(&host.inner)));
-        }
         Ok(host)
-    }
-
-    fn join_room(&self) {
-        let Some(edge) = &self.inner.config.edge else {
-            return;
-        };
-        let org_id = self.inner.config.org_id.clone();
-        let url = edge.room_url(format!("/registry/{org_id}/ws"));
-        self.spawn_join(url, edge.token_changes(), Some(edge.token.clone()));
-    }
-
-    #[doc(hidden)]
-    pub fn connect_registry_url(&self, url: &str) {
-        self.spawn_join(Arc::new(zeron_sync::StaticUrl(url.to_string())), None, None);
-    }
-
-    fn spawn_join(
-        &self,
-        url: Arc<dyn zeron_sync::UrlProvider>,
-        mut token_changes: Option<tokio::sync::watch::Receiver<u64>>,
-        token: Option<Arc<dyn zeron_rpc::TokenSource>>,
-    ) {
-        self.mutate(|doc| doc.set_local_only(false));
-        let org_id = self.inner.config.org_id.clone();
-        let reg = self.inner.reg.clone();
-        let device_id = self.inner.config.device_id.clone();
-        let weak = Arc::downgrade(&self.inner);
-        tokio::spawn(async move {
-            let mut wake = zeron_sync::wake::subscribe();
-            let mut online = zeron_sync::wake::subscribe_online();
-            let mut backoff = JOIN_RETRY_BASE;
-            loop {
-                if weak.upgrade().is_none() {
-                    return;
-                }
-                let tuning = RegistryTuning {
-                    probe_quiet: REGISTRY_PROBE_QUIET,
-                    ..RegistryTuning::default()
-                };
-                let result = if token.is_some() {
-                    RegistryClient::connect_via_transport(
-                        url.clone(),
-                        reg.clone(),
-                        &device_id,
-                        tuning,
-                        Arc::new(WsDerivedRegistryTransport::new(url.clone())),
-                    )
-                    .await
-                } else {
-                    RegistryClient::connect_via_tuned(url.clone(), reg.clone(), &device_id, tuning)
-                        .await
-                };
-                match result {
-                    Ok(client) => {
-                        let client = Arc::new(client);
-                        client.set_presence(now_ms());
-                        let mut events = client.events();
-                        if token_revoked(&token).await {
-                            return;
-                        }
-                        let Some(inner) = weak.upgrade() else { return };
-                        *lock(&inner.room) = Some(client.clone());
-                        inner
-                            .room_joined_at
-                            .store(now_ms(), std::sync::atomic::Ordering::Relaxed);
-                        inner.bump_changed();
-                        tracing::info!(org = %org_id, "registry room joined");
-                        drop(inner);
-                        drop(client);
-                        loop {
-                            tokio::select! {
-                                event = events.recv() => {
-                                    let Some(inner) = weak.upgrade() else { return };
-                                    if !inner.on_registry_event(event) {
-                                        break;
-                                    }
-                                }
-                                _ = token_changed(&mut token_changes) => {
-                                    if token_revoked(&token).await {
-                                        tracing::info!(org = %org_id,
-                                            "registry credentials removed; leaving room");
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        if let Some(inner) = weak.upgrade() {
-                            *lock(&inner.room) = None;
-                        }
-                        return;
-                    }
-                    Err(err) => {
-                        tracing::warn!(org = %org_id, error = %err, backoff_ms = backoff.as_millis() as u64,
-                            "registry room join failed; retrying");
-                    }
-                }
-                while online.try_recv().is_ok() {}
-                tokio::select! {
-                    _ = tokio::time::sleep(backoff + join_retry_jitter()) => {
-                        backoff = (backoff * 2).min(JOIN_RETRY_CAP);
-                    }
-                    _ = wake.recv() => {
-                        backoff = JOIN_RETRY_BASE;
-                    }
-                    _ = online.recv() => {
-                        backoff = JOIN_RETRY_BASE;
-                    }
-                    _ = token_changed(&mut token_changes) => {
-                        if token_revoked(&token).await {
-                            return;
-                        }
-                        backoff = JOIN_RETRY_BASE;
-                    }
-                }
-            }
-        });
-    }
-
-    pub fn disconnect_edge(&self) {
-        lock(&self.inner.room).take();
-    }
-
-    pub fn set_peer_alive_hook(&self, hook: PeerAliveHook) {
-        *lock(&self.inner.peer_alive) = Some(hook);
     }
 
     #[doc(hidden)]
@@ -460,102 +241,8 @@ impl WorkspaceHost {
         }
     }
 
-    pub fn peer_liveness(&self, device_id: &str) -> PeerLiveness {
-        use PeerLiveness::{Dark, Live, Unknown};
-        if device_id == self.inner.config.device_id {
-            return Live;
-        }
-        if self.read(|doc| doc.device_deleted(device_id)) {
-            return Dark;
-        }
-        let now = now_ms();
-        let (connected, live_beat) = {
-            let room = lock(&self.inner.room);
-            match room.as_ref() {
-                Some(room) => (
-                    room.stats().connected,
-                    room.presence().get(device_id).copied(),
-                ),
-                None => (false, None),
-            }
-        };
-        if !connected {
-            return Unknown;
-        }
-        let cached = lock(&self.inner.presence_seen).get(device_id).copied();
-        match live_beat.into_iter().chain(cached).max() {
-            Some(ms) if now.saturating_sub(ms) < PRESENCE_FRESH_MS => Live,
-            Some(ms) if now.saturating_sub(ms) >= DIAL_GATE_DARK_MS => Dark,
-            Some(_) => Unknown,
-            None => {
-                let joined_at = self
-                    .inner
-                    .room_joined_at
-                    .load(std::sync::atomic::Ordering::Relaxed);
-                if joined_at == 0 || now.saturating_sub(joined_at) < DIAL_GATE_WARMUP_MS {
-                    return Unknown;
-                }
-                let row_seen = self
-                    .read(|doc| doc.read_devices())
-                    .ok()
-                    .into_iter()
-                    .flatten()
-                    .find(|d| d.id == device_id)
-                    .and_then(|d| d.last_seen_at)
-                    .map(|at| at.timestamp_millis());
-                match row_seen {
-                    Some(ms) if now.saturating_sub(ms) >= DIAL_GATE_DARK_MS => Dark,
-                    _ => Unknown,
-                }
-            }
-        }
-    }
-
     pub fn device_id(&self) -> &str {
         &self.inner.config.device_id
-    }
-
-    pub fn connected(&self) -> bool {
-        lock(&self.inner.room)
-            .as_ref()
-            .is_some_and(|room| room.stats().connected)
-    }
-
-    pub fn watch_registry_synced(&self) -> watch::Receiver<bool> {
-        self.inner.registry_synced_tx.subscribe()
-    }
-
-    pub fn registry_synced(&self) -> bool {
-        if self.inner.config.edge.is_none() {
-            return true;
-        }
-        lock(&self.inner.room)
-            .as_ref()
-            .is_some_and(|room| room.stats().synced)
-    }
-
-    pub fn probe(&self) {
-        if let Some(room) = lock(&self.inner.room).as_ref() {
-            room.probe();
-        }
-    }
-
-    pub fn sync_status(&self) -> Option<zeron_sync::RoomStatsSnapshot> {
-        lock(&self.inner.room).as_ref().map(|room| room.stats())
-    }
-
-    pub fn reconnect_state(&self) -> Option<zeron_sync::ReconnectState> {
-        lock(&self.inner.room)
-            .as_ref()
-            .map(|room| room.reconnect_state())
-    }
-
-    pub fn edge_expected(&self) -> bool {
-        self.inner.config.edge.is_some()
-    }
-
-    pub fn edge(&self) -> Option<&EdgeConfig> {
-        self.inner.config.edge.as_ref()
     }
 
     pub fn org_id(&self) -> &str {
@@ -564,11 +251,7 @@ impl WorkspaceHost {
 
     fn mutate<R>(&self, f: impl FnOnce(&mut RegistryDoc) -> R) -> R {
         let result = f(&mut lock(&self.inner.reg));
-        self.inner.local_unsaved.store(true, Ordering::Release);
         self.inner.bump_changed();
-        if let Some(room) = lock(&self.inner.room).as_ref() {
-            room.nudge();
-        }
         result
     }
 
@@ -605,13 +288,7 @@ impl WorkspaceHost {
         &self,
         change: &zeron_proto::SidebarPinChange,
     ) -> Result<(), EngineError> {
-        let synced = self.sync_status().is_some_and(|status| status.synced);
-        self.mutate(|doc| {
-            if self.edge_expected() && !synced && doc.sidebar_preferences().is_none() {
-                return Err(EngineError::Other("Pins are still syncing".into()));
-            }
-            Ok(doc.change_sidebar_pin(change)?)
-        })?;
+        self.mutate(|doc| doc.change_sidebar_pin(change))?;
         if matches!(
             change,
             zeron_proto::SidebarPinChange::Section {
@@ -644,9 +321,8 @@ impl WorkspaceHost {
     }
 
     pub fn sidebar_preferences_snapshot(&self) -> SidebarPreferencesState {
-        let synced = self.sync_status().is_some_and(|status| status.synced);
         let doc = lock(&self.inner.reg);
-        self.inner.publish_sidebar_preferences(&doc, synced);
+        self.inner.publish_sidebar_preferences(&doc);
         self.inner.sidebar_preferences_tx.borrow().clone()
     }
 
@@ -1131,49 +807,8 @@ impl WorkspaceHostInner {
     }
 
     fn publish(&self) {
-        self.publish_lists(false);
-    }
-
-    fn on_registry_event(
-        &self,
-        event: Result<zeron_sync::RegistryEvent, tokio::sync::broadcast::error::RecvError>,
-    ) -> bool {
-        use tokio::sync::broadcast::error::RecvError;
-        match event {
-            Ok(zeron_sync::RegistryEvent::Connected) => {
-                self.room_joined_at
-                    .store(now_ms(), std::sync::atomic::Ordering::Relaxed);
-                self.bump_changed();
-            }
-            Ok(zeron_sync::RegistryEvent::Applied) => self.bump_changed(),
-            Ok(zeron_sync::RegistryEvent::Presence) => self.publish_presence(),
-            Ok(zeron_sync::RegistryEvent::Disconnected) => {}
-            Err(RecvError::Lagged(_)) => self.bump_changed(),
-            Err(RecvError::Closed) => return false,
-        }
-        true
-    }
-
-    fn publish_presence(&self) {
-        let devices = lock(&self.reg).read_devices();
-        match devices {
-            Ok(mut devices) => {
-                self.overlay_presence(&mut devices);
-                publish_if_changed(&self.devices_tx, devices);
-            }
-            Err(err) => tracing::warn!(error = %err, "registry read failed"),
-        }
-    }
-
-    fn publish_lists(&self, clock_tick: bool) {
-        let registry_synced = lock(&self.room)
-            .as_ref()
-            .is_some_and(|room| room.stats().synced);
-        if registry_synced {
-            self.registry_synced_tx.send_if_modified(|synced| !std::mem::replace(synced, true));
-        }
         let mut published = lock(&self.published);
-        let mut doc = lock(&self.reg);
+        let doc = lock(&self.reg);
         let now = PublishedVersions {
             chats: doc.kind_version(zeron_doc::KIND_CHATS),
             sessions: doc.kind_version(zeron_doc::KIND_SESSIONS),
@@ -1185,34 +820,9 @@ impl WorkspaceHostInner {
         let changed = |pick: fn(&PublishedVersions) -> u64| last.is_none_or(|last| pick(&last) != pick(&now));
         let chats = changed(|v| v.chats).then(|| doc.read_chats());
         let sessions = changed(|v| v.sessions).then(|| doc.read_sessions());
-        let devices = (clock_tick || changed(|v| v.devices)).then(|| doc.read_devices());
+        let devices = changed(|v| v.devices).then(|| doc.read_devices());
         let spaces = changed(|v| v.spaces).then(|| doc.read_spaces());
-        let reconciled = match &chats {
-            Some(Ok(chats)) => doc.reconcile_sidebar_pins_with(
-                registry_synced,
-                chats.iter().map(|c| c.id.as_str()),
-            ),
-            Some(Err(_)) => doc.reconcile_sidebar_pins(registry_synced),
-            None => {
-                let current = self.chats_tx.borrow();
-                doc.reconcile_sidebar_pins_with(
-                    registry_synced,
-                    current.iter().map(|c| c.id.as_str()),
-                )
-            }
-        };
-        match reconciled {
-            Ok(true) => {
-                self.local_unsaved.store(true, Ordering::Release);
-                self.bump_changed();
-                if let Some(room) = lock(&self.room).as_ref() {
-                    room.nudge();
-                }
-            }
-            Ok(false) => {}
-            Err(error) => tracing::warn!(%error, "sidebar pin cleanup failed"),
-        }
-        self.publish_sidebar_preferences(&doc, registry_synced);
+        self.publish_sidebar_preferences(&doc);
         drop(doc);
         let mut failed = false;
         match chats {
@@ -1224,14 +834,7 @@ impl WorkspaceHostInner {
             None => {}
         }
         match devices {
-            Some(Ok(mut devices)) => {
-                self.overlay_presence(&mut devices);
-                if clock_tick {
-                    self.devices_tx.send_replace(devices);
-                } else {
-                    publish_if_changed(&self.devices_tx, devices);
-                }
-            }
+            Some(Ok(devices)) => publish_if_changed(&self.devices_tx, devices),
             Some(Err(err)) => {
                 failed = true;
                 tracing::warn!(error = %err, "registry read failed");
@@ -1257,7 +860,7 @@ impl WorkspaceHostInner {
         *published = (!failed).then_some(now);
     }
 
-    fn publish_sidebar_preferences(&self, doc: &RegistryDoc, synced: bool) {
+    fn publish_sidebar_preferences(&self, doc: &RegistryDoc) {
         let preferences = doc.sidebar_preferences();
         let initialized = preferences.is_some();
         let sections = preferences
@@ -1268,9 +871,7 @@ impl WorkspaceHostInner {
             .map(|p| p.pinned_session_ids)
             .unwrap_or_default();
         self.sidebar_preferences_tx.send_if_modified(|current| {
-            let synced = synced || current.synced;
-            if current.synced == synced
-                && current.initialized == initialized
+            if current.initialized == initialized
                 && current.pinned_session_ids == pins
                 && current.sections == sections
             {
@@ -1278,97 +879,13 @@ impl WorkspaceHostInner {
             }
             *current = SidebarPreferencesState {
                 revision: current.revision + 1,
-                synced,
+                synced: false,
                 initialized,
                 pinned_session_ids: pins,
                 sections,
             };
             true
         });
-    }
-
-    fn overlay_presence(&self, devices: &mut [Device]) {
-        let mut alive_peers: Vec<String> = Vec::new();
-        {
-            let room = lock(&self.room);
-            let mut live_map = room
-                .as_ref()
-                .map(|room| room.presence())
-                .unwrap_or_default();
-            if let Some(at) = room.as_ref().and_then(|room| room.own_presence()) {
-                let entry = live_map.entry(self.config.device_id.clone()).or_insert(at);
-                *entry = (*entry).max(at);
-            }
-            let mut seen = lock(&self.presence_seen);
-            let now = now_ms();
-            let mut live_fresh_peers = 0usize;
-            for device in devices.iter_mut() {
-                let live = live_map.get(&device.id).copied();
-                if device.id != self.config.device_id
-                    && live.is_some_and(|ms| now.saturating_sub(ms) < PRESENCE_FRESH_MS)
-                {
-                    live_fresh_peers += 1;
-                }
-                let cached = seen.get(&device.id).copied();
-                let Some(ms) = live.into_iter().chain(cached).max() else {
-                    continue;
-                };
-                seen.insert(device.id.clone(), ms);
-                if let Some(at) = chrono::DateTime::<Utc>::from_timestamp_millis(ms)
-                    && device.last_seen_at.is_none_or(|prev| prev < at)
-                {
-                    device.last_seen_at = Some(at);
-                }
-                if device.id != self.config.device_id && now.saturating_sub(ms) < PRESENCE_FRESH_MS
-                {
-                    alive_peers.push(device.id.clone());
-                }
-            }
-            if let Some(room) = room.as_ref() {
-                self.check_presence_deafness(room, live_fresh_peers, now);
-            }
-        }
-        if alive_peers.is_empty() {
-            return;
-        }
-        let hook = lock(&self.peer_alive).clone();
-        if let Some(hook) = hook {
-            for id in &alive_peers {
-                hook(id);
-            }
-        }
-    }
-
-    fn check_presence_deafness(&self, room: &RegistryClient, live_fresh_peers: usize, now: i64) {
-        let mut watch = lock(&self.presence_watch);
-        if live_fresh_peers > 0 {
-            watch.armed = true;
-            watch.dark_since_ms = 0;
-            watch.probed = false;
-            return;
-        }
-        if !watch.armed {
-            return;
-        }
-        if watch.dark_since_ms == 0 {
-            watch.dark_since_ms = now;
-        }
-        if !watch.probed {
-            tracing::info!(
-                "all live peer presence went dark; probing registry room (deaf-socket tripwire)"
-            );
-            room.probe();
-            watch.probed = true;
-        } else if now.saturating_sub(watch.dark_since_ms) > PRESENCE_DEAF_REDIAL_MS {
-            tracing::warn!(
-                dark_ms = now.saturating_sub(watch.dark_since_ms),
-                "peer presence still dark after probe; requesting registry room redial"
-            );
-            room.redial();
-            watch.armed = false;
-            watch.dark_since_ms = 0;
-            watch.probed = false;
-        }
     }
 
     fn save_snapshot(&self) {
@@ -1389,7 +906,6 @@ impl WorkspaceHostInner {
 
     fn persist(&self, compact: bool) -> Result<usize, EngineError> {
         let mut doc = lock(&self.reg);
-        let had_local = self.local_unsaved.swap(false, Ordering::AcqRel);
         let mut base = lock(&self.registry_base);
         let failed = |error: zeron_sync::StoreError| {
             EngineError::Other(format!("registry snapshot save failed: {error}"))
@@ -1428,9 +944,6 @@ impl WorkspaceHostInner {
             self.whole_saves.fetch_add(1, Ordering::Relaxed);
             Ok(bytes.len())
         })();
-        if saved.is_err() && had_local {
-            self.local_unsaved.store(true, Ordering::Release);
-        }
         #[cfg(test)]
         if saved.is_ok() {
             self.snapshot_saves.fetch_add(1, Ordering::Relaxed);
@@ -1438,11 +951,6 @@ impl WorkspaceHostInner {
         saved
     }
 
-    fn presence_tick(&self) {
-        if let Some(room) = lock(&self.room).as_ref() {
-            room.set_presence(now_ms());
-        }
-    }
 }
 
 pub(crate) fn linked_worktree_root(path: &std::path::Path) -> Option<String> {
@@ -1481,99 +989,7 @@ fn merge_sessions(device_id: &str, rows: &[Session], local: &[Session]) -> Vec<S
     list
 }
 
-async fn relay_probe_task(weak: Weak<WorkspaceHostInner>) {
-    let mut tick =
-        zeron_sync::wake::beat_interval(std::time::Duration::from_millis(RELAY_PROBE_INTERVAL_MS));
-    let client = reqwest::Client::new();
-    let mut probed: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
-    loop {
-        tick.tick().await;
-        let Some(inner) = weak.upgrade() else { return };
-        let Some(edge) = inner.config.edge.clone() else {
-            return;
-        };
-        let self_id = inner.config.device_id.clone();
-        let now = now_ms();
-        let stale: Vec<String> = {
-            let Ok(devices) = lock(&inner.reg).read_devices() else {
-                continue;
-            };
-            let seen = lock(&inner.presence_seen);
-            probed.retain(|id, _| devices.iter().any(|d| &d.id == id));
-            devices
-                .into_iter()
-                .filter(|d| d.id != self_id)
-                .filter(|d| {
-                    let heard = seen
-                        .get(&d.id)
-                        .copied()
-                        .into_iter()
-                        .chain(d.last_seen_at.map(|at| at.timestamp_millis()))
-                        .max();
-                    if heard.is_some_and(|ms| now.saturating_sub(ms) < PRESENCE_FRESH_MS) {
-                        return false;
-                    }
-                    let quiet = heard.map_or(i64::MAX, |ms| now.saturating_sub(ms));
-                    probed.get(&d.id).is_none_or(|at| {
-                        now.saturating_sub(*at) >= relay_probe_every(quiet).as_millis() as i64
-                    })
-                })
-                .map(|d| d.id)
-                .collect()
-        };
-        for id in &stale {
-            probed.insert(id.clone(), now);
-        }
-        drop(inner);
-        if stale.is_empty() {
-            continue;
-        }
-        let Ok(bearer) = edge.bearer().await else {
-            continue;
-        };
-        let mut refreshed = false;
-        for device_id in stale {
-            let url = format!(
-                "{}/device/{}/status",
-                edge.url.trim_end_matches('/'),
-                device_id
-            );
-            let response = client
-                .get(&url)
-                .bearer_auth(&bearer)
-                .timeout(RELAY_PROBE_TIMEOUT)
-                .send()
-                .await;
-            let Ok(response) = response else { continue };
-            if !response.status().is_success() {
-                continue;
-            }
-            let Ok(body) = response.json::<serde_json::Value>().await else {
-                continue;
-            };
-            if body
-                .get("hostConnected")
-                .and_then(serde_json::Value::as_bool)
-                == Some(true)
-            {
-                let Some(inner) = weak.upgrade() else { return };
-                lock(&inner.presence_seen).insert(device_id.clone(), now_ms());
-                tracing::debug!(device = %device_id, "presence: relay-verified alive");
-                refreshed = true;
-            }
-        }
-        if refreshed && let Some(inner) = weak.upgrade() {
-            inner.publish_presence();
-        }
-    }
-}
-
 async fn workspace_task(weak: Weak<WorkspaceHostInner>, mut changed_rx: watch::Receiver<u64>) {
-    let synced = weak
-        .upgrade()
-        .is_some_and(|inner| inner.config.edge.is_some());
-    let mut presence =
-        zeron_sync::wake::beat_interval(std::time::Duration::from_millis(PRESENCE_INTERVAL_MS));
     let mut save_deadline: Option<tokio::time::Instant> = None;
     let mut last_change = tokio::time::Instant::now();
     let mut oldest_delta: Option<tokio::time::Instant> = None;
@@ -1590,11 +1006,12 @@ async fn workspace_task(weak: Weak<WorkspaceHostInner>, mut changed_rx: watch::R
                 last_change = tokio::time::Instant::now();
                 let Some(inner) = weak.upgrade() else { break };
                 inner.publish();
-                let local = inner.local_unsaved.load(Ordering::Acquire)
-                    || lock(&inner.reg).pending_len() > 0;
-                let delay = if local { SNAPSHOT_DEBOUNCE_MS } else { REMOTE_SNAPSHOT_DEBOUNCE_MS };
-                let wanted = tokio::time::Instant::now() + std::time::Duration::from_millis(delay);
-                save_deadline = Some(save_deadline.map_or(wanted, |due| due.min(wanted)));
+                if save_deadline.is_none() {
+                    save_deadline = Some(
+                        tokio::time::Instant::now()
+                            + std::time::Duration::from_millis(SNAPSHOT_DEBOUNCE_MS),
+                    );
+                }
             }
             _ = tokio::time::sleep_until(sleep_until), if save_deadline.is_some() => {
                 save_deadline = None;
@@ -1618,11 +1035,6 @@ async fn workspace_task(weak: Weak<WorkspaceHostInner>, mut changed_rx: watch::R
                 if !inner.row_deltas_outstanding() {
                     oldest_delta = None;
                 }
-            }
-            _ = presence.tick(), if synced => {
-                let Some(inner) = weak.upgrade() else { break };
-                inner.presence_tick();
-                inner.publish_lists(true);
             }
         }
     }
@@ -1649,200 +1061,10 @@ fn device_name_on_boot(existing_name: Option<&str>, detected_name: &str) -> Stri
         .to_string()
 }
 
-struct WsDerivedRegistryTransport {
-    url: Arc<dyn zeron_sync::UrlProvider>,
-    client: reqwest::Client,
-}
-
-impl WsDerivedRegistryTransport {
-    fn new(url: Arc<dyn zeron_sync::UrlProvider>) -> Self {
-        Self {
-            url,
-            client: reqwest::Client::new(),
-        }
-    }
-
-    async fn leaf_url(
-        provider: &Arc<dyn zeron_sync::UrlProvider>,
-        leaf: &str,
-    ) -> Result<(reqwest::Url, Option<String>), zeron_sync::SyncError> {
-        let ws = provider.url().await?;
-        let mut u = reqwest::Url::parse(&ws)
-            .map_err(|e| zeron_sync::SyncError::Protocol(format!("bad ws url: {e}")))?;
-        let scheme = if u.scheme() == "wss" { "https" } else { "http" };
-        let _ = u.set_scheme(scheme);
-        let path = u.path().to_string();
-        let Some(base) = path.strip_suffix("/ws") else {
-            return Err(zeron_sync::SyncError::Protocol(
-                "ws url without /ws leaf".into(),
-            ));
-        };
-        let new_path = format!("{base}/{leaf}");
-        u.set_path(&new_path);
-        let token = u
-            .query_pairs()
-            .find(|(k, _)| k == "token")
-            .map(|(_, v)| v.into_owned());
-        let kept: Vec<(String, String)> = u
-            .query_pairs()
-            .filter(|(k, _)| k != "token")
-            .map(|(k, v)| (k.into_owned(), v.into_owned()))
-            .collect();
-        u.query_pairs_mut().clear();
-        for (k, v) in kept {
-            u.query_pairs_mut().append_pair(&k, &v);
-        }
-        Ok((u, token))
-    }
-}
-
-impl zeron_sync::RegistryTransport for WsDerivedRegistryTransport {
-    fn fetch(
-        &self,
-        since: u64,
-    ) -> futures::future::BoxFuture<'static, Result<String, zeron_sync::SyncError>> {
-        let provider = self.url.clone();
-        let client = self.client.clone();
-        Box::pin(async move {
-            let (mut u, token) = Self::leaf_url(&provider, "rows").await?;
-            u.query_pairs_mut()
-                .append_pair("since", &since.to_string())
-                .append_pair("beat", "1");
-            let mut req = client.get(u);
-            if let Some(token) = token {
-                req = req.bearer_auth(token);
-            }
-            let resp = req
-                .send()
-                .await
-                .map_err(|e| zeron_sync::SyncError::WebSocket(describe_http_error(e)))?;
-            if !resp.status().is_success() {
-                return Err(zeron_sync::SyncError::Protocol(format!(
-                    "registry pull http {}",
-                    resp.status()
-                )));
-            }
-            resp.text()
-                .await
-                .map_err(|e| zeron_sync::SyncError::WebSocket(describe_http_error(e)))
-        })
-    }
-
-    fn push(
-        &self,
-        body: String,
-    ) -> futures::future::BoxFuture<'static, Result<String, zeron_sync::SyncError>> {
-        let provider = self.url.clone();
-        let client = self.client.clone();
-        Box::pin(async move {
-            let (u, token) = Self::leaf_url(&provider, "push").await?;
-            let mut req = client
-                .post(u)
-                .header("content-type", "application/json")
-                .body(body);
-            if let Some(token) = token {
-                req = req.bearer_auth(token);
-            }
-            let resp = req
-                .send()
-                .await
-                .map_err(|e| zeron_sync::SyncError::WebSocket(describe_http_error(e)))?;
-            let status = resp.status();
-            if matches!(status.as_u16(), 400 | 413) {
-                // The room refused this batch; the body says why.
-                let body = resp.text().await.unwrap_or_default();
-                return Err(zeron_sync::SyncError::Refused(if body.is_empty() {
-                    format!("registry push http {status}")
-                } else {
-                    body
-                }));
-            }
-            if !status.is_success() {
-                return Err(zeron_sync::SyncError::Protocol(format!(
-                    "registry push http {status}"
-                )));
-            }
-            resp.text()
-                .await
-                .map_err(|e| zeron_sync::SyncError::WebSocket(describe_http_error(e)))
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
 
-    #[test]
-    fn relay_probes_slow_down_with_how_long_a_device_has_been_gone() {
-        let minute = 60_000;
-        assert_eq!(relay_probe_every(0).as_secs(), 30);
-        assert_eq!(relay_probe_every(9 * minute).as_secs(), 30);
-        assert_eq!(relay_probe_every(30 * minute).as_secs(), 120);
-        assert_eq!(relay_probe_every(5 * 60 * minute).as_secs(), 300);
-        assert_eq!(relay_probe_every(3 * 24 * 60 * minute).as_secs(), 600);
-        assert_eq!(
-            relay_probe_every(i64::MAX).as_secs(),
-            600,
-            "never heard from"
-        );
-    }
-    use super::{device_name_on_boot, linked_worktree_root, relay_probe_every};
-
-    #[tokio::test]
-    async fn registry_http_sync_retains_dns_cause() {
-        use super::*;
-        use crate::http_error::test_support::FailingDns;
-        use zeron_sync::RegistryTransport;
-
-        let dns = Arc::new(FailingDns::default());
-        let transport = WsDerivedRegistryTransport {
-            url: Arc::new(zeron_sync::StaticUrl(
-                "wss://edge.invalid/registry/org/ws?token=token-secret".into(),
-            )),
-            client: dns.client(),
-        };
-        let pull = transport.fetch(0).await.unwrap_err();
-        let push = transport.push("{}".into()).await.unwrap_err();
-        for error in [pull, push] {
-            let message = error.to_string();
-            assert!(message.contains("injected DNS lookup failure"), "{message}");
-            assert!(!message.contains("token-secret"), "{message}");
-        }
-    }
-
-    #[tokio::test]
-    async fn a_lagged_registry_event_pump_still_republishes() {
-        use super::*;
-        let dir = tempfile::tempdir().unwrap();
-        let host = WorkspaceHost::open(
-            Arc::new(DocsStore::open(dir.path()).unwrap()),
-            WorkspaceHostConfig {
-                device_id: "test-device".into(),
-                device_name: "Test device".into(),
-                platform: "macos".into(),
-                org_id: "test-org".into(),
-                user_id: "test-user".into(),
-                edge: None,
-                local_only: true,
-            },
-        )
-        .unwrap();
-        let (tx, mut rx) = tokio::sync::broadcast::channel(2);
-        for _ in 0..5 {
-            tx.send(zeron_sync::RegistryEvent::Applied).unwrap();
-        }
-        let lagged = rx.recv().await;
-        assert!(matches!(lagged, Err(tokio::sync::broadcast::error::RecvError::Lagged(_))));
-        let mut changed = host.inner.changed_tx.subscribe();
-        changed.mark_unchanged();
-        assert!(host.inner.on_registry_event(lagged));
-        assert!(changed.has_changed().unwrap(), "a lagged pump dropped applied frames silently");
-        drop(tx);
-        while let Ok(event) = rx.try_recv() {
-            assert!(host.inner.on_registry_event(Ok(event)));
-        }
-        assert!(!host.inner.on_registry_event(Err(tokio::sync::broadcast::error::RecvError::Closed)));
-    }
+    use super::{device_name_on_boot, linked_worktree_root};
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_crash_after_a_local_write_loses_nothing_local() {
@@ -1856,8 +1078,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: true,
             },
         )
         .unwrap();
@@ -1900,8 +1120,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: true,
             },
         )
         .unwrap();
@@ -1938,8 +1156,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: true,
             },
         )
         .unwrap();
@@ -1995,52 +1211,8 @@ mod tests {
         assert_eq!(loaded.read_sessions().unwrap(), host.read_sessions().unwrap());
     }
 
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn only_local_registry_writes_save_within_the_second() {
-        use super::*;
-        let dir = tempfile::tempdir().unwrap();
-        let host = WorkspaceHost::open(
-            Arc::new(DocsStore::open(dir.path()).unwrap()),
-            WorkspaceHostConfig {
-                device_id: "test-device".into(),
-                device_name: "Test device".into(),
-                platform: "macos".into(),
-                org_id: "test-org".into(),
-                user_id: "test-user".into(),
-                edge: None,
-                local_only: true,
-            },
-        )
-        .unwrap();
-        let saves = || host.inner.snapshot_saves.load(std::sync::atomic::Ordering::Relaxed);
-        tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
-        host.flush();
-        let base = saves();
-
-        host.inner.bump_changed();
-        tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
-        assert_eq!(saves(), base, "a server-only change saved within the second");
-
-        host.create_space("space", "test-device", "/project", None, false).unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
-        assert_eq!(saves(), base + 1, "a local write must save within the second");
-
-        host.inner.bump_changed();
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        host.rename_space("space", Some("Renamed")).unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
-        assert_eq!(saves(), base + 2);
-
-        host.inner.bump_changed();
-        host.flush();
-        assert_eq!(saves(), base + 3);
-        let saved = host.inner.store.load_snapshot(REGISTRY_DOC_ID).unwrap().unwrap();
-        let reloaded = RegistryDoc::from_bytes(&saved, "test-device").unwrap();
-        assert_eq!(reloaded.read_all().unwrap().spaces[0].name.as_deref(), Some("Renamed"));
-    }
-
     #[tokio::test]
-    async fn presence_publish_keeps_unchanged_lists_quiet_and_late_subscribers_current() {
+    async fn a_publish_keeps_unchanged_lists_quiet_and_late_subscribers_current() {
         use super::*;
 
         let dir = tempfile::tempdir().unwrap();
@@ -2052,8 +1224,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: false,
             },
         )
         .unwrap();
@@ -2067,15 +1237,6 @@ mod tests {
         assert!(!sessions.has_changed().unwrap());
         assert!(!spaces.has_changed().unwrap());
         assert!(!devices.has_changed().unwrap());
-        host.inner.publish_lists(true);
-        assert!(
-            devices.has_changed().unwrap(),
-            "presence expiry still ticks"
-        );
-        assert!(!chats.has_changed().unwrap());
-        assert!(!sessions.has_changed().unwrap());
-        assert!(!spaces.has_changed().unwrap());
-
         host.create_space("space", "test-device", "/project", None, false)
             .unwrap();
         host.inner.publish();
@@ -2097,44 +1258,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_deleted_device_is_never_dialed() {
-        use super::*;
-
-        let dir = tempfile::tempdir().unwrap();
-        let host = WorkspaceHost::open(
-            Arc::new(DocsStore::open(dir.path()).unwrap()),
-            WorkspaceHostConfig {
-                device_id: "laptop".into(),
-                device_name: "Laptop".into(),
-                platform: "macos".into(),
-                org_id: "test-org".into(),
-                user_id: "test-user".into(),
-                edge: None,
-                local_only: false,
-            },
-        )
-        .unwrap();
-        assert_eq!(
-            host.peer_liveness("cloud-1"),
-            PeerLiveness::Unknown
-        );
-        let _ = lock(&host.inner.reg).apply_rows(
-            1,
-            vec![zeron_doc::RegistryRow {
-                kind: zeron_doc::KIND_DEVICES.into(),
-                id: "cloud-1".into(),
-                seq: 1,
-                deleted: true,
-                del_hlc: Some("0000000005000-000000-cloud-edge".into()),
-                fields: Default::default(),
-                clocks: Default::default(),
-            }],
-        );
-        assert_eq!(host.peer_liveness("cloud-1"), PeerLiveness::Dark);
-        assert_eq!(host.peer_liveness("laptop"), PeerLiveness::Live);
-    }
-
-    #[tokio::test]
     async fn a_claimed_chat_knows_its_parent_once_its_create_lands() {
         use super::*;
 
@@ -2147,8 +1270,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: false,
             },
         )
         .unwrap();
@@ -2177,8 +1298,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: false,
             },
         )
         .unwrap();
@@ -2273,7 +1392,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn local_profile_compacts_a_bloated_registry_and_never_queues() {
+    async fn boot_compacts_a_bloated_registry_and_never_queues() {
         use super::*;
 
         let dir = tempfile::tempdir().unwrap();
@@ -2287,8 +1406,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: true,
             },
         )
         .unwrap();
@@ -2307,40 +1424,6 @@ mod tests {
             host.record_session(&running_session(Utc::now() + chrono::Duration::seconds(i)));
         }
         assert_eq!(host.read(|doc| doc.pending_len()), 0);
-    }
-
-    #[tokio::test]
-    async fn synced_profile_coalesces_a_bloated_registry() {
-        use super::*;
-
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        save_bloated_registry(&store, 5_000);
-        let host = WorkspaceHost::open(
-            store.clone(),
-            WorkspaceHostConfig {
-                device_id: "test-device".into(),
-                device_name: "Test device".into(),
-                platform: "macos".into(),
-                org_id: "test-org".into(),
-                user_id: "test-user".into(),
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-                local_only: false,
-            },
-        )
-        .unwrap();
-        assert!(host.read(|doc| doc.pending_ops_len()) <= 4);
-        for i in 0..100 {
-            host.record_session(&running_session(Utc::now() + chrono::Duration::seconds(i)));
-        }
-        assert!(host.read(|doc| doc.pending_ops_len()) <= 4);
-        let saved = store.load_snapshot(REGISTRY_DOC_ID).unwrap().unwrap();
-        assert!(
-            RegistryDoc::from_bytes(&saved, "test-device")
-                .unwrap()
-                .pending_ops_len()
-                <= 4
-        );
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -2386,8 +1469,6 @@ mod tests {
                 platform: "macos".into(),
                 org_id: "test-org".into(),
                 user_id: "test-user".into(),
-                edge: None,
-                local_only: true,
             },
         )
         .unwrap();

@@ -1,6 +1,6 @@
 use zeron_cli::EngineCommand;
 
-use crate::{status_cli, engine_config_from_env, ipc_cli, mcp_cli, plugin_cli};
+use crate::{status_cli, engine_config_from_env, mcp_cli, plugin_cli};
 
 pub fn run_engine_command(command: EngineCommand) -> anyhow::Result<()> {
     match command {
@@ -15,11 +15,6 @@ pub fn run_engine_command(command: EngineCommand) -> anyhow::Result<()> {
         EngineCommand::Status => {
             let runtime = tokio::runtime::Runtime::new()?;
             runtime.block_on(status_cli::status(engine_config_from_env()))
-        }
-        EngineCommand::Sync => {
-            let runtime = tokio::runtime::Runtime::new()?;
-            let config = engine_config_from_env();
-            runtime.block_on(ipc_cli::sync_cli(config.ipc_port, &config.data_dir))
         }
         EngineCommand::Mcp => crate::run_mcp(),
         EngineCommand::McpPool(args) => zeron_mcp::cli::run_mcp_command(&args),

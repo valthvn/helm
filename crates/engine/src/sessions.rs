@@ -4921,17 +4921,9 @@ impl SubagentSink {
             .unwrap_or(false)
     }
 
-    fn flush_withheld_snapshot(&mut self, device_id: &str, status: MessageStatus) -> Option<String> {
+    fn flush_withheld_snapshot(&mut self, device_id: &str) {
         self.dirty = true;
         self.flush(device_id, true);
-        let mut entries = zeron_doc::join_continuation_entries(self.doc.read_entries().ok()?);
-        for entry in &mut entries {
-            entry.parts = render_parts_with_policy(&entry.parts, true);
-        }
-        if let Some(last) = entries.last_mut() {
-            last.status = Some(status);
-        }
-        serde_json::to_string(&entries).ok()
     }
 
     fn finish(
@@ -4939,7 +4931,7 @@ impl SubagentSink {
         device_id: &str,
         status: MessageStatus,
         withhold_unresolved_execs: bool,
-    ) -> Option<String> {
+    ) {
         if !withhold_unresolved_execs {
             for seg in self.withheld_segments.drain(..) {
                 let rendered = render_parts(&seg.folded);
@@ -4969,13 +4961,6 @@ impl SubagentSink {
         if let Err(err) = finished {
             tracing::warn!(doc = %self.doc_id, error = %err, "subagent sink finish failed");
         }
-        let mut entries = zeron_doc::join_continuation_entries(self.doc.read_entries().ok()?);
-        if withhold_unresolved_execs {
-            for entry in &mut entries {
-                entry.parts = render_parts_with_policy(&entry.parts, true);
-            }
-        }
-        serde_json::to_string(&entries).ok()
     }
 }
 
@@ -5451,7 +5436,6 @@ fn redact_committed_docs(
     inner: &Inner,
     chat_id: &str,
     parent_doc: &SessionDoc,
-    frozen_subagent_docs: &std::collections::HashSet<String>,
     to_redact: &[(String, String, bool)],
 ) {
     if to_redact.is_empty() {
@@ -5472,56 +5456,16 @@ fn redact_committed_docs(
         } else if let Some(host) = inner.doc_host()
             && let Ok(handle) = host.open(doc_id)
         {
-            match handle.doc().suppress_tool_parts_by_execution_keys(&keys) {
-                Ok(true) if frozen_subagent_docs.contains(doc_id) => {
-                    if let Ok(entries) = handle.doc().read_entries() {
-                        let joined = zeron_doc::join_continuation_entries(entries);
-                        if let Ok(json) = serde_json::to_string(&joined) {
-                            host.upload_tool_sidecar_durable(
-                                chat_id,
-                                zeron_doc::SidecarPayload {
-                                    part_id: doc_id.to_owned(),
-                                    output: Some(json),
-                                    diff: None,
-                                },
-                            );
-                        }
-                    }
-                }
-                Ok(_) => {}
-                Err(err) => {
-                    tracing::warn!(doc = %doc_id, error = %err, "failed to redact committed subagent tool parts");
-                }
+            if let Err(err) = handle.doc().suppress_tool_parts_by_execution_keys(&keys) {
+                tracing::warn!(doc = %doc_id, error = %err, "failed to redact committed subagent tool parts");
             }
         }
     }
 }
 
-fn flush_dirty_pending_subagents(
-    pending: &mut [PendingSubagentFreeze],
-    inner: &Inner,
-    chat_id: &str,
-    device_id: &str,
-    frozen_subagent_docs: &std::collections::HashSet<String>,
-) {
-    for p in pending.iter_mut() {
-        if !p.sink.dirty {
-            continue;
-        }
-        let doc_id = p.sink.doc_id.clone();
-        if let Some(json) = p.sink.flush_withheld_snapshot(device_id, p.status)
-            && frozen_subagent_docs.contains(&doc_id)
-            && let Some(host) = inner.doc_host()
-        {
-            host.upload_tool_sidecar_durable(
-                chat_id,
-                zeron_doc::SidecarPayload {
-                    part_id: doc_id,
-                    output: Some(json),
-                    diff: None,
-                },
-            );
-        }
+fn flush_dirty_pending_subagents(pending: &mut [PendingSubagentFreeze], device_id: &str) {
+    for p in pending.iter_mut().filter(|p| p.sink.dirty) {
+        p.sink.flush_withheld_snapshot(device_id);
     }
 }
 
@@ -6099,8 +6043,6 @@ async fn drive_run(
     let mut exec_correlator = ExecCliCorrelator::for_grant(active_grant_id);
     let mut withheld_parent_segments: Vec<WithheldSegment> = Vec::new();
     let mut pending_frozen_subagents: Vec<PendingSubagentFreeze> = Vec::new();
-    let mut frozen_subagent_docs: std::collections::HashSet<String> =
-        std::collections::HashSet::new();
     let dispatch_wake = inner.register_dispatch_wake(&chat_id);
     struct DispatchWakeGuard {
         inner: Arc<Inner>,
@@ -6811,16 +6753,9 @@ async fn drive_run(
                             &inner,
                             &chat_id,
                             doc_ref,
-                            &frozen_subagent_docs,
                             &obs.redact_committed,
                         );
-                        flush_dirty_pending_subagents(
-                            &mut pending_frozen_subagents,
-                            &inner,
-                            &chat_id,
-                            &device_id,
-                            &frozen_subagent_docs,
-                        );
+                        flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
                         if obs.mutated_current && !dirty {
                             dirty = true;
                             flush_at = next_commit(last_flush);
@@ -6854,16 +6789,9 @@ async fn drive_run(
                                 &inner,
                                 &chat_id,
                                 doc_ref,
-                                &frozen_subagent_docs,
                                 &obs.redact_committed,
                             );
-                            flush_dirty_pending_subagents(
-                                &mut pending_frozen_subagents,
-                                &inner,
-                                &chat_id,
-                                &device_id,
-                                &frozen_subagent_docs,
-                            );
+                            flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
                             if obs.mutated_current {
                                 dirty = true;
                             }
@@ -6943,16 +6871,9 @@ async fn drive_run(
                             &inner,
                             &chat_id,
                             doc_ref,
-                            &frozen_subagent_docs,
                             &obs.redact_committed,
                         );
-                        flush_dirty_pending_subagents(
-                            &mut pending_frozen_subagents,
-                            &inner,
-                            &chat_id,
-                            &device_id,
-                            &frozen_subagent_docs,
-                        );
+                        flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
                     }
                     if !folded.is_empty() || writer.is_some() {
                         match finish_segment(
@@ -7178,16 +7099,9 @@ async fn drive_run(
                         &inner,
                         &chat_id,
                         doc_ref,
-                        &frozen_subagent_docs,
                         &obs.redact_committed,
                     );
-                    flush_dirty_pending_subagents(
-                        &mut pending_frozen_subagents,
-                        &inner,
-                        &chat_id,
-                        &device_id,
-                        &frozen_subagent_docs,
-                    );
+                    flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
                     if obs.mutated_current && !dirty {
                         dirty = true;
                         flush_at = next_commit(last_flush);
@@ -7209,40 +7123,14 @@ async fn drive_run(
                 let mut sink = subagents.remove(parent_tool_use_id).expect("checked");
                 inner.set_running_subagents(&chat_id, subagents.len());
                 if cli_grant_active && sink.has_unresolved_execs() {
-                    let doc_id = sink.doc_id.clone();
-                    if let Some(json) = sink.flush_withheld_snapshot(&device_id, status)
-                        && let Some(host) = inner.doc_host()
-                    {
-                        frozen_subagent_docs.insert(doc_id.clone());
-                        host.upload_tool_sidecar(
-                            &chat_id,
-                            zeron_doc::SidecarPayload {
-                                part_id: doc_id,
-                                output: Some(json),
-                                diff: None,
-                            },
-                        );
-                    }
+                    sink.flush_withheld_snapshot(&device_id);
                     pending_frozen_subagents.push(PendingSubagentFreeze {
                         parent_tool_use_id: parent_tool_use_id.clone(),
                         sink,
                         status,
                     });
                 } else {
-                    let doc_id = sink.doc_id.clone();
-                    if let Some(json) = sink.finish(&device_id, status, false)
-                        && let Some(host) = inner.doc_host()
-                    {
-                        frozen_subagent_docs.insert(doc_id.clone());
-                        host.upload_tool_sidecar(
-                            &chat_id,
-                            zeron_doc::SidecarPayload {
-                                part_id: doc_id,
-                                output: Some(json),
-                                diff: None,
-                            },
-                        );
-                    }
+                    sink.finish(&device_id, status, false);
                 }
             }
             continue;
@@ -7471,16 +7359,9 @@ async fn drive_run(
                     &inner,
                     &chat_id,
                     doc_ref,
-                    &frozen_subagent_docs,
                     &obs.redact_committed,
                 );
-                flush_dirty_pending_subagents(
-                    &mut pending_frozen_subagents,
-                    &inner,
-                    &chat_id,
-                    &device_id,
-                    &frozen_subagent_docs,
-                );
+                flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
                 let rendered =
                     render_parts_with_policy(&seg.folded, seg.withhold_unresolved_execs);
                 if let Err(err) = SegmentWriter::resume(
@@ -7669,16 +7550,9 @@ async fn drive_run(
                     &inner,
                     &chat_id,
                     doc_ref,
-                    &frozen_subagent_docs,
                     &obs.redact_committed,
                 );
-                flush_dirty_pending_subagents(
-                    &mut pending_frozen_subagents,
-                    &inner,
-                    &chat_id,
-                    &device_id,
-                    &frozen_subagent_docs,
-                );
+                flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
             }
             match finish_segment_returning_state(
                 doc_ref,
@@ -7920,16 +7794,9 @@ async fn drive_run(
                 &inner,
                 &chat_id,
                 doc_ref,
-                &frozen_subagent_docs,
                 &obs.redact_committed,
             );
-            flush_dirty_pending_subagents(
-                &mut pending_frozen_subagents,
-                &inner,
-                &chat_id,
-                &device_id,
-                &frozen_subagent_docs,
-            );
+            flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
             if obs.mutated_current && !dirty {
                 dirty = true;
                 flush_at = next_commit(last_flush);
@@ -7984,16 +7851,9 @@ async fn drive_run(
                     &inner,
                     &chat_id,
                     doc_ref,
-                    &frozen_subagent_docs,
                     &obs.redact_committed,
                 );
-                flush_dirty_pending_subagents(
-                    &mut pending_frozen_subagents,
-                    &inner,
-                    &chat_id,
-                    &device_id,
-                    &frozen_subagent_docs,
-                );
+                flush_dirty_pending_subagents(&mut pending_frozen_subagents, &device_id);
             }
             let stopped_in_place =
                 *status == DoneStatus::Interrupted && stops_turn_in_place && !interrupted;
@@ -8276,7 +8136,6 @@ async fn drive_run(
                 &inner,
                 &chat_id,
                 doc_ref,
-                &frozen_subagent_docs,
                 &obs.redact_committed,
             );
         }
@@ -8296,19 +8155,7 @@ async fn drive_run(
             exec_correlator.redact_suppressed_parts(&doc_id, &mut seg.folded);
         }
         exec_correlator.redact_suppressed_parts(&doc_id, &mut pending_sub.sink.folded);
-        if let Some(json) = pending_sub.sink.finish(&device_id, pending_sub.status, false)
-            && let Some(host) = inner.doc_host()
-        {
-            frozen_subagent_docs.insert(doc_id.clone());
-            host.upload_tool_sidecar_durable(
-                &chat_id,
-                zeron_doc::SidecarPayload {
-                    part_id: doc_id,
-                    output: Some(json),
-                    diff: None,
-                },
-            );
-        }
+        pending_sub.sink.finish(&device_id, pending_sub.status, false);
     }
     for (parent_id, mut sink) in subagents.drain() {
         let doc_id = sink.doc_id.clone();
@@ -8317,19 +8164,7 @@ async fn drive_run(
         }
         exec_correlator.redact_suppressed_parts(&doc_id, &mut sink.folded);
         let _ = doc_ref.update_subagent_chip(&parent_id, None, Some("failed"), None);
-        if let Some(json) = sink.finish(&device_id, MessageStatus::Aborted, false)
-            && let Some(host) = inner.doc_host()
-        {
-            frozen_subagent_docs.insert(doc_id.clone());
-            host.upload_tool_sidecar_durable(
-                &chat_id,
-                zeron_doc::SidecarPayload {
-                    part_id: doc_id,
-                    output: Some(json),
-                    diff: None,
-                },
-            );
-        }
+        sink.finish(&device_id, MessageStatus::Aborted, false);
     }
     exec_correlator.finalize_run(&inner.journal, &chat_id);
     inner.set_running_subagents(&chat_id, 0);
@@ -9101,7 +8936,6 @@ mod tests {
             crate::EngineProfile::local(temp.path()).unwrap(),
             Arc::new(registry),
             HarnessId::Codex,
-            None,
         )
         .unwrap();
         core.workspace
@@ -9278,7 +9112,6 @@ mod tests {
             crate::doc_host::DocHostConfig {
                 device_id: "dev-test".into(),
                 default_harness: HarnessId::Mock,
-                edge: None,
             },
         );
         let handle = host.open("chat-sub-flush--sub--t1").unwrap();
@@ -9350,7 +9183,7 @@ mod tests {
         }));
         let dir = tempfile::tempdir().unwrap();
         let core =
-            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock, None)
+            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock)
                 .unwrap();
         let chat = "chat-sink-spin";
         core.sessions
@@ -9412,7 +9245,7 @@ mod tests {
         }));
         let dir = tempfile::tempdir().unwrap();
         let core =
-            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock, None)
+            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock)
                 .unwrap();
         let chat = "chat-lanes";
         core.sessions
@@ -9809,7 +9642,7 @@ mod tests {
         })));
         let dir = tempfile::tempdir().unwrap();
         let core =
-            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock, None)
+            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock)
                 .unwrap();
         core.sessions
             .dispatch(chat, HarnessId::Mock, request(), None)
@@ -9881,7 +9714,7 @@ mod tests {
         }));
         let dir = tempfile::tempdir().unwrap();
         let core =
-            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock, None)
+            crate::EngineCore::assemble(dir.path(), Arc::new(registry), HarnessId::Mock)
                 .unwrap();
         core.sessions
             .dispatch(chat, HarnessId::Mock, request(), None)
@@ -10582,7 +10415,6 @@ mod tests {
             crate::doc_host::DocHostConfig {
                 device_id: "host".into(),
                 default_harness: HarnessId::Mock,
-                edge: None,
             },
         );
         sessions.set_doc_host(doc_host.clone());
@@ -10793,7 +10625,6 @@ mod tests {
             crate::doc_host::DocHostConfig {
                 device_id: "dev-test".into(),
                 default_harness: HarnessId::Mock,
-                edge: None,
             },
         );
         let registry = Arc::new(HarnessRegistry::new());

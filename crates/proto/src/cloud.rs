@@ -1,13 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-pub const CLOUD_PLATFORM: &str = "cloud";
-
-pub const CLOUD_DEVICE_PREFIX: &str = "cloud-";
-
-pub fn is_cloud_device(device_id: &str, platform: &str) -> bool {
-    platform == CLOUD_PLATFORM || device_id.starts_with(CLOUD_DEVICE_PREFIX)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum VaultProvider {

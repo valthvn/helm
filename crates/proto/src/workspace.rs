@@ -16,7 +16,6 @@ pub mod capabilities {
     pub const BACKGROUND_TASKS_V1: &str = "background-tasks-v1";
     pub const ZGX_INTERFACE_V1: &str = "zgx-interface-v1";
     pub const UPDATE_ABILITY_V1: &str = "update-ability-v1";
-    pub const ATTACHMENT_STORE_V1: &str = "attachment-store-v1";
 
     pub const ASYNC_DELEGATION_V1: &str = "async-delegation-v1";
 
@@ -34,7 +33,6 @@ pub mod capabilities {
         BACKGROUND_TASKS_V1,
         ZGX_INTERFACE_V1,
         UPDATE_ABILITY_V1,
-        ATTACHMENT_STORE_V1,
         ASYNC_DELEGATION_V1,
         crate::voice::remote::CAPABILITY,
     ];
@@ -117,7 +115,6 @@ mod tests {
                     "background-tasks-v1",
                     "zgx-interface-v1",
                     "update-ability-v1",
-                    "attachment-store-v1",
                     "async-delegation-v1",
                     "voice-client-media-v1"
                 ],

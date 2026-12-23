@@ -2310,11 +2310,6 @@
         "new_project": "新建项目",
         "all_projects": "所有项目"
       },
-      "connection": {
-        "unsaved": "无法保存更改",
-        "offline": "离线中——发送的消息已保存",
-        "reconnecting": "正在重新连接…"
-      },
       "update_notice": "更新通知",
       "star": "在 GitHub 上加星标",
       "copied": "已拷贝{what}",
@@ -2695,10 +2690,6 @@
       "action": "添加项目"
     },
     "link_notice": {
-      "offline_intent": "离线中——恢复连接后将发送消息。",
-      "offline": "离线",
-      "reconnecting_intent": "正在重新连接——连接恢复后将发送消息。",
-      "reconnecting": "正在重新连接…",
       "the_host": "主机",
       "unreachable": "无法连接到{host}——连接恢复后将发送消息。"
     },
@@ -2793,7 +2784,6 @@
       "edit_not_saved": "你的编辑未保存",
       "didnt_send": "消息未发送",
       "file_too_large": "文件太大，无法上传（最大 24 MB）。",
-      "didnt_remove": "无法移除这条消息",
       "starting": "正在开始对话…",
       "didnt_start": "对话未能开始",
       "attach_files": "附加文件",
@@ -2849,9 +2839,7 @@
       "failed": "无法回复该子代理",
       "stop_failed": "无法停止该子代理"
     },
-    "outbox": {
-      "uploading": "正在上传…",
-      "failed": "未发送",
+    "queue_age": {
       "ago_minutes": "{n, plural, other {# 分钟前}}",
       "ago_hours": "{n, plural, other {# 小时前}}",
       "ago_days": "{n, plural, other {# 天前}}"

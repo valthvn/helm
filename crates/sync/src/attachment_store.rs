@@ -9,7 +9,7 @@ pub const MAX_STORED_ATTACHMENT_BYTES: u64 = 32 * 1024 * 1024;
 
 pub const SHA256_HEADER: &str = "x-zeron-sha256";
 
-pub const HELD_SEND_SLOW_AFTER_MS: i64 = zeron_doc::CLOUD_COMMAND_TTL_MS;
+pub const HELD_SEND_SLOW_AFTER_MS: i64 = 7 * zeron_doc::COMMAND_DEFAULT_TTL_MS;
 pub const HELD_SEND_SLOW_BACKOFF: Duration = Duration::from_secs(15 * 60);
 
 pub fn held_backoff_cap(age_ms: i64, normal: Duration) -> Duration {

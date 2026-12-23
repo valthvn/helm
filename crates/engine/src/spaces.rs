@@ -367,10 +367,6 @@ fn apply_probe(inner: &Arc<SpacesSyncInner>, space_id: &str, probe: GitProbe) {
 }
 
 fn sweep_orphans(inner: &Arc<SpacesSyncInner>) {
-    if !inner.workspace.registry_synced() {
-        tracing::debug!("spaces: orphan sweep skipped (registry not yet synced this boot)");
-        return;
-    }
     let spaces = inner.workspace.watch_spaces().borrow().clone();
     let live: std::collections::HashSet<&str> = spaces.iter().map(|s| s.id.as_str()).collect();
     let chats = inner.workspace.watch_chats().borrow().clone();
@@ -461,8 +457,6 @@ mod tests {
                 platform: "linux".into(),
                 org_id: "org".into(),
                 user_id: "user".into(),
-                edge: None,
-                local_only: false,
             },
         )
         .unwrap();

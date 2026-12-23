@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
 use serde::Serialize;
@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 use zeron_doc::{
-    CommandBasedOn, CommandDisposition, DocError, EvaluationContext,
+    COMMAND_DEFAULT_TTL_MS, CommandBasedOn, CommandDisposition, DocError, EvaluationContext,
     MessagePart, MessageRole, MessageStatus, QueueDeliveryGate, QueuedMessage, SessionCommandEntry,
     SessionCommandPayload, SessionCommandStatus, SessionDoc, SessionMessageEntry, SubagentStatus,
     evaluate_command,
@@ -18,8 +18,7 @@ use zeron_doc::{
 use zeron_proto::{ConversationSourceContext, HarnessId, UserInputAnswer, UserInputQuestion};
 use zeron_sync::DocsStore;
 
-use crate::chat2_checkpoint::{CheckpointPost, chat2_checkpoint_parts, post_chat2_checkpoint};
-use crate::http_error::describe_http_error;
+use crate::chat_persistence::CHAT_DOC_EPOCH;
 use crate::project_actions::{
     ProjectActionSetupHandoff, ProjectActionsStore, launch_project_setup_action,
 };
@@ -28,12 +27,6 @@ use crate::workspace_host::WorkspaceHost;
 use crate::{EngineError, Terminals, new_id, now_ms};
 
 const SNAPSHOT_DEBOUNCE_MS: u64 = 1_000;
-const ROOM_CHECKPOINT_LIMIT: usize = 256 * 1024 * 1024;
-
-fn checkpoint_fits(bytes: usize) -> bool {
-    bytes <= ROOM_CHECKPOINT_LIMIT
-}
-
 pub const QUEUE_EDIT_LEASE_MS: i64 = 60_000;
 
 
@@ -45,209 +38,21 @@ const RESIDENT_BYTES_PER_SNAPSHOT_BYTE: usize = 6;
 
 const DOC_RESIDENT_FLOOR_BYTES: usize = 512 * 1024;
 
-const SYNC_IDLE_MS: i64 = 10_000;
-const SYNC_QUANTUM_MS: i64 = 30_000;
-const ACTIVE_SYNC_CAP: usize = 28;
-const SYNC_ADMISSION_BATCH: usize = 4;
-const SYNC_PASS_SPACING: std::time::Duration = std::time::Duration::from_millis(100);
-const SYNC_CATCH_UP_QUANTUM_MS: i64 = 300_000;
-const REOPEN_REFRESH_SPACING_MS: i64 = 15_000;
-const REOPEN_REFRESH_DEADLINE_MS: i64 = 20_000;
+const EVICT_SPACING: std::time::Duration = std::time::Duration::from_millis(100);
+const EVICT_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
 
-#[cfg(test)]
-static SYNC_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SyncAdmission {
-    Join,
-    Seed,
-}
-
-const TRANSFER_BACKOFF_BASE: std::time::Duration = std::time::Duration::from_secs(2);
-const TRANSFER_BACKOFF_CAP: std::time::Duration = std::time::Duration::from_secs(30);
 const ATTACHMENT_WAIT_MAX: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 const ATTACHMENT_WAIT_MAX_MS: i64 = ATTACHMENT_WAIT_MAX.as_millis() as i64;
 const ATTACHMENT_WAIT_RECHECK: std::time::Duration = std::time::Duration::from_secs(30);
 
-#[derive(Clone)]
-pub struct EdgeConfig {
-    pub url: String,
-    pub token: Arc<dyn zeron_rpc::TokenSource>,
-    pub device_id: String,
+fn parked_inbox(chat_id: &str) -> String {
+    format!("{chat_id}#parked")
 }
-
-impl std::fmt::Debug for EdgeConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EdgeConfig")
-            .field("url", &self.url)
-            .field("token", &"<provider>")
-            .finish()
-    }
-}
-
-impl EdgeConfig {
-    pub fn new(url: impl Into<String>, token: Arc<dyn zeron_rpc::TokenSource>) -> Self {
-        Self {
-            url: url.into(),
-            token,
-            device_id: String::new(),
-        }
-    }
-
-    pub fn with_device(mut self, device_id: impl Into<String>) -> Self {
-        self.device_id = device_id.into();
-        self
-    }
-
-    pub fn with_static_token(url: impl Into<String>, token: impl Into<String>) -> Self {
-        Self::new(url, Arc::new(zeron_rpc::StaticToken(token.into())))
-    }
-
-    pub async fn bearer(&self) -> Result<String, zeron_rpc::TokenError> {
-        self.token.token().await
-    }
-
-    pub fn token_changes(&self) -> Option<tokio::sync::watch::Receiver<u64>> {
-        self.token.subscribe()
-    }
-
-    pub fn room_url(&self, path: impl Into<String>) -> Arc<dyn zeron_sync::UrlProvider> {
-        self.room_url_with_host(path, None)
-    }
-
-    fn room_url_with_host(
-        &self,
-        path: impl Into<String>,
-        host_device: Option<String>,
-    ) -> Arc<dyn zeron_sync::UrlProvider> {
-        let ws_base = self.url.replacen("http", "ws", 1);
-        Arc::new(EdgeRoomUrl {
-            base: format!("{}{}", ws_base.trim_end_matches('/'), path.into()),
-            token: self.token.clone(),
-            device_id: self.device_id.clone(),
-            host_device,
-        })
-    }
-}
-
-struct EdgeRoomUrl {
-    base: String,
-    token: Arc<dyn zeron_rpc::TokenSource>,
-    device_id: String,
-    host_device: Option<String>,
-}
-
-impl zeron_sync::UrlProvider for EdgeRoomUrl {
-    fn url(&self) -> futures::future::BoxFuture<'static, Result<String, zeron_sync::SyncError>> {
-        let token = self.token.clone();
-        let base = self.base.clone();
-        let device = self.device_id.clone();
-        let host = self.host_device.clone();
-        Box::pin(async move {
-            let token = token.token().await.map_err(zeron_sync::SyncError::from)?;
-            let mut url = format!("{base}?token={token}");
-            if !device.is_empty() {
-                url.push_str(&format!("&device={device}"));
-            }
-            if let Some(host) = host {
-                let mut parsed = reqwest::Url::parse(&url)
-                    .map_err(|e| zeron_sync::SyncError::Protocol(e.to_string()))?;
-                parsed.query_pairs_mut().append_pair("hostDevice", &host);
-                url = parsed.into();
-            }
-            Ok(url)
-        })
-    }
-}
-
-mod relay;
-pub use relay::relay_layer_enabled;
 
 #[derive(Debug, Clone)]
 pub struct DocHostConfig {
     pub device_id: String,
     pub default_harness: HarnessId,
-    pub edge: Option<EdgeConfig>,
-}
-
-const MAX_TOOL_SIDECAR_BYTES: usize = 1024 * 1024;
-
-struct QueuedSidecarUpload {
-    url: String,
-    part_id: String,
-    content_type: String,
-    rev: u64,
-    body: Vec<u8>,
-    durable: bool,
-    is_tombstone: bool,
-}
-
-fn sidecar_tombstone_body(part_id: &str, content_type: &str) -> Vec<u8> {
-    if part_id.contains("--sub--") {
-        let entry = zeron_doc::SessionMessageEntry {
-            id: "redacted".into(),
-            role: zeron_doc::MessageRole::Assistant,
-            parts: vec![zeron_doc::MessagePart::Text {
-                id: "t0".into(),
-                text: "[Transcript withheld: exceeded sidecar size limit]".into(),
-            }],
-            created_at: 0,
-            device_id: String::new(),
-            status: Some(zeron_doc::MessageStatus::Complete),
-            continuation_of: None,
-            duration_ms: None,
-        };
-        serde_json::to_vec(&vec![entry])
-            .unwrap_or_else(|_| b"[]".to_vec())
-    } else if part_id.ends_with(".diff") || content_type.starts_with("application/json") {
-        b"{}".to_vec()
-    } else {
-        b"[Output withheld: exceeded sidecar size limit]".to_vec()
-    }
-}
-
-fn bound_sidecar_body(
-    part_id: &str,
-    content_type: &str,
-    body: Vec<u8>,
-    durable: bool,
-) -> Option<(Vec<u8>, bool)> {
-    if body.len() <= MAX_TOOL_SIDECAR_BYTES {
-        return Some((body, false));
-    }
-    if durable {
-        tracing::warn!(
-            part_id,
-            bytes = body.len(),
-            limit = MAX_TOOL_SIDECAR_BYTES,
-            "durable sidecar upload exceeded size limit; publishing bounded redacted tombstone"
-        );
-        Some((sidecar_tombstone_body(part_id, content_type), true))
-    } else {
-        tracing::warn!(
-            part_id,
-            bytes = body.len(),
-            limit = MAX_TOOL_SIDECAR_BYTES,
-            "routine sidecar upload exceeded size limit; skipping"
-        );
-        None
-    }
-}
-
-struct SidecarUploadSlot {
-    running: bool,
-    pending: Option<QueuedSidecarUpload>,
-    wake: Arc<tokio::sync::Notify>,
-}
-
-impl Default for SidecarUploadSlot {
-    fn default() -> Self {
-        Self {
-            running: false,
-            pending: None,
-            wake: Arc::new(tokio::sync::Notify::new()),
-        }
-    }
 }
 
 struct DocHostInner {
@@ -255,164 +60,22 @@ struct DocHostInner {
     config: DocHostConfig,
     sessions: Mutex<Option<SessionsEngine>>,
     quiesced: AtomicBool,
-    #[cfg(test)]
-    wake_checks: AtomicUsize,
     dispatching: Arc<AtomicUsize>,
     workspace: OnceLock<WorkspaceHost>,
     repos: OnceLock<crate::repos::Repos>,
     project_action_runtime: OnceLock<(ProjectActionsStore, Terminals)>,
     shutdown: CancellationToken,
-    edge_disconnected: AtomicBool,
-    sync_kick: Arc<tokio::sync::Notify>,
-    remote_wake_kick: Arc<tokio::sync::Notify>,
-    #[cfg(test)]
-    scheduler_passes: AtomicUsize,
-    #[cfg(test)]
-    remote_wake_scans: AtomicUsize,
+    evict_kick: Arc<tokio::sync::Notify>,
     tasks: TaskTracker,
     handles: Mutex<HashMap<String, Arc<ChatDocHandle>>>,
-    document_loads: AtomicU64,
-    focus_clock: AtomicU64,
     opening: Mutex<()>,
-    seeding: Mutex<HashSet<String>>,
-    seed_waiting: Mutex<HashSet<String>>,
     drain_waiting: Mutex<HashSet<String>>,
-    sidecar_queue: Mutex<HashMap<String, SidecarUploadSlot>>,
     uploads: OnceLock<crate::uploads::Uploads>,
-    connectivity: OnceLock<watch::Sender<zeron_proto::Connectivity>>,
-    connectivity_started: AtomicBool,
-    workspace_wired: tokio::sync::Notify,
-    transfers: watch::Sender<Vec<zeron_proto::TransferProgress>>,
-    connectivity_grace: Mutex<DegradeGrace>,
     executing: Mutex<HashSet<String>>,
-    http: reqwest::Client,
-    held_active: Mutex<HashSet<String>>,
-    held_gate: Mutex<()>,
-    held_kick: tokio::sync::Notify,
-    held_status: watch::Sender<Vec<zeron_proto::HeldSendStatus>>,
-    store_looks: Mutex<HashMap<String, attachment_store::StoreLook>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn command_transfers(entry: &SessionCommandEntry) -> Vec<crate::uploads::AttachmentTransfer> {
-    let refs: Vec<String> = match &entry.payload {
-        SessionCommandPayload::Run { request, .. } => request
-            .attachments
-            .iter()
-            .filter(|p| crate::uploads::is_pending_ref(p))
-            .cloned()
-            .collect(),
-        SessionCommandPayload::Steer { prompt, .. } => crate::uploads::pending_refs_in(prompt),
-        _ => Vec::new(),
-    };
-    refs.iter()
-        .filter_map(|r| crate::uploads::parse_pending_ref(r))
-        .map(
-            |(upload_id, file_name)| crate::uploads::AttachmentTransfer {
-                upload_id: upload_id.to_string(),
-                file_name: file_name.to_string(),
-            },
-        )
-        .collect()
-}
-
-struct TransferProgressGuard<'a> {
-    host: &'a DocHost,
-    upload_id: &'a str,
-}
-
-impl Drop for TransferProgressGuard<'_> {
-    fn drop(&mut self) {
-        self.host.transfer_progress_clear(self.upload_id);
-    }
-}
-
-const DEGRADE_GRACE: std::time::Duration = std::time::Duration::from_secs(4);
-
-const CONNECTIVITY_STEADY: std::time::Duration = std::time::Duration::from_secs(5);
-const CONNECTIVITY_SETTLE_TICKS: u32 = 3;
-
-fn connectivity_healthy(posture: &zeron_proto::Connectivity) -> bool {
-    use zeron_proto::ConnectivityState as S;
-    matches!(posture.state, S::Connected | S::Disabled) && posture.chats.iter().all(|chat| chat.connected)
-}
-
-enum GraceKey<'a> {
-    OsPath,
-    Registry,
-    Chat(&'a str),
-}
-
-#[derive(Default)]
-struct DegradeGrace {
-    os_path: Option<std::time::Instant>,
-    registry: Option<std::time::Instant>,
-    chats: HashMap<String, std::time::Instant>,
-}
-
-impl DegradeGrace {
-    fn degraded(&mut self, key: GraceKey, raw: bool, now: std::time::Instant) -> bool {
-        let slot: &mut Option<std::time::Instant> = match key {
-            GraceKey::OsPath => &mut self.os_path,
-            GraceKey::Registry => &mut self.registry,
-            GraceKey::Chat(id) => {
-                if raw && !self.chats.contains_key(id) {
-                    self.chats.insert(id.to_string(), now);
-                }
-                match self.chats.get_mut(id) {
-                    Some(_) if !raw => {
-                        self.chats.remove(id);
-                        return false;
-                    }
-                    Some(since) => return now.duration_since(*since) >= DEGRADE_GRACE,
-                    None => return false,
-                }
-            }
-        };
-        if !raw {
-            *slot = None;
-            return false;
-        }
-        let since = *slot.get_or_insert(now);
-        now.duration_since(since) >= DEGRADE_GRACE
-    }
-
-    fn timing(&self) -> bool {
-        self.os_path.is_some() || self.registry.is_some() || !self.chats.is_empty()
-    }
-
-    fn retain_chats(&mut self, keep: impl Fn(&str) -> bool) {
-        self.chats.retain(|id, _| keep(id));
-    }
-}
-
-struct ChatConnectionSnapshot {
-    sync_started: bool,
-    sync_requested: bool,
-    stats: Option<zeron_sync::ChatStatsSnapshot>,
-    delivery_live: bool,
-}
-
-impl ChatConnectionSnapshot {
-    fn read(handle: &ChatDocHandle) -> Self {
-        let sync_started = handle.sync_started.load(Ordering::Acquire);
-        let sync_requested = handle.sync_requested.load(Ordering::Acquire);
-        let client = lock(&handle.chat2);
-        Self {
-            sync_started,
-            sync_requested,
-            stats: client.as_ref().map(|client| client.stats()),
-            delivery_live: sync_started
-                && client.as_ref().is_some_and(|client| client.delivery_live()),
-        }
-    }
-
-    fn sync_expected(&self) -> bool {
-        self.sync_started || self.sync_requested
-    }
 }
 
 #[derive(Clone)]
@@ -537,7 +200,7 @@ pub struct ChatDocHandle {
     chat_id: String,
     device_id: String,
     doc: Arc<SessionDoc>,
-    sync_kick: Arc<tokio::sync::Notify>,
+    evict_kick: Arc<tokio::sync::Notify>,
     unwatch_waiter: Arc<AtomicBool>,
     unwatch_cancel: CancellationToken,
     runtime: Option<tokio::runtime::Handle>,
@@ -554,102 +217,10 @@ pub struct ChatDocHandle {
     queue_paused: AtomicBool,
     mirror_dirty: AtomicBool,
     last_access: AtomicI64,
-    last_focus: AtomicU64,
-    sync_focus_served: AtomicU64,
     snapshot_bytes: AtomicUsize,
-    room_gen: u32,
-    checkpointing: Arc<AtomicBool>,
-    retired: AtomicBool,
-    chat2: Mutex<Option<zeron_sync::ChatClient>>,
-    sync_started: AtomicBool,
-    sync_requested: AtomicBool,
-    sync_background: AtomicBool,
-    sync_last_started: AtomicI64,
-    sync_wait_since: AtomicI64,
-    sync_service_until: AtomicI64,
-    sync_wake_version: AtomicI64,
-    sync_wake_ticket: AtomicU64,
-    wake_durable_mark: AtomicU64,
-    sync_cancel: Mutex<CancellationToken>,
     writers: Arc<AtomicUsize>,
     pub(crate) persistence: Option<Arc<crate::chat_persistence::ChatPersistence>>,
-    chat2_pending_local: Mutex<Vec<PendingLocalUpdate>>,
-    relay_import_publish: Mutex<RelayImportPublishState>,
-    publication_failed: AtomicBool,
-    checkpoint_barrier: AtomicBool,
-    checkpoint_barrier_lock: Mutex<()>,
-    barrier_wake: Arc<tokio::sync::Notify>,
-    checkpoint_too_large_vv: Mutex<Option<loro::VersionVector>>,
-    chat2_local_sub: Mutex<Option<loro::Subscription>>,
-    relay: Mutex<Option<Arc<relay::ChatRelayState>>>,
-    reopen: Mutex<ReopenRefresh>,
-    sync_caught_up_logged: AtomicBool,
     _sub: loro::Subscription,
-}
-
-#[derive(Default)]
-struct RelayImportPublishState {
-    in_flight: usize,
-    deferred: Vec<crate::chat2_host::CappedExport>,
-}
-
-pub(crate) struct RelayImportPublishGuard {
-    handle: Arc<ChatDocHandle>,
-    store: Arc<DocsStore>,
-}
-
-impl Drop for RelayImportPublishGuard {
-    fn drop(&mut self) {
-        loop {
-            let batch = {
-                let mut state = lock(&self.handle.relay_import_publish);
-                if state.in_flight == 1 && !state.deferred.is_empty() {
-                    std::mem::take(&mut state.deferred)
-                } else {
-                    state.in_flight = state.in_flight.saturating_sub(1);
-                    return;
-                }
-            };
-            for exported in batch {
-                self.handle.publish_local_export(&self.store, exported);
-            }
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PendingLocalKind {
-    Local,
-    Republish,
-    Checkpoint,
-}
-
-#[derive(Clone)]
-struct PendingLocalUpdate {
-    batch_id: String,
-    bytes: Vec<u8>,
-    kind: PendingLocalKind,
-}
-
-#[derive(Default)]
-struct ReopenRefresh {
-    opened: i64,
-    asked_at: i64,
-    pending: Option<PendingRefresh>,
-}
-
-#[derive(Clone, Copy)]
-struct PendingRefresh {
-    catch_up: u64,
-    host: Option<u64>,
-    since: i64,
-}
-
-struct ResetFlag(Arc<AtomicBool>);
-impl Drop for ResetFlag {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
-    }
 }
 
 struct DispatchGuard(Arc<AtomicUsize>);
@@ -662,7 +233,7 @@ impl Drop for DispatchGuard {
 pub struct DocWriter {
     doc: Arc<SessionDoc>,
     writers: Arc<AtomicUsize>,
-    sync_kick: Arc<tokio::sync::Notify>,
+    evict_kick: Arc<tokio::sync::Notify>,
 }
 impl std::ops::Deref for DocWriter {
     type Target = SessionDoc;
@@ -673,27 +244,18 @@ impl std::ops::Deref for DocWriter {
 impl Drop for DocWriter {
     fn drop(&mut self) {
         if self.writers.fetch_sub(1, Ordering::AcqRel) == 1 {
-            self.sync_kick.notify_one();
+            self.evict_kick.notify_one();
         }
     }
 }
 impl Drop for DocHostInner {
     fn drop(&mut self) {
-        self.sync_kick.notify_one();
-        self.remote_wake_kick.notify_one();
-    }
-}
-
-async fn changed<T>(rx: &mut Option<watch::Receiver<T>>) -> Option<Result<(), watch::error::RecvError>> {
-    match rx {
-        Some(rx) => Some(rx.changed().await),
-        None => std::future::pending().await,
+        self.evict_kick.notify_one();
     }
 }
 
 impl Drop for ChatDocHandle {
     fn drop(&mut self) {
-        lock(&self.sync_cancel).cancel();
         self.unwatch_cancel.cancel();
     }
 }
@@ -716,574 +278,6 @@ pub(crate) fn latest_switch(
 }
 
 impl ChatDocHandle {
-    pub(crate) fn uploadable_updates(&self, pending: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
-        match &*lock(&self.relay) {
-            Some(state) => state.uploadable(pending),
-            None => pending,
-        }
-    }
-
-    pub(crate) fn republishes_imports(&self) -> bool {
-        lock(&self.relay).as_ref().is_some_and(|state| state.republishes_queue_rows())
-    }
-
-    pub(crate) fn is_relay_host(&self) -> bool {
-        lock(&self.relay).as_ref().is_some_and(|state| state.is_hosting())
-    }
-
-    pub(crate) fn has_checkpoint_barrier(&self) -> bool {
-        self.checkpoint_barrier.load(Ordering::Acquire)
-    }
-
-    pub(crate) fn checkpoint_parked_for_size(&self) -> bool {
-        let parked = lock(&self.checkpoint_too_large_vv);
-        parked
-            .as_ref()
-            .is_some_and(|vv| *vv == self.doc.doc().oplog_vv())
-    }
-
-    pub(crate) fn park_checkpoint_too_large(&self, vv: loro::VersionVector) {
-        let mut parked = lock(&self.checkpoint_too_large_vv);
-        if self.doc.doc().oplog_vv() == vv {
-            *parked = Some(vv);
-        } else {
-            *parked = None;
-            drop(parked);
-            if self.has_checkpoint_barrier() {
-                self.barrier_wake.notify_one();
-            }
-        }
-    }
-
-    pub(crate) fn clear_checkpoint_too_large(&self) {
-        *lock(&self.checkpoint_too_large_vv) = None;
-    }
-
-    pub(crate) fn wake_checkpoint_if_parked_for_size(&self) {
-        if !self.has_checkpoint_barrier() {
-            return;
-        }
-        let mut parked = lock(&self.checkpoint_too_large_vv);
-        if parked
-            .as_ref()
-            .is_some_and(|vv| *vv != self.doc.doc().oplog_vv())
-        {
-            *parked = None;
-            drop(parked);
-            self.barrier_wake.notify_one();
-        }
-    }
-
-    pub(crate) fn note_checkpoint_barrier(&self) {
-        let _barrier = lock(&self.checkpoint_barrier_lock);
-        self.checkpoint_barrier.store(true, Ordering::Release);
-        self.barrier_wake.notify_one();
-    }
-
-    pub(crate) fn record_durable_rejection(
-        &self,
-        store: &DocsStore,
-        batch_id: &str,
-    ) -> Result<(), String> {
-        let _barrier = lock(&self.checkpoint_barrier_lock);
-        store
-            .reject_chat_update(&self.chat_id, batch_id)
-            .map_err(|e| e.to_string())?;
-        self.checkpoint_barrier.store(true, Ordering::Release);
-        self.barrier_wake.notify_one();
-        Ok(())
-    }
-
-    pub(crate) fn park_undurable_updates(&self, updates: Vec<(String, Vec<u8>)>) {
-        if updates.is_empty() {
-            return;
-        }
-        let _barrier = lock(&self.checkpoint_barrier_lock);
-        let mut pending = lock(&self.chat2_pending_local);
-        let mut parked: Vec<PendingLocalUpdate> = updates
-            .into_iter()
-            .map(|(batch_id, bytes)| PendingLocalUpdate {
-                batch_id,
-                bytes,
-                kind: PendingLocalKind::Local,
-            })
-            .collect();
-        parked.append(&mut *pending);
-        *pending = parked;
-        self.publication_failed.store(true, Ordering::Release);
-        self.checkpoint_barrier.store(true, Ordering::Release);
-        drop(pending);
-        self.sync_kick.notify_one();
-        self.barrier_wake.notify_one();
-    }
-
-    fn select_uploadable_prefix_locked(
-        &self,
-        store: &DocsStore,
-        _barrier: &std::sync::MutexGuard<'_, ()>,
-    ) -> Result<(Vec<(String, Vec<u8>)>, bool), String> {
-        let (updates, promoted_oversized) =
-            crate::chat2_host::select_uploadable_prefix_in_store(store, &self.chat_id)?;
-        let still_blocked = promoted_oversized
-            || store
-                .has_rejected_chat_updates(&self.chat_id)
-                .unwrap_or(true)
-            || lock(&self.chat2_pending_local)
-                .iter()
-                .any(|entry| entry.kind == PendingLocalKind::Checkpoint);
-        self.checkpoint_barrier
-            .store(still_blocked, Ordering::Release);
-        if still_blocked {
-            self.barrier_wake.notify_one();
-        }
-        Ok((updates, promoted_oversized))
-    }
-
-    pub(crate) fn select_uploadable_prefix(
-        &self,
-        store: &DocsStore,
-    ) -> Result<(Vec<(String, Vec<u8>)>, bool), String> {
-        let barrier = lock(&self.checkpoint_barrier_lock);
-        self.select_uploadable_prefix_locked(store, &barrier)
-    }
-
-    pub(crate) fn release_checkpoint_barrier(&self, store: &DocsStore) {
-        let client_guard = lock(&self.chat2);
-        let relay_state = lock(&self.relay).clone();
-        self.release_checkpoint_barrier_with_client(
-            store,
-            client_guard.as_ref(),
-            relay_state.as_ref(),
-        );
-    }
-
-    fn release_checkpoint_barrier_with_client(
-        &self,
-        store: &DocsStore,
-        client: Option<&zeron_sync::ChatClient>,
-        relay_state: Option<&Arc<relay::ChatRelayState>>,
-    ) -> bool {
-        loop {
-            let epoch_before = client.map(|c| c.rejection_epoch());
-            let (pending, promoted_oversized) = {
-                let barrier = lock(&self.checkpoint_barrier_lock);
-                match self.select_uploadable_prefix_locked(store, &barrier) {
-                    Ok(result) => result,
-                    Err(_) => return false,
-                }
-            };
-            let Some(client) = client else {
-                if promoted_oversized
-                    && let Some(state) = relay_state
-                {
-                    state.publish_oversized_local(&[]);
-                }
-                return promoted_oversized;
-            };
-            let uploadable = match relay_state {
-                Some(state) => state.uploadable(pending),
-                None => pending,
-            };
-            match client.enqueue_replay_prefix(epoch_before.unwrap_or(0), uploadable) {
-                zeron_sync::chat_client::EnqueueReplayResult::Enqueued
-                | zeron_sync::chat_client::EnqueueReplayResult::Deferred => {
-                    if promoted_oversized {
-                        if let Some(state) = relay_state {
-                            state.publish_oversized_local(&[]);
-                        }
-                        client.notify_checkpoint_needed();
-                    }
-                    return promoted_oversized;
-                }
-                zeron_sync::chat_client::EnqueueReplayResult::StaleEpoch => continue,
-            }
-        }
-    }
-
-    pub(crate) fn retire_covered_rejections(&self, store: &DocsStore, vv: &loro::VersionVector) {
-        let mut retired = false;
-        let mut kick_pending = false;
-        {
-            let _barrier = lock(&self.checkpoint_barrier_lock);
-            let mut failed = lock(&self.chat2_pending_local);
-            let mut idx = 0;
-            while idx < failed.len() {
-                let covered = failed[idx].kind == PendingLocalKind::Checkpoint
-                    && loro::LoroDoc::decode_import_blob_meta(&failed[idx].bytes, true)
-                        .ok()
-                        .is_some_and(|meta| vv.includes_vv(&meta.partial_end_vv));
-                if covered {
-                    failed.remove(idx);
-                    retired = true;
-                } else {
-                    idx += 1;
-                }
-            }
-            if failed.is_empty() {
-                self.publication_failed.store(false, Ordering::Release);
-            } else if retired {
-                kick_pending = true;
-            }
-            drop(failed);
-            if let Ok(rejected) = store.rejected_chat_updates(&self.chat_id) {
-                for (batch_id, bytes) in rejected {
-                    let covered = loro::LoroDoc::decode_import_blob_meta(&bytes, true)
-                        .ok()
-                        .is_some_and(|meta| vv.includes_vv(&meta.partial_end_vv));
-                    if covered && store.acknowledge_chat_update(&self.chat_id, &batch_id).is_ok() {
-                        retired = true;
-                    }
-                }
-            }
-        }
-        if kick_pending {
-            self.sync_kick.notify_one();
-        }
-        if retired {
-            self.release_checkpoint_barrier(store);
-        }
-    }
-
-    pub(crate) fn retire_rejection_batch_ids(&self, store: &DocsStore, batch_ids: &[String]) {
-        if batch_ids.is_empty() {
-            return;
-        }
-        let mut retired_any = false;
-        {
-            let _barrier = lock(&self.checkpoint_barrier_lock);
-            for batch_id in batch_ids {
-                match store.acknowledge_chat_update(&self.chat_id, batch_id) {
-                    Ok(()) => retired_any = true,
-                    Err(err) => {
-                        tracing::warn!(%err, "chat2: checkpoint obligation retirement failed; will retry");
-                    }
-                }
-            }
-        }
-        if retired_any {
-            self.release_checkpoint_barrier(store);
-        }
-    }
-
-    pub(crate) fn republish_chunks(&self, store: &DocsStore, chunks: Vec<Vec<u8>>) {
-        if chunks.is_empty() {
-            return;
-        }
-        let client_guard = lock(&self.chat2);
-        let Some(client) = &*client_guard else {
-            return;
-        };
-        let relay_state = lock(&self.relay).clone();
-        if self.publication_failed.load(Ordering::Acquire) {
-            self.flush_pending_local_with_client(store, Some(client), relay_state.as_ref());
-        }
-        let batches: Vec<(String, Vec<u8>)> = chunks
-            .into_iter()
-            .map(|bytes| (uuid::Uuid::new_v4().to_string(), bytes))
-            .collect();
-        if self.publication_failed.load(Ordering::Acquire) {
-            let mut pending = lock(&self.chat2_pending_local);
-            for (batch_id, bytes) in batches {
-                pending.push(PendingLocalUpdate {
-                    batch_id,
-                    bytes,
-                    kind: PendingLocalKind::Republish,
-                });
-            }
-            self.publication_failed.store(true, Ordering::Release);
-            drop(pending);
-            self.sync_kick.notify_one();
-            return;
-        }
-        match store.enqueue_chat_updates(&self.chat_id, &batches) {
-            Ok(()) => {
-                let epoch_before = client.rejection_epoch();
-                let blocked = {
-                    let _barrier = lock(&self.checkpoint_barrier_lock);
-                    self.checkpoint_barrier.load(Ordering::Acquire)
-                };
-                if !blocked
-                    && client.enqueue_replay_prefix(epoch_before, batches)
-                        == zeron_sync::chat_client::EnqueueReplayResult::StaleEpoch
-                {
-                    self.release_checkpoint_barrier_with_client(
-                        store,
-                        Some(client),
-                        relay_state.as_ref(),
-                    );
-                }
-            }
-            Err(err) => {
-                let mut pending = lock(&self.chat2_pending_local);
-                for (batch_id, bytes) in batches {
-                    pending.push(PendingLocalUpdate {
-                        batch_id,
-                        bytes,
-                        kind: PendingLocalKind::Republish,
-                    });
-                }
-                self.publication_failed.store(true, Ordering::Release);
-                drop(pending);
-                self.sync_kick.notify_one();
-                tracing::error!(chat = %self.chat_id, %err, "chat2: durable outbox write failed");
-            }
-        }
-    }
-
-    pub(crate) fn flush_pending_local_with_client(
-        &self,
-        store: &DocsStore,
-        client: Option<&zeron_sync::ChatClient>,
-        relay_state: Option<&Arc<relay::ChatRelayState>>,
-    ) {
-        let persisted = {
-            let _barrier = lock(&self.checkpoint_barrier_lock);
-            let mut failed = lock(&self.chat2_pending_local);
-            if failed.is_empty() {
-                self.publication_failed.store(false, Ordering::Release);
-                return;
-            }
-            let entries: Vec<(&str, &[u8], bool)> = failed
-                .iter()
-                .map(|entry| {
-                    (
-                        entry.batch_id.as_str(),
-                        entry.bytes.as_slice(),
-                        entry.kind == PendingLocalKind::Checkpoint,
-                    )
-                })
-                .collect();
-            if store
-                .enqueue_chat_outbox_entries(&self.chat_id, &entries)
-                .is_err()
-            {
-                return;
-            }
-            if failed
-                .iter()
-                .any(|entry| entry.kind == PendingLocalKind::Checkpoint)
-            {
-                self.checkpoint_barrier.store(true, Ordering::Release);
-                self.barrier_wake.notify_one();
-            }
-            self.publication_failed.store(false, Ordering::Release);
-            std::mem::take(&mut *failed)
-        };
-        let mut notify_checkpoint = false;
-        let mut needs_replay = false;
-        for entry in persisted {
-            match entry.kind {
-                PendingLocalKind::Checkpoint => {
-                    if let Some(state) = relay_state {
-                        state.publish_oversized_local(&entry.bytes);
-                    }
-                    notify_checkpoint = true;
-                }
-                PendingLocalKind::Local => {
-                    if relay_state
-                        .is_some_and(|state| state.publish_local(&entry.batch_id, &entry.bytes))
-                    {
-                        continue;
-                    }
-                    needs_replay = true;
-                }
-                PendingLocalKind::Republish => {
-                    needs_replay = true;
-                }
-            }
-        }
-        if needs_replay && client.is_some() {
-            self.release_checkpoint_barrier_with_client(store, client, relay_state);
-        }
-        if notify_checkpoint
-            && let Some(client) = client
-        {
-            client.notify_checkpoint_needed();
-        }
-    }
-
-    pub(crate) fn begin_relay_import_publish(
-        self: &Arc<Self>,
-        store: Arc<DocsStore>,
-    ) -> RelayImportPublishGuard {
-        lock(&self.relay_import_publish).in_flight += 1;
-        RelayImportPublishGuard {
-            handle: self.clone(),
-            store,
-        }
-    }
-
-    fn publish_local_export(
-        &self,
-        store: &DocsStore,
-        exported: crate::chat2_host::CappedExport,
-    ) {
-        let client_guard = lock(&self.chat2);
-        let relay_state = lock(&self.relay).clone();
-        match exported {
-            crate::chat2_host::CappedExport::Chunks(chunks) => {
-                if self.publication_failed.load(Ordering::Acquire) {
-                    self.flush_pending_local_with_client(
-                        store,
-                        client_guard.as_ref(),
-                        relay_state.as_ref(),
-                    );
-                }
-                let batches: Vec<(String, Vec<u8>)> = chunks
-                    .into_iter()
-                    .map(|bytes| (uuid::Uuid::new_v4().to_string(), bytes))
-                    .collect();
-                if self.publication_failed.load(Ordering::Acquire) {
-                    let mut pending = lock(&self.chat2_pending_local);
-                    for (batch_id, bytes) in batches {
-                        pending.push(PendingLocalUpdate {
-                            batch_id,
-                            bytes,
-                            kind: PendingLocalKind::Local,
-                        });
-                    }
-                    self.publication_failed.store(true, Ordering::Release);
-                    drop(pending);
-                    self.sync_kick.notify_one();
-                } else {
-                    match store.enqueue_chat_updates(&self.chat_id, &batches) {
-                        Ok(()) => {
-                            let epoch_before = client_guard
-                                .as_ref()
-                                .map(|client| client.rejection_epoch());
-                            let blocked = {
-                                let _barrier = lock(&self.checkpoint_barrier_lock);
-                                self.checkpoint_barrier.load(Ordering::Acquire)
-                            };
-                            let mut live_batches = Vec::new();
-                            for (batch_id, bytes) in batches {
-                                if relay_state.as_ref().is_some_and(|state| {
-                                    state.publish_local(&batch_id, &bytes)
-                                }) {
-                                    continue;
-                                }
-                                if !blocked {
-                                    live_batches.push((batch_id, bytes));
-                                }
-                            }
-                            if !live_batches.is_empty()
-                                && let Some(client) = &*client_guard
-                                && client.enqueue_replay_prefix(
-                                    epoch_before.unwrap_or(0),
-                                    live_batches,
-                                ) == zeron_sync::chat_client::EnqueueReplayResult::StaleEpoch
-                            {
-                                self.release_checkpoint_barrier_with_client(
-                                    store,
-                                    Some(client),
-                                    relay_state.as_ref(),
-                                );
-                            }
-                        }
-                        Err(err) => {
-                            let mut pending = lock(&self.chat2_pending_local);
-                            for (batch_id, bytes) in batches {
-                                pending.push(PendingLocalUpdate {
-                                    batch_id,
-                                    bytes,
-                                    kind: PendingLocalKind::Local,
-                                });
-                            }
-                            self.publication_failed.store(true, Ordering::Release);
-                            drop(pending);
-                            self.sync_kick.notify_one();
-                            tracing::error!(chat = %self.chat_id, %err, "chat2: durable outbox write failed");
-                        }
-                    }
-                }
-            }
-            crate::chat2_host::CappedExport::NeedsCheckpoint { blob } => {
-                tracing::warn!(
-                    chat = %self.chat_id,
-                    bytes = blob.len(),
-                    "chat2: indivisible local update exceeds row cap; routing to checkpoint recovery"
-                );
-                self.enqueue_checkpoint_obligation_with_client(
-                    store,
-                    &client_guard,
-                    relay_state.as_ref(),
-                    blob,
-                );
-            }
-        }
-    }
-
-    pub(crate) fn enqueue_checkpoint_obligation(&self, store: &DocsStore, blob: Vec<u8>) {
-        let client_guard = lock(&self.chat2);
-        let relay_state = lock(&self.relay).clone();
-        self.enqueue_checkpoint_obligation_with_client(
-            store,
-            &client_guard,
-            relay_state.as_ref(),
-            blob,
-        );
-    }
-
-    pub(crate) fn enqueue_checkpoint_obligation_with_client(
-        &self,
-        store: &DocsStore,
-        client_guard: &Option<zeron_sync::ChatClient>,
-        relay_state: Option<&Arc<relay::ChatRelayState>>,
-        blob: Vec<u8>,
-    ) {
-        if self.publication_failed.load(Ordering::Acquire) {
-            self.flush_pending_local_with_client(store, client_guard.as_ref(), relay_state);
-        }
-        let batch_id = uuid::Uuid::new_v4().to_string();
-        let (persisted, kick_sync) = {
-            let _barrier = lock(&self.checkpoint_barrier_lock);
-            self.checkpoint_barrier.store(true, Ordering::Release);
-            self.barrier_wake.notify_one();
-            let mut pending = lock(&self.chat2_pending_local);
-            if !pending.is_empty() {
-                pending.push(PendingLocalUpdate {
-                    batch_id,
-                    bytes: blob.clone(),
-                    kind: PendingLocalKind::Checkpoint,
-                });
-                self.publication_failed.store(true, Ordering::Release);
-                (false, true)
-            } else {
-                drop(pending);
-                match store.enqueue_rejected_chat_update(&self.chat_id, &batch_id, &blob) {
-                    Ok(()) => (true, false),
-                    Err(err) => {
-                        let mut pending = lock(&self.chat2_pending_local);
-                        pending.push(PendingLocalUpdate {
-                            batch_id,
-                            bytes: blob.clone(),
-                            kind: PendingLocalKind::Checkpoint,
-                        });
-                        self.publication_failed.store(true, Ordering::Release);
-                        drop(pending);
-                        tracing::error!(
-                            chat = %self.chat_id,
-                            %err,
-                            "chat2: durable checkpoint obligation write failed"
-                        );
-                        (false, true)
-                    }
-                }
-            }
-        };
-        if kick_sync {
-            self.sync_kick.notify_one();
-        }
-        if persisted {
-            if let Some(state) = relay_state {
-                state.publish_oversized_local(&blob);
-            }
-            if let Some(client) = client_guard {
-                client.notify_checkpoint_needed();
-            }
-        }
-    }
-
     pub(crate) fn continues_with_sent_message(&self) -> bool {
         let in_flight = self.doc.read_commands().is_ok_and(|commands| {
             let pending: Vec<&str> = commands
@@ -1318,12 +312,6 @@ impl ChatDocHandle {
                 || lock(&self.steered_rows).contains(&head.id))
     }
 
-    fn sync_protected(&self) -> bool {
-        self.messages_tx.receiver_count() > 0
-            || self.queue_tx.receiver_count() > 0
-            || self.writers.load(Ordering::Acquire) > 0
-    }
-
     pub fn chat_id(&self) -> &str {
         &self.chat_id
     }
@@ -1351,7 +339,7 @@ impl ChatDocHandle {
         DocWriter {
             doc: self.doc.clone(),
             writers: self.writers.clone(),
-            sync_kick: self.sync_kick.clone(),
+            evict_kick: self.evict_kick.clone(),
         }
     }
 
@@ -1361,9 +349,6 @@ impl ChatDocHandle {
 
     pub fn watch_messages(&self) -> watch::Receiver<TranscriptSnapshot> {
         self.touch();
-        if let Some(chat2) = lock(&self.chat2).as_ref() {
-            chat2.probe();
-        }
         let _import = lock(&self.transcript_import);
         let rx = {
             if self.messages_tx.receiver_count() == 0 {
@@ -1398,7 +383,7 @@ impl ChatDocHandle {
             return;
         }
         let (messages, queue) = (self.messages_tx.clone(), self.queue_tx.clone());
-        let (waiter, kick) = (self.unwatch_waiter.clone(), self.sync_kick.clone());
+        let (waiter, kick) = (self.unwatch_waiter.clone(), self.evict_kick.clone());
         let gone = self.unwatch_cancel.clone();
         runtime.spawn(async move {
             loop {
@@ -1450,10 +435,6 @@ impl ChatDocHandle {
 
     fn touch(&self) {
         self.last_access.store(now_ms(), Ordering::Relaxed);
-    }
-
-    pub fn connected(&self) -> bool {
-        lock(&self.chat2).is_some()
     }
 
     pub fn write_user_message(
@@ -1608,6 +589,7 @@ impl ChatDocHandle {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn import_transcript<T>(&self, import: impl FnOnce() -> T) -> T {
         let _guard = lock(&self.transcript_import);
         import()
@@ -1655,55 +637,22 @@ impl DocHost {
                 config,
                 sessions: Mutex::new(None),
                 quiesced: AtomicBool::new(false),
-                #[cfg(test)]
-                wake_checks: AtomicUsize::new(0),
                 dispatching: Arc::new(AtomicUsize::new(0)),
                 workspace: OnceLock::new(),
                 repos: OnceLock::new(),
                 project_action_runtime: OnceLock::new(),
                 shutdown: CancellationToken::new(),
-                edge_disconnected: AtomicBool::new(false),
-                sync_kick: Arc::new(tokio::sync::Notify::new()),
-                remote_wake_kick: Arc::new(tokio::sync::Notify::new()),
-                #[cfg(test)]
-                scheduler_passes: AtomicUsize::new(0),
-                #[cfg(test)]
-                remote_wake_scans: AtomicUsize::new(0),
+                evict_kick: Arc::new(tokio::sync::Notify::new()),
                 tasks: TaskTracker::new(),
                 handles: Mutex::new(HashMap::new()),
-                document_loads: AtomicU64::new(0),
-                focus_clock: AtomicU64::new(0),
                 opening: Mutex::new(()),
-                seeding: Mutex::new(HashSet::new()),
-                seed_waiting: Mutex::new(HashSet::new()),
                 drain_waiting: Mutex::new(HashSet::new()),
-                sidecar_queue: Mutex::new(HashMap::new()),
                 uploads: OnceLock::new(),
-                connectivity: OnceLock::new(),
-                connectivity_started: AtomicBool::new(false),
-                workspace_wired: tokio::sync::Notify::new(),
-                transfers: watch::channel(Vec::new()).0,
-                held_active: Mutex::new(HashSet::new()),
-                held_gate: Mutex::new(()),
-                held_kick: tokio::sync::Notify::new(),
-                held_status: watch::channel(Vec::new()).0,
-                store_looks: Mutex::new(HashMap::new()),
-                connectivity_grace: Mutex::new(DegradeGrace::default()),
                 executing: Mutex::new(HashSet::new()),
-                http: reqwest::Client::builder()
-                    .pool_max_idle_per_host(2)
-                    .pool_idle_timeout(std::time::Duration::from_secs(10))
-                    .connect_timeout(std::time::Duration::from_secs(15))
-                    .read_timeout(std::time::Duration::from_secs(30))
-                    .timeout(std::time::Duration::from_secs(30))
-                    .build()
-                    .unwrap_or_else(|_| reqwest::Client::new()),
             }),
         };
         if tokio::runtime::Handle::try_current().is_ok() {
-            host.spawn_sync_scheduler();
-            host.spawn_remote_wake_delivery();
-            host.resume_pending_sidecar_corrections();
+            host.spawn_eviction();
         }
         host
     }
@@ -1716,23 +665,6 @@ impl DocHost {
                 _ = fut => {}
             }
         });
-    }
-
-    fn spawn_worker_on(
-        &self,
-        runtime: &tokio::runtime::Handle,
-        fut: impl std::future::Future<Output = ()> + Send + 'static,
-    ) {
-        let cancel = self.inner.shutdown.clone();
-        self.inner.tasks.spawn_on(
-            async move {
-                tokio::select! {
-                    _ = cancel.cancelled() => {}
-                    _ = fut => {}
-                }
-            },
-            runtime,
-        );
     }
 
     fn sessions(&self) -> Option<SessionsEngine> {
@@ -1798,19 +730,12 @@ impl DocHost {
         self.inner.shutdown.cancel();
         self.inner.tasks.close();
         self.inner.tasks.wait().await;
-        let clients: Vec<_> = lock(&self.inner.handles)
-            .values()
-            .filter_map(|handle| lock(&handle.chat2).take())
-            .collect();
-        futures::future::join_all(clients.into_iter().map(|client| client.shutdown())).await;
         let host = self.clone();
         if let Err(error) = tokio::task::spawn_blocking(move || host.flush_all()).await {
             tracing::error!(%error, "shutdown snapshot flush failed");
         }
         let handles = std::mem::take(&mut *lock(&self.inner.handles));
         drop(handles);
-        lock(&self.inner.seeding).clear();
-        lock(&self.inner.seed_waiting).clear();
         lock(&self.inner.sessions).take();
     }
 
@@ -1844,9 +769,6 @@ impl DocHost {
 
     pub fn set_uploads(&self, uploads: crate::uploads::Uploads) {
         let _ = self.inner.uploads.set(uploads);
-        if tokio::runtime::Handle::try_current().is_ok() {
-            self.resume_held_sends();
-        }
     }
 
     pub fn kick_drains(&self) {
@@ -1862,118 +784,7 @@ impl DocHost {
     }
 
     pub fn set_workspace(&self, workspace: WorkspaceHost) {
-        let chats = workspace.watch_chats();
-        if self.inner.workspace.set(workspace).is_ok() {
-            self.inner.workspace_wired.notify_one();
-            self.spawn_cutover_watcher(chats);
-            self.spawn_migration_sweep();
-            self.kick_sync();
-            self.inner.remote_wake_kick.notify_one();
-        }
-    }
-
-    fn spawn_migration_sweep(&self) {
-        const TICK: std::time::Duration = std::time::Duration::from_secs(30);
-        const RETRY_GAP_MS: i64 = 10 * 60 * 1000;
-        let host = self.clone();
-        self.spawn_worker(async move {
-            let mut attempted: HashMap<String, i64> = HashMap::new();
-            loop {
-                tokio::time::sleep(TICK).await;
-                let Some(edge) = host.inner.config.edge.clone() else {
-                    return;
-                };
-                let Some(ws) = host.workspace() else { continue };
-                let chats: Vec<zeron_proto::Chat> = ws.watch_chats().borrow().clone();
-                let device = host.inner.config.device_id.clone();
-                let now = now_ms();
-                let candidate = chats.into_iter().find(|c| {
-                    c.device_id == device
-                        && c.room_gen.unwrap_or(1) < 2
-                        && !attempted
-                            .get(&c.id)
-                            .is_some_and(|t| now - *t <= RETRY_GAP_MS)
-                });
-                let Some(chat) = candidate else { continue };
-                attempted.insert(chat.id.clone(), now);
-                let cached = lock(&host.inner.handles).get(&chat.id).cloned();
-                match cached {
-                    Some(handle) => {
-                        if handle.room_gen < 2 && !handle.retired.load(Ordering::Relaxed) {
-                            tracing::debug!(chat = %chat.id, "migration sweep: arming seed on warm s2 chat");
-                            host.spawn_chat2_seed_when_quiet(edge, &chat.id, &handle);
-                        }
-                    }
-                    None => {
-                        tracing::debug!(chat = %chat.id, "migration sweep: opening cold s2 chat to seed");
-                        if let Err(err) = host.open(&chat.id) {
-                            tracing::warn!(chat = %chat.id, error = %err, "migration sweep open failed");
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    fn spawn_cutover_watcher(&self, mut chats: watch::Receiver<Vec<zeron_proto::Chat>>) {
-        let host = self.clone();
-        self.spawn_worker(async move {
-            loop {
-                if chats.changed().await.is_err() {
-                    return;
-                }
-                let flipped: Vec<String> = chats
-                    .borrow_and_update()
-                    .iter()
-                    .filter(|c| c.room_gen.unwrap_or(1) >= 2)
-                    .map(|c| c.id.clone())
-                    .collect();
-                if flipped.is_empty() {
-                    continue;
-                }
-                let mut dropped: Vec<String> = Vec::new();
-                let mut stuck_live: Vec<(String, Arc<ChatDocHandle>)> = Vec::new();
-                {
-                    let mut handles = lock(&host.inner.handles);
-                    for chat_id in flipped {
-                        let Some(handle) = handles.get(&chat_id) else {
-                            continue;
-                        };
-                        if handle.room_gen >= 2 {
-                            continue;
-                        }
-                        let live_writer = Arc::strong_count(&handle.doc) > 1;
-                        if live_writer {
-                            stuck_live.push((chat_id, handle.clone()));
-                            continue;
-                        }
-                        handle.retired.store(true, Ordering::Relaxed);
-                        handles.remove(&chat_id);
-                        tracing::info!(chat = %chat_id,
-                            "s2 handle dropped on chat2 cutover; watchers resubscribe onto the new room");
-                        dropped.push(chat_id);
-                    }
-                }
-                for (chat_id, handle) in stuck_live {
-                    if host.is_host(&chat_id)
-                        && let Some(edge) = host.inner.config.edge.clone()
-                    {
-                        host.spawn_chat2_seed_when_quiet(edge, &chat_id, &handle);
-                    }
-                }
-                for chat_id in dropped {
-                    if !host.is_host(&chat_id) {
-                        continue;
-                    }
-                    match host.open(&chat_id) {
-                        Ok(_) => tracing::info!(chat = %chat_id,
-                            "reopened as chat2 after cutover drop (host, pending work possible)"),
-                        Err(err) => tracing::warn!(chat = %chat_id, error = %err,
-                            "chat2 reopen after cutover drop failed"),
-                    }
-                }
-            }
-        });
+        let _ = self.inner.workspace.set(workspace);
     }
 
     pub fn workspace(&self) -> Option<&WorkspaceHost> {
@@ -1985,242 +796,77 @@ impl DocHost {
     }
 
     pub fn open(&self, chat_id: &str) -> Result<Arc<ChatDocHandle>, EngineError> {
-        let handle = self.open_local(chat_id)?;
-        Self::note_reopen(&handle);
-        self.activate_sync(&handle);
-        Ok(handle)
-    }
-
-    pub fn focus_chat(&self, chat_id: &str) -> Result<(), EngineError> {
-        let handle = self.open_local(chat_id)?;
-        let focus = self.inner.focus_clock.fetch_add(1, Ordering::AcqRel) + 1;
-        handle.last_focus.fetch_max(focus, Ordering::AcqRel);
-        Self::note_reopen(&handle);
-        self.activate_sync(&handle);
-        Ok(())
-    }
-
-    fn note_reopen(handle: &ChatDocHandle) {
-        lock(&handle.reopen).opened = now_ms();
-    }
-
-    fn serve_reopen(&self, handle: &ChatDocHandle) -> bool {
-        let (opened, pending) = {
-            let reopen = lock(&handle.reopen);
-            (reopen.opened, reopen.pending.is_some())
-        };
-        if opened == 0 && !pending {
-            return false;
-        }
-        if !pending && self.is_host(&handle.chat_id) {
-            lock(&handle.reopen).opened = 0;
-            return false;
-        }
-        let relay = lock(&handle.relay).clone();
-        let client = lock(&handle.chat2);
-        let mut reopen = lock(&handle.reopen);
-        let opened = std::mem::take(&mut reopen.opened);
-        let Some(client) = client.as_ref() else {
-            reopen.pending = None;
-            return false;
-        };
-        let now = now_ms();
-        if opened != 0
-            && reopen.pending.is_none()
-            && now - reopen.asked_at >= REOPEN_REFRESH_SPACING_MS
-        {
-            reopen.asked_at = now;
-            let catch_up = client.request_catch_up();
-            let host = relay
-                .as_ref()
-                .filter(|_| client.relay_room())
-                .map(|state| state.relay.ask_host());
-            reopen.pending = Some(PendingRefresh { catch_up, host, since: now });
-            tracing::info!(chat = %handle.chat_id, asks_host = host.is_some(),
-                "chat2 reopened while connected; asking the room for anything missed");
-        }
-        let Some(pending) = reopen.pending else {
-            return false;
-        };
-        let caught_up = client.catch_up_completed(pending.catch_up);
-        let answered = pending.host.is_none_or(|ticket| {
-            relay.as_ref().is_some_and(|state| state.relay.host_answered(ticket))
-        });
-        let elapsed_ms = now - pending.since;
-        if caught_up && answered {
-            reopen.pending = None;
-            tracing::info!(chat = %handle.chat_id, elapsed_ms, host_asked = pending.host.is_some(),
-                "chat2 reopen: caught up");
-            return false;
-        }
-        if elapsed_ms < REOPEN_REFRESH_DEADLINE_MS {
-            return true;
-        }
-        reopen.pending = None;
-        if caught_up {
-            tracing::info!(chat = %handle.chat_id, elapsed_ms,
-                "chat2 reopen: rows caught up; the host hasn't answered yet");
-        } else {
-            tracing::info!(chat = %handle.chat_id, elapsed_ms,
-                "chat2 reopen: catch-up didn't finish; redialing");
-            client.redial();
-        }
-        false
-    }
-
-    pub fn open_local(&self, chat_id: &str) -> Result<Arc<ChatDocHandle>, EngineError> {
         if chat_id.is_empty() {
             return Err(EngineError::Other("a chat needs an id".into()));
         }
-        let chat_row = self
-            .workspace()
-            .and_then(|w| w.chat(chat_id).ok().flatten());
-        let registry_gen = match chat_row.as_ref() {
-            Some(row) => row.room_gen.unwrap_or(1),
-            None => 2,
-        };
-        {
-            let mut handles = lock(&self.inner.handles);
-            if let Some(handle) = handles.get(chat_id) {
-                let stale = registry_gen >= 2 && handle.room_gen < 2;
-                if (stale || handle.retired.load(Ordering::Relaxed)) && !self.pinned(handle) {
-                    handle.retired.store(true, Ordering::Relaxed);
-                    handles.remove(chat_id);
-                } else {
-                    handle.touch();
-                    return Ok(handle.clone());
-                }
-            }
+        if let Some(handle) = lock(&self.inner.handles).get(chat_id) {
+            handle.touch();
+            return Ok(handle.clone());
         }
         let opening = lock(&self.inner.opening);
         if let Some(handle) = lock(&self.inner.handles).get(chat_id) {
             handle.touch();
             return Ok(handle.clone());
         }
-        self.inner.document_loads.fetch_add(1, Ordering::Relaxed);
         let stored = self.inner.store.load_snapshot_with_cursor(chat_id)?;
-        let stored_epoch = stored.as_ref().map(|(_, _, e)| *e).unwrap_or(0);
-        let room_gen = if stored_epoch >= crate::chat2_host::CHAT2_DOC_EPOCH {
-            if registry_gen < 2
-                && let Some(ws) = self.workspace()
-            {
-                let _ = ws.set_chat_room_gen(chat_id, 2);
-                tracing::info!(chat = %chat_id,
-                    "completed interrupted chat2 flip (local epoch 2, registry said s2)");
-            }
-            2
-        } else {
-            registry_gen
-        };
-        let deferred_adoption = room_gen >= 2
-            && stored_epoch < crate::chat2_host::CHAT2_DOC_EPOCH
-            && self.inner.config.edge.is_none()
-            && stored.is_some();
+        // Docs from before the current format keep saving the way they were stored.
+        let legacy = stored.as_ref().is_some_and(|(_, _, epoch)| *epoch < CHAT_DOC_EPOCH);
         let mut snapshot_len = 0usize;
-        let mut chat2_cursor = 0u64;
-        let mut requeue_commands: Vec<SessionCommandEntry> = Vec::new();
-        let doc = if room_gen >= 2 {
-            match stored {
-                Some((bytes, cursor, epoch)) if epoch >= crate::chat2_host::CHAT2_DOC_EPOCH => {
-                    snapshot_len = bytes.len();
-                    chat2_cursor = cursor;
-                    let raw = loro::LoroDoc::new();
-                    raw.import(&bytes)
-                        .map_err(|e| EngineError::Other(format!("snapshot import failed: {e}")))?;
-                    SessionDoc::from_doc(raw)
-                }
-                Some((bytes, _cursor, epoch)) if self.inner.config.edge.is_none() => {
-                    tracing::info!(chat = %chat_id, old_epoch = epoch,
-                        "chat2 adopt deferred (no edge configured)");
-                    snapshot_len = bytes.len();
-                    let raw = loro::LoroDoc::new();
-                    raw.import(&bytes)
-                        .map_err(|e| EngineError::Other(format!("snapshot import failed: {e}")))?;
-                    SessionDoc::from_doc(raw)
-                }
-                Some((bytes, _cursor, epoch)) => {
-                    tracing::info!(chat = %chat_id, old_epoch = epoch,
-                        "chat2 adopt: discarding pre-chat2 local doc (rollback copy kept)");
-                    let rollback_id = format!("{chat_id}.pre-chat2");
-                    if matches!(self.inner.store.load_snapshot(&rollback_id), Ok(None)) {
-                        let _ = self.inner.store.save_snapshot(&rollback_id, &bytes);
-                    }
-                    if let Ok(raw) = {
-                        let old = loro::LoroDoc::new();
-                        old.import(&bytes).map(|_| old)
-                    } {
-                        let old_doc = SessionDoc::from_doc(raw);
-                        if let Ok(commands) = old_doc.read_commands() {
-                            requeue_commands = commands
-                                .into_iter()
-                                .filter(|c| {
-                                    c.status == SessionCommandStatus::Pending
-                                        && c.issued_by == self.inner.config.device_id
-                                })
-                                .collect();
-                        }
-                    }
-                    SessionDoc::init(chat_id)?
-                }
-                None => {
-                    let doc = SessionDoc::init(chat_id)?;
-                    if let Ok(snapshot) = doc.export_snapshot() {
-                        let _ = self.inner.store.save_snapshot_with_cursor(
-                            chat_id,
-                            &snapshot,
-                            0,
-                            crate::chat2_host::CHAT2_DOC_EPOCH,
-                        );
-                    }
-                    doc
-                }
+        let mut cursor = 0u64;
+        let doc = match stored {
+            Some((bytes, stored_cursor, _)) => {
+                snapshot_len = bytes.len();
+                cursor = stored_cursor;
+                let raw = loro::LoroDoc::new();
+                raw.import(&bytes)
+                    .map_err(|e| EngineError::Other(format!("snapshot import failed: {e}")))?;
+                SessionDoc::from_doc(raw)
             }
-        } else {
-            match stored {
-                Some((bytes, _, _)) => {
-                    snapshot_len = bytes.len();
-                    let raw = loro::LoroDoc::new();
-                    raw.import(&bytes)
-                        .map_err(|e| EngineError::Other(format!("snapshot import failed: {e}")))?;
-                    SessionDoc::from_doc(raw)
+            None => {
+                let doc = SessionDoc::init(chat_id)?;
+                if let Ok(snapshot) = doc.export_snapshot() {
+                    let _ = self.inner.store.save_snapshot_with_cursor(
+                        chat_id,
+                        &snapshot,
+                        0,
+                        CHAT_DOC_EPOCH,
+                    );
                 }
-                None => SessionDoc::init(chat_id)?,
+                doc
             }
         };
+        for (_, bytes) in self.inner.store.pending_chat_updates(chat_id)? {
+            doc.import(&bytes)
+                .map_err(|e| EngineError::Other(e.to_string()))?;
+        }
+        let (received, _) = self.inner.store.pending_chat_inbox(chat_id)?;
+        for bytes in received {
+            if let Err(err) = doc.import(&bytes) {
+                tracing::warn!(chat = %chat_id, error = %err, "couldn't replay a kept update");
+            }
+        }
         let mut parked_retirement: Option<(String, i64)> = None;
-        if room_gen >= 2 {
-            for (_, bytes) in self.inner.store.pending_chat_updates(chat_id)? {
-                doc.import(&bytes)
-                    .map_err(|e| EngineError::Other(e.to_string()))?;
-            }
-            let (received, _) = self.inner.store.pending_chat_inbox(chat_id)?;
-            for bytes in received {
-                if let Err(err) = doc.import(&bytes) {
-                    tracing::warn!(chat = %chat_id, error = %err, "chat relay: couldn't replay a kept update");
+        let parked_key = parked_inbox(chat_id);
+        let (parked, newest) = self.inner.store.pending_chat_inbox(&parked_key)?;
+        if !parked.is_empty() {
+            let mut waiting = false;
+            for bytes in &parked {
+                match doc.import(bytes) {
+                    Ok(status) => waiting |= status.pending.is_some(),
+                    Err(err) => tracing::warn!(chat = %chat_id, error = %err, "couldn't replay a parked update"),
                 }
             }
-            let parked_key = crate::chat2_host::parked_inbox(chat_id);
-            let (parked, newest) = self.inner.store.pending_chat_inbox(&parked_key)?;
-            if !parked.is_empty() {
-                let mut waiting = false;
-                for bytes in &parked {
-                    match doc.import(bytes) {
-                        Ok(status) => waiting |= status.pending.is_some(),
-                        Err(err) => tracing::warn!(chat = %chat_id, error = %err, "chat relay: couldn't replay a parked update"),
-                    }
-                }
-                if !waiting {
-                    parked_retirement = Some((parked_key, newest));
-                }
+            if !waiting {
+                parked_retirement = Some((parked_key, newest));
             }
         }
         let doc = Arc::new(doc);
-        let persistence = (room_gen >= 2 && !deferred_adoption).then(|| {
+        let persistence = (!legacy).then(|| {
             crate::chat_persistence::ChatPersistence::new(
                 &doc,
                 self.inner.store.clone(),
                 chat_id.to_string(),
-                chat2_cursor,
+                cursor,
             )
         });
         if let Some((parked_key, newest)) = parked_retirement {
@@ -2232,7 +878,7 @@ impl DocHost {
                         self.inner.store.retire_chat_inbox(&parked_key, newest)?;
                     }
                 }
-                None => tracing::info!(chat = %chat_id, "parked updates replayed; kept until a chat2 save holds them"),
+                None => tracing::info!(chat = %chat_id, "parked updates replayed; kept until a save holds them"),
             }
         }
         let changed_persistence = persistence.clone();
@@ -2267,7 +913,7 @@ impl DocHost {
             chat_id: chat_id.to_string(),
             device_id: self.inner.config.device_id.clone(),
             doc: doc.clone(),
-            sync_kick: self.inner.sync_kick.clone(),
+            evict_kick: self.inner.evict_kick.clone(),
             unwatch_waiter: Arc::new(AtomicBool::new(false)),
             unwatch_cancel: CancellationToken::new(),
             runtime: tokio::runtime::Handle::try_current().ok(),
@@ -2284,1090 +930,36 @@ impl DocHost {
             queue_paused: AtomicBool::new(recovered_queue_pending),
             mirror_dirty: AtomicBool::new(true),
             last_access: AtomicI64::new(now_ms()),
-            last_focus: AtomicU64::new(0),
-            sync_focus_served: AtomicU64::new(0),
             snapshot_bytes: AtomicUsize::new(snapshot_len),
-            room_gen,
-            retired: AtomicBool::new(false),
-            checkpointing: Arc::new(AtomicBool::new(false)),
-            chat2: Mutex::new(None),
-            sync_started: AtomicBool::new(false),
-            sync_requested: AtomicBool::new(false),
-            sync_background: AtomicBool::new(false),
-            sync_last_started: AtomicI64::new(0),
-            sync_wait_since: AtomicI64::new(0),
-            sync_service_until: AtomicI64::new(0),
-            sync_wake_version: AtomicI64::new(0),
-            sync_wake_ticket: AtomicU64::new(0),
-            wake_durable_mark: AtomicU64::new(0),
-            sync_cancel: Mutex::new(CancellationToken::new()),
             writers: Arc::new(AtomicUsize::new(0)),
             persistence,
-            chat2_pending_local: Mutex::new(Vec::new()),
-            relay_import_publish: Mutex::new(RelayImportPublishState::default()),
-            publication_failed: AtomicBool::new(false),
-            checkpoint_barrier: AtomicBool::new(
-                self.inner.config.edge.is_some()
-                    && room_gen >= 2
-                    && self
-                        .inner
-                        .store
-                        .has_rejected_chat_updates(chat_id)
-                        .unwrap_or(false),
-            ),
-            checkpoint_barrier_lock: Mutex::new(()),
-            barrier_wake: Arc::new(tokio::sync::Notify::new()),
-            checkpoint_too_large_vv: Mutex::new(None),
-            chat2_local_sub: Mutex::new(None),
-            relay: Mutex::new(None),
-            reopen: Mutex::new(ReopenRefresh::default()),
-            sync_caught_up_logged: AtomicBool::new(false),
             _sub: sub,
         });
         self.arm_existing_queue_edit_expiries(&handle);
 
-        if self.inner.config.edge.is_some() {
-            if room_gen >= 2 {
-                if !self.inner.store.chat_outbox_initialized(chat_id)? {
-                    match crate::chat2_host::publication_updates(doc.doc())
-                        .map_err(EngineError::Other)?
-                    {
-                        crate::chat2_host::CappedExport::Chunks(updates) => {
-                            self.inner.store.initialize_chat_outbox(chat_id, &updates)?;
-                        }
-                        crate::chat2_host::CappedExport::NeedsCheckpoint { blob } => {
-                            tracing::warn!(
-                                chat = %chat_id,
-                                bytes = blob.len(),
-                                "chat2: initial publication contains indivisible oversized op; scheduling checkpoint recovery"
-                            );
-                            self.inner
-                                .store
-                                .initialize_chat_outbox_rejected(chat_id, &blob)?;
-                            handle.note_checkpoint_barrier();
-                        }
-                    }
-                }
-                let weak_push = Arc::downgrade(&handle);
-                let publication_store = self.inner.store.clone();
-                let own_order = Mutex::new(crate::chat2_host::OwnOpsOrder::new(doc.doc()));
-                let sub = doc
-                    .doc()
-                    .subscribe_local_update(Box::new(move |bytes: &Vec<u8>| {
-                        if let Some(handle) = weak_push.upgrade() {
-                            handle.wake_checkpoint_if_parked_for_size();
-                            let exported = {
-                                let mut order = lock(&own_order);
-                                let exported = order.order(handle.doc.doc(), bytes);
-                                let mut state = lock(&handle.relay_import_publish);
-                                if state.in_flight > 0 {
-                                    state.deferred.push(exported);
-                                    return true;
-                                }
-                                exported
-                            };
-                            handle.publish_local_export(&publication_store, exported);
-                        }
-                        true
-                    }));
-                *lock(&handle.chat2_local_sub) = Some(sub);
-                for command in &requeue_commands {
-                    let _ = doc.queue_command(command);
-                }
-            }
-        }
         lock(&self.inner.handles).insert(chat_id.to_string(), handle.clone());
         drop(opening);
-        self.kick_sync();
+        self.inner.evict_kick.notify_one();
         self.spawn_worker(chat_task(self.clone(), Arc::downgrade(&handle), changed_rx));
         self.evict_over_budget();
         Ok(handle)
     }
 
-    pub fn enqueue_wakeup(&self, chat_id: &str) -> Result<(), EngineError> {
-        self.inner
-            .store
-            .schedule_sync_job(chat_id, if chat_id == "*" { "reconcile" } else { "wake" })?;
-        Ok(())
-    }
-
-    pub fn activate_sync(&self, handle: &Arc<ChatDocHandle>) {
-        handle.sync_background.store(false, Ordering::Release);
-        if !handle.sync_started.load(Ordering::Acquire) {
-            let _ = handle.sync_wait_since.compare_exchange(
-                0,
-                now_ms(),
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            );
-        }
-        if self.inner.config.edge.is_some() && !self.inner.edge_disconnected.load(Ordering::Acquire)
-        {
-            handle.sync_requested.store(true, Ordering::Release);
-            self.kick_sync();
-        }
-    }
-
-    pub(crate) fn kick_sync(&self) {
-        self.inner.sync_kick.notify_one();
-    }
-
-    fn prepare_sync_admission(
-        &self,
-        handle: &ChatDocHandle,
-        wake_version: Option<i64>,
-    ) -> Result<Option<SyncAdmission>, EngineError> {
-        if handle.room_gen >= 2 {
-            return Ok(Some(SyncAdmission::Join));
-        }
-        let row = match self.workspace() {
-            Some(workspace) => workspace.chat(&handle.chat_id)?,
-            None => None,
-        };
-        match row {
-            None => Ok(Some(SyncAdmission::Seed)),
-            Some(row) if row.device_id == self.inner.config.device_id => {
-                Ok(Some(SyncAdmission::Seed))
-            }
-            Some(row) if row.room_gen.unwrap_or(1) < 2 => {
-                if let Some(version) = wake_version {
-                    self.inner
-                        .store
-                        .complete_sync_job(&handle.chat_id, "wake", version)?;
-                }
-                handle.sync_requested.store(false, Ordering::Release);
-                Ok(None)
-            }
-            Some(_) => Ok(None),
-        }
-    }
-
-    fn prepare_stored_sync_admission(
-        &self,
-        chat_id: &str,
-        wake_version: Option<i64>,
-    ) -> Result<Option<SyncAdmission>, EngineError> {
-        if self.inner.store.snapshot_epoch(chat_id)? >= crate::chat2_host::CHAT2_DOC_EPOCH {
-            return Ok(Some(SyncAdmission::Join));
-        }
-        let row = match self.workspace() {
-            Some(ws) => ws.chat(chat_id)?,
-            None => None,
-        };
-        match row {
-            None => Ok(Some(SyncAdmission::Join)),
-            Some(row) if row.room_gen.unwrap_or(1) >= 2 => Ok(Some(SyncAdmission::Join)),
-            Some(row) if row.device_id == self.inner.config.device_id => {
-                Ok(Some(SyncAdmission::Seed))
-            }
-            Some(_) => {
-                if let Some(version) = wake_version {
-                    self.inner
-                        .store
-                        .complete_sync_job(chat_id, "wake", version)?;
-                }
-                Ok(None)
-            }
-        }
-    }
-
-    fn spawn_sync_scheduler(&self) {
+    fn spawn_eviction(&self) {
         let weak = Arc::downgrade(&self.inner);
-        let kick = self.inner.sync_kick.clone();
-        let mut jobs = self.inner.store.watch_sync_jobs();
-        let mut outbox = self.inner.store.watch_outbox();
-        let mut socket_contention = zeron_sync::budget::shared().watch_socket_contention();
+        let kick = self.inner.evict_kick.clone();
         self.spawn_worker(async move {
-            use futures::{StreamExt, stream::FuturesUnordered};
-            let mut registry_chats: Option<watch::Receiver<Vec<zeron_proto::Chat>>> = None;
-            let mut registry_synced: Option<watch::Receiver<bool>> = None;
-            let mut busy = true;
-            let mut last_pass: Option<tokio::time::Instant> = None;
-            let mut turn = 0u64;
-            let mut disk_cursor = String::new();
-            let mut handoff: Option<(String, bool)> = None;
-            let mut contention_since = None;
-            let mut stopping = FuturesUnordered::<tokio::task::JoinHandle<String>>::new();
-            let mut stopping_ids = HashSet::new();
+            let mut over_budget = false;
             loop {
-                if let Some(last) = last_pass {
-                    tokio::select! {
-                        _ = tokio::time::sleep_until(last + SYNC_PASS_SPACING), if busy => {}
-                        _ = kick.notified() => {}
-                        Ok(()) = jobs.changed() => {}
-                        Ok(()) = outbox.changed() => {
-                            let Some(inner) = weak.upgrade() else { return };
-                            let changed = inner.store.take_outbox_changes();
-                            let handles = lock(&inner.handles);
-                            let own = changed.iter().all(|id| {
-                                !stopping_ids.contains(id)
-                                    && handles.get(id).is_some_and(|h| {
-                                        h.sync_started.load(Ordering::Acquire)
-                                            && !h.publication_failed.load(Ordering::Acquire)
-                                    })
-                            });
-                            drop(handles);
-                            if own && !busy {
-                                continue;
-                            }
-                        }
-                        Ok(()) = socket_contention.changed() => {}
-                        Some(Ok(())) = changed(&mut registry_chats) => {}
-                        Some(Ok(())) = changed(&mut registry_synced) => {}
-                        Some(result) = stopping.next(), if !stopping.is_empty() => {
-                            match result {
-                                Ok(id) => { stopping_ids.remove(&id); }
-                                Err(error) => tracing::error!(%error, "chat sync teardown failed"),
-                            }
-                            busy = true;
-                            continue;
-                        }
-                    }
-                    tokio::time::sleep_until(last + SYNC_PASS_SPACING).await;
-                }
-                last_pass = Some(tokio::time::Instant::now());
-                jobs.borrow_and_update();
-                outbox.borrow_and_update();
-                if let Some(inner) = weak.upgrade() {
-                    inner.store.take_outbox_changes();
-                }
-                socket_contention.borrow_and_update();
-                let Some(inner) = weak.upgrade() else { return };
-                let host = Self { inner };
-                #[cfg(test)]
-                host.inner.scheduler_passes.fetch_add(1, Ordering::Relaxed);
-                if let Some(ws) = host.workspace() {
-                    if registry_chats.is_none() {
-                        registry_chats = Some(ws.watch_chats());
-                        registry_synced = Some(ws.watch_registry_synced());
-                    }
-                }
-                for rx in [&mut registry_chats].into_iter().flatten() {
-                    rx.borrow_and_update();
-                }
-                for rx in [&mut registry_synced].into_iter().flatten() {
-                    rx.borrow_and_update();
-                }
-                busy = host.evict_over_budget();
-                if host.inner.edge_disconnected.load(Ordering::Acquire) {
-                    continue;
-                }
-                let Some(edge) = host.inner.config.edge.clone() else {
-                    continue;
-                };
-                if let Some(ws) = host.workspace() {
-                    if ws.sync_status().is_some_and(|s| s.synced) {
-                        let progress = host.inner.store.reconciliation_progress();
-                        busy |= !matches!(progress, Ok(None));
-                        if let Ok(Some((version, cursor))) = progress
-                        {
-                            let mut ids: Vec<_> = ws
-                                .watch_chats()
-                                .borrow()
-                                .iter()
-                                .filter(|c| {
-                                    c.device_id == host.inner.config.device_id && c.id > cursor
-                                })
-                                .map(|c| c.id.clone())
-                                .collect();
-                            ids.sort();
-                            ids.truncate(32);
-                            let _ = host.inner.store.reconcile_page(version, &ids);
-                        }
-                    }
-                }
-                let handles: Vec<_> = lock(&host.inner.handles).values().cloned().collect();
-                for handle in &handles {
-                    if !handle.publication_failed.load(Ordering::Acquire) {
-                        continue;
-                    }
-                    let client_guard = lock(&handle.chat2);
-                    let relay_state = lock(&handle.relay).clone();
-                    handle.flush_pending_local_with_client(
-                        &host.inner.store,
-                        client_guard.as_ref(),
-                        relay_state.as_ref(),
-                    );
-                }
-
-                let durable = match host.inner.store.pending_sync_docs(&disk_cursor, 4) {
-                    Ok(page) => page,
-                    Err(error) => {
-                        tracing::warn!(%error, "durable sync discovery deferred");
-                        busy = true;
-                        Vec::new()
-                    }
-                };
-                let durable_more = durable.len() == 4;
-                busy |= durable_more;
-                if durable.is_empty() {
-                    disk_cursor.clear();
-                }
-                let disk_healthy = !handles.iter()
-                    .any(|h| h.publication_failed.load(Ordering::Acquire));
-                let mut candidates: Vec<_> = handles.iter()
-                    .filter(|h| h.sync_requested.load(Ordering::Acquire)
-                        && !h.sync_started.load(Ordering::Acquire)
-                        && !stopping_ids.contains(&h.chat_id))
-                    .map(|h| (h.chat_id.clone(), Some(h.clone()))).collect();
-                if disk_healthy {
-                    for id in durable {
-                        disk_cursor = id.clone();
-                        if candidates.iter().any(|(chat, _)| chat == &id)
-                            || stopping_ids.contains(&id)
-                            || handles.iter().any(|h| h.chat_id == id && h.sync_started.load(Ordering::Acquire))
-                        {
-                            continue;
-                        }
-                        candidates.push((id, None));
-                    }
-                }
-                if !durable_more {
-                    disk_cursor.clear();
-                }
-                if let Some((id, _)) = &handoff {
-                    if !candidates.iter().any(|(chat, _)| chat == id) {
-                        candidates.push((id.clone(), handles.iter().find(|h| &h.chat_id == id).cloned()));
-                    }
-                }
-                let mut waiting = Vec::new();
-                for (id, handle) in candidates {
-                    let wake_version = match host.inner.store.sync_job_version(&id, "wake") {
-                        Ok(version) => version,
-                        Err(error) => {
-                            tracing::warn!(chat = %id, %error, "sync admission deferred: wake read failed");
-                            busy = true;
-                            continue;
-                        }
-                    };
-                    let admission = match &handle {
-                        Some(h) => host.prepare_sync_admission(h, wake_version),
-                        None => host.prepare_stored_sync_admission(&id, wake_version),
-                    };
-                    match admission {
-                        Ok(Some(_)) => waiting.push((id, handle, wake_version)),
-                        Ok(None) => {},
-                        Err(error) => {
-                            tracing::warn!(chat = %id, %error, "sync admission eligibility deferred");
-                            busy = true;
-                        }
-                    }
-                }
-                if handoff.as_ref().is_some_and(|(id, _)| !waiting.iter().any(|(chat, _, _)| chat == id)) {
-                    handoff = None;
-                }
-                let mut unsettled = false;
-                for handle in &handles {
-                    if !handle.sync_started.load(Ordering::Acquire)
-                        || stopping_ids.contains(&handle.chat_id)
-                    {
-                        continue;
-                    }
-                    handle.sync_focus_served.fetch_max(handle.last_focus.load(Ordering::Acquire), Ordering::AcqRel);
-                    unsettled |= host.serve_reopen(handle);
-                    let mut captured = handle.sync_wake_version.load(Ordering::Acquire);
-                    let pending_wake = host
-                        .inner
-                        .store
-                        .sync_job_version(&handle.chat_id, "wake")
-                        .ok()
-                        .flatten();
-                    if let Some(version) = pending_wake.filter(|v| *v != captured) {
-                        if let Some(client) = lock(&handle.chat2).as_ref() {
-                            let ticket = client.request_catch_up();
-                            handle.sync_wake_ticket.store(ticket, Ordering::Release);
-                            handle.sync_wake_version.store(version, Ordering::Release);
-                            handle.wake_durable_mark.store(0, Ordering::Release);
-                            captured = version;
-                        }
-                    }
-                    let wake_read_complete = captured != 0
-                        && pending_wake == Some(captured)
-                        && lock(&handle.chat2).as_ref().is_some_and(|c|
-                            c.catch_up_completed(handle.sync_wake_ticket.load(Ordering::Acquire)));
-                    if wake_read_complete && host.wakeup_is_durable(handle)
-                    {
-                        let _ =
-                            host.inner
-                                .store
-                                .complete_sync_job(&handle.chat_id, "wake", captured);
-                    }
-                    let caught_up = lock(&handle.chat2).as_ref().is_some_and(|c| c.caught_up());
-                    if caught_up && !handle.sync_caught_up_logged.swap(true, Ordering::AcqRel) {
-                        tracing::info!(chat = %handle.chat_id,
-                            elapsed_ms = now_ms() - handle.sync_last_started.load(Ordering::Acquire),
-                            "chat2 client caught up");
-                    }
-                    let idle = caught_up
-                        && !handle.sync_protected()
-                        && handle.relay_lets_socket_close()
-                        && (now_ms() - handle.last_access.load(Ordering::Relaxed) >= SYNC_IDLE_MS
-                            || (handle.sync_background.load(Ordering::Acquire) && caught_up))
-                        && !host
-                            .inner
-                            .store
-                            .has_pending_chat_updates(&handle.chat_id)
-                            .unwrap_or(true);
-                    if idle {
-                        handle.sync_requested.store(false, Ordering::Release);
-                        stopping_ids.insert(handle.chat_id.clone());
-                        stopping.push(host.inner.tasks.spawn(host.stop_sync_owned(handle.clone())));
-                    } else if !(caught_up && pending_wake.is_none() && handle.sync_protected()) {
-                        unsettled = true;
-                    }
-                }
-                let running = handles.iter().filter(|h|
-                    h.sync_started.load(Ordering::Acquire) || stopping_ids.contains(&h.chat_id)
-                ).count();
-                let available = ACTIVE_SYNC_CAP.saturating_sub(running);
-                let now = now_ms();
-                let contended = available == 0 && !waiting.is_empty();
-                let budget = zeron_sync::budget::shared().stats();
-                let global_contended = !budget.resource_paused && budget.sockets >= budget.socket_limit && budget.socket_waiting > 0;
-                busy |= global_contended
-                    || (budget.resource_paused
-                        && budget.sockets >= budget.socket_limit
-                        && budget.socket_waiting > 0);
-                if available > 0 && waiting.is_empty() {
-                    contention_since = None;
-                }
-                let since = if !waiting.is_empty() { *contention_since.get_or_insert(now) } else { now };
-                for (_, h, _) in &waiting {
-                    if let Some(h) = h {
-                        let _ = h.sync_wait_since.compare_exchange(0, now, Ordering::AcqRel, Ordering::Acquire);
-                    }
-                }
-                let newest_focus = waiting.iter().filter_map(|(id, h, _)| {
-                    let h = h.as_ref()?;
-                    let focus = h.last_focus.load(Ordering::Acquire);
-                    (focus > h.sync_focus_served.load(Ordering::Acquire)).then(|| (focus, id.clone()))
-                }).max();
-                let oldest_waiter = waiting.iter().filter(|(_, h, _)| {
-                    now - h.as_ref().map_or(since, |h| h.sync_wait_since.load(Ordering::Acquire)) >= SYNC_QUANTUM_MS
-                }).min_by_key(|(id, h, _)| (
-                    h.as_ref().map_or(0, |h| h.sync_last_started.load(Ordering::Acquire)), id.clone(),
-                ));
-                let fair = oldest_waiter.is_some() && (newest_focus.is_none() || (turn + 1) % 4 == 0);
-                let winner = if fair {
-                    oldest_waiter.map(|(id, _, _)| id.clone())
-                } else {
-                    newest_focus.as_ref().map(|(_, id)| id.clone())
-                };
-                let latest_focus = handles.iter().map(|h| h.last_focus.load(Ordering::Acquire)).max().unwrap_or(0);
-                if disk_healthy && (contended || global_contended) && handoff.is_none() && stopping_ids.is_empty() {
-                    let mut victims = Vec::new();
-                    for h in &handles {
-                        if !h.sync_started.load(Ordering::Acquire)
-                            || h.sync_service_until.load(Ordering::Acquire) > now {
-                            continue;
-                        }
-                        let protected = h.sync_protected();
-                        let focus = h.last_focus.load(Ordering::Acquire);
-                        let caught_up = lock(&h.chat2).as_ref().is_some_and(|c| c.caught_up());
-                        if !contended && !caught_up { continue; }
-                        let pending = host.inner.store.has_pending_chat_updates(&h.chat_id).unwrap_or(true);
-                        let age = now - h.sync_last_started.load(Ordering::Acquire);
-                        let service_complete = (caught_up && age >= SYNC_QUANTUM_MS) || age >= SYNC_CATCH_UP_QUANTUM_MS;
-                        let eligible = if !protected {
-                            (caught_up && !pending) || service_complete
-                        } else if fair || !contended {
-                            service_complete && (focus == 0 || focus != latest_focus || running == 1)
-                        } else {
-                            newest_focus.as_ref().is_some_and(|(newest, _)| *newest > focus)
-                        };
-                        if eligible {
-                            victims.push((protected, h.writers.load(Ordering::Acquire) > 0, focus,
-                                h.sync_last_started.load(Ordering::Acquire), h.clone(), caught_up, pending));
-                        }
-                    }
-                    victims.sort_by_key(|(protected, writer, focus, started, h, _, _)|
-                        (*protected, *writer, *focus, *started, h.chat_id.clone()));
-                    if let Some((protected, _, _, _, handle, caught_up, pending)) = victims.into_iter().next() {
-                        let unfinished = protected || !caught_up || pending
-                            || host.inner.store.sync_job_version(&handle.chat_id, "wake").map_or(true, |v| v.is_some());
-                        handle.sync_requested.store(unfinished, Ordering::Release);
-                        handle.sync_wait_since.store(now, Ordering::Release);
-                        handoff = winner.map(|id| (id, fair));
-                        stopping_ids.insert(handle.chat_id.clone());
-                        stopping.push(host.inner.tasks.spawn(host.stop_sync_owned(handle)));
-                    }
-                }
-                let admission_limit = if disk_healthy {
-                    available.min(SYNC_ADMISSION_BATCH)
-                } else {
-                    0
-                };
-                let mut admitted = 0;
-                while admitted < admission_limit && !waiting.is_empty() {
-                    turn += 1;
-                    waiting.sort_by_key(|(id, h, _)| {
-                        let protected = h.as_ref().is_some_and(|h| h.sync_protected());
-                        let focus = h.as_ref().map_or(0, |h| {
-                            let focus = h.last_focus.load(Ordering::Acquire);
-                            if focus > h.sync_focus_served.load(Ordering::Acquire) { focus } else { 0 }
-                        });
-                        (
-                            handoff.as_ref().map(|(chat, _)| chat) != Some(id),
-                            if turn % 4 == 0 { protected } else { !protected },
-                            std::cmp::Reverse(if turn % 4 == 0 { 0 } else { focus }),
-                            h.as_ref().map_or(0, |h| h.sync_last_started.load(Ordering::Acquire)),
-                            id.clone(),
-                        )
-                    });
-                    let (id, cached, wake_version) = waiting.remove(0);
-                    let handle = match cached {
-                        Some(h) => h,
-                        None => match host.open_local(&id) {
-                            Ok(h) => {
-                                h.sync_background.store(true, Ordering::Release);
-                                h.sync_requested.store(true, Ordering::Release);
-                                h
-                            }
-                            Err(error) => {
-                                tracing::warn!(chat = %id, %error, "durable sync work deferred");
-                                busy = true;
-                                continue;
-                            }
-                        },
-                    };
-                    let action = match host.prepare_sync_admission(&handle, wake_version) {
-                        Ok(Some(action)) => action,
-                        Ok(None) => continue,
-                        Err(error) => {
-                            tracing::warn!(chat = %id, %error, "sync admission recheck failed");
-                            busy = true;
-                            continue;
-                        }
-                    };
-                    if handle.sync_started.swap(true, Ordering::AcqRel) {
-                        continue;
-                    }
-                    admitted += 1;
-                    let fair_turn = handoff.as_ref().is_some_and(|(chat, fair)| chat == &id && *fair);
-                    if handoff.as_ref().is_some_and(|(chat, _)| chat == &id) {
-                        handoff = None;
-                    }
-                    handle.sync_wait_since.store(0, Ordering::Release);
-                    handle.sync_service_until.store(if fair_turn { now_ms() + SYNC_QUANTUM_MS } else { 0 }, Ordering::Release);
-                    handle.sync_focus_served.fetch_max(handle.last_focus.load(Ordering::Acquire), Ordering::AcqRel);
-                    handle.sync_last_started.store(now_ms(), Ordering::Release);
-                    handle.sync_wake_version.store(wake_version.unwrap_or(0), Ordering::Release);
-                    handle.wake_durable_mark.store(0, Ordering::Release);
-                    handle.sync_wake_ticket.store(0, Ordering::Release);
-                    handle.sync_caught_up_logged.store(false, Ordering::Release);
-                    *lock(&handle.reopen) = ReopenRefresh { asked_at: now_ms(), ..Default::default() };
-                    match action {
-                        SyncAdmission::Join => {
-                            let cursor = handle.persistence.as_ref().map_or(0, |p| p.cursor());
-                            host.spawn_chat2_join(edge.clone(), &handle, cursor);
-                        }
-                        SyncAdmission::Seed => {
-                            host.spawn_chat2_seed_when_quiet(edge.clone(), &handle.chat_id, &handle);
-                        }
-                    }
-                }
-                busy |= !waiting.is_empty()
-                    || admitted > 0
-                    || handoff.is_some()
-                    || !stopping.is_empty()
-                    || unsettled
-                    || handles.iter().any(|h| h.publication_failed.load(Ordering::Acquire));
-                drop(waiting);
-                busy |= host.evict_over_budget();
-            }
-        });
-    }
-
-    fn stop_sync_owned(
-        &self,
-        handle: Arc<ChatDocHandle>,
-    ) -> impl std::future::Future<Output = String> + Send + 'static {
-        let host = self.clone();
-        async move {
-            host.stop_sync(&handle).await;
-            handle.chat_id.clone()
-        }
-    }
-
-    async fn stop_sync(&self, handle: &ChatDocHandle) {
-        lock(&handle.sync_cancel).cancel();
-        let client = lock(&handle.chat2).take();
-        if let Some(client) = client {
-            client.shutdown().await;
-        }
-        handle.sync_started.store(false, Ordering::Release);
-    }
-
-    fn wakeup_is_durable(&self, handle: &ChatDocHandle) -> bool {
-        #[cfg(test)]
-        self.inner.wake_checks.fetch_add(1, Ordering::Relaxed);
-        if handle.publication_failed.load(Ordering::Acquire) {
-            return false;
-        }
-        if self.is_host(&handle.chat_id) {
-            let Ok(commands) = handle.doc.read_commands() else {
-                return false;
-            };
-            if commands.iter().any(|c| {
-                c.status == SessionCommandStatus::Pending
-                    && !self.inner.store.is_processed(&c.id).unwrap_or(false)
-            }) {
-                return false;
-            }
-        }
-        let Some(persistence) = handle.persistence.as_ref() else {
-            self.save_snapshot(handle);
-            return false;
-        };
-        let mut mark = handle.wake_durable_mark.load(Ordering::Acquire);
-        if mark == 0 {
-            mark = persistence.generation() + 1;
-            handle.wake_durable_mark.store(mark, Ordering::Release);
-            persistence.request_flush();
-        }
-        persistence.saved_generation() + 1 >= mark
-    }
-
-    fn spawn_sync_worker(
-        &self,
-        cancel: CancellationToken,
-        fut: impl std::future::Future<Output = ()> + Send + 'static,
-    ) {
-        self.spawn_worker(async move {
-            tokio::select! { _ = cancel.cancelled() => {}, _ = fut => {} }
-        });
-    }
-
-    fn spawn_chat2_join(&self, edge: EdgeConfig, handle: &Arc<ChatDocHandle>, cursor: u64) {
-        let cancel = CancellationToken::new();
-        *lock(&handle.sync_cancel) = cancel.clone();
-        let priority = if handle.sync_background.load(Ordering::Acquire) {
-            zeron_sync::budget::Priority::Background
-        } else {
-            zeron_sync::budget::Priority::Interactive
-        };
-        let chat = handle.chat_id.clone();
-        let doc = handle.doc.clone();
-        let store = self.inner.store.clone();
-        let http = self.inner.http.clone();
-        let device = self.inner.config.device_id.clone();
-        let weak = Arc::downgrade(handle);
-        let host = self.clone();
-        let mut token_changes = edge.token_changes();
-        self.spawn_sync_worker(cancel.clone(), async move {
-            let sink = Arc::new(crate::chat2_host::EngineChatSink::for_handle(
-                &doc,
-                store,
-                chat.clone(),
-                weak.clone(),
-            ));
-            drop(doc);
-            let fetcher = Arc::new(crate::chat2_host::EdgeCheckpointFetcher::new(
-                http,
-                edge.clone(),
-                chat.clone(),
-            ).with_priority(priority));
-            let remote_host = host.remote_host_for(&chat);
-            let url = edge.room_url_with_host(format!("/chat2/{chat}/ws"), remote_host.clone());
-            let relay_state = relay::relay_layer_enabled()
-                .then(|| host.relay_state_for(&weak, &device, sink.clone()))
-                .flatten();
-            let relay = relay_state.as_ref().map(|state| state.relay.clone());
-            let mut wake = zeron_sync::wake::subscribe();
-            let mut online = zeron_sync::wake::subscribe_online();
-            let mut backoff = crate::workspace_host::JOIN_RETRY_BASE;
-            loop {
-                if weak.upgrade().is_none() {
-                    return;
-                }
-                let transport = Arc::new(crate::chat2_host::EdgeChatTransport::new(
-                    host.inner.http.clone(),
-                    edge.clone(),
-                    chat.clone(),
-                    device.clone(),
-                ).with_host_device(remote_host.clone()).with_priority(priority).with_relay(relay.is_some()));
-                let dial = tokio::time::timeout(
-                    std::time::Duration::from_secs(60),
-                    zeron_sync::ChatClient::connect_via_relay(
-                        url.clone(),
-                        sink.clone(),
-                        fetcher.clone(),
-                        &device,
-                        cursor,
-                        transport,
-                        relay.clone(),
-                    ),
-                )
-                .await;
-                match dial {
-                    Ok(Ok(client)) => {
-                        if matches!(edge.bearer().await, Err(zeron_rpc::TokenError::SignedOut)) {
-                            return;
-                        }
-                        let Some(handle) = weak.upgrade() else {
-                            return;
-                        };
-                        let mut events = client.events();
-                        let mut lifecycle_events = client.events();
-                        {
-                            let mut client_slot = lock(&handle.chat2);
-                            if host.inner.edge_disconnected.load(Ordering::Acquire) || cancel.is_cancelled() { return; }
-                            *client_slot = Some(client);
-                            let client_ref = client_slot.as_ref().unwrap();
-                            let promoted_oversized = handle.release_checkpoint_barrier_with_client(
-                                &host.inner.store,
-                                Some(client_ref),
-                                relay_state.as_ref(),
-                            );
-                            handle.flush_pending_local_with_client(
-                                &host.inner.store,
-                                Some(client_ref),
-                                relay_state.as_ref(),
-                            );
-                            if !promoted_oversized && handle.has_checkpoint_barrier() {
-                                if let Some(state) = &relay_state {
-                                    state.publish_oversized_local(&[]);
-                                }
-                                if !handle.checkpoint_parked_for_size() {
-                                    client_ref.notify_checkpoint_needed();
-                                }
-                            }
-                        }
-                        tracing::info!(chat = %chat, "chat2 client admitted (catch-up pending)");
-                        match relay_state.clone() {
-                            Some(state) => host.spawn_relay_maintenance(&handle, state, cancel.clone()),
-                            None => host.spawn_rollback_heal(&handle, cancel.clone()),
-                        }
-                        let checkpoint_host = host.clone();
-                        let checkpoint_weak = weak.clone();
-                        host.spawn_sync_worker(cancel.clone(), async move {
-                            loop {
-                                let wake = {
-                                    let Some(handle) = checkpoint_weak.upgrade() else { return };
-                                    if checkpoint_host.inner.edge_disconnected.load(Ordering::Acquire) {
-                                        return;
-                                    }
-                                    if handle.has_checkpoint_barrier()
-                                        && !handle.checkpoint_parked_for_size()
-                                    {
-                                        None
-                                    } else {
-                                        Some(handle.barrier_wake.clone())
-                                    }
-                                };
-                                if let Some(wake) = wake {
-                                    let notified = wake.notified();
-                                    tokio::pin!(notified);
-                                    notified.as_mut().enable();
-                                    let still_parked = checkpoint_weak
-                                        .upgrade()
-                                        .is_none_or(|h| {
-                                            !h.has_checkpoint_barrier()
-                                                || h.checkpoint_parked_for_size()
-                                        });
-                                    if still_parked {
-                                        notified.await;
-                                        continue;
-                                    }
-                                }
-                                tokio::time::sleep(std::time::Duration::from_secs(10)).await;
-                                let Some(handle) = checkpoint_weak.upgrade() else { return };
-                                if checkpoint_host.inner.edge_disconnected.load(Ordering::Acquire) { return; }
-                                if !handle.has_checkpoint_barrier()
-                                    || handle.checkpoint_parked_for_size()
-                                {
-                                    continue;
-                                }
-                                let known = lock(&handle.chat2).as_ref().is_some_and(|c| c.stats().server_known);
-                                if !known {
-                                    continue;
-                                }
-                                if !checkpoint_host
-                                    .inner
-                                    .store
-                                    .has_rejected_chat_updates(&handle.chat_id)
-                                    .unwrap_or(false)
-                                {
-                                    handle.release_checkpoint_barrier(&checkpoint_host.inner.store);
-                                    continue;
-                                }
-                                if checkpoint_host.can_post_checkpoint(&handle, "durable-rejection") {
-                                    checkpoint_host.spawn_chat2_checkpoint(&handle, "durable-rejection");
-                                } else {
-                                    checkpoint_host.poll_host_checkpoint_for_rejection(&handle).await;
-                                }
-                            }
-                        });
-
-                        if host.is_host(&chat) {
-                            let host = host.clone();
-                            let weak = weak.clone();
-                            host.clone().spawn_sync_worker(cancel.clone(), async move {
-                                for _ in 0..40u32 {
-                                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                                    let Some(handle) = weak.upgrade() else { return };
-                                    let known = lock(&handle.chat2)
-                                        .as_ref()
-                                        .is_some_and(|c| c.stats().server_known);
-                                    if known {
-                                        break;
-                                    }
-                                }
-                                let Some(handle) = weak.upgrade() else { return };
-                                let no_checkpoint = lock(&handle.chat2)
-                                    .as_ref()
-                                    .is_some_and(|c| c.stats().server_known && c.stats().checkpoint_size == 0);
-                                let has_content = handle
-                                    .doc
-                                    .read_entries()
-                                    .map(|e| !e.is_empty())
-                                    .unwrap_or(false);
-                                let relayed = lock(&handle.relay).is_some()
-                                    && host.workspace().and_then(|ws| ws.chat(&handle.chat_id).ok().flatten())
-                                        .is_some_and(|chat| chat.room_gen.unwrap_or(1) >= zeron_proto::relay_gen::RELAY_ROOM_GEN);
-                                if no_checkpoint && has_content && !relayed {
-                                    tracing::info!(chat = %handle.chat_id,
-                                        "chat2 room has rows but no checkpoint; posting bootstrap checkpoint");
-                                    host.spawn_chat2_checkpoint(&handle, "bootstrap");
-                                }
-                            });
-                        }
-                        {
-                            let host = host.clone();
-                            let weak = weak.clone();
-                            let chat = chat.clone();
-                            let is_host = host.is_host(&chat);
-                            host.clone().spawn_sync_worker(cancel.clone(), async move {
-                                use zeron_sync::chat_client::ChatEvent;
-                                loop {
-                                    match events.recv().await {
-                                        Ok(ChatEvent::ServerReset) if is_host => {
-                                            let Some(handle) = weak.upgrade() else { return };
-                                            tracing::warn!(chat = %chat, "chat2 room reset; posting seed checkpoint");
-                                            host.spawn_chat2_checkpoint(&handle, "server-reset");
-                                        }
-                                        Ok(ChatEvent::PushRejected) => {
-                                            let Some(handle) = weak.upgrade() else { return };
-                                            if host.can_post_checkpoint(&handle, "push-rejected") {
-                                                tracing::warn!(chat = %chat, "chat2 push rejected; compensating via checkpoint");
-                                                host.spawn_chat2_checkpoint(&handle, "push-rejected");
-                                            }
-                                        }
-                                        Ok(_) => {}
-                                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                                        Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-                                    }
-                                }
-                            });
-                        }
-                        drop(handle);
-                        if token_changes.is_none() {
-                            return;
-                        }
-                        loop {
-                            tokio::select! {
-                                event = lifecycle_events.recv() => match event {
-                                    Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-                                },
-                                _ = crate::workspace_host::token_changed(&mut token_changes) => {
-                                    if matches!(edge.bearer().await, Err(zeron_rpc::TokenError::SignedOut)) {
-                                        if let Some(handle) = weak.upgrade() {
-                                            lock(&handle.chat2).take();
-                                        }
-                                        tracing::info!(chat = %chat,
-                                            "chat2 credentials removed; leaving room");
-                                        return;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Ok(Err(err)) => {
-                        tracing::warn!(chat = %chat, error = %err,
-                            backoff_ms = backoff.as_millis() as u64,
-                            "chat2 join failed; retrying");
-                    }
-                    Err(_) => {
-                        tracing::warn!(chat = %chat,
-                            backoff_ms = backoff.as_millis() as u64,
-                            "chat2 join timed out; retrying");
-                    }
-                }
-                while online.try_recv().is_ok() {}
                 tokio::select! {
-                    _ = tokio::time::sleep(backoff + crate::workspace_host::join_retry_jitter()) => {
-                        backoff = (backoff * 2).min(crate::workspace_host::JOIN_RETRY_CAP);
-                    }
-                    _ = wake.recv() => {
-                        backoff = crate::workspace_host::JOIN_RETRY_BASE;
-                    }
-                    _ = online.recv() => {
-                        backoff = crate::workspace_host::JOIN_RETRY_BASE;
-                    }
-                    _ = crate::workspace_host::token_changed(&mut token_changes) => {
-                        backoff = crate::workspace_host::JOIN_RETRY_BASE;
-                    }
+                    _ = kick.notified() => {}
+                    _ = tokio::time::sleep(EVICT_RETRY), if over_budget => {}
                 }
+                let Some(inner) = weak.upgrade() else { return };
+                over_budget = Self { inner }.evict_over_budget();
+                tokio::time::sleep(EVICT_SPACING).await;
             }
         });
-    }
-
-    fn spawn_chat2_seed_when_quiet(
-        &self,
-        edge: EdgeConfig,
-        chat_id: &str,
-        handle: &Arc<ChatDocHandle>,
-    ) {
-        const TICK: std::time::Duration = std::time::Duration::from_millis(500);
-        const QUIET_TICKS: u32 = 4;
-        if !lock(&self.inner.seed_waiting).insert(chat_id.to_string()) {
-            return;
-        }
-        let host = self.clone();
-        let chat = chat_id.to_string();
-        let weak = Arc::downgrade(handle);
-        self.spawn_worker(async move {
-            async {
-                let mut quiet = 0u32;
-                let mut last_vv: Option<Vec<u8>> = None;
-                loop {
-                    tokio::time::sleep(TICK).await;
-                    let Some(handle) = weak.upgrade() else { return };
-                    if handle.retired.load(Ordering::Relaxed) {
-                        return;
-                    }
-                    let vv = handle.doc.doc().oplog_vv().encode();
-                    if last_vv.as_ref() == Some(&vv) {
-                        quiet += 1;
-                        if quiet >= QUIET_TICKS {
-                            let doc = handle.doc.clone();
-                            drop(handle);
-                            host.spawn_chat2_seed(edge, &chat, doc);
-                            return;
-                        }
-                    } else {
-                        quiet = 0;
-                        last_vv = Some(vv);
-                    }
-                }
-            }
-            .await;
-            lock(&host.inner.seed_waiting).remove(&chat);
-        });
-    }
-
-    fn spawn_chat2_seed(&self, edge: EdgeConfig, chat_id: &str, doc: Arc<SessionDoc>) {
-        {
-            let mut seeding = lock(&self.inner.seeding);
-            if !seeding.insert(chat_id.to_string()) {
-                return;
-            }
-        }
-        let host = self.clone();
-        let chat = chat_id.to_string();
-        self.spawn_worker(async move {
-            let outcome = host.seed_chat2(&edge, &chat, doc).await;
-            lock(&host.inner.seeding).remove(&chat);
-            match outcome {
-                Ok(()) => {
-                    tracing::info!(chat = %chat, "chat2 seeded; registry flipped to roomGen 2");
-                }
-                Err(err) => {
-                    tracing::warn!(chat = %chat, error = %err,
-                        "chat2 seed failed; chat stays on s2 (retries next open)");
-                }
-            }
-        });
-    }
-
-    async fn seed_chat2(
-        &self,
-        edge: &EdgeConfig,
-        chat_id: &str,
-        doc: Arc<SessionDoc>,
-    ) -> Result<(), String> {
-        use base64::Engine as _;
-        let vv_at_rebuild = doc.doc().oplog_vv().encode();
-        let rebuilt = zeron_doc::rebuild::rebuild_thin_doc(&doc).map_err(|e| e.to_string())?;
-        drop(doc);
-        if !rebuilt.sidecar.is_empty() {
-            tracing::info!(chat = %chat_id, payloads = rebuilt.sidecar.len(),
-                "chat2 seed: sidecar parked; outputs stay local");
-        }
-        let snapshot = rebuilt.doc.export_snapshot().map_err(|e| e.to_string())?;
-        let frontier = rebuilt.doc.doc().oplog_vv().encode();
-        let bearer = edge.bearer().await.map_err(|e| e.to_string())?;
-        let url = format!(
-            "{}/chat2/{}/checkpoint?seqCovered=0",
-            edge.url.trim_end_matches('/'),
-            chat_id
-        );
-        let _permit = zeron_sync::budget::shared()
-            .http(zeron_sync::budget::Priority::Background)
-            .await
-            .map_err(|e| e.to_string())?;
-        let res = self
-            .inner
-            .http
-            .post(&url)
-            .bearer_auth(&bearer)
-            .header(
-                "x-chat2-frontier",
-                base64::engine::general_purpose::STANDARD.encode(&frontier),
-            )
-            .body(snapshot.clone())
-            .send()
-            .await
-            .map_err(|e| format!("seed checkpoint POST: {}", describe_http_error(e)))?;
-        if !res.status().is_success() {
-            return Err(format!("seed checkpoint HTTP {}", res.status()));
-        }
-        {
-            let handles = lock(&self.inner.handles);
-            if let Some(handle) = handles.get(chat_id) {
-                if self.seed_blocked(handle) {
-                    return Err("chat became active mid-seed; aborted before flip".into());
-                }
-                if handle.doc.doc().oplog_vv().encode() != vv_at_rebuild {
-                    return Err("doc advanced mid-seed; aborted before flip".into());
-                }
-            }
-        }
-        let rollback_id = format!("{chat_id}.pre-chat2");
-        if matches!(self.inner.store.load_snapshot(&rollback_id), Ok(None))
-            && let Ok(Some(old)) = self.inner.store.load_snapshot(chat_id)
-        {
-            let _ = self.inner.store.save_snapshot(&rollback_id, &old);
-        }
-        self.inner
-            .store
-            .save_snapshot_with_cursor(chat_id, &snapshot, 0, crate::chat2_host::CHAT2_DOC_EPOCH)
-            .map_err(|e| e.to_string())?;
-        let flipped = self
-            .workspace()
-            .ok_or("no workspace host")?
-            .set_chat_room_gen(chat_id, 2)
-            .map_err(|e| e.to_string())?;
-        if !flipped {
-            return Err("chat row vanished during seed".into());
-        }
-        let dropped = {
-            let mut handles = lock(&self.inner.handles);
-            if let Some(handle) = handles.get(chat_id) {
-                handle.retired.store(true, Ordering::Relaxed);
-                if Arc::strong_count(&handle.doc) == 1 {
-                    handles.remove(chat_id);
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
-        };
-        tracing::info!(chat = %chat_id, handle_dropped = dropped, "chat2 seed complete");
-        Ok(())
     }
 
     pub fn spawn_transcript_salvage(&self, journals_dir: std::path::PathBuf) {
@@ -3447,25 +1039,23 @@ impl DocHost {
             .store
             .load_snapshot_with_cursor(chat_id)
             .map_err(|e| e.to_string())?;
-        if let Some((bytes, _, epoch)) = &stored {
-            if *epoch >= crate::chat2_host::CHAT2_DOC_EPOCH || self.inner.config.edge.is_none() {
-                let raw = loro::LoroDoc::new();
-                raw.import(bytes).map_err(|e| e.to_string())?;
-                for (_, update) in self
-                    .inner
-                    .store
-                    .pending_chat_updates(chat_id)
-                    .map_err(|e| e.to_string())?
-                {
-                    raw.import(&update).map_err(|e| e.to_string())?;
-                }
-                if !SessionDoc::from_doc(raw)
-                    .read_entries()
-                    .map_err(|e| e.to_string())?
-                    .is_empty()
-                {
-                    return Ok(());
-                }
+        if let Some((bytes, _, _)) = &stored {
+            let raw = loro::LoroDoc::new();
+            raw.import(bytes).map_err(|e| e.to_string())?;
+            for (_, update) in self
+                .inner
+                .store
+                .pending_chat_updates(chat_id)
+                .map_err(|e| e.to_string())?
+            {
+                raw.import(&update).map_err(|e| e.to_string())?;
+            }
+            if !SessionDoc::from_doc(raw)
+                .read_entries()
+                .map_err(|e| e.to_string())?
+                .is_empty()
+            {
+                return Ok(());
             }
         }
         let rollback_id = format!("{chat_id}.pre-chat2");
@@ -3476,7 +1066,7 @@ impl DocHost {
             .map_err(|e| e.to_string())?
             .or_else(|| {
                 stored
-                    .filter(|(_, _, epoch)| *epoch < crate::chat2_host::CHAT2_DOC_EPOCH)
+                    .filter(|(_, _, epoch)| *epoch < CHAT_DOC_EPOCH)
                     .map(|(bytes, _, _)| bytes)
             });
         let Some(bytes) = source else { return Ok(()) };
@@ -3489,18 +1079,6 @@ impl DocHost {
             return Ok(());
         }
         let handle = self.open(chat_id).map_err(|e| e.to_string())?;
-        if self.inner.config.edge.is_some() {
-            tokio::time::timeout(std::time::Duration::from_secs(90), async {
-                loop {
-                    if lock(&handle.chat2).as_ref().is_some_and(|c| c.caught_up()) {
-                        break;
-                    }
-                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                }
-            })
-            .await
-            .map_err(|_| "recovery deferred: remote history has not converged".to_string())?;
-        }
         if !handle
             .doc()
             .read_entries()
@@ -3530,307 +1108,8 @@ impl DocHost {
                 .map_err(|e| e.to_string())?;
         }
         tracing::info!(chat = %chat_id, entries = entries.len(),
-            "transcript salvaged into chat2 lineage");
+            "transcript salvaged");
         Ok(())
-    }
-
-    async fn chat2_maintenance(&self, handle: &Arc<ChatDocHandle>) {
-        if handle.retired.load(Ordering::Relaxed) {
-            return;
-        }
-        if lock(&handle.relay).as_ref().is_some_and(|state| state.relaying()) {
-            return;
-        }
-        let stats = match &*lock(&handle.chat2) {
-            Some(client) => client.stats(),
-            None => return,
-        };
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return;
-        };
-        let chat_id = handle.chat_id.clone();
-        let doc = handle.doc.clone();
-        let body = tokio::task::spawn_blocking(move || {
-            let tail =
-                zeron_doc::materialize_tail(&doc, now_ms(), zeron_doc::TAIL_MESSAGE_COUNT).ok()?;
-            serde_json::to_vec(&tail).ok()
-        })
-        .await
-        .ok()
-        .flatten();
-        if let Some(body) = body {
-            let http = self.inner.http.clone();
-            let edge_tail = edge.clone();
-            let chat = chat_id.clone();
-            self.spawn_worker(async move {
-                let Ok(bearer) = edge_tail.bearer().await else {
-                    return;
-                };
-                let url = format!(
-                    "{}/chat2/{}/tail",
-                    edge_tail.url.trim_end_matches('/'),
-                    chat
-                );
-                let Ok(_permit) = zeron_sync::budget::shared()
-                    .http(zeron_sync::budget::Priority::Background)
-                    .await
-                else {
-                    return;
-                };
-                let _ = http
-                    .put(&url)
-                    .bearer_auth(&bearer)
-                    .header("content-type", "application/json")
-                    .body(body)
-                    .send()
-                    .await;
-            });
-        }
-        let snapshot = handle
-            .snapshot_bytes
-            .load(Ordering::Relaxed)
-            .max(handle.persistence.as_ref().map_or(0, |p| p.snapshot_bytes()));
-        if !threshold_checkpoint_due(stats.row_bytes, stats.row_count, snapshot as u64) {
-            return;
-        }
-        self.spawn_chat2_checkpoint(handle, "threshold");
-    }
-
-    fn can_post_checkpoint(&self, handle: &ChatDocHandle, reason: &str) -> bool {
-        if let Some(workspace) = self.workspace()
-            && let Ok(Some(chat)) = workspace.chat(&handle.chat_id)
-        {
-            return relay::posts_checkpoint(
-                reason,
-                chat.room_gen.unwrap_or(1),
-                workspace.is_host(&handle.chat_id),
-            );
-        }
-        true
-    }
-
-    async fn poll_host_checkpoint_for_rejection(&self, handle: &Arc<ChatDocHandle>) {
-        if self.inner.edge_disconnected.load(Ordering::Acquire) {
-            return;
-        }
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return;
-        };
-        if let Some(state) = lock(&handle.relay).clone() {
-            state.publish_oversized_local(&[]);
-        }
-        let after = lock(&handle.chat2)
-            .as_ref()
-            .map_or(0, |client| client.stats().head_seq);
-        let Ok(bearer) = edge.bearer().await else {
-            return;
-        };
-        let Some(frontier) = crate::chat2_checkpoint::fetch_chat2_checkpoint_frontier(
-            &self.inner.http,
-            &edge.url,
-            &handle.chat_id,
-            &bearer,
-            after,
-        )
-        .await
-        else {
-            return;
-        };
-        if let Ok(vv) = loro::VersionVector::decode(&frontier)
-            && !vv.is_empty()
-        {
-            handle.retire_covered_rejections(&self.inner.store, &vv);
-        }
-    }
-
-    fn spawn_chat2_checkpoint(&self, handle: &Arc<ChatDocHandle>, reason: &'static str) {
-        if self.inner.edge_disconnected.load(Ordering::Acquire) {
-            return;
-        }
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return;
-        };
-        if !self.can_post_checkpoint(handle, reason) {
-            return;
-        }
-        if matches!(reason, "durable-rejection" | "threshold")
-            && handle.checkpoint_parked_for_size()
-        {
-            return;
-        }
-        let relay_state = lock(&handle.relay).clone();
-        let relay_era = reason.starts_with("relay-")
-            || relay_state.as_ref().is_some_and(|state| state.relaying());
-        let (stats, client_caught_up) = match &*lock(&handle.chat2) {
-            Some(client) => (client.stats(), client.caught_up()),
-            None if relay_era => (Default::default(), false),
-            None => return,
-        };
-        let chat_id = handle.chat_id.clone();
-        if relay_era
-            && let Some(state) = &relay_state
-        {
-            if !state.caught_up() && client_caught_up && stats.server_known {
-                state.mark_caught_up();
-            }
-            if !state.checkpoint_may_run() || !state.caught_up() || state.refused_as_too_large() {
-                return;
-            }
-        }
-        if handle
-            .checkpointing
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return;
-        }
-        let in_flight = handle.checkpointing.clone();
-        let publication_store = self.inner.store.clone();
-        let snapshot_doc = handle.doc.clone();
-        let at_floor = relay_era;
-        let seq_covered = if at_floor { stats.seq_floor } else { stats.cursor };
-        let mode_epoch = relay_state.as_ref().map_or(0, |state| state.mode_epoch());
-        let http = self.inner.http.clone();
-        let weak_note = Arc::downgrade(handle);
-        let relay_host = self.clone();
-        let reset = ResetFlag(in_flight);
-        self.spawn_worker(async move {
-            let _reset = reset;
-            if reason == relay::HEAL_REASON
-                && let Some(state) = &relay_state
-                && let Some(version) = state.heal_claim()
-                && let Ok(bearer) = edge.bearer().await
-            {
-                let answer = crate::chat2_checkpoint::post_heal_claim(&http, &edge.url, &chat_id, &bearer, &version.encode()).await;
-                state.heal_claim_answered(answer, mode_epoch);
-                if answer == crate::chat2_checkpoint::HealClaim::Healed {
-                    tracing::info!(chat = %chat_id, "chat2 heal: the room's checkpoint already covers it; nothing sent");
-                    return;
-                }
-            }
-            let store = publication_store.clone();
-            let chat = chat_id.clone();
-            let prepared = tokio::task::spawn_blocking(move || {
-                let rejected = store.rejected_chat_updates(&chat).unwrap_or_default();
-                let snapshot = snapshot_doc.export_snapshot().ok()?;
-                let frontier = loro::LoroDoc::decode_import_blob_meta(&snapshot, true).ok()?.partial_end_vv.encode();
-                let vv = loro::VersionVector::decode(&frontier).ok()?;
-                let covered_rejections: Vec<String> = rejected.into_iter().filter_map(|(id, bytes)| {
-                    loro::LoroDoc::decode_import_blob_meta(&bytes, true).ok()
-                        .filter(|m| vv.includes_vv(&m.partial_end_vv)).map(|_| id)
-                }).collect();
-                Some((snapshot, frontier, covered_rejections))
-            }).await;
-            let Ok(Some((snapshot, frontier, covered_rejections))) = prepared else {
-                return;
-            };
-            if !checkpoint_fits(snapshot.len()) {
-                tracing::warn!(chat = %chat_id, bytes = snapshot.len(), reason, "chat2 checkpoint too big for the room; not sent");
-                if let Some(handle) = weak_note.upgrade()
-                    && let Ok(version) = loro::VersionVector::decode(&frontier)
-                {
-                    handle.park_checkpoint_too_large(version);
-                }
-                if let Some(state) = &relay_state {
-                    state.checkpoint_refused(413, "", None);
-                }
-                return;
-            }
-
-            let Ok(bearer) = edge.bearer().await else {
-                return;
-            };
-            let mut commit_flags = String::new();
-            if at_floor {
-                commit_flags.push_str("&atFloor=1");
-            }
-            if reason == relay::HEAL_REASON {
-                commit_flags.push_str("&heal=1");
-            }
-            if !at_floor && (reason == "durable-rejection" || !covered_rejections.is_empty()) {
-                commit_flags.push_str("&notify=1");
-                if !edge.device_id.is_empty()
-                    && let Ok(mut parsed) = reqwest::Url::parse("http://placeholder/")
-                {
-                    parsed.query_pairs_mut().append_pair("device", &edge.device_id);
-                    if let Some(q) = parsed.query() {
-                        commit_flags.push('&');
-                        commit_flags.push_str(q);
-                    }
-                }
-            }
-            let Ok(_permit) = zeron_sync::budget::shared().http(zeron_sync::budget::Priority::Background).await else {
-                return;
-            };
-            let size = snapshot.len() as u64;
-            let frontier_sent = frontier.clone();
-            let parts = chat2_checkpoint_parts(snapshot.len());
-            match post_chat2_checkpoint(&http, &edge.url, &chat_id, &bearer, seq_covered, &frontier, &commit_flags, snapshot).await {
-                Ok(()) => {
-                    tracing::info!(chat = %chat_id, seq_covered, reason, size, parts, "chat2 checkpoint posted");
-                    if let Some(handle) = weak_note.upgrade() {
-                        handle.clear_checkpoint_too_large();
-                    }
-                    if let Some(state) = &relay_state
-                        && let Ok(version) = loro::VersionVector::decode(&frontier_sent)
-                    {
-                        state.checkpoint_landed(version, reason, mode_epoch);
-                    }
-                    if relay_state.is_none() && reason == relay::HEAL_REASON {
-                        relay_host.finish_rollback_heal(&chat_id);
-                    }
-                    if !covered_rejections.is_empty() {
-                        if let Some(handle) = weak_note.upgrade() {
-                            handle.retire_rejection_batch_ids(
-                                &publication_store,
-                                &covered_rejections,
-                            );
-                        } else {
-                            for batch_id in &covered_rejections {
-                                if let Err(err) =
-                                    publication_store.acknowledge_chat_update(&chat_id, batch_id)
-                                {
-                                    tracing::warn!(%err, "chat2: checkpoint obligation retirement failed; will retry");
-                                }
-                            }
-                        }
-                    }
-
-                    if !at_floor
-                        && let Some(handle) = weak_note.upgrade()
-                        && let Some(client) = &*lock(&handle.chat2)
-                    {
-                        client.note_checkpoint(seq_covered, size);
-                    }
-                }
-                Err(CheckpointPost::Rejected(status, body)) => {
-                    tracing::warn!(chat = %chat_id, status, %body, size, parts, "chat2 checkpoint rejected");
-                    if status == 413
-                        && let Some(handle) = weak_note.upgrade()
-                        && let Ok(version) = loro::VersionVector::decode(&frontier_sent)
-                    {
-                        handle.park_checkpoint_too_large(version);
-                    }
-                    if status == 409
-                        && relay_state.is_none()
-                        && let Some(handle) = weak_note.upgrade()
-                        && let Some(client) = &*lock(&handle.chat2)
-                    {
-                        client.refresh_checkpoint();
-                    }
-                    if let Some(state) = &relay_state {
-                        state.checkpoint_failed();
-                        state.checkpoint_refused(status, &body, weak_note.upgrade().as_deref());
-                    }
-                }
-                Err(CheckpointPost::Failed(err)) => {
-                    tracing::warn!(chat = %chat_id, error = %err, size, parts, "chat2 checkpoint POST failed");
-                    if let Some(state) = &relay_state {
-                        state.checkpoint_failed();
-                    }
-                }
-            }
-        });
     }
 
     fn evict_over_budget(&self) -> bool {
@@ -3877,36 +1156,10 @@ impl DocHost {
                 > zeron_doc::DOC_LRU_BYTE_BUDGET
     }
 
-    fn seed_blocked(&self, handle: &Arc<ChatDocHandle>) -> bool {
-        if Arc::strong_count(&handle.doc) > 1 {
-            return true;
-        }
-        if self.is_host(&handle.chat_id) {
-            let is_processed = |id: &str| self.inner.store.is_processed(id).unwrap_or(false);
-            match handle.doc.read_commands() {
-                Ok(commands) => commands
-                    .iter()
-                    .any(|c| c.status == SessionCommandStatus::Pending && !is_processed(&c.id)),
-                Err(_) => true,
-            }
-        } else {
-            false
-        }
-    }
-
     fn pinned(&self, handle: &Arc<ChatDocHandle>) -> bool {
-        if handle.sync_started.load(Ordering::Acquire) {
-            return true;
-        }
-        if handle.publication_failed.load(Ordering::Acquire) {
-            return true;
-        }
         if handle.messages_tx.receiver_count() > 0 || handle.queue_tx.receiver_count() > 0 {
             return true;
         }
-        if !handle.relay_lets_socket_close() {
-            return true;
-        }
         if Arc::strong_count(&handle.doc) > 1 {
             return true;
         }
@@ -3921,279 +1174,6 @@ impl DocHost {
         } else {
             false
         }
-    }
-
-    pub fn probe_open_chats(&self) {
-        let handles: Vec<Arc<ChatDocHandle>> =
-            lock(&self.inner.handles).values().cloned().collect();
-        for handle in handles {
-            if let Some(chat2) = lock(&handle.chat2).as_ref() {
-                chat2.probe();
-            }
-        }
-    }
-
-    pub fn probe_edge_reachability(&self) {
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return;
-        };
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        let url = format!("{}/health", edge.url.trim_end_matches('/'));
-        let http = self.inner.http.clone();
-        self.spawn_worker_on(&runtime, async move {
-            let res = http
-                .get(&url)
-                .timeout(std::time::Duration::from_secs(3))
-                .send()
-                .await;
-            if let Ok(res) = res
-                && res.status().is_success()
-            {
-                zeron_sync::wake::notify_online();
-            }
-        });
-    }
-
-    pub fn watch_transfers(&self) -> watch::Receiver<Vec<zeron_proto::TransferProgress>> {
-        self.inner.transfers.subscribe()
-    }
-
-    fn transfer_progress_set(&self, upload_id: &str, file_name: &str, done: u64, total: u64) {
-        self.inner.transfers.send_modify(|list| {
-            match list.iter_mut().find(|t| t.upload_id == upload_id) {
-                Some(t) => {
-                    t.done = done;
-                    t.total = total;
-                }
-                None => list.push(zeron_proto::TransferProgress {
-                    upload_id: upload_id.to_string(),
-                    file_name: file_name.to_string(),
-                    done,
-                    total,
-                }),
-            }
-        });
-    }
-
-    fn transfer_progress_clear(&self, upload_id: &str) {
-        self.inner.transfers.send_modify(|list| {
-            list.retain(|t| t.upload_id != upload_id);
-        });
-    }
-
-    pub fn watch_connectivity(&self) -> watch::Receiver<zeron_proto::Connectivity> {
-        let tx = self
-            .inner
-            .connectivity
-            .get_or_init(|| watch::channel(self.compute_connectivity()).0);
-        let rx = tx.subscribe();
-        if !self.inner.connectivity_started.swap(true, Ordering::SeqCst)
-            && tokio::runtime::Handle::try_current().is_ok()
-        {
-            let host = self.clone();
-            self.spawn_worker(async move {
-                let mut held = 0u32;
-                loop {
-                    if !host.edge_expected() {
-                        if host.inner.workspace.get().is_some() {
-                            std::future::pending::<()>().await;
-                        }
-                        host.inner.workspace_wired.notified().await;
-                        continue;
-                    }
-                    if held >= CONNECTIVITY_SETTLE_TICKS {
-                        tokio::time::sleep_until(zeron_sync::wake::next_beat(CONNECTIVITY_STEADY))
-                            .await;
-                    } else {
-                        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-                    }
-                    let next = host.compute_connectivity();
-                    let healthy = connectivity_healthy(&next);
-                    let changed = host.inner.connectivity.get().is_some_and(|tx| {
-                        tx.send_if_modified(|cur| {
-                            if *cur == next {
-                                false
-                            } else {
-                                *cur = next;
-                                true
-                            }
-                        })
-                    });
-                    let timing = lock(&host.inner.connectivity_grace).timing();
-                    held = if changed || timing || !healthy { 0 } else { held.saturating_add(1) };
-                }
-            });
-        }
-        rx
-    }
-
-    fn edge_expected(&self) -> bool {
-        self.inner.config.edge.is_some() || self.workspace().is_some_and(|w| w.edge_expected())
-    }
-
-    fn compute_connectivity(&self) -> zeron_proto::Connectivity {
-        use zeron_proto::{ChatConnectivity, Connectivity, ConnectivityState};
-        let workspace = self.workspace();
-        if !self.edge_expected() {
-            return Connectivity::default();
-        }
-        let now = std::time::Instant::now();
-        let mut handles: Vec<Arc<ChatDocHandle>> =
-            lock(&self.inner.handles).values().cloned().collect();
-        handles.sort_by(|a, b| a.chat_id.cmp(&b.chat_id));
-        let mut grace = lock(&self.inner.connectivity_grace);
-        grace.retain_chats(|id| handles.iter().any(|handle| handle.chat_id == id));
-        let chats = handles
-            .into_iter()
-            .map(|handle| {
-                let snapshot = ChatConnectionSnapshot::read(&handle);
-                let stats = snapshot.stats.unwrap_or_default();
-                let connected = !grace.degraded(
-                    GraceKey::Chat(&handle.chat_id),
-                    snapshot.sync_expected() && !stats.connected,
-                    now,
-                );
-                ChatConnectivity {
-                    sync_state: self.chat_sync_state_for_handle(&handle, &snapshot),
-                    chat_id: handle.chat_id.clone(),
-                    connected,
-                    delivery_live: snapshot.delivery_live,
-                    pending_pushes: stats.pending_pushes,
-                }
-            })
-            .collect();
-        let reconnect = workspace.as_ref().and_then(|w| w.reconnect_state());
-        let registry_connected = workspace
-            .as_ref()
-            .and_then(|w| w.sync_status())
-            .is_some_and(|s| s.connected);
-        let path_offline =
-            grace.degraded(GraceKey::OsPath, zeron_sync::wake::path_is_offline(), now);
-        let registry_down = grace.degraded(GraceKey::Registry, !registry_connected, now);
-        let (state, retry_at_ms, last_failure) = if path_offline {
-            (
-                ConnectivityState::Offline,
-                0,
-                reconnect.and_then(|r| r.last_failure),
-            )
-        } else if !registry_down {
-            (ConnectivityState::Connected, 0, None)
-        } else {
-            let reconnect = reconnect.unwrap_or_default();
-            (
-                ConnectivityState::Reconnecting,
-                reconnect.retry_at_ms,
-                reconnect.last_failure,
-            )
-        };
-        Connectivity {
-            state,
-            retry_at_ms,
-            last_failure,
-            chats,
-        }
-    }
-
-    pub fn chat_sync_state(&self, chat_id: &str) -> zeron_proto::ChatSyncState {
-        use zeron_proto::ChatSyncState as S;
-        let handle = lock(&self.inner.handles).get(chat_id).cloned();
-        let Some(handle) = handle else {
-            return S::Local;
-        };
-        let snapshot = ChatConnectionSnapshot::read(&handle);
-        self.chat_sync_state_for_handle(&handle, &snapshot)
-    }
-
-    fn chat_sync_state_for_handle(
-        &self,
-        handle: &ChatDocHandle,
-        snapshot: &ChatConnectionSnapshot,
-    ) -> zeron_proto::ChatSyncState {
-        use zeron_proto::ChatSyncState as S;
-        if handle.publication_failed.load(Ordering::Acquire) {
-            return S::StorageError;
-        }
-        if self.inner.config.edge.is_none() {
-            return S::Local;
-        }
-        if !snapshot.sync_started {
-            return if snapshot.sync_requested {
-                S::Waiting
-            } else {
-                S::Local
-            };
-        }
-        match snapshot.stats {
-            Some(stats) if snapshot.delivery_live && stats.pending_pushes == 0 => S::Synced,
-            Some(_) if !snapshot.delivery_live && zeron_sync::wake::path_is_offline() => S::Offline,
-            _ => S::Connecting,
-        }
-    }
-
-    pub fn sync_resources(&self) -> serde_json::Value {
-        let handles = lock(&self.inner.handles);
-        let mut reasons =
-            serde_json::json!({"views":0,"writers":0,"storageFailures":0,"connections":0});
-        let mut waiting = 0usize;
-        let mut oldest = 0i64;
-        for h in handles.values() {
-            if h.messages_tx.receiver_count() > 0 || h.queue_tx.receiver_count() > 0 {
-                reasons["views"] = (reasons["views"].as_u64().unwrap() + 1).into();
-            }
-            if h.writers.load(Ordering::Acquire) > 0 {
-                reasons["writers"] = (reasons["writers"].as_u64().unwrap() + 1).into();
-            }
-            if h.publication_failed.load(Ordering::Acquire) {
-                reasons["storageFailures"] =
-                    (reasons["storageFailures"].as_u64().unwrap() + 1).into();
-            }
-            if h.sync_started.load(Ordering::Acquire) {
-                reasons["connections"] = (reasons["connections"].as_u64().unwrap() + 1).into();
-            } else if h.sync_requested.load(Ordering::Acquire) {
-                waiting += 1;
-                oldest = oldest.max(now_ms() - h.last_access.load(Ordering::Relaxed));
-            }
-        }
-        #[cfg(target_os = "linux")]
-        let open_fds = std::fs::read_dir("/proc/self/fd")
-            .ok()
-            .map(|fds| fds.count());
-        #[cfg(not(target_os = "linux"))]
-        let open_fds: Option<usize> = None;
-        #[cfg(unix)]
-        let fd_limit = unsafe {
-            let mut limit: libc::rlimit = std::mem::zeroed();
-            (libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) == 0).then_some(limit.rlim_cur as u64)
-        };
-        #[cfg(not(unix))]
-        let fd_limit: Option<u64> = None;
-        serde_json::json!({
-            "budget": zeron_sync::budget::shared().stats(),
-            "activeClientLimit": ACTIVE_SYNC_CAP,
-            "openDocuments": handles.len(), "waitingDocuments": waiting,
-            "documentLoads": self.inner.document_loads.load(Ordering::Relaxed),
-            "oldestWaitingAccessAgeMs": oldest, "retainedBy": reasons,
-            "openFileDescriptors": open_fds, "fileDescriptorLimit": fd_limit,
-            "durable": self.inner.store.sync_work_counts().ok().map(|(batches, jobs)| serde_json::json!({"pendingBatches": batches, "pendingJobs": jobs})),
-        })
-    }
-
-    pub fn sync_statuses(&self) -> Vec<(String, Option<zeron_sync::ChatStatsSnapshot>)> {
-        let handles: Vec<Arc<ChatDocHandle>> =
-            lock(&self.inner.handles).values().cloned().collect();
-        let mut rows: Vec<(String, Option<zeron_sync::ChatStatsSnapshot>)> = handles
-            .iter()
-            .map(|h| {
-                (
-                    h.chat_id.clone(),
-                    lock(&h.chat2).as_ref().map(|client| client.stats()),
-                )
-            })
-            .collect();
-        rows.sort_by(|a, b| a.0.cmp(&b.0));
-        rows
     }
 
     pub fn purge_chat(&self, chat_id: &str) {
@@ -4202,14 +1182,6 @@ impl DocHost {
         if let Err(err) = self.inner.store.delete_snapshot(chat_id) {
             tracing::warn!(chat = %chat_id, error = %err, "snapshot delete failed");
         }
-    }
-
-    pub fn queue_command(
-        &self,
-        chat_id: &str,
-        payload: SessionCommandPayload,
-    ) -> Result<String, EngineError> {
-        self.queue_command_with_transfers(chat_id, payload, Vec::new())
     }
 
     pub(crate) fn pending_input(&self, chat_id: &str) -> Result<Option<String>, EngineError> {
@@ -4226,22 +1198,13 @@ impl DocHost {
         Ok(())
     }
 
-    pub fn queue_command_with_transfers(
+    pub fn queue_command(
         &self,
         chat_id: &str,
         payload: SessionCommandPayload,
-        transfers: Vec<crate::uploads::AttachmentTransfer>,
     ) -> Result<String, EngineError> {
         tracing::debug!(target: "first_word", chat = %chat_id, "queue command");
         let handle = self.open(chat_id)?;
-        if matches!(
-            payload,
-            SessionCommandPayload::Run { .. } | SessionCommandPayload::Steer { .. }
-        ) && let Some(id) = self.hold_if_needed(chat_id, &payload, &transfers)?
-        {
-            self.unarchive_on_send(chat_id);
-            return Ok(id);
-        }
         let id = new_id();
         let now = now_ms();
         let based_on = handle.doc.read_entries_shared()?.last().map(|m| CommandBasedOn {
@@ -4258,7 +1221,7 @@ impl DocHost {
             issued_by: self.inner.config.device_id.clone(),
             issued_at: now,
             based_on,
-            expires_at: Some(now + self.command_ttl(chat_id)),
+            expires_at: Some(now + COMMAND_DEFAULT_TTL_MS),
             status: SessionCommandStatus::Pending,
             resolution: None,
         };
@@ -4266,7 +1229,6 @@ impl DocHost {
         if is_message {
             self.unarchive_on_send(chat_id);
         }
-        self.nudge_remote_host(chat_id);
         Ok(id)
     }
 
@@ -4300,31 +1262,7 @@ impl DocHost {
         attachments: Vec<String>,
         hold_for_turn_end: bool,
     ) -> Result<String, EngineError> {
-        self.queue_message_with_transfers(
-            chat_id,
-            text,
-            attachments,
-            hold_for_turn_end,
-            Vec::new(),
-        )
-    }
-
-    pub fn queue_message_with_transfers(
-        &self,
-        chat_id: &str,
-        text: &str,
-        attachments: Vec<String>,
-        hold_for_turn_end: bool,
-        transfers: Vec<crate::uploads::AttachmentTransfer>,
-    ) -> Result<String, EngineError> {
-        self.queue_message_with_config(
-            chat_id,
-            text,
-            attachments,
-            hold_for_turn_end,
-            transfers,
-            None,
-        )
+        self.queue_message_with_config(chat_id, text, attachments, hold_for_turn_end, None)
     }
 
     pub fn queue_message_with_config(
@@ -4333,7 +1271,6 @@ impl DocHost {
         text: &str,
         attachments: Vec<String>,
         hold_for_turn_end: bool,
-        transfers: Vec<crate::uploads::AttachmentTransfer>,
         config: Option<zeron_proto::ChatConfig>,
     ) -> Result<String, EngineError> {
         let handle = self.open(chat_id)?;
@@ -4349,14 +1286,9 @@ impl DocHost {
             delivery_gate: None,
             config,
         };
-        if self.hold_row_if_needed(chat_id, &item, &transfers)? {
-            self.unarchive_on_send(chat_id);
-            return Ok(id);
-        }
         handle.doc.push_queued(&item)?;
         handle.publish_queue();
         self.unarchive_on_send(chat_id);
-        self.nudge_remote_host(chat_id);
         Ok(id)
     }
 
@@ -4909,11 +1841,6 @@ impl DocHost {
             }
             let missing = self.missing_row_attachments(&head);
             if !missing.is_empty() {
-                self.fetch_from_store(&handle.chat_id, &missing);
-                if self.row_bytes_lost(&head, &missing) && self.fail_queued_row(handle, &head) {
-                    self.forget_store_looks(&missing);
-                    continue;
-                }
                 tracing::info!(chat = %handle.chat_id, row = %head.id,
                     "queued row held: attachment bytes in transit");
                 self.arm_attachment_wait(handle);
@@ -5155,34 +2082,8 @@ impl DocHost {
         Ok(())
     }
 
-    fn nudge_remote_host(&self, chat_id: &str) {
-        if self.inner.config.edge.is_none() || self.remote_host_for(chat_id).is_none() {
-            return;
-        }
-        if let Err(err) = self.inner.store.schedule_sync_job(chat_id, "remote-wake") {
-            tracing::warn!(chat = %chat_id, %err, "remote host wake persistence failed");
-        }
-    }
-
-    fn remote_host_for(&self, chat_id: &str) -> Option<String> {
-        let workspace = self.workspace()?;
-        let host_device = match workspace.chat(chat_id) {
-            Ok(Some(chat)) => chat.device_id,
-            _ => return None,
-        };
-        (host_device != self.inner.config.device_id).then_some(host_device)
-    }
-
     pub fn retry_delivery(&self, chat_id: &str) -> Result<(), EngineError> {
         let handle = self.open(chat_id)?;
-        if let Some(chat2) = lock(&handle.chat2).as_ref() {
-            chat2.redial();
-        }
-        let held_messages = self.held_message_ids(chat_id);
-        if held_messages.is_empty() {
-            self.nudge_remote_host(chat_id);
-        }
-        self.retry_held_sends(chat_id)?;
         let commands = handle.doc.read_commands()?;
         let now = now_ms();
         let ending = |c: &SessionCommandEntry| {
@@ -5199,7 +2100,7 @@ impl DocHost {
             }) else {
                 continue;
             };
-            if message_landed(mid) || held_messages.iter().any(|held| held == mid) {
+            if message_landed(mid) {
                 continue;
             }
             let dead = match c.status {
@@ -5266,16 +2167,12 @@ impl DocHost {
                     turn_id: Some(m.id.clone()),
                     frontier: None,
                 }),
-                expires_at: Some(now + self.command_ttl(chat_id)),
+                expires_at: Some(now + COMMAND_DEFAULT_TTL_MS),
                 status: SessionCommandStatus::Pending,
                 resolution: None,
             };
             tracing::info!(chat = %chat_id, old = %old.id, new = %reissue.id,
                 "retry re-issues a dead send attempt");
-            let transfers = command_transfers(&reissue);
-            if self.hold_reissue(chat_id, &reissue, &transfers)? {
-                continue;
-            }
             handle.doc.queue_command(&reissue)?;
         }
         if tokio::runtime::Handle::try_current().is_ok() {
@@ -5284,389 +2181,6 @@ impl DocHost {
             self.spawn_worker(async move { host.drain_commands(&handle).await });
         }
         Ok(())
-    }
-
-    pub fn upload_tool_sidecar(&self, chat_id: &str, payload: zeron_doc::SidecarPayload) {
-        self.enqueue_tool_sidecar(chat_id, payload, false);
-    }
-
-    pub fn upload_tool_sidecar_durable(&self, chat_id: &str, payload: zeron_doc::SidecarPayload) {
-        self.enqueue_tool_sidecar(chat_id, payload, true);
-    }
-
-    fn enqueue_tool_sidecar(
-        &self,
-        chat_id: &str,
-        payload: zeron_doc::SidecarPayload,
-        durable: bool,
-    ) {
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return;
-        };
-        let mut items: Vec<(String, String, &'static str, Vec<u8>)> = Vec::new();
-        if let Some(output) = payload.output {
-            items.push((
-                format!("{chat_id}/{}", payload.part_id),
-                payload.part_id.clone(),
-                "text/plain; charset=utf-8",
-                output.into_bytes(),
-            ));
-        }
-        if let Some(diff) = &payload.diff
-            && let Ok(json) = serde_json::to_vec(diff)
-        {
-            let diff_part = format!("{}.diff", payload.part_id);
-            items.push((
-                format!("{chat_id}/{diff_part}"),
-                diff_part,
-                "application/json",
-                json,
-            ));
-        }
-        for (blob_key, part_id, content_type, raw_body) in items {
-            let Some((body, is_tombstone)) =
-                bound_sidecar_body(&part_id, content_type, raw_body, durable)
-            else {
-                continue;
-            };
-            let rev = match self.inner.store.next_sidecar_rev(
-                &blob_key,
-                chat_id,
-                &part_id,
-                content_type,
-                durable.then_some(body.as_slice()),
-            ) {
-                Ok(rev) => rev,
-                Err(err) => {
-                    tracing::warn!(blob_key, error = %err, "failed to persist sidecar revision");
-                    continue;
-                }
-            };
-            let url = format!(
-                "{}/blob/{}/{}",
-                edge.url.trim_end_matches('/'),
-                chat_id,
-                encode_part_segment(&part_id)
-            );
-            self.enqueue_sidecar_item(
-                blob_key,
-                QueuedSidecarUpload {
-                    url,
-                    part_id,
-                    content_type: content_type.to_owned(),
-                    rev,
-                    body,
-                    durable,
-                    is_tombstone,
-                },
-            );
-        }
-    }
-
-    fn resume_pending_sidecar_corrections(&self) {
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return;
-        };
-        let pending = match self.inner.store.list_pending_sidecar_corrections() {
-            Ok(rows) if !rows.is_empty() => rows,
-            Ok(_) => return,
-            Err(err) => {
-                tracing::warn!(error = %err, "failed to load pending sidecar corrections");
-                return;
-            }
-        };
-        for row in pending {
-            let Some((body, is_tombstone)) =
-                bound_sidecar_body(&row.part_id, &row.content_type, row.body, true)
-            else {
-                continue;
-            };
-            let url = format!(
-                "{}/blob/{}/{}",
-                edge.url.trim_end_matches('/'),
-                row.chat_id,
-                encode_part_segment(&row.part_id)
-            );
-            self.enqueue_sidecar_item(
-                row.blob_key,
-                QueuedSidecarUpload {
-                    url,
-                    part_id: row.part_id,
-                    content_type: row.content_type,
-                    rev: row.rev,
-                    body,
-                    durable: true,
-                    is_tombstone,
-                },
-            );
-        }
-    }
-
-    fn enqueue_sidecar_item(&self, blob_key: String, item: QueuedSidecarUpload) {
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return;
-        };
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        let (should_spawn, wake) = {
-            let mut queues = lock(&self.inner.sidecar_queue);
-            let slot = queues.entry(blob_key.clone()).or_default();
-            let replace = slot.pending.as_ref().is_none_or(|cur| {
-                if cur.durable && !item.durable {
-                    false
-                } else {
-                    item.rev > cur.rev || (item.rev == cur.rev && item.durable)
-                }
-            });
-            if replace {
-                slot.pending = Some(item);
-            }
-            let wake = slot.wake.clone();
-            if slot.running {
-                (false, wake)
-            } else {
-                slot.running = true;
-                (true, wake)
-            }
-        };
-        wake.notify_one();
-        if !should_spawn {
-            return;
-        }
-        let inner = self.inner.clone();
-        self.spawn_worker_on(&runtime, async move {
-            enum UploadResult {
-                Acked,
-                RetryTransient,
-                RetryWithTombstone,
-                TerminalDrop,
-            }
-
-            let mut current: Option<QueuedSidecarUpload> = None;
-            let mut backoff = std::time::Duration::from_millis(100);
-            loop {
-                let mut next = {
-                    let mut queues = lock(&inner.sidecar_queue);
-                    let newer = queues.get_mut(&blob_key).and_then(|slot| {
-                        let take = match (&current, &slot.pending) {
-                            (Some(cur), Some(pend)) => {
-                                pend.rev > cur.rev && (!cur.durable || pend.durable)
-                            }
-                            (None, Some(_)) => true,
-                            _ => false,
-                        };
-                        if take { slot.pending.take() } else { None }
-                    });
-                    if let Some(item) = newer {
-                        backoff = std::time::Duration::from_millis(100);
-                        item
-                    } else if let Some(retry) = current.take() {
-                        retry
-                    } else {
-                        if let Some(slot) = queues.get_mut(&blob_key) {
-                            slot.running = false;
-                            if slot.pending.is_none() {
-                                queues.remove(&blob_key);
-                            }
-                        }
-                        break;
-                    }
-                };
-
-                let outcome = match edge.bearer().await {
-                    Ok(bearer) => {
-                        let sent = inner
-                            .http
-                            .put(&next.url)
-                            .bearer_auth(&bearer)
-                            .header("content-type", &next.content_type)
-                            .header("x-zeron-blob-rev", next.rev.to_string())
-                            .body(next.body.clone())
-                            .send()
-                            .await;
-                        match sent {
-                            Ok(res) if res.status().is_success() => UploadResult::Acked,
-                            Ok(res) if res.status() == reqwest::StatusCode::CONFLICT => {
-                                let verified_superseded = match res.json::<serde_json::Value>().await
-                                {
-                                    Ok(val) => {
-                                        val.get("stale").and_then(serde_json::Value::as_bool)
-                                            == Some(true)
-                                            && val
-                                                .get("currentRev")
-                                                .and_then(serde_json::Value::as_str)
-                                                .and_then(|s| s.parse::<u64>().ok())
-                                                .is_some_and(|cur| cur >= next.rev)
-                                    }
-                                    Err(_) => false,
-                                };
-                                if verified_superseded {
-                                    UploadResult::Acked
-                                } else {
-                                    tracing::warn!(
-                                        url = %next.url,
-                                        rev = next.rev,
-                                        durable = next.durable,
-                                        "tool sidecar upload returned unverified 409; retrying"
-                                    );
-                                    UploadResult::RetryTransient
-                                }
-                            }
-                            Ok(res) if res.status() == reqwest::StatusCode::PAYLOAD_TOO_LARGE => {
-                                if next.durable && !next.is_tombstone {
-                                    tracing::warn!(
-                                        url = %next.url,
-                                        rev = next.rev,
-                                        "tool sidecar upload rejected 413; falling back to bounded tombstone"
-                                    );
-                                    UploadResult::RetryWithTombstone
-                                } else {
-                                    tracing::error!(
-                                        url = %next.url,
-                                        rev = next.rev,
-                                        durable = next.durable,
-                                        "tool sidecar upload permanently rejected with 413; dropping"
-                                    );
-                                    UploadResult::TerminalDrop
-                                }
-                            }
-                            Ok(res)
-                                if res.status().is_client_error()
-                                    && !matches!(
-                                        res.status(),
-                                        reqwest::StatusCode::UNAUTHORIZED
-                                            | reqwest::StatusCode::FORBIDDEN
-                                            | reqwest::StatusCode::REQUEST_TIMEOUT
-                                            | reqwest::StatusCode::TOO_MANY_REQUESTS
-                                    ) =>
-                            {
-                                tracing::error!(
-                                    url = %next.url,
-                                    rev = next.rev,
-                                    status = res.status().as_u16(),
-                                    durable = next.durable,
-                                    "tool sidecar upload permanently rejected; dropping"
-                                );
-                                UploadResult::TerminalDrop
-                            }
-                            Ok(res) => {
-                                tracing::warn!(
-                                    url = %next.url,
-                                    rev = next.rev,
-                                    status = res.status().as_u16(),
-                                    durable = next.durable,
-                                    "tool sidecar upload rejected transiently"
-                                );
-                                UploadResult::RetryTransient
-                            }
-                            Err(err) => {
-                                let err = describe_http_error(err);
-                                tracing::warn!(
-                                    url = %next.url,
-                                    rev = next.rev,
-                                    error = %err,
-                                    durable = next.durable,
-                                    "tool sidecar upload failed"
-                                );
-                                UploadResult::RetryTransient
-                            }
-                        }
-                    }
-                    Err(_) => UploadResult::RetryTransient,
-                };
-
-                match outcome {
-                    UploadResult::Acked | UploadResult::TerminalDrop => {
-                        if next.durable {
-                            let _ = inner.store.ack_sidecar_correction(&blob_key, next.rev);
-                        }
-                        backoff = std::time::Duration::from_millis(100);
-                        continue;
-                    }
-                    UploadResult::RetryWithTombstone => {
-                        next.body = sidecar_tombstone_body(&next.part_id, &next.content_type);
-                        next.is_tombstone = true;
-                        current = Some(next);
-                        continue;
-                    }
-                    UploadResult::RetryTransient => {
-                        if !next.durable {
-                            continue;
-                        }
-                    }
-                }
-                current = Some(next);
-                tokio::select! {
-                    biased;
-                    _ = inner.shutdown.cancelled() => {
-                        let mut queues = lock(&inner.sidecar_queue);
-                        if let Some(slot) = queues.get_mut(&blob_key) {
-                            slot.running = false;
-                            if slot.pending.is_none() {
-                                queues.remove(&blob_key);
-                            }
-                        }
-                        break;
-                    }
-                    _ = wake.notified() => {}
-                    _ = tokio::time::sleep(backoff) => {
-                        backoff = (backoff * 2).min(std::time::Duration::from_secs(30));
-                    }
-                }
-            }
-        });
-    }
-
-    pub async fn fetch_tool_blob(&self, blob_ref: &str) -> Result<String, EngineError> {
-        let valid = blob_ref.split_once('/').is_some_and(|(chat, part)| {
-            !chat.is_empty()
-                && chat.len() <= 128
-                && chat
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-                && !part.is_empty()
-                && part.len() <= 200
-                && part
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"._:#~-".contains(&b))
-        });
-        if !valid {
-            return Err(EngineError::Other(format!("bad blob ref: {blob_ref}")));
-        }
-        let Some(edge) = self.inner.config.edge.clone() else {
-            return Err(EngineError::Other("offline: no edge configured".into()));
-        };
-        let bearer = edge.bearer().await?;
-        let (chat, part) = blob_ref.split_once('/').expect("validated above");
-        let url = format!(
-            "{}/blob/{}/{}",
-            edge.url.trim_end_matches('/'),
-            chat,
-            encode_part_segment(part)
-        );
-        let res = self
-            .inner
-            .http
-            .get(&url)
-            .bearer_auth(&bearer)
-            .send()
-            .await
-            .map_err(|e| {
-                EngineError::Other(format!("sidecar fetch failed: {}", describe_http_error(e)))
-            })?;
-        if !res.status().is_success() {
-            return Err(EngineError::Other(format!(
-                "sidecar fetch: HTTP {}",
-                res.status().as_u16()
-            )));
-        }
-        res.text().await.map_err(|e| {
-            EngineError::Other(format!(
-                "sidecar body read failed: {}",
-                describe_http_error(e)
-            ))
-        })
     }
 
     fn is_host(&self, chat_id: &str) -> bool {
@@ -5783,10 +2297,7 @@ impl DocHost {
             if matches!(disposition, CommandDisposition::Execute) {
                 let missing = self.missing_attachments(&entry);
                 if !missing.is_empty() {
-                    self.fetch_from_store(&handle.chat_id, &missing);
-                    if now_ms().saturating_sub(entry.issued_at) < ATTACHMENT_WAIT_MAX_MS
-                        || self.bytes_on_their_way(&missing)
-                    {
+                    if now_ms().saturating_sub(entry.issued_at) < ATTACHMENT_WAIT_MAX_MS {
                         tracing::info!(chat = %handle.chat_id, command = %entry.id,
                             missing = missing.len(), "command deferred: attachment bytes in transit");
                         self.arm_attachment_wait(handle);
@@ -5804,7 +2315,6 @@ impl DocHost {
                     }
                     tracing::warn!(chat = %handle.chat_id, command = %entry.id,
                         "command rejected: attachments never arrived");
-                    self.forget_store_looks(&missing);
                     self.resolve_command(
                         handle,
                         &entry.id,
@@ -6620,15 +3130,6 @@ impl DocHost {
     }
 
     fn persist(&self, handle: &ChatDocHandle, compact: bool) {
-        if handle.retired.load(Ordering::Relaxed) {
-            let thin_on_disk = matches!(
-                self.inner.store.snapshot_epoch(&handle.chat_id),
-                Ok(epoch) if epoch >= crate::chat2_host::CHAT2_DOC_EPOCH
-            );
-            if thin_on_disk {
-                return;
-            }
-        }
         if let Some(persistence) = &handle.persistence {
             if compact {
                 persistence.compact_sync();
@@ -6678,54 +3179,6 @@ impl DocHost {
         }
     }
 
-    pub fn disconnect_edge(&self) {
-        self.inner.edge_disconnected.store(true, Ordering::Release);
-        let handles: Vec<_> = lock(&self.inner.handles).values().cloned().collect();
-        for handle in handles {
-            lock(&handle.chat2).take();
-        }
-    }
-}
-
-fn threshold_checkpoint_due(row_bytes: u64, row_count: u64, snapshot_bytes: u64) -> bool {
-    const BASE_ROW_BYTES: u64 = 512 * 1024;
-    const BASE_ROWS: u64 = 200;
-    const MAX_ROW_BYTES: u64 = 2 * 1024 * 1024;
-    const MAX_ROWS: u64 = 2_000;
-    let byte_bound = (snapshot_bytes / 16).clamp(BASE_ROW_BYTES, MAX_ROW_BYTES);
-    let row_bound = (snapshot_bytes / (64 * 1024)).clamp(BASE_ROWS, MAX_ROWS);
-    row_bytes > byte_bound || row_count > row_bound
-}
-
-#[cfg(test)]
-mod threshold_checkpoint_tests {
-    use super::threshold_checkpoint_due as due;
-    const MB: u64 = 1024 * 1024;
-
-    #[test]
-    fn small_chats_keep_the_original_bound() {
-        for snapshot in [0, 100 * 1024, 4 * MB, 8 * MB] {
-            assert!(!due(512 * 1024, 200, snapshot));
-            assert!(due(512 * 1024 + 1, 0, snapshot));
-            assert!(due(0, 201, snapshot));
-        }
-    }
-
-    #[test]
-    fn a_big_chat_waits_for_rows_worth_its_upload() {
-        let whale = 47 * MB;
-        assert!(!due(100 * 1024, 201, whale));
-        assert!(!due(2 * MB, 752, whale));
-        assert!(due(0, 753, whale));
-        assert!(due(2 * MB + 1, 0, whale));
-    }
-
-    #[test]
-    fn bounds_never_pass_the_rooms_alert_line() {
-        assert!(due(2 * MB + 1, 0, 4096 * MB));
-        assert!(due(0, 2_001, 4096 * MB));
-        assert!(!due(2 * MB, 2_000, 4096 * MB));
-    }
 }
 
 pub fn respond_input_prompt(
@@ -6748,22 +3201,9 @@ pub fn respond_input_prompt(
     lines.join("\n")
 }
 
-fn encode_part_segment(part_id: &str) -> String {
-    let mut out = String::with_capacity(part_id.len());
-    for byte in part_id.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(byte as char)
-            }
-            _ => out.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    out
-}
-
 #[cfg(test)]
-mod transfer_progress_tests {
-    use super::{DocHost, DocHostConfig, TransferProgressGuard};
+mod whale_tests {
+    use super::{DocHost, DocHostConfig};
     use std::sync::Arc;
 
     fn host() -> (tempfile::TempDir, DocHost) {
@@ -6774,7 +3214,6 @@ mod transfer_progress_tests {
             DocHostConfig {
                 device_id: "dev-test".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         (dir, host)
@@ -6958,52 +3397,6 @@ mod transfer_progress_tests {
         );
     }
 
-    #[test]
-    fn set_upserts_by_upload_id_and_clear_retires_only_its_entry() {
-        let (_dir, host) = host();
-        let rx = host.watch_transfers();
-        assert!(rx.borrow().is_empty());
-
-        host.transfer_progress_set("u1", "a.png", 0, 1_000);
-        host.transfer_progress_set("u2", "b.png", 0, 400);
-        host.transfer_progress_set("u1", "a.png", 300, 1_000);
-        let snapshot = rx.borrow().clone();
-        assert_eq!(snapshot.len(), 2, "upsert must not duplicate u1");
-        let u1 = snapshot.iter().find(|t| t.upload_id == "u1").unwrap();
-        assert_eq!((u1.done, u1.total), (300, 1_000));
-
-        host.transfer_progress_clear("u1");
-        let snapshot = rx.borrow().clone();
-        assert_eq!(snapshot.len(), 1, "u2 must survive u1's retirement");
-        assert_eq!(snapshot[0].upload_id, "u2");
-    }
-
-    #[test]
-    fn guard_retires_the_entry_on_every_exit_path() {
-        let (_dir, host) = host();
-        let rx = host.watch_transfers();
-        host.transfer_progress_set("u1", "a.png", 0, 9);
-        {
-            let _guard = TransferProgressGuard {
-                host: &host,
-                upload_id: "u1",
-            };
-            assert_eq!(rx.borrow().len(), 1);
-        }
-        assert!(
-            rx.borrow().is_empty(),
-            "a failed attempt must not leave a phantom ring behind"
-        );
-    }
-
-    #[test]
-    fn late_subscriber_sees_current_set_first() {
-        let (_dir, host) = host();
-        host.transfer_progress_set("u1", "a.png", 750, 1_000);
-        let rx = host.watch_transfers();
-        assert_eq!(rx.borrow().len(), 1);
-        assert_eq!(rx.borrow()[0].done, 750);
-    }
 }
 
 #[cfg(test)]
@@ -7040,7 +3433,6 @@ mod source_context_tests {
             DocHostConfig {
                 device_id: "device-a".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         host.set_repos(crate::repos::Repos::new(
@@ -7060,107 +3452,6 @@ mod source_context_tests {
         );
         assert!(context.head_sha.is_some());
         assert!(!context.checkout_id.is_empty());
-    }
-}
-
-#[cfg(test)]
-mod degrade_grace_tests {
-    use super::{DEGRADE_GRACE, DegradeGrace, GraceKey};
-    use std::time::{Duration, Instant};
-
-    #[test]
-    fn blips_shorter_than_the_grace_never_report() {
-        let mut g = DegradeGrace::default();
-        let t0 = Instant::now();
-        assert!(!g.degraded(GraceKey::Chat("c1"), true, t0));
-        assert!(!g.degraded(GraceKey::Chat("c1"), true, t0 + Duration::from_millis(300)));
-        assert!(!g.degraded(GraceKey::Chat("c1"), false, t0 + Duration::from_millis(600)));
-        assert!(!g.degraded(GraceKey::Chat("c1"), true, t0 + Duration::from_secs(10)));
-    }
-
-    #[test]
-    fn persistent_degradation_reports_after_the_grace_and_clears_instantly() {
-        let mut g = DegradeGrace::default();
-        let t0 = Instant::now();
-        assert!(!g.degraded(GraceKey::Registry, true, t0));
-        assert!(!g.degraded(GraceKey::Registry, true, t0 + DEGRADE_GRACE / 2));
-        assert!(g.degraded(GraceKey::Registry, true, t0 + DEGRADE_GRACE));
-        assert!(g.degraded(GraceKey::Registry, true, t0 + DEGRADE_GRACE * 3));
-        assert!(!g.degraded(GraceKey::Registry, false, t0 + DEGRADE_GRACE * 4));
-    }
-
-    #[test]
-    fn sources_are_independent_and_closed_chats_are_dropped() {
-        let mut g = DegradeGrace::default();
-        let t0 = Instant::now();
-        assert!(!g.degraded(GraceKey::Chat("gone"), true, t0));
-        assert!(!g.degraded(GraceKey::OsPath, true, t0));
-        g.retain_chats(|id| id != "gone");
-        assert!(g.chats.is_empty());
-        assert!(g.degraded(GraceKey::OsPath, true, t0 + DEGRADE_GRACE));
-    }
-
-    #[tokio::test]
-    async fn dormant_chat_clears_old_degradation_before_reconnection() {
-        use super::{DocHost, DocHostConfig, EdgeConfig, lock};
-        use std::sync::Arc;
-        use std::sync::atomic::Ordering;
-        use zeron_proto::{ChatSyncState, HarnessId};
-
-        let dir = tempfile::tempdir().unwrap();
-        let host = DocHost::new(
-            Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap()),
-            DocHostConfig {
-                device_id: "local".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("dormant").unwrap();
-        lock(&host.inner.connectivity_grace)
-            .chats
-            .insert("dormant".into(), Instant::now() - DEGRADE_GRACE * 2);
-
-        let dormant = host.compute_connectivity();
-        assert_eq!(dormant.chats[0].sync_state, ChatSyncState::Local);
-        assert!(dormant.chats[0].connected);
-        assert!(!dormant.chats[0].delivery_live);
-        assert!(
-            !lock(&host.inner.connectivity_grace)
-                .chats
-                .contains_key("dormant")
-        );
-
-        handle.sync_requested.store(true, Ordering::Release);
-        let waking = host.compute_connectivity();
-        assert_eq!(waking.chats[0].sync_state, ChatSyncState::Waiting);
-        assert!(waking.chats[0].connected);
-        assert!(!waking.chats[0].delivery_live);
-
-        lock(&host.inner.connectivity_grace)
-            .chats
-            .insert("dormant".into(), Instant::now() - DEGRADE_GRACE);
-        assert!(!host.compute_connectivity().chats[0].connected);
-
-        handle.sync_started.store(true, Ordering::Release);
-        handle.sync_requested.store(false, Ordering::Release);
-        let active = host.compute_connectivity();
-        assert_eq!(active.chats[0].sync_state, ChatSyncState::Connecting);
-        assert!(!active.chats[0].connected);
-        assert!(!active.chats[0].delivery_live);
-        host.shutdown_workers().await;
-    }
-}
-
-#[cfg(test)]
-mod part_segment_tests {
-    use super::encode_part_segment;
-
-    #[test]
-    fn hash_and_colon_are_escaped_unreserved_pass_through() {
-        assert_eq!(encode_part_segment("m1#c1"), "m1%23c1");
-        assert_eq!(encode_part_segment("tool:call_9"), "tool%3Acall_9");
-        assert_eq!(encode_part_segment("plain-id_0.diff~"), "plain-id_0.diff~");
     }
 }
 
@@ -7243,7 +3534,6 @@ async fn chat_task(host: DocHost, weak: Weak<ChatDocHandle>, mut changed_rx: wat
                 save_deadline = None;
                 let Some(handle) = weak.upgrade() else { break };
                 if handle.persistence.is_none() { host.save_snapshot(&handle); }
-                host.chat2_maintenance(&handle).await;
                 host.evict_over_budget();
             }
         }
@@ -7251,7 +3541,118 @@ async fn chat_task(host: DocHost, weak: Weak<ChatDocHandle>, mut changed_rx: wat
 }
 
 #[cfg(test)]
-mod publication_eviction_tests {
+mod reopening_tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn host(store: Arc<DocsStore>) -> DocHost {
+        DocHost::new(
+            store,
+            DocHostConfig { device_id: "here".into(), default_harness: HarnessId::Mock },
+        )
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_dropped_handle_ends_its_viewers_streams() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = host(Arc::new(DocsStore::open(dir.path()).unwrap()));
+        let handle = host.open("viewed").unwrap();
+        let mut messages = handle.watch_messages();
+        let mut queue = handle.watch_queue();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        lock(&host.inner.handles).remove("viewed");
+        drop(handle);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while messages.changed().await.is_ok() {}
+            while queue.changed().await.is_ok() {}
+        })
+        .await
+        .expect("a viewer's stream outlived its dropped handle");
+        host.shutdown_workers().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn changes_a_signed_in_install_never_sent_are_still_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
+        let doc = SessionDoc::init("unsent").unwrap();
+        store
+            .save_base_snapshot("unsent", &doc.export_snapshot().unwrap(), 0, CHAT_DOC_EPOCH)
+            .unwrap();
+        let saved = doc.doc().oplog_vv();
+        doc.doc().get_text("t").insert(0, "written offline").unwrap();
+        doc.doc().commit();
+        let unsent = doc.doc().export(loro::ExportMode::updates(&saved)).unwrap();
+        store.enqueue_chat_update("unsent", "batch-1", &unsent).unwrap();
+
+        let host = host(store);
+        let handle = host.open("unsent").unwrap();
+        assert_eq!(handle.doc().doc().get_text("t").to_string(), "written offline");
+        host.shutdown_workers().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn opening_a_chat_after_a_lost_delta_row() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
+        let doc = SessionDoc::init("lost").unwrap();
+        let raw = doc.doc();
+        raw.set_peer_id(1).unwrap();
+        raw.get_text("t").insert(0, "base").unwrap();
+        raw.commit();
+        let base = store
+            .save_base_snapshot("lost", &doc.export_snapshot().unwrap(), 10, CHAT_DOC_EPOCH)
+            .unwrap();
+        let vv = raw.oplog_vv();
+        raw.get_text("t").insert(4, " one").unwrap();
+        raw.commit();
+        let one = raw.export(loro::ExportMode::updates(&vv)).unwrap();
+        let after_one = raw.oplog_vv();
+        let concurrent = |peer: u64, key: &str| {
+            let fork = loro::LoroDoc::new();
+            fork.import(&raw.export(loro::ExportMode::Snapshot).unwrap()).unwrap();
+            fork.set_peer_id(peer).unwrap();
+            fork.get_map("peers").insert(key, "op").unwrap();
+            fork.commit();
+            fork.export(loro::ExportMode::updates(&after_one)).unwrap()
+        };
+        let (p, q) = (concurrent(2, "p"), concurrent(3, "q"));
+        assert!(store.append_snapshot_delta("lost", base, &one, 11).unwrap());
+        assert!(store.append_snapshot_delta("lost", base, &p, 12).unwrap());
+        assert!(store.append_snapshot_delta("lost", base, &q, 13).unwrap());
+        drop(store);
+        {
+            let db = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
+            db.execute("DELETE FROM snapshot_deltas WHERE cursor = 12", []).unwrap();
+        }
+
+        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
+        let host = host(store.clone());
+        let handle = host.open("lost").unwrap();
+        let persistence = handle.persistence.clone().expect("the chat's persister");
+        assert_eq!(persistence.cursor(), 11, "the cursor passed the lost row");
+        let peers = handle.doc().doc().get_map("peers");
+        assert!(peers.get("q").is_some(), "Q's ops didn't come back from the parked inbox");
+        assert!(peers.get("p").is_none());
+        assert!(store.pending_chat_inbox(&parked_inbox("lost")).unwrap().0.is_empty(), "nothing waits, so it retires");
+        {
+            let on_disk = DocsStore::open(dir.path()).unwrap();
+            let (bytes, _, _) = on_disk.load_snapshot_with_cursor("lost").unwrap().unwrap();
+            let reloaded = loro::LoroDoc::new();
+            reloaded.import(&bytes).unwrap();
+            assert!(
+                reloaded.get_map("peers").get("q").is_some(),
+                "the parked ops were retired before any save held them"
+            );
+        }
+        drop(persistence);
+        drop(handle);
+        host.shutdown_workers().await;
+    }
+}
+
+#[cfg(test)]
+mod eviction_tests {
     use super::*;
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -7263,11 +3664,10 @@ mod publication_eviction_tests {
             DocHostConfig {
                 device_id: "host".into(),
                 default_harness: HarnessId::Mock,
-                edge: None,
             },
         );
         let ids = ["one", "two", "three"];
-        let handles: Vec<_> = ids.iter().map(|id| host.open_local(id).unwrap()).collect();
+        let handles: Vec<_> = ids.iter().map(|id| host.open(id).unwrap()).collect();
         let edit = |round: usize| {
             for handle in &handles {
                 let text = handle.doc.doc().get_text("body");
@@ -7301,456 +3701,6 @@ mod publication_eviction_tests {
     }
 
     #[tokio::test]
-    async fn wakeup_handoff_waits_for_snapshot_persistence() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store,
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: None,
-            },
-        );
-        let handle = host.open_local("receipt").unwrap();
-        let db = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-        db.execute_batch("CREATE TRIGGER no_snapshot BEFORE INSERT ON snapshots BEGIN SELECT RAISE(FAIL,'disk unavailable'); END;").unwrap();
-        handle
-            .doc
-            .doc()
-            .get_text("body")
-            .insert(0, "received before crash")
-            .unwrap();
-        handle.doc.doc().commit();
-        assert!(
-            !host.wakeup_is_durable(&handle),
-            "cannot retire receipt while snapshot is only in memory"
-        );
-        tokio::time::sleep(std::time::Duration::from_millis(1_200)).await;
-        assert!(!host.wakeup_is_durable(&handle));
-        db.execute_batch("DROP TRIGGER no_snapshot;").unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while !host.wakeup_is_durable(&handle) {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .expect("receipt retires once the snapshot is on disk");
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test(flavor = "current_thread")]
-    async fn a_wake_check_never_saves_on_the_schedulers_thread() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store,
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: None,
-            },
-        );
-        let handle = host.open_local("streaming").unwrap();
-        let persistence = handle.persistence.clone().expect("chat2 persister");
-        let text = handle.doc.doc().get_text("body");
-        text.insert(0, "streamed after catch-up").unwrap();
-        handle.doc.doc().commit();
-        let before = persistence.saves();
-        for _ in 0..3 {
-            let _ = host.wakeup_is_durable(&handle);
-            assert_eq!(persistence.saves(), before, "the check saved on the caller's thread");
-        }
-        text.insert(text.len_unicode(), " more").unwrap();
-        handle.doc.doc().commit();
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while !host.wakeup_is_durable(&handle) {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .expect("a streaming chat's wake still retires");
-        assert!(persistence.saves() - before <= 2);
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn failed_disk_writes_pin_edits_and_resume_admission_after_recovery() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("failed").unwrap();
-        let db = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-        db.execute_batch("CREATE TRIGGER injected_disk_failure BEFORE INSERT ON chat_outbox WHEN NEW.doc_id='failed' BEGIN SELECT RAISE(FAIL,'injected disk failure'); END;").unwrap();
-        handle
-            .doc
-            .doc()
-            .get_text("body")
-            .insert(0, "must survive a failed write")
-            .unwrap();
-        handle.doc.doc().commit();
-        let other = host.open("waiting-for-storage").unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-        assert_eq!(
-            host.chat_sync_state("failed"),
-            zeron_proto::ChatSyncState::StorageError
-        );
-        assert!(!other.sync_started.load(Ordering::Acquire));
-        assert!(host.pinned(&handle));
-        db.execute_batch("DROP TRIGGER injected_disk_failure;")
-            .unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(3), async {
-            while handle.publication_failed.load(Ordering::Acquire)
-                || !other.sync_started.load(Ordering::Acquire)
-            {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        assert!(lock(&handle.chat2_pending_local).is_empty());
-        host.shutdown_workers().await;
-        let reopened = DocHost::new(
-            store,
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: None,
-            },
-        );
-        assert_eq!(
-            reopened
-                .open_local("failed")
-                .unwrap()
-                .doc
-                .doc()
-                .get_text("body")
-                .to_string(),
-            "must survive a failed write"
-        );
-        reopened.shutdown_workers().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn failed_checkpoint_obligation_write_is_retried_into_rejected_outbox() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("failed-big").unwrap();
-        let ordinary_before = store
-            .pending_non_rejected_chat_updates("failed-big")
-            .unwrap()
-            .len();
-        let db = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-        db.execute_batch("CREATE TRIGGER injected_checkpoint_failure BEFORE INSERT ON chat_outbox WHEN NEW.doc_id='failed-big' BEGIN SELECT RAISE(FAIL,'injected checkpoint failure'); END;").unwrap();
-
-        let mut seed = 0x1234_5678_9abc_def0u64;
-        let payload: String = (0..1_500_000)
-            .map(|_| {
-                seed ^= seed << 13;
-                seed ^= seed >> 7;
-                seed ^= seed << 17;
-                (33 + (seed % 90) as u8) as char
-            })
-            .collect();
-        handle
-            .doc
-            .doc()
-            .get_map("large")
-            .insert("value", payload)
-            .unwrap();
-        handle.doc.doc().commit();
-
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        assert!(handle.publication_failed.load(Ordering::Acquire));
-        assert!(
-            lock(&handle.chat2_pending_local)
-                .iter()
-                .any(|entry| entry.kind == PendingLocalKind::Checkpoint),
-            "failed checkpoint obligation must be retained for scheduler retry"
-        );
-        assert!(store.rejected_chat_updates("failed-big").unwrap().is_empty());
-
-        db.execute_batch("DROP TRIGGER injected_checkpoint_failure;")
-            .unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(3), async {
-            while handle.publication_failed.load(Ordering::Acquire) {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-
-        assert!(lock(&handle.chat2_pending_local).is_empty());
-        assert_eq!(
-            store
-                .pending_non_rejected_chat_updates("failed-big")
-                .unwrap()
-                .len(),
-            ordinary_before,
-            "checkpoint obligation must never be retried as an ordinary row"
-        );
-        assert_eq!(store.rejected_chat_updates("failed-big").unwrap().len(), 1);
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn failed_relay_import_checkpoint_obligation_is_retried_by_scheduler() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("failed-relay").unwrap();
-        let ordinary_before = store
-            .pending_non_rejected_chat_updates("failed-relay")
-            .unwrap()
-            .len();
-        let db = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-        db.execute_batch("CREATE TRIGGER injected_relay_checkpoint_failure BEFORE INSERT ON chat_outbox WHEN NEW.doc_id='failed-relay' BEGIN SELECT RAISE(FAIL,'injected relay checkpoint failure'); END;").unwrap();
-
-        let source = loro::LoroDoc::new();
-        source.get_map("large").insert("value", "payload").unwrap();
-        source.commit();
-        let blob = source.export(loro::ExportMode::all_updates()).unwrap();
-        handle.enqueue_checkpoint_obligation(&store, blob);
-
-        assert!(handle.publication_failed.load(Ordering::Acquire));
-        assert!(
-            lock(&handle.chat2_pending_local)
-                .iter()
-                .any(|entry| entry.kind == PendingLocalKind::Checkpoint)
-        );
-        assert!(store.rejected_chat_updates("failed-relay").unwrap().is_empty());
-
-        db.execute_batch("DROP TRIGGER injected_relay_checkpoint_failure;")
-            .unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(3), async {
-            while handle.publication_failed.load(Ordering::Acquire) {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-
-        assert!(lock(&handle.chat2_pending_local).is_empty());
-        assert_eq!(
-            store
-                .pending_non_rejected_chat_updates("failed-relay")
-                .unwrap()
-                .len(),
-            ordinary_before
-        );
-        assert_eq!(
-            store.rejected_chat_updates("failed-relay").unwrap().len(),
-            1
-        );
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn multi_chunk_local_commit_persists_all_chunks_atomically_and_retries_complete_batch() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("atomic-split").unwrap();
-        let baseline = store
-            .pending_non_rejected_chat_updates("atomic-split")
-            .unwrap()
-            .len();
-
-        let db = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-        db.execute_batch(&format!(
-            "CREATE TRIGGER fail_second_chunk BEFORE INSERT ON chat_outbox \
-             WHEN NEW.doc_id='atomic-split' \
-             AND (SELECT COUNT(*) FROM chat_outbox WHERE doc_id='atomic-split') >= {} \
-             BEGIN SELECT RAISE(FAIL,'fail second chunk'); END;",
-            baseline + 1
-        ))
-        .unwrap();
-
-        let make_blob = |mut seed: u64| -> String {
-            (0..450_000)
-                .map(|_| {
-                    seed ^= seed << 13;
-                    seed ^= seed >> 7;
-                    seed ^= seed << 17;
-                    (33 + (seed % 90) as u8) as char
-                })
-                .collect()
-        };
-        let first_val = make_blob(0x1111_2222_3333_4444);
-        let second_val = make_blob(0x5555_6666_7777_8888);
-        let third_val = make_blob(0x9999_aaaa_bbbb_cccc);
-        let map = handle.doc.doc().get_map("parts");
-        map.insert("a", first_val.as_str()).unwrap();
-        map.insert("b", second_val.as_str()).unwrap();
-        map.insert("c", third_val.as_str()).unwrap();
-        handle.doc.doc().commit();
-
-        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
-        assert!(handle.publication_failed.load(Ordering::Acquire));
-        assert_eq!(
-            store
-                .pending_non_rejected_chat_updates("atomic-split")
-                .unwrap()
-                .len(),
-            baseline,
-            "failed multi-chunk commit must not leave a partial subset in chat_outbox"
-        );
-        assert!(
-            lock(&handle.chat2_pending_local).len() >= 2,
-            "all chunks of the failed commit must be retained for retry"
-        );
-
-        db.execute_batch("DROP TRIGGER fail_second_chunk;").unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(3), async {
-            while handle.publication_failed.load(Ordering::Acquire) {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-
-        assert!(lock(&handle.chat2_pending_local).is_empty());
-        let rows = store
-            .pending_non_rejected_chat_updates("atomic-split")
-            .unwrap();
-        assert!(rows.len() >= baseline + 2);
-        let restored = loro::LoroDoc::new();
-        for (_, bytes) in rows {
-            assert!(bytes.len() <= zeron_sync::chat_client::MAX_PUSH_BYTES);
-            restored.import(&bytes).unwrap();
-        }
-        let restored_map = restored.get_map("parts");
-        assert_eq!(
-            restored_map
-                .get("a")
-                .unwrap()
-                .into_value()
-                .unwrap()
-                .into_string()
-                .unwrap()
-                .as_ref(),
-            first_val.as_str()
-        );
-        assert_eq!(
-            restored_map
-                .get("b")
-                .unwrap()
-                .into_value()
-                .unwrap()
-                .into_string()
-                .unwrap()
-                .as_ref(),
-            second_val.as_str()
-        );
-        assert_eq!(
-            restored_map
-                .get("c")
-                .unwrap()
-                .into_value()
-                .unwrap()
-                .into_string()
-                .unwrap()
-                .as_ref(),
-            third_val.as_str()
-        );
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test]
-    async fn publication_failed_stays_set_while_pending_local_is_nonempty_under_frontier_retirement() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("flag-sync").unwrap();
-
-        let cp_doc = loro::LoroDoc::new();
-        cp_doc.get_text("t").insert(0, "covered-obligation").unwrap();
-        cp_doc.commit();
-        let cp_bytes = cp_doc.export(loro::ExportMode::all_updates()).unwrap();
-        let cp_vv = cp_doc.oplog_vv();
-
-        let db = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-        db.execute_batch(
-            "CREATE TRIGGER fail_flag_sync BEFORE INSERT ON chat_outbox \
-             WHEN NEW.doc_id='flag-sync' \
-             BEGIN SELECT RAISE(FAIL, 'simulated disk error'); END;",
-        )
-        .unwrap();
-
-        handle.enqueue_checkpoint_obligation(&store, cp_bytes);
-        handle
-            .doc
-            .doc()
-            .get_text("body")
-            .insert(0, "failed local behind obligation")
-            .unwrap();
-        handle.doc.doc().commit();
-
-        assert!(handle.publication_failed.load(Ordering::Acquire));
-        assert_eq!(lock(&handle.chat2_pending_local).len(), 2);
-
-        handle.retire_covered_rejections(&store, &cp_vv);
-        assert!(
-            handle.publication_failed.load(Ordering::Acquire),
-            "retiring covered checkpoint must keep publication_failed set while failed local entry remains"
-        );
-        assert_eq!(lock(&handle.chat2_pending_local).len(), 1);
-
-        db.execute_batch("DROP TRIGGER fail_flag_sync;").unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(3), async {
-            while handle.publication_failed.load(Ordering::Acquire) {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .expect("remaining failed local entry should flush once SQLite recovers");
-        assert!(lock(&handle.chat2_pending_local).is_empty());
-        assert!(!store.pending_non_rejected_chat_updates("flag-sync").unwrap().is_empty());
-
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test]
     async fn caller_and_watch_protect_the_open_to_attach_handoff() {
         let dir = tempfile::tempdir().unwrap();
         let host = DocHost::new(
@@ -7758,148 +3708,22 @@ mod publication_eviction_tests {
             DocHostConfig {
                 device_id: "host".into(),
                 default_harness: HarnessId::Mock,
-                edge: None,
             },
         );
-        let held = host.open_local("held").unwrap();
+        let held = host.open("held").unwrap();
         for i in 0..30 {
-            host.open_local(&format!("other-{i}")).unwrap();
+            host.open(&format!("other-{i}")).unwrap();
         }
         assert!(lock(&host.inner.handles).contains_key("held"));
         let watch = held.watch_messages();
         drop(held);
         for i in 30..60 {
-            host.open_local(&format!("other-{i}")).unwrap();
+            host.open(&format!("other-{i}")).unwrap();
         }
         assert!(lock(&host.inner.handles).contains_key("held"));
         drop(watch);
-        host.open_local("overflow").unwrap();
+        host.open("overflow").unwrap();
         assert!(!lock(&host.inner.handles).contains_key("held"));
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn opening_many_chats_bounds_active_clients() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store,
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        for i in 0..300 {
-            host.open(&format!("chat-{i}")).unwrap();
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
-        let running = lock(&host.inner.handles)
-            .values()
-            .filter(|h| h.sync_started.load(Ordering::Acquire))
-            .count();
-        assert!(
-            running > 0 && running <= ACTIVE_SYNC_CAP,
-            "active clients: {running}"
-        );
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test]
-    async fn local_open_journals_without_starting_sync_and_reuses_the_document() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "writer".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("local").unwrap();
-        handle
-            .doc
-            .doc()
-            .get_text("body")
-            .insert(0, "offline update")
-            .unwrap();
-        handle.doc.doc().commit();
-        assert!(!handle.sync_started.load(Ordering::Acquire));
-        assert!(lock(&handle.chat2).is_none());
-        assert!(!store.pending_chat_updates("local").unwrap().is_empty());
-        assert!(lock(&handle.chat2_pending_local).is_empty());
-        let same = host.open("local").unwrap();
-        assert!(Arc::ptr_eq(&handle, &same));
-        assert!(handle.sync_requested.load(Ordering::Acquire));
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test]
-    async fn local_updates_during_relay_import_wait_behind_registered_checkpoint_obligation() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "writer".into(),
-                default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open_local("relay-import-defer").unwrap();
-        for (id, _) in store.pending_chat_updates("relay-import-defer").unwrap() {
-            store.acknowledge_chat_update("relay-import-defer", &id).unwrap();
-        }
-        assert!(store.pending_chat_updates("relay-import-defer").unwrap().is_empty());
-
-        let guard = handle.begin_relay_import_publish(store.clone());
-
-        let remote = loro::LoroDoc::new();
-        remote.set_peer_id(777).unwrap();
-        remote.get_text("body").insert(0, "oversized-prerequisite").unwrap();
-        remote.commit();
-        let remote_bytes = remote.export(loro::ExportMode::all_updates()).unwrap();
-        handle.doc.import_with(&remote_bytes, "").unwrap();
-
-        handle
-            .doc
-            .doc()
-            .get_text("body")
-            .insert(22, "-dependent-local")
-            .unwrap();
-        handle.doc.doc().commit();
-
-        assert!(
-            store.pending_chat_updates("relay-import-defer").unwrap().is_empty(),
-            "dependent local row must wait until relay import registers recovery"
-        );
-
-        handle.enqueue_checkpoint_obligation(&store, remote_bytes);
-        drop(guard);
-
-        assert!(handle.has_checkpoint_barrier());
-        assert!(
-            store
-                .pending_uploadable_chat_updates("relay-import-defer")
-                .unwrap()
-                .is_empty(),
-            "rejected obligation must precede dependent local row in outbox"
-        );
-        assert_eq!(
-            store.rejected_chat_updates("relay-import-defer").unwrap().len(),
-            1
-        );
-        assert_eq!(
-            store
-                .pending_non_rejected_chat_updates("relay-import-defer")
-                .unwrap()
-                .len(),
-            1
-        );
         host.shutdown_workers().await;
     }
 
@@ -7912,13 +3736,11 @@ mod publication_eviction_tests {
             DocHostConfig {
                 device_id: "writer".into(),
                 default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
             },
         );
         assert!(host.open("").is_err());
-        assert!(host.open_local("").is_err());
         let steer = SessionCommandPayload::Steer { prompt: "hi".into(), message_id: None };
-        assert!(host.queue_command_with_transfers("", steer, Vec::new()).is_err());
+        assert!(host.queue_command("", steer).is_err());
         assert!(lock(&host.inner.handles).is_empty());
         host.shutdown_workers().await;
     }
@@ -7932,7 +3754,6 @@ mod publication_eviction_tests {
             DocHostConfig {
                 device_id: "host".into(),
                 default_harness: HarnessId::Mock,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
             },
         );
         for n in 0..300 {
@@ -7957,12 +3778,11 @@ mod publication_eviction_tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn only_a_watched_chat_keeps_its_read_cache() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store,
-            DocHostConfig { device_id: "here".into(), default_harness: HarnessId::Mock, edge: None },
+            DocHostConfig { device_id: "here".into(), default_harness: HarnessId::Mock },
         );
         let handles: Vec<_> = (0..12).map(|i| host.open(&format!("chat-{i}")).unwrap()).collect();
         for handle in &handles {
@@ -7995,12 +3815,11 @@ mod publication_eviction_tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_evicted_chat_frees_its_doc_and_read_cache() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store,
-            DocHostConfig { device_id: "here".into(), default_harness: HarnessId::Mock, edge: None },
+            DocHostConfig { device_id: "here".into(), default_harness: HarnessId::Mock },
         );
         let handle = host.open("big").unwrap();
         for i in 0..200 {
@@ -8033,617 +3852,7 @@ mod publication_eviction_tests {
         host.shutdown_workers().await;
     }
 
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn lru_eviction_replays_unacknowledged_updates_after_reopen() {
-        let _budget_guard = SYNC_TEST_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "writer".into(),
-                default_harness: HarnessId::Codex,
-                edge: Some(EdgeConfig::with_static_token("http://127.0.0.1:1", "test")),
-            },
-        );
-        let handle = host.open("evicted").unwrap();
-        handle
-            .doc
-            .doc()
-            .get_text("body")
-            .insert(0, "unacknowledged cleanup")
-            .unwrap();
-        handle.doc.doc().commit();
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while lock(&handle.chat2).is_none() {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .unwrap();
-        assert!(lock(&handle.chat2).as_ref().unwrap().stats().pending_pushes > 0);
-        for i in 0..WARM_DOC_CAP {
-            host.open(&format!("other-{i}")).unwrap();
-        }
-
-        host.stop_sync(&handle).await;
-        assert!(
-            !host.pinned(&handle),
-            "durably queued ops need not retain the whole doc in memory"
-        );
-        drop(handle);
-        host.open("overflow").unwrap();
-        host.evict_over_budget();
-        assert!(!lock(&host.inner.handles).contains_key("evicted"));
-        let before = store.pending_chat_updates("evicted").unwrap();
-        let reopened = host.open("evicted").unwrap();
-        assert_eq!(
-            reopened.doc.doc().get_text("body").to_string(),
-            "unacknowledged cleanup"
-        );
-        assert_eq!(store.pending_chat_updates("evicted").unwrap(), before);
-        drop(reopened);
-        host.shutdown_workers().await;
-    }
-
-    #[tokio::test]
-    async fn sidecar_privacy_correction_serializes_monotonically_retries_and_survives_restart() {
-        use std::time::Duration;
-        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-
-        #[derive(Default)]
-        struct ServerState {
-            puts: Vec<(u64, String)>,
-            fail_next_revs: std::collections::VecDeque<u64>,
-            delay_first_rev: bool,
-        }
-        let state = Arc::new(Mutex::new(ServerState {
-            puts: Vec::new(),
-            fail_next_revs: std::collections::VecDeque::from([2, 3]),
-            delay_first_rev: true,
-        }));
-        let rev1_in_flight = Arc::new(tokio::sync::Notify::new());
-        let rev1_in_flight_srv = rev1_in_flight.clone();
-        let srv_state = state.clone();
-        let srv_task = tokio::spawn(async move {
-            loop {
-                let Ok((mut stream, _)) = listener.accept().await else {
-                    break;
-                };
-                let srv_state = srv_state.clone();
-                let rev1_in_flight_srv = rev1_in_flight_srv.clone();
-                tokio::spawn(async move {
-                    let mut buf = Vec::new();
-                    let mut tmp = [0u8; 4096];
-                    let header_end;
-                    loop {
-                        let n = stream.read(&mut tmp).await.unwrap_or(0);
-                        if n == 0 {
-                            return;
-                        }
-                        buf.extend_from_slice(&tmp[..n]);
-                        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-                            header_end = pos + 4;
-                            break;
-                        }
-                    }
-                    let header_text = String::from_utf8_lossy(&buf[..header_end]).into_owned();
-                    let mut content_len = 0usize;
-                    let mut rev = 0u64;
-                    for line in header_text.lines().skip(1) {
-                        if let Some((k, v)) = line.split_once(':') {
-                            if k.eq_ignore_ascii_case("content-length") {
-                                content_len = v.trim().parse().unwrap_or(0);
-                            } else if k.eq_ignore_ascii_case("x-zeron-blob-rev") {
-                                rev = v.trim().parse().unwrap_or(0);
-                            }
-                        }
-                    }
-                    while buf.len() < header_end + content_len {
-                        let n = stream.read(&mut tmp).await.unwrap_or(0);
-                        if n == 0 {
-                            break;
-                        }
-                        buf.extend_from_slice(&tmp[..n]);
-                    }
-                    let body =
-                        String::from_utf8_lossy(&buf[header_end..header_end + content_len])
-                            .into_owned();
-                    let (delay, fail) = {
-                        let mut st = lock(&srv_state);
-                        let delay = st.delay_first_rev && rev == 1;
-                        if delay {
-                            st.delay_first_rev = false;
-                        }
-                        let fail = st.fail_next_revs.front() == Some(&rev);
-                        if fail {
-                            st.fail_next_revs.pop_front();
-                        }
-                        (delay, fail)
-                    };
-                    if delay {
-                        rev1_in_flight_srv.notify_one();
-                        tokio::time::sleep(Duration::from_millis(80)).await;
-                    }
-                    if fail {
-                        let _ = stream
-                            .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                            .await;
-                        return;
-                    }
-                    lock(&srv_state).puts.push((rev, body));
-                    let _ = stream
-                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
-                        .await;
-                });
-            }
-        });
-
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let cfg = DocHostConfig {
-            device_id: "host".into(),
-            default_harness: HarnessId::Codex,
-            edge: Some(EdgeConfig::with_static_token(
-                format!("http://{addr}"),
-                "test-token",
-            )),
-        };
-        let host = DocHost::new(store.clone(), cfg.clone());
-
-        host.upload_tool_sidecar(
-            "c1",
-            zeron_doc::SidecarPayload {
-                part_id: "c1--sub--t1".into(),
-                output: Some("initial-withheld".into()),
-                diff: None,
-            },
-        );
-        tokio::time::timeout(Duration::from_secs(5), rev1_in_flight.notified())
-            .await
-            .unwrap();
-        host.upload_tool_sidecar_durable(
-            "c1",
-            zeron_doc::SidecarPayload {
-                part_id: "c1--sub--t1".into(),
-                output: Some("redacted-v2".into()),
-                diff: None,
-            },
-        );
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if lock(&state).puts.len() >= 2
-                    && store.list_pending_sidecar_corrections().unwrap().is_empty()
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        assert_eq!(
-            lock(&state).puts,
-            vec![
-                (1, "initial-withheld".to_owned()),
-                (2, "redacted-v2".to_owned()),
-            ],
-            "initial PUT must complete before durable correction PUT, never overwriting it"
-        );
-
-        host.shutdown_workers().await;
-        let rev3 = store
-            .next_sidecar_rev(
-                "c1/c1--sub--t1",
-                "c1",
-                "c1--sub--t1",
-                "text/plain; charset=utf-8",
-                Some(b"redacted-v3-after-restart"),
-            )
-            .unwrap();
-        assert_eq!(rev3, 3);
-        let restarted = DocHost::new(store.clone(), cfg);
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if lock(&state).puts.len() >= 3
-                    && store.list_pending_sidecar_corrections().unwrap().is_empty()
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        assert_eq!(
-            lock(&state).puts.last(),
-            Some(&(3, "redacted-v3-after-restart".to_owned()))
-        );
-        restarted.shutdown_workers().await;
-        srv_task.abort();
-    }
-
-    #[tokio::test]
-    async fn sidecar_privacy_correction_verifies_409_supersession_and_bounds_oversized_uploads() {
-        use std::time::Duration;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
-
-        #[derive(Default)]
-        struct ServerState {
-            attempts: Vec<(String, u64, usize, String)>,
-            responses: std::collections::VecDeque<(u16, String)>,
-        }
-
-        let state = Arc::new(std::sync::Mutex::new(ServerState {
-            attempts: Vec::new(),
-            responses: std::collections::VecDeque::from([
-                (409, r#"{"error":"concurrent_conflict"}"#.into()),
-                (409, r#"{"ok":false,"stale":true,"currentRev":"1"}"#.into()),
-                (200, r#"{"ok":true}"#.into()),
-                (400, r#"{"error":"bad blob revision"}"#.into()),
-            ]),
-        }));
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        let srv_state = state.clone();
-        let srv_task = tokio::spawn(async move {
-            loop {
-                let Ok((mut stream, _)) = listener.accept().await else {
-                    break;
-                };
-                let srv_state = srv_state.clone();
-                tokio::spawn(async move {
-                    let mut buf = Vec::new();
-                    let mut tmp = [0u8; 4096];
-                    let header_end = loop {
-                        let n = stream.read(&mut tmp).await.unwrap_or(0);
-                        if n == 0 {
-                            return;
-                        }
-                        buf.extend_from_slice(&tmp[..n]);
-                        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-                            break pos + 4;
-                        }
-                    };
-                    let head = String::from_utf8_lossy(&buf[..header_end]).into_owned();
-                    let path = head
-                        .lines()
-                        .next()
-                        .and_then(|l| l.split_whitespace().nth(1))
-                        .unwrap_or("")
-                        .to_owned();
-                    let content_len = head
-                        .lines()
-                        .find_map(|l| {
-                            let (k, v) = l.split_once(':')?;
-                            k.eq_ignore_ascii_case("content-length")
-                                .then(|| v.trim().parse::<usize>().ok())
-                                .flatten()
-                        })
-                        .unwrap_or(0);
-                    let rev = head
-                        .lines()
-                        .find_map(|l| {
-                            let (k, v) = l.split_once(':')?;
-                            k.eq_ignore_ascii_case("x-zeron-blob-rev")
-                                .then(|| v.trim().parse::<u64>().ok())
-                                .flatten()
-                        })
-                        .unwrap_or(0);
-                    while buf.len() < header_end + content_len {
-                        let n = stream.read(&mut tmp).await.unwrap_or(0);
-                        if n == 0 {
-                            break;
-                        }
-                        buf.extend_from_slice(&tmp[..n]);
-                    }
-                    let body =
-                        String::from_utf8_lossy(&buf[header_end..header_end + content_len])
-                            .into_owned();
-                    let (status, resp_body) = {
-                        let mut st = lock(&srv_state);
-                        st.attempts.push((path, rev, content_len, body));
-                        st.responses
-                            .pop_front()
-                            .unwrap_or((200, r#"{"ok":true}"#.into()))
-                    };
-                    let reason = match status {
-                        200 => "OK",
-                        400 => "Bad Request",
-                        409 => "Conflict",
-                        _ => "Error",
-                    };
-                    let raw = format!(
-                        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{resp_body}",
-                        resp_body.len()
-                    );
-                    let _ = stream.write_all(raw.as_bytes()).await;
-                });
-            }
-        });
-
-        let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Codex,
-                edge: Some(EdgeConfig::with_static_token(
-                    format!("http://{addr}"),
-                    "test-token",
-                )),
-            },
-        );
-
-        host.upload_tool_sidecar_durable(
-            "c1",
-            zeron_doc::SidecarPayload {
-                part_id: "p-conflict".into(),
-                output: Some("redacted".into()),
-                diff: None,
-            },
-        );
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if lock(&state).attempts.len() >= 2
-                    && store.list_pending_sidecar_corrections().unwrap().is_empty()
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        assert_eq!(lock(&state).attempts.len(), 2);
-        assert_eq!(lock(&state).attempts[0].1, 1);
-        assert_eq!(lock(&state).attempts[1].1, 1);
-
-        let huge = "x".repeat(MAX_TOOL_SIDECAR_BYTES + 128);
-        host.upload_tool_sidecar(
-            "c1",
-            zeron_doc::SidecarPayload {
-                part_id: "c1--sub--routine-huge".into(),
-                output: Some(huge.clone()),
-                diff: None,
-            },
-        );
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        assert_eq!(
-            lock(&state).attempts.len(),
-            2,
-            "oversized routine upload must be skipped before network/SQLite"
-        );
-
-        host.upload_tool_sidecar_durable(
-            "c1",
-            zeron_doc::SidecarPayload {
-                part_id: "c1--sub--durable-huge".into(),
-                output: Some(huge),
-                diff: None,
-            },
-        );
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if lock(&state).attempts.len() >= 3
-                    && store.list_pending_sidecar_corrections().unwrap().is_empty()
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        let (_, _, tombstone_len, tombstone_body) = lock(&state).attempts[2].clone();
-        assert!(tombstone_len <= 1024, "tombstone must be small: {tombstone_len}");
-        let parsed: Vec<zeron_doc::SessionMessageEntry> =
-            serde_json::from_str(&tombstone_body).expect("subagent tombstone must be valid entries JSON");
-        assert_eq!(parsed.len(), 1);
-
-        host.upload_tool_sidecar_durable(
-            "c1",
-            zeron_doc::SidecarPayload {
-                part_id: "p-terminal".into(),
-                output: Some("bad".into()),
-                diff: None,
-            },
-        );
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if lock(&state).attempts.len() >= 4
-                    && store.list_pending_sidecar_corrections().unwrap().is_empty()
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        tokio::time::sleep(Duration::from_millis(250)).await;
-        assert_eq!(
-            lock(&state).attempts.len(),
-            4,
-            "terminal 400 must NOT retry after clearing outbox"
-        );
-
-        host.shutdown_workers().await;
-        srv_task.abort();
-    }
-
-    #[tokio::test]
-    async fn sidecar_privacy_correction_upgrades_prior_v13_store_and_delivers_reconciled_body() {
-        use std::time::Duration;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
-
-        let dir = tempfile::tempdir().unwrap();
-        {
-            let _seed = DocsStore::open(dir.path()).unwrap();
-        }
-        {
-            let conn = rusqlite::Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-            conn.execute_batch(
-                "DROP TABLE sidecar_blobs;
-                 CREATE TABLE sidecar_blobs (
-                     blob_key     TEXT PRIMARY KEY,
-                     chat_id      TEXT NOT NULL,
-                     part_id      TEXT NOT NULL,
-                     content_type TEXT NOT NULL,
-                     rev          INTEGER NOT NULL,
-                     pending_body BLOB
-                 ) STRICT;
-                 DELETE FROM schema_migrations WHERE version > 13;",
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO sidecar_blobs (blob_key, chat_id, part_id, content_type, rev, pending_body)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                rusqlite::params![
-                    "c1/c1--sub--legacy",
-                    "c1",
-                    "c1--sub--legacy",
-                    "text/plain; charset=utf-8",
-                    3i64,
-                    &b"legacy-v13-redacted"[..],
-                ],
-            )
-            .unwrap();
-        }
-
-        let puts = Arc::new(std::sync::Mutex::new(Vec::<(u64, String)>::new()));
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        let srv_puts = puts.clone();
-        let srv_task = tokio::spawn(async move {
-            loop {
-                let Ok((mut stream, _)) = listener.accept().await else {
-                    break;
-                };
-                let srv_puts = srv_puts.clone();
-                tokio::spawn(async move {
-                    let mut buf = Vec::new();
-                    let mut tmp = [0u8; 4096];
-                    let header_end = loop {
-                        let n = stream.read(&mut tmp).await.unwrap_or(0);
-                        if n == 0 {
-                            return;
-                        }
-                        buf.extend_from_slice(&tmp[..n]);
-                        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-                            break pos + 4;
-                        }
-                    };
-                    let head = String::from_utf8_lossy(&buf[..header_end]).into_owned();
-                    let content_len = head
-                        .lines()
-                        .find_map(|l| {
-                            let (k, v) = l.split_once(':')?;
-                            k.eq_ignore_ascii_case("content-length")
-                                .then(|| v.trim().parse::<usize>().ok())
-                                .flatten()
-                        })
-                        .unwrap_or(0);
-                    let rev = head
-                        .lines()
-                        .find_map(|l| {
-                            let (k, v) = l.split_once(':')?;
-                            k.eq_ignore_ascii_case("x-zeron-blob-rev")
-                                .then(|| v.trim().parse::<u64>().ok())
-                                .flatten()
-                        })
-                        .unwrap_or(0);
-                    while buf.len() < header_end + content_len {
-                        let n = stream.read(&mut tmp).await.unwrap_or(0);
-                        if n == 0 {
-                            break;
-                        }
-                        buf.extend_from_slice(&tmp[..n]);
-                    }
-                    let body =
-                        String::from_utf8_lossy(&buf[header_end..header_end + content_len])
-                            .into_owned();
-                    lock(&srv_puts).push((rev, body));
-                    let _ = stream
-                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
-                        .await;
-                });
-            }
-        });
-
-        let store = Arc::new(DocsStore::open(dir.path()).unwrap());
-        let host = DocHost::new(
-            store.clone(),
-            DocHostConfig {
-                device_id: "host".into(),
-                default_harness: HarnessId::Codex,
-                edge: Some(EdgeConfig::with_static_token(
-                    format!("http://{addr}"),
-                    "test-token",
-                )),
-            },
-        );
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if !lock(&puts).is_empty()
-                    && store.list_pending_sidecar_corrections().unwrap().is_empty()
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        assert_eq!(
-            *lock(&puts),
-            vec![(4, "legacy-v13-redacted".to_owned())],
-            "upgraded legacy pending body must deliver at fresh authoritative rev 4"
-        );
-
-        host.upload_tool_sidecar_durable(
-            "c1",
-            zeron_doc::SidecarPayload {
-                part_id: "c1--sub--legacy".into(),
-                output: Some("fresh-v5-after-upgrade".into()),
-                diff: None,
-            },
-        );
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if lock(&puts).len() >= 2
-                    && store.list_pending_sidecar_corrections().unwrap().is_empty()
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap();
-        assert_eq!(
-            *lock(&puts),
-            vec![
-                (4, "legacy-v13-redacted".to_owned()),
-                (5, "fresh-v5-after-upgrade".to_owned()),
-            ]
-        );
-
-        host.shutdown_workers().await;
-        srv_task.abort();
-    }
 }
 
-#[cfg(test)]
-#[path = "doc_host_sync_tests.rs"]
-mod sync_lifecycle_tests;
-
-#[path = "doc_host_delivery.rs"]
-mod remote_delivery;
-
-#[path = "doc_host_attachments.rs"]
-mod attachment_store;
+#[path = "doc_host_waiting.rs"]
+mod waiting;

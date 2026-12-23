@@ -101,17 +101,7 @@ fn registry() -> Arc<HarnessRegistry> {
 fn assemble(dir: &std::path::Path, device_id: &str) -> EngineCore {
     std::fs::create_dir_all(dir).expect("create data dir");
     std::fs::write(dir.join("device-id"), device_id).expect("write device id");
-    EngineCore::assemble(dir, registry(), HarnessId::Mock, None).expect("engine core assembles")
-}
-
-async fn bridge(
-    a: &EngineCore,
-    b: &EngineCore,
-) -> zeron_sync::registry::mock_server::MockRegistryServer {
-    let server = zeron_sync::registry::mock_server::MockRegistryServer::start().await;
-    a.workspace.connect_registry_url(&server.url());
-    b.workspace.connect_registry_url(&server.url());
-    server
+    EngineCore::assemble(dir, registry(), HarnessId::Mock).expect("engine core assembles")
 }
 
 async fn wait_for<F>(mut predicate: F, what: &str)
@@ -191,248 +181,127 @@ fn queue_run_with(
 }
 
 #[tokio::test]
-async fn two_engines_share_a_workspace() {
-    let dir_a = tempfile::tempdir().unwrap();
-    let dir_b = tempfile::tempdir().unwrap();
-    let a = assemble(dir_a.path(), "dev-a");
-    let b = assemble(dir_b.path(), "dev-b");
-    let link = bridge(&a, &b).await;
+async fn the_workspace_rows_follow_what_the_interface_asks() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), "dev-a");
+    let client = zeron_rpc::memory_client(core.rpc_service());
+    let mutate = |params: serde_json::Value| client.call(methods::MUTATE, params);
 
-    for core in [&a, &b] {
-        wait_for(
-            || {
-                let ids: Vec<String> = core
-                    .workspace
-                    .read_devices()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|d| d.id)
-                    .collect();
-                ids == ["dev-a", "dev-b"]
-            },
-            "both device rows",
-        )
-        .await;
-    }
-
-    let client_a = zeron_rpc::memory_client(a.rpc_service());
-    let client_b = zeron_rpc::memory_client(b.rpc_service());
-    client_a
-        .call(
-            methods::MUTATE,
-            serde_json::json!({
-                "op": "createSpace", "spaceId": "space-1", "deviceId": "dev-a", "path": "/tmp"
-            }),
-        )
-        .await
-        .expect("create space");
-    client_a
-        .call(
-            methods::MUTATE,
-            serde_json::json!({
-                "op": "createChat", "chatId": "chat-1", "spaceId": "space-1"
-            }),
-        )
+    mutate(serde_json::json!({
+        "op": "createSpace", "spaceId": "space-1", "deviceId": "dev-a", "path": "/tmp"
+    }))
+    .await
+    .expect("create space");
+    mutate(serde_json::json!({ "op": "createChat", "chatId": "chat-1", "spaceId": "space-1" }))
         .await
         .expect("create chat");
-    wait_for(
-        || {
-            b.workspace
-                .read_spaces()
-                .unwrap_or_default()
-                .iter()
-                .any(|s| s.id == "space-1" && s.device_id == "dev-a" && s.path == "/tmp")
-        },
-        "space row on B",
-    )
-    .await;
-    wait_for(
-        || b.workspace.chat("chat-1").ok().flatten().is_some(),
-        "chat row on B",
-    )
-    .await;
-
-    queue_run(&a, "chat-1", "cmd-run-1", "m-1");
-    let b_status = |wanted: SessionStatus| {
-        let ws = b.workspace.clone();
-        move || {
-            ws.read_sessions()
-                .unwrap_or_default()
-                .iter()
-                .any(|s| s.chat_id == "chat-1" && s.device_id == "dev-a" && s.status == wanted)
-        }
+    let space = || {
+        let spaces = core.workspace.read_spaces().unwrap();
+        spaces.into_iter().find(|s| s.id == "space-1").expect("the space's row")
     };
-    wait_for(b_status(SessionStatus::Working), "Working on B").await;
-    wait_for(b_status(SessionStatus::Idle), "Idle on B").await;
+    let chat = || core.workspace.chat("chat-1").unwrap().expect("the chat's row");
+    assert_eq!((space().device_id.as_str(), space().path.as_str()), ("dev-a", "/tmp"));
+    assert_eq!(chat().space_id.as_deref(), Some("space-1"));
 
+    queue_run(&core, "chat-1", "cmd-run-1", "m-1");
+    wait_for(|| chat().last_message_preview.as_deref() == Some("Hello"), "assistant preview").await;
     wait_for(
         || {
-            b.workspace
-                .chat("chat-1")
-                .ok()
-                .flatten()
-                .and_then(|c| c.last_message_preview)
-                .as_deref()
-                == Some("Hello")
-        },
-        "assistant preview on B",
-    )
-    .await;
-
-    client_b
-        .call(
-            methods::MUTATE,
-            serde_json::json!({ "op": "renameChat", "chatId": "chat-1", "title": "Renamed from B" }),
-        )
-        .await
-        .expect("rename chat");
-    client_b
-        .call(
-            methods::MUTATE,
-            serde_json::json!({ "op": "setChatArchived", "chatId": "chat-1", "archived": true }),
-        )
-        .await
-        .expect("archive chat");
-    wait_for(
-        || {
-            a.workspace
-                .chat("chat-1")
-                .ok()
-                .flatten()
-                .is_some_and(|c| c.title.as_deref() == Some("Renamed from B") && c.archived)
-        },
-        "rename + archive on A",
-    )
-    .await;
-
-    client_b
-        .call(
-            methods::MUTATE,
-            serde_json::json!({ "op": "setSpaceIcon", "spaceId": "space-1",
-                "icon": { "emoji": "🚀", "hue": "amber" } }),
-        )
-        .await
-        .expect("set space icon");
-    wait_for(
-        || {
-            a.workspace.read_spaces().unwrap_or_default().iter().any(|s| {
-                s.id == "space-1"
-                    && s.icon.as_ref().is_some_and(|i| i.emoji.as_deref() == Some("🚀") && i.hue.as_deref() == Some("amber"))
+            let sessions = core.workspace.read_sessions().unwrap_or_default();
+            sessions.iter().any(|s| {
+                s.chat_id == "chat-1" && s.device_id == "dev-a" && s.status == SessionStatus::Idle
             })
         },
-        "space icon on A",
+        "the run's session row to settle",
     )
     .await;
-    assert!(
-        client_b
-            .call(
-                methods::MUTATE,
-                serde_json::json!({ "op": "setSpaceIcon", "spaceId": "space-1",
-                    "icon": { "image": "file:///etc/passwd" } }),
-            )
-            .await
-            .is_err()
-    );
-    let kept = b.workspace.read_spaces().unwrap().into_iter().find(|s| s.id == "space-1").unwrap();
-    assert_eq!(kept.icon.and_then(|i| i.emoji).as_deref(), Some("🚀"));
 
-    client_b
-        .call(
-            methods::MUTATE,
-            serde_json::json!({ "op": "renameDevice", "deviceId": "dev-b", "name": "B's VPS" }),
-        )
+    mutate(serde_json::json!({ "op": "renameChat", "chatId": "chat-1", "title": "Renamed" }))
+        .await
+        .expect("rename chat");
+    mutate(serde_json::json!({ "op": "setChatArchived", "chatId": "chat-1", "archived": true }))
+        .await
+        .expect("archive chat");
+    assert_eq!(chat().title.as_deref(), Some("Renamed"));
+    assert!(chat().archived);
+
+    mutate(serde_json::json!({
+        "op": "setSpaceIcon", "spaceId": "space-1", "icon": { "emoji": "🚀", "hue": "amber" }
+    }))
+    .await
+    .expect("set space icon");
+    let icon = space().icon.expect("the icon");
+    assert_eq!((icon.emoji.as_deref(), icon.hue.as_deref()), (Some("🚀"), Some("amber")));
+    assert!(
+        mutate(serde_json::json!({
+            "op": "setSpaceIcon", "spaceId": "space-1", "icon": { "image": "file:///etc/passwd" }
+        }))
+        .await
+        .is_err()
+    );
+    assert_eq!(space().icon.and_then(|i| i.emoji).as_deref(), Some("🚀"));
+
+    mutate(serde_json::json!({ "op": "renameDevice", "deviceId": "dev-a", "name": "My laptop" }))
         .await
         .expect("rename device");
-    wait_for(
-        || {
-            a.workspace
-                .read_devices()
-                .unwrap_or_default()
-                .iter()
-                .any(|d| d.id == "dev-b" && d.name == "B's VPS")
-        },
-        "device rename on A",
-    )
-    .await;
+    let devices = core.workspace.read_devices().unwrap();
+    assert!(devices.iter().any(|d| d.id == "dev-a" && d.name == "My laptop"));
 
-    drop(link);
-    a.shutdown().await;
-    b.shutdown().await;
+    core.shutdown().await;
 }
 
 #[tokio::test]
 async fn claim_on_first_command_creates_the_chat_row() {
-    let dir_a = tempfile::tempdir().unwrap();
-    let dir_b = tempfile::tempdir().unwrap();
-    let a = assemble(dir_a.path(), "dev-a");
-    let b = assemble(dir_b.path(), "dev-b");
-    let link = bridge(&a, &b).await;
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), "dev-a");
 
-    queue_run(&a, "chat-claimed", "cmd-claim-1", "m-1");
+    queue_run(&core, "chat-claimed", "cmd-claim-1", "m-1");
     wait_for(
         || {
-            b.workspace
+            core.workspace
                 .chat("chat-claimed")
                 .ok()
                 .flatten()
                 .is_some_and(|c| c.device_id == "dev-a" && c.cwd.as_deref() == Some("/tmp"))
         },
-        "claimed chat row on B",
+        "claimed chat row",
     )
     .await;
 
-    drop(link);
-    a.shutdown().await;
-    b.shutdown().await;
+    core.shutdown().await;
 }
 
 #[tokio::test]
-async fn projectless_claim_syncs_after_offline_creation_and_survives_viewer_restart() {
-    let dir_a = tempfile::tempdir().unwrap();
-    let dir_b = tempfile::tempdir().unwrap();
-    let a = assemble(dir_a.path(), "dev-a");
-    let b = assemble(dir_b.path(), "dev-b");
-    let mut request = run_request("projectless while offline");
+async fn a_projectless_claim_makes_no_space_and_survives_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), "dev-a");
+    let mut request = run_request("projectless");
     request.cwd = "~".into();
-    a.doc_host
+    core.doc_host
         .queue_command(
-            "projectless-offline",
+            "projectless",
             SessionCommandPayload::Run {
                 request,
                 message_id: "projectless-msg".into(),
             },
         )
         .unwrap();
-    wait_for(
-        || a.workspace.chat("projectless-offline").unwrap().is_some(),
-        "offline claim",
-    )
-    .await;
-    let link = bridge(&a, &b).await;
-    wait_for(
-        || b.workspace.chat("projectless-offline").unwrap().is_some(),
-        "projectless sync",
-    )
-    .await;
-    let row = b.workspace.chat("projectless-offline").unwrap().unwrap();
-    assert_eq!(row.device_id, "dev-a");
-    assert_eq!(row.space_id, None);
-    assert!(zeron_proto::projectless::is_scratch_cwd(
-        row.cwd.as_deref().unwrap()
-    ));
-    assert!(a.workspace.read_spaces().unwrap().is_empty());
-    assert!(b.workspace.read_spaces().unwrap().is_empty());
-    b.shutdown().await;
-    drop(b);
-    let b = assemble(dir_b.path(), "dev-b");
-    let row = b.workspace.chat("projectless-offline").unwrap().unwrap();
-    assert_eq!(row.space_id, None);
-    assert_eq!(row.device_id, "dev-a");
-    assert_eq!(b.workspace.read_chats().unwrap().len(), 1);
-    assert!(b.workspace.read_spaces().unwrap().is_empty());
-    drop(link);
-    a.shutdown().await;
-    b.shutdown().await;
+    wait_for(|| core.workspace.chat("projectless").unwrap().is_some(), "the claim").await;
+    let check = |core: &EngineCore| {
+        let row = core.workspace.chat("projectless").unwrap().unwrap();
+        assert_eq!(row.device_id, "dev-a");
+        assert_eq!(row.space_id, None);
+        assert!(zeron_proto::projectless::is_scratch_cwd(row.cwd.as_deref().unwrap()));
+        assert_eq!(core.workspace.read_chats().unwrap().len(), 1);
+        assert!(core.workspace.read_spaces().unwrap().is_empty());
+    };
+    check(&core);
+    core.shutdown().await;
+    drop(core);
+
+    let core = assemble(dir.path(), "dev-a");
+    check(&core);
+    core.shutdown().await;
 }
 
 #[tokio::test]
@@ -594,67 +463,6 @@ async fn chat_config_selects_the_run_harness() {
 }
 
 #[tokio::test]
-#[ignore = "requires a live edge: set HELM_ADE_EDGE_WS (e.g. ws://127.0.0.1:8787)"]
-async fn two_engines_converge_through_a_real_workspace_room() {
-    use zeron_engine::doc_host::EdgeConfig;
-
-    let base = std::env::var("HELM_ADE_EDGE_WS")
-        .expect("set HELM_ADE_EDGE_WS to the edge origin, e.g. ws://127.0.0.1:8787");
-    let org = format!("org-{}", uuid::Uuid::new_v4().simple());
-
-    let assemble_live = |dir: &std::path::Path, device_id: &str, user: &str| {
-        std::fs::create_dir_all(dir).expect("create data dir");
-        std::fs::write(dir.join("device-id"), device_id).expect("write device id");
-        let edge = Some(EdgeConfig::with_static_token(
-            base.clone(),
-            format!("{user}@{org}"),
-        ));
-        EngineCore::assemble_with_identity(dir, registry(), HarnessId::Mock, edge, &org, user)
-            .expect("engine core assembles")
-    };
-
-    let dir_a = tempfile::tempdir().unwrap();
-    let dir_b = tempfile::tempdir().unwrap();
-    let a = assemble_live(dir_a.path(), "dev-live-a", "alice");
-    let b = assemble_live(dir_b.path(), "dev-live-b", "alice");
-
-    for core in [&a, &b] {
-        wait_for(
-            || {
-                let ids: Vec<String> = core
-                    .workspace
-                    .read_devices()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|d| d.id)
-                    .collect();
-                ids == ["dev-live-a", "dev-live-b"]
-            },
-            "both device rows through the edge",
-        )
-        .await;
-    }
-
-    b.workspace
-        .rename_device("dev-live-a", "renamed by b")
-        .expect("rename");
-    wait_for(
-        || {
-            a.workspace
-                .read_devices()
-                .unwrap_or_default()
-                .iter()
-                .any(|d| d.id == "dev-live-a" && d.name == "renamed by b")
-        },
-        "device rename through the edge",
-    )
-    .await;
-
-    a.shutdown().await;
-    b.shutdown().await;
-}
-
-#[tokio::test]
 async fn legacy_workspace_doc_migrates_instantly_on_first_boot() {
     use zeron_proto::{Chat, Device, Session, Space};
 
@@ -750,39 +558,7 @@ async fn legacy_workspace_doc_migrates_instantly_on_first_boot() {
     assert_eq!(devices.len(), 1);
     assert_eq!(devices[0].name, "old laptop");
 
-    let dir_b = tempfile::tempdir().unwrap();
-    let b = assemble(dir_b.path(), "dev-b");
-    let link = bridge(&a, &b).await;
-    wait_for(
-        || {
-            b.workspace
-                .chat("chat-legacy")
-                .ok()
-                .flatten()
-                .is_some_and(|c| c.title.as_deref() == Some("Migrated chat"))
-        },
-        "migrated chat on B",
-    )
-    .await;
-
-    b.workspace
-        .rename_chat("chat-legacy", "renamed live")
-        .expect("rename");
-    wait_for(
-        || {
-            a.workspace
-                .chat("chat-legacy")
-                .ok()
-                .flatten()
-                .is_some_and(|c| c.title.as_deref() == Some("renamed live"))
-        },
-        "live rename beats migration on A",
-    )
-    .await;
-
-    drop(link);
     a.shutdown().await;
-    b.shutdown().await;
 
     let store = zeron_sync::DocsStore::open(&org_dir).expect("reopen store");
     assert!(
@@ -820,15 +596,9 @@ fn project_look(core: &EngineCore, id: &str) -> Option<(String, Option<String>)>
 }
 
 #[tokio::test]
-async fn a_repositorys_name_and_icon_are_the_same_on_every_device() {
-    let (dir_a, dir_b, dir_c) = (
-        tempfile::tempdir().unwrap(),
-        tempfile::tempdir().unwrap(),
-        tempfile::tempdir().unwrap(),
-    );
-    let a = assemble(dir_a.path(), "dev-a");
-    let b = assemble(dir_b.path(), "dev-b");
-    let link = bridge(&a, &b).await;
+async fn a_repositorys_name_and_icon_are_the_same_on_every_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), "dev-a");
 
     let folders = tempfile::tempdir().unwrap();
     let folder = |name: &str| folders.path().join(name);
@@ -843,133 +613,89 @@ async fn a_repositorys_name_and_icon_are_the_same_on_every_device() {
     }
 
     let path = |name: &str| folder(name).to_str().unwrap().to_owned();
-    a.workspace.create_space("copy-a", "dev-a", &path("flint"), None, true).unwrap();
-    b.workspace.create_space("copy-b", "dev-b", &path("flint-work"), None, true).unwrap();
-    a.workspace.create_space("scratch-a", "dev-a", &path("scratch"), None, true).unwrap();
-    b.workspace.create_space("scratch-b", "dev-b", &path("scratch-b/scratch"), None, true).unwrap();
-    let identity = |core: &EngineCore, id: &str| {
+    for (id, name) in
+        [("copy-a", "flint"), ("copy-b", "flint-work"), ("scratch-a", "scratch"), ("scratch-b", "scratch-b/scratch")]
+    {
+        core.workspace.create_space(id, "dev-a", &path(name), None, true).unwrap();
+    }
+    let identity = |id: &str| {
         let spaces = core.workspace.read_spaces().unwrap_or_default();
         spaces.into_iter().find(|s| s.id == id).and_then(|s| s.repository_id)
     };
     wait_for(
         || {
-            identity(&a, "copy-a").is_some_and(|i| i.starts_with("commit:"))
-                && identity(&a, "copy-b") == identity(&a, "copy-a")
-                && identity(&b, "copy-a") == identity(&a, "copy-a")
-                && identity(&a, "scratch-a").is_some_and(|i| i.starts_with("local:"))
-                && identity(&a, "scratch-b").is_some_and(|i| i.starts_with("local:"))
+            identity("copy-a").is_some_and(|i| i.starts_with("commit:"))
+                && identity("copy-b") == identity("copy-a")
+                && identity("scratch-a").is_some_and(|i| i.starts_with("local:"))
+                && identity("scratch-b").is_some_and(|i| i.starts_with("local:"))
         },
-        "the engines to stamp their copies",
+        "the engine to stamp the copies",
     )
     .await;
 
-    let client_a = zeron_rpc::memory_client(a.rpc_service());
-    let client_b = zeron_rpc::memory_client(b.rpc_service());
-    client_a
-        .call(methods::MUTATE, serde_json::json!({ "op": "renameSpace", "spaceId": "copy-a", "name": "Flint" }))
-        .await
-        .expect("rename");
-    client_b
-        .call(
-            methods::MUTATE,
-            serde_json::json!({ "op": "setSpaceIcon", "spaceId": "copy-b", "icon": { "emoji": "🚀" } }),
-        )
-        .await
-        .expect("set icon");
-    client_a
-        .call(methods::MUTATE, serde_json::json!({ "op": "renameSpace", "spaceId": "scratch-a", "name": "Mine" }))
-        .await
-        .expect("rename local");
+    let client = zeron_rpc::memory_client(core.rpc_service());
+    for change in [
+        serde_json::json!({ "op": "renameSpace", "spaceId": "copy-a", "name": "Flint" }),
+        serde_json::json!({ "op": "setSpaceIcon", "spaceId": "copy-b", "icon": { "emoji": "🚀" } }),
+        serde_json::json!({ "op": "renameSpace", "spaceId": "scratch-a", "name": "Mine" }),
+    ] {
+        client.call(methods::MUTATE, change).await.expect("change the project");
+    }
 
     let shared = Some(("Flint".to_owned(), Some("🚀".to_owned())));
-    for core in [&a, &b] {
-        wait_for(
-            || project_look(core, "copy-a") == shared && project_look(core, "copy-b") == shared,
-            "the same look on both copies",
-        )
-        .await;
-    }
-    wait_for(|| project_look(&b, "scratch-a").is_some_and(|l| l.0 == "Mine"), "the local rename").await;
-    assert_eq!(project_look(&a, "scratch-b"), Some(("scratch".to_owned(), None)));
+    wait_for(
+        || project_look(&core, "copy-a") == shared && project_look(&core, "copy-b") == shared,
+        "the same look on both copies",
+    )
+    .await;
+    assert_eq!(project_look(&core, "scratch-a").map(|l| l.0).as_deref(), Some("Mine"));
+    assert_eq!(project_look(&core, "scratch-b"), Some(("scratch".to_owned(), None)));
 
-    let c = assemble(dir_c.path(), "dev-c");
-    c.workspace.connect_registry_url(&link.url());
-    c.workspace.create_space("copy-c", "dev-c", &path("flint-three"), None, true).unwrap();
-    wait_for(|| project_look(&c, "copy-c") == shared, "the look on the newcomer").await;
-    wait_for(|| project_look(&a, "copy-c") == shared, "the newcomer on A").await;
-    assert_eq!(project_look(&a, "copy-a"), shared, "its arrival changes nobody");
+    core.workspace.create_space("copy-c", "dev-a", &path("flint-three"), None, true).unwrap();
+    wait_for(|| project_look(&core, "copy-c") == shared, "the look on the newcomer").await;
+    assert_eq!(project_look(&core, "copy-a"), shared, "its arrival changes nobody");
 
-    a.shutdown().await;
-    b.shutdown().await;
-    c.shutdown().await;
+    core.shutdown().await;
 }
 
 #[tokio::test]
-async fn remove_device_retires_an_away_device_everywhere_and_refuses_the_rest() {
-    let dir_a = tempfile::tempdir().unwrap();
-    let dir_b = tempfile::tempdir().unwrap();
-    let a = assemble(dir_a.path(), "dev-a");
-    let b = assemble(dir_b.path(), "dev-b");
-    let device = |id: &str, platform: &str, capabilities: Vec<String>| zeron_proto::Device {
-        id: id.into(),
-        name: format!("{id} name"),
-        platform: platform.into(),
+async fn remove_device_retires_an_old_device_and_refuses_this_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), "dev-a");
+    core.workspace.upsert_device_row(&zeron_proto::Device {
+        id: "dev-old".into(),
+        name: "old computer".into(),
+        platform: "linux".into(),
         last_seen_at: None,
         created_at: None,
         version: None,
         cursor_sdk_version: None,
-        capabilities,
-    };
-    b.workspace.upsert_device_row(&device("dev-old", "linux", Vec::new()));
-    let link = bridge(&a, &b).await;
-    let client_b = zeron_rpc::memory_client(b.rpc_service());
-    client_b
+        capabilities: Vec::new(),
+    });
+    let client = zeron_rpc::memory_client(core.rpc_service());
+    client
         .call(
             methods::MUTATE,
             serde_json::json!({ "op": "createChat", "chatId": "old-chat", "deviceId": "dev-old" }),
         )
         .await
         .expect("a chat hosted on the old computer");
-    wait_for(
-        || {
-            let devices = a.workspace.read_devices().unwrap_or_default();
-            devices.iter().any(|d| d.id == "dev-old") && a.workspace.chat("old-chat").ok().flatten().is_some()
-        },
-        "the old computer and its chat on A",
-    )
-    .await;
 
     let remove = |id: &str| {
-        let client = &client_b;
+        let client = &client;
         let params = serde_json::json!({ "op": "removeDevice", "deviceId": id });
         async move { client.call(methods::MUTATE, params).await.map_err(|e| e.to_string()) }
     };
-    assert!(remove("dev-b").await.unwrap_err().contains("this_device"));
-    wait_for(
-        || b.workspace.peer_liveness("dev-a") == zeron_engine::workspace_host::PeerLiveness::Live,
-        "A's presence on B",
-    )
-    .await;
-    assert!(remove("dev-a").await.unwrap_err().contains("device_online"));
-    let ids = |core: &EngineCore| -> Vec<String> {
-        let mut ids: Vec<String> = core.workspace.read_devices().unwrap_or_default().into_iter().map(|d| d.id).collect();
-        ids.sort();
-        ids
+    let ids = || -> Vec<String> {
+        core.workspace.read_devices().unwrap().into_iter().map(|d| d.id).collect()
     };
-    assert!(ids(&b).contains(&"dev-a".to_string()));
-    assert!(ids(&b).contains(&"dev-b".to_string()));
-    assert!(ids(&b).contains(&"sess-machine".to_string()));
+    assert!(remove("dev-a").await.unwrap_err().contains("this_device"));
+    assert!(ids().contains(&"dev-a".to_string()));
 
     remove("dev-old").await.expect("remove the old computer");
-    wait_for(|| !ids(&a).contains(&"dev-old".to_string()), "the old computer gone on A").await;
-    assert!(!ids(&b).contains(&"dev-old".to_string()));
-    for core in [&a, &b] {
-        assert_eq!(core.workspace.peer_liveness("dev-old"), zeron_engine::workspace_host::PeerLiveness::Dark);
-        assert!(core.workspace.chat("old-chat").ok().flatten().is_some());
-    }
+    assert_eq!(ids(), ["dev-a"]);
+    assert!(core.workspace.chat("old-chat").unwrap().is_some());
     remove("dev-old").await.expect("removing it again is a no-op");
 
-    drop(link);
-    a.shutdown().await;
-    b.shutdown().await;
+    core.shutdown().await;
 }
