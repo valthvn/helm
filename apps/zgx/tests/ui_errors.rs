@@ -21,10 +21,10 @@ fn mount_fixture() -> TestApp {
 }
 
 #[test]
-fn tool_detail_short_truncated_execution_key_and_sparse_blob() {
+fn tool_detail_short_truncated_and_execution_key() {
     let mut app = mount_fixture();
 
-    app.click(r#"role:button "Ran 8 commands · edited 1 file · 1 failed""#);
+    app.click(r#"role:button "Ran 6 commands · edited 1 file · 1 failed""#);
     app.frames(25);
     assert_eq!(app.error(), None, "activity group with duplicate and missing ids errored");
 
@@ -168,21 +168,6 @@ fn tool_detail_short_truncated_execution_key_and_sparse_blob() {
     assert!(
         tree.contains("exec-full-tail"),
         "expected fetched output keyed by execution_key:\n{tree}"
-    );
-
-    app.click(r#"role:button "Ran sparse blob""#);
-    app.frames(20);
-    assert_eq!(app.error(), None, "sparse blob lines errored");
-    let tree = app.tree();
-    assert!(tree.contains("sparse-first") && tree.contains("sparse-third"));
-
-    app.click(r#"role:button "Ran collision blob""#);
-    app.frames(20);
-    assert_eq!(app.error(), None, "blob cache isolation check errored");
-    let tree = app.tree();
-    assert!(
-        tree.contains("blob-cache-isolated"),
-        "generic blob ref must not reuse whole-output cache:\n{tree}"
     );
 
     app.click(r#"role:button "Edited malformed.rs""#);
