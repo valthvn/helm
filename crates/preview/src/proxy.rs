@@ -1,7 +1,6 @@
 use crate::{
     catalog::Catalog,
-    mux::{Mux, Stream},
-    peer::Peers,
+    mux::Mux,
 };
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, combinators::UnsyncBoxBody};
@@ -24,16 +23,8 @@ fn tunnel_slot() -> anyhow::Result<tokio::sync::SemaphorePermit<'static>> {
 pub struct Router {
     pub catalog: Catalog,
     pub local: Mux,
-    pub peers: Peers,
 }
 impl Router {
-    async fn open(&self, device: &str, service: &str, websocket: bool) -> anyhow::Result<Stream> {
-        if device == self.catalog.device_id() {
-            self.local.open(service, websocket).await
-        } else {
-            self.peers.open(device, service, websocket).await
-        }
-    }
     async fn connect_loopback(
         &self,
         mut request: Request<Incoming>,
@@ -114,7 +105,7 @@ impl Router {
             .headers_mut()
             .insert("x-forwarded-proto", HeaderValue::from_static("http"));
         request.headers_mut().remove(header::PROXY_AUTHORIZATION);
-        let stream = self.open(&service.device_id, &service.id, upgrade).await?;
+        let stream = self.local.open(&service.id, upgrade).await?;
         let (mut sender, connection) =
             hyper::client::conn::http1::handshake(TokioIo::new(stream)).await?;
         let connection = tokio::spawn(async move {

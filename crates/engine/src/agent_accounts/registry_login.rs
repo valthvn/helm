@@ -12,7 +12,6 @@ impl AgentAccounts {
         &self,
         agent: RegistryAgent,
         method: Option<&str>,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
         let harness = HarnessId::Registry(agent);
         self.reap_spawned_flows(harness);
@@ -41,10 +40,7 @@ impl AgentAccounts {
             env: vec![("HELM_ADE_LOGIN_URL_FILE".into(), url_file.clone().into())],
             url_filter: None,
         };
-        let state = Arc::new(Mutex::new(TaskLoginState {
-            requester: requester.map(str::to_string),
-            ..Default::default()
-        }));
+        let state = Arc::new(Mutex::new(TaskLoginState::default()));
         let task_state = state.clone();
         let task_home = home.clone();
         tracing::info!(agent = agent.registry_id(), login_id = %login_id, "registry agent sign-in started");

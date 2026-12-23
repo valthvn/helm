@@ -354,17 +354,3 @@ async fn an_agent_exports_a_plugin_only_to_the_exports_folder() {
     assert_eq!(exported["bytes"].as_u64().unwrap(), std::fs::metadata(saved).unwrap().len());
 }
 
-#[test]
-fn a_dial_proof_is_the_device_key_over_the_link_message() {
-    use base64::Engine as _;
-    let dir = tempfile::tempdir().unwrap();
-    assert!(signing::device_link_proof(dir.path(), "dev-b", "c1", 5).is_none(), "no key, no proof");
-    let key = signing::load_or_create_key(dir.path()).unwrap();
-    let (public, signature) = signing::device_link_proof(dir.path(), "dev-b", "c1", 5).unwrap();
-    assert_eq!(public, key.public());
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    let verifier = ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, b64.decode(&public).unwrap());
-    let message = zeron_rpc::caller_proof_message("dev-b", "c1", 5);
-    verifier.verify(message.as_bytes(), &b64.decode(&signature).unwrap()).unwrap();
-    assert!(verifier.verify(b"zeron-device-link:v1:dev-c:c1:5", &b64.decode(&signature).unwrap()).is_err());
-}

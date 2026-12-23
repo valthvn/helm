@@ -640,10 +640,7 @@ const RESCAN_DEBOUNCE: Duration = Duration::from_millis(200);
 const RESIGN_DEBOUNCE: Duration = Duration::from_millis(300);
 const LOOKUP_RETRY: Duration = Duration::from_secs(5 * 60);
 const LOOKUP_NOW_TIMEOUT: Duration = Duration::from_secs(5);
-const DELIVER_TIMEOUT: Duration = Duration::from_secs(15);
 const WATCH_FOR: Duration = Duration::from_secs(10 * 60);
-const WATCH_RENEW: Duration = Duration::from_secs(4 * 60);
-const LINK_SLACK: Duration = Duration::from_secs(10);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -928,7 +925,6 @@ struct Inner {
     #[cfg(test)]
     reinstall_before_move_aside_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     account: Mutex<Option<AccountFn>>,
-    links: Mutex<Option<Arc<zeron_rpc::LinkCache>>>,
     /// Serializes signing-key rotation/deletion against `auto_resign` manifest
     /// signing and pending-resign acknowledgement so an in-flight watcher
     /// signer can never overwrite a newer signature with a retired key or clear
@@ -1044,7 +1040,6 @@ struct Inner {
     services: Services,
     agents: agents::Agents,
     watchers: Mutex<HashMap<String, HashMap<String, Instant>>>,
-    watching: Mutex<HashSet<(String, String)>>,
     notifier: Mutex<Option<NotifyFn>>,
     folders: Mutex<Option<FoldersFn>>,
     reviews: Mutex<reviews::Reviews>,
@@ -1688,7 +1683,6 @@ impl Plugins {
                 #[cfg(test)]
                 reinstall_before_move_aside_hook: Mutex::new(None),
                 account: Mutex::new(None),
-                links: Mutex::new(None),
                 resign_io: Mutex::new(()),
                 state_io: Mutex::new(()),
                 state: Mutex::new(state),
@@ -1742,7 +1736,6 @@ impl Plugins {
                 services: Services::new(&storage, config),
                 agents: agents::Agents::default(),
                 watchers: Mutex::new(HashMap::new()),
-                watching: Mutex::new(HashSet::new()),
                 notifier: Mutex::new(None),
                 folders: Mutex::new(None),
                 step_up: Mutex::new(None),
@@ -1801,10 +1794,6 @@ impl Plugins {
 
     pub fn set_workspace(&self, workspace: crate::WorkspaceHost) {
         *lock(&self.inner.workspace) = Some(workspace);
-    }
-
-    pub fn set_links(&self, links: Arc<zeron_rpc::LinkCache>) {
-        *lock(&self.inner.links) = Some(links);
     }
 
     fn account(&self) -> Option<String> {
@@ -1874,31 +1863,6 @@ impl Plugins {
             }
         });
         let weak = Arc::downgrade(&self.inner);
-        let renew = runtime.spawn(async move {
-            loop {
-                tokio::time::sleep(WATCH_RENEW).await;
-                let Some(inner) = weak.upgrade() else { return };
-                let plugins = Plugins { inner };
-                if !plugins.inner.channel.is_open() {
-                    continue;
-                }
-                let watching: Vec<(String, String)> = lock(&plugins.inner.watching).iter().cloned().collect();
-                for (plugin, device) in watching {
-                    let this = plugins.clone();
-                    tokio::spawn(async move {
-                        this.call_service(ServiceParams {
-                            plugin,
-                            method: "@watch".into(),
-                            args: serde_json::Value::Null,
-                            device: Some(device),
-                            timeout: None,
-                        })
-                        .await;
-                    });
-                }
-            }
-        });
-        let weak = Arc::downgrade(&self.inner);
         let can_look_up = self.inner.can_look_up.clone();
         let new_keys = runtime.spawn(async move {
             loop {
@@ -1915,7 +1879,7 @@ impl Plugins {
                 tokio::time::sleep(if checked { NEW_KEYS_EVERY } else { KEYS_RETRY }).await;
             }
         });
-        lock(&self.inner.tasks).extend([worker, setup, renew, new_keys]);
+        lock(&self.inner.tasks).extend([worker, setup, new_keys]);
         self.spawn_update_checks();
     }
 
@@ -2713,21 +2677,6 @@ impl Plugins {
         self.register_key().await;
         self.kick(Kick::Rescan);
         true
-    }
-
-    fn tell_key_revoked(&self, device: String) {
-        let (Some(links), Ok(runtime)) = (lock(&self.inner.links).clone(), tokio::runtime::Handle::try_current()) else {
-            return;
-        };
-        runtime.spawn(async move {
-            let told = tokio::time::timeout(DELIVER_TIMEOUT, async {
-                links.client(&device).await?.call(methods::CHECK_PLUGIN_KEY, serde_json::json!({})).await
-            })
-            .await;
-            if !matches!(told, Ok(Ok(_))) {
-                tracing::info!(%device, "plugins: couldn't tell the device its key was revoked; it checks on its own");
-            }
-        });
     }
 
     fn key_notice(&self, id: &str, kind: &str, device: Option<&str>, title: &str, words: &str) {
@@ -6275,15 +6224,7 @@ impl Plugins {
                     if own.as_deref() == Some(revoke.as_str()) {
                         self.retire_signing_key().await;
                     } else {
-                        let device = directory
-                            .keys_since(0)
-                            .await
-                            .ok()
-                            .and_then(|(rows, _)| rows.into_iter().find(|r| r.key == revoke).map(|r| r.device_id));
                         directory.revoke(&revoke).await.map_err(|_| failed("Couldn't revoke it: the edge can't be reached"))?;
-                        if let Some(device) = device.filter(|d| !d.is_empty() && *d != self.inner.device_id) {
-                            self.tell_key_revoked(device);
-                        }
                     }
                     lock(&self.inner.new_keys).retain(|row| row.key != revoke);
                     lock(&self.inner.cache).0.remove(&revoke);
@@ -6466,38 +6407,14 @@ impl Plugins {
             "author_key": author_identity(&entry),
             "data": p.data,
         });
-        let links = lock(&self.inner.links).clone();
         let results = futures::future::join_all(targets.into_iter().map(|target| {
             let deliver = deliver.clone();
-            let links = links.clone();
             async move {
                 if target == self.inner.device_id {
                     let p: DeliverParams = serde_json::from_value(deliver).expect("built above");
                     return (target, self.deliver(p).await.to_owned());
                 }
-                let Some(links) = links else {
-                    return (target, outcome::OFFLINE.to_owned());
-                };
-                let reply = tokio::time::timeout(DELIVER_TIMEOUT, async {
-                    let client = links.client(&target).await?;
-                    client.call(methods::PLUGIN_DELIVER, deliver).await
-                })
-                .await;
-                let outcome = match reply {
-                    Ok(Ok(reply)) => reply
-                        .get("outcome")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or(outcome::OFFLINE)
-                        .to_owned(),
-                    Ok(Err(RpcError::UnknownMethod(_))) => outcome::NOT_INSTALLED.to_owned(),
-                    Ok(Err(_)) | Err(_) => {
-                        if reply.is_err() {
-                            links.invalidate(&target);
-                        }
-                        outcome::OFFLINE.to_owned()
-                    }
-                };
-                (target, outcome)
+                (target, outcome::OFFLINE.to_owned())
             }
         }))
         .await;
@@ -6776,9 +6693,9 @@ impl Plugins {
     async fn plugin_agents(&self, p: AgentsParams) -> serde_json::Value {
         self.ensure_scanned().await;
         let here = self.device_name(&self.inner.device_id);
-        let Some(entry) = self.entry(&p.plugin) else {
+        if self.entry(&p.plugin).is_none() {
             return Refusal::new(reason::NOT_INSTALLED, format!("There's no plugin {} on {here}", p.plugin)).to_json();
-        };
+        }
         if p.op == "listen" {
             let listeners: Vec<(String, String, serde_json::Value)> =
                 p.listeners.into_iter().map(|l| (l.key, l.event, l.opts)).collect();
@@ -6788,44 +6705,9 @@ impl Plugins {
         let mut args = if p.args.is_object() { p.args } else { serde_json::json!({}) };
         args["op"] = serde_json::json!(p.op);
         let target = p.device.map(|d| d.trim().to_owned()).filter(|d| !d.is_empty() && *d != self.inner.device_id);
-        let Some(target) = target else {
-            return agents_reply(self.inner.agents.call(&p.plugin, args).await);
-        };
-        let call = ServeAgentsParams {
-            plugin: p.plugin,
-            version: entry.item.version.clone(),
-            author_key: author_identity(&entry),
-            from: self.inner.device_id.clone(),
-            op: p.op,
-            args,
-            unverified_from: false,
-        };
-        let name = self.device_name(&target);
-        let Some(links) = lock(&self.inner.links).clone() else {
-            return Refusal::new(reason::OFFLINE, format!("{name} can't be reached: this device isn't connected")).to_json();
-        };
-        let params = serde_json::to_value(&call).unwrap_or_default();
-        let reply = tokio::time::timeout(service::DEFAULT_TIMEOUT + LINK_SLACK, async {
-            links.client(&target).await?.call(methods::SERVE_PLUGIN_AGENTS, params).await
-        })
-        .await;
-        match reply {
-            Ok(Ok(value)) => value,
-            Ok(Err(RpcError::UnknownMethod(_))) => Refusal::new(
-                reason::OLD_ENGINE,
-                format!("{name} runs a Helm from before plugins could read usage: update Helm there"),
-            )
-            .to_json(),
-            Ok(Err(error)) => {
-                if matches!(error, RpcError::Closed | RpcError::Transport(_)) {
-                    links.invalidate(&target);
-                }
-                Refusal::new(reason::OFFLINE, format!("{name} can't be reached right now ({error})")).to_json()
-            }
-            Err(_) => {
-                links.invalidate(&target);
-                Refusal::new(reason::TIMEOUT, format!("{name} didn't answer in time")).to_json()
-            }
+        match target {
+            None => agents_reply(self.inner.agents.call(&p.plugin, args).await),
+            Some(target) => self.out_of_reach(&target),
         }
     }
 
@@ -6913,44 +6795,6 @@ impl Plugins {
             "data": data,
             "at": crate::now_ms(),
         }));
-        let now = Instant::now();
-        let targets: Vec<String> = {
-            let mut watchers = lock(&self.inner.watchers);
-            let Some(devices) = watchers.get_mut(plugin) else { return };
-            devices.retain(|_, until| *until > now);
-            devices.keys().cloned().collect()
-        };
-        let (Some(links), Ok(runtime)) = (lock(&self.inner.links).clone(), tokio::runtime::Handle::try_current())
-        else {
-            return;
-        };
-        let deliver = serde_json::json!({
-            "plugin": plugin,
-            "from": self.inner.device_id,
-            "author_key": self.entry(plugin).and_then(|e| author_identity(&e)),
-            "event": event,
-            "data": data,
-        });
-        for target in targets {
-            let (links, deliver, this, plugin) = (links.clone(), deliver.clone(), self.clone(), plugin.to_owned());
-            runtime.spawn(async move {
-                let reply = tokio::time::timeout(DELIVER_TIMEOUT, async {
-                    links.client(&target).await?.call(methods::PLUGIN_DELIVER, deliver).await
-                })
-                .await;
-                let gone = match &reply {
-                    Ok(Ok(reply)) => matches!(
-                        reply.get("outcome").and_then(|o| o.as_str()),
-                        Some(outcome::NOT_INSTALLED | outcome::NOT_ALLOWED)
-                    ),
-                    Ok(Err(RpcError::UnknownMethod(_))) => true,
-                    _ => false,
-                };
-                if gone && let Some(devices) = lock(&this.inner.watchers).get_mut(&plugin) {
-                    devices.remove(&target);
-                }
-            });
-        }
     }
 
     async fn call_service(&self, p: ServiceParams) -> serde_json::Value {
@@ -6973,45 +6817,15 @@ impl Plugins {
             unverified_from: false,
         };
         let target = p.device.map(|d| d.trim().to_owned()).filter(|d| !d.is_empty() && *d != self.inner.device_id);
-        let Some(target) = target else {
-            return self.serve_call(call).await;
-        };
-        if p.method == "@watch" {
-            lock(&self.inner.watching).insert((p.plugin.clone(), target.clone()));
+        match target {
+            None => self.serve_call(call).await,
+            Some(target) => self.out_of_reach(&target),
         }
-        self.forward_call(&target, call).await
     }
 
-    async fn forward_call(&self, target: &str, call: ServeParams) -> serde_json::Value {
+    fn out_of_reach(&self, target: &str) -> serde_json::Value {
         let name = self.device_name(target);
-        let Some(links) = lock(&self.inner.links).clone() else {
-            return Refusal::new(reason::OFFLINE, format!("{name} can't be reached: this device isn't connected")).to_json();
-        };
-        let wait = clamp_timeout(call.timeout) + LINK_SLACK;
-        let params = serde_json::to_value(&call).unwrap_or_default();
-        let reply = tokio::time::timeout(wait, async {
-            links.client(target).await?.call(methods::SERVE_PLUGIN_CALL, params).await
-        })
-        .await;
-        match reply {
-            Ok(Ok(value)) => value,
-            Ok(Err(RpcError::UnknownMethod(_))) => Refusal::new(
-                reason::OLD_ENGINE,
-                format!("{name} runs a Helm from before plugin services: update Helm there"),
-            )
-            .to_json(),
-            Ok(Err(RpcError::BadParams(why))) => Refusal::new(reason::BAD_CALL, why).to_json(),
-            Ok(Err(error)) => {
-                if matches!(error, RpcError::Closed | RpcError::Transport(_)) {
-                    links.invalidate(target);
-                }
-                Refusal::new(reason::OFFLINE, format!("{name} can't be reached right now ({error})")).to_json()
-            }
-            Err(_) => {
-                links.invalidate(target);
-                Refusal::new(reason::TIMEOUT, format!("{name} didn't answer within {} s", wait.as_secs())).to_json()
-            }
-        }
+        Refusal::new(reason::OFFLINE, format!("{name} can't be reached: Helm only works on this computer")).to_json()
     }
 
     async fn serve_call(&self, p: ServeParams) -> serde_json::Value {

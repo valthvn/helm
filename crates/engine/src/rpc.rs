@@ -1,6 +1,5 @@
 mod agent_gate;
 mod device_stats;
-mod remote_plugins;
 mod voice_chat;
 mod voice_remote;
 use async_trait::async_trait;
@@ -18,7 +17,7 @@ use zeron_proto::{
     ProjectActionDraft, Space, ToolCall, WorkspaceScope,
 };
 use zeron_rpc::{
-    LinkCache, RpcError, RpcReply, RpcService, capability_errors, methods, parse_params,
+    RpcError, RpcReply, RpcService, capability_errors, methods, parse_params,
 };
 
 use crate::agent_accounts::AgentAccounts;
@@ -123,13 +122,6 @@ struct QueueCommandParams {
     command: SessionCommandPayload,
     #[serde(default)]
     transfers: Vec<crate::uploads::AttachmentTransfer>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RelayCommandParams {
-    chat_id: String,
-    entry: zeron_doc::SessionCommandEntry,
 }
 
 #[derive(Debug, Deserialize)]
@@ -554,8 +546,6 @@ struct ConsumeCodexResetCreditParams {
 struct StartAgentLoginParams {
     harness: HarnessId,
     #[serde(default)]
-    requester_device_id: Option<String>,
-    #[serde(default)]
     provider: Option<String>,
 }
 
@@ -796,7 +786,6 @@ pub struct EngineRpc {
     repos: Repos,
     workspace_files: crate::WorkspaceFiles,
     terminals: Terminals,
-    remote_terminals: crate::remote_terminals::RemoteTerminals,
     commands: crate::commands::Commands,
     project_actions: ProjectActionsStore,
     previews: Option<zeron_preview::PreviewService>,
@@ -805,7 +794,6 @@ pub struct EngineRpc {
     diff_sync: CheckoutDiffSync,
     uploads: Uploads,
     agent_accounts: AgentAccounts,
-    links: Option<std::sync::Arc<LinkCache>>,
     updater: Option<zeron_update::Updater>,
     harness_updates: Option<crate::harness_updates::HarnessUpdateCoordinator>,
     viewport_focus: crate::desktop_notify::ViewportFocus,
@@ -856,7 +844,6 @@ impl EngineRpc {
             repos,
             workspace_files,
             terminals,
-            remote_terminals: Default::default(),
             commands: Default::default(),
             project_actions,
             previews: None,
@@ -865,7 +852,6 @@ impl EngineRpc {
             diff_sync,
             uploads,
             agent_accounts,
-            links: None,
             updater: None,
             harness_updates: None,
             viewport_focus: Default::default(),
@@ -895,19 +881,6 @@ impl EngineRpc {
 
     pub fn with_commands(mut self, commands: crate::commands::Commands) -> Self {
         self.commands = commands;
-        self
-    }
-
-    pub fn with_remote_terminals(
-        mut self,
-        remote_terminals: crate::remote_terminals::RemoteTerminals,
-    ) -> Self {
-        self.remote_terminals = remote_terminals;
-        self
-    }
-
-    pub fn with_links(mut self, links: std::sync::Arc<LinkCache>) -> Self {
-        self.links = Some(links);
         self
     }
 
@@ -1146,425 +1119,49 @@ impl EngineRpc {
         paths
     }
 
-    async fn forward_agent_login(
-        &self,
-        target: &str,
-        method: &str,
-        mut params: serde_json::Value,
-    ) -> Result<RpcReply, RpcError> {
-        use zeron_proto::{AgentLoginPoll, AgentLoginStart, AgentLoginStatus};
-        let login_id = params
-            .get("loginId")
-            .and_then(|v| v.as_str())
-            .map(str::to_string);
-        if method == methods::START_AGENT_LOGIN
-            && let Some(object) = params.as_object_mut()
-        {
-            object.insert(
-                "requesterDeviceId".into(),
-                serde_json::json!(self.doc_host.device_id()),
-            );
-        }
-        let reply = self.forward(target, method, params).await;
-        let Some(previews) = &self.previews else {
-            return reply;
-        };
-        let value = match &reply {
-            Ok(RpcReply::Value(value)) => Some(value.clone()),
-            _ => None,
-        };
-        match method {
-            methods::START_AGENT_LOGIN => {
-                let Some(start) =
-                    value.and_then(|v| serde_json::from_value::<AgentLoginStart>(v).ok())
-                else {
-                    return reply;
-                };
-                if let Some(port) = start.callback_port
-                    && let Err(error) = if crate::agent_accounts::tunnel_port_allowed(
-                        port,
-                        Some(start.url.as_str()),
-                    ) {
-                        previews
-                            .open_login_tunnel(&start.login_id, target, port, LOGIN_TUNNEL_TTL)
-                            .await
-                    } else {
-                        Err(anyhow::anyhow!(
-                            "The other device reported an unexpected sign-in port."
-                        ))
-                    }
-                {
-                    self.cancel_remote_login(target, &start.login_id).await;
-                    return Err(RpcError::Failed(error.to_string()));
-                }
-                reply
-            }
-            methods::POLL_AGENT_LOGIN => {
-                let Some(login_id) = login_id else {
-                    return reply;
-                };
-                let poll = value.and_then(|v| serde_json::from_value::<AgentLoginPoll>(v).ok());
-                match poll {
-                    Some(poll) if poll.status == AgentLoginStatus::Pending => {
-                        if let Some(port) = poll.callback_port
-                            && let Err(error) = if crate::agent_accounts::tunnel_port_allowed(
-                                port,
-                                poll.url.as_deref(),
-                            ) {
-                                previews
-                                    .open_login_tunnel(&login_id, target, port, LOGIN_TUNNEL_TTL)
-                                    .await
-                            } else {
-                                Err(anyhow::anyhow!(
-                                    "The other device reported an unexpected sign-in port."
-                                ))
-                            }
-                        {
-                            self.cancel_remote_login(target, &login_id).await;
-                            return RpcReply::value(&AgentLoginPoll {
-            code: None,
-                                status: AgentLoginStatus::Error,
-                                message: Some(error.to_string()),
-                                url: None,
-                                callback_port: None,
-                            });
-                        }
-                        reply
-                    }
-                    _ => {
-                        previews.close_login_tunnel(&login_id);
-                        reply
-                    }
-                }
-            }
-            _ => {
-                if let Some(login_id) = login_id {
-                    previews.close_login_tunnel(&login_id);
-                }
-                reply
-            }
-        }
-    }
-
-    async fn cancel_remote_login(&self, target: &str, login_id: &str) {
-        let params = serde_json::json!({ "loginId": login_id, "targetDeviceId": target });
-        if let Err(error) = self
-            .forward(target, methods::CANCEL_AGENT_LOGIN, params)
-            .await
-        {
-            tracing::debug!(%error, "cancelling the remote login failed (best-effort)");
-        }
-    }
-
-    async fn follow_update_status(
-        &self,
-        target: String,
-        params: serde_json::Value,
-    ) -> Result<RpcReply, RpcError> {
-        const RETRY: std::time::Duration = std::time::Duration::from_millis(500);
-        const ASK_AGAIN: std::time::Duration = std::time::Duration::from_secs(30);
-        let first = match self.forward(&target, methods::UPDATE_STATUS, params.clone()).await? {
-            RpcReply::Stream(stream) => stream,
-            value @ RpcReply::Value(_) => return Ok(value),
-        };
-        let rpc = self.clone();
-        let followed = (Some(first), None::<serde_json::Value>);
-        let stream = futures::stream::unfold(followed, move |(mut current, mut last)| {
-            let (rpc, target, params) = (rpc.clone(), target.clone(), params.clone());
-            async move {
-                loop {
-                    if let Some(stream) = current.as_mut() {
-                        match tokio::time::timeout(ASK_AGAIN, stream.next()).await {
-                            Ok(Some(item)) => {
-                                if last.as_ref() == Some(&item) {
-                                    continue;
-                                }
-                                last = Some(item.clone());
-                                return Some((item, (current, last)));
-                            }
-                            Ok(None) => {
-                                current = None;
-                                tokio::time::sleep(RETRY).await;
-                            }
-                            Err(_) => {}
-                        }
-                    } else {
-                        tokio::time::sleep(RETRY).await;
-                    }
-                    if let Ok(RpcReply::Stream(stream)) =
-                        rpc.forward(&target, methods::UPDATE_STATUS, params.clone()).await
-                    {
-                        current = Some(stream);
-                    }
-                }
-            }
-        });
-        Ok(RpcReply::Stream(stream.boxed()))
-    }
-
-    async fn forward_apply_update(
-        &self,
-        target: &str,
-        params: serde_json::Value,
-    ) -> Result<RpcReply, RpcError> {
-        if let Some(links) = &self.links
-            && let Err(err) = links.client(target).await
-        {
-            tracing::info!(%target, error = %err, "update asked of a device that can't be reached");
-            return Err(RpcError::Failed(
-                "That device can't be reached right now, so the update didn't start.".into(),
-            ));
-        }
-        self.forward(target, methods::APPLY_UPDATE, params).await
-    }
-
-    async fn forward_api_key(&self, target: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
-        if !zeron_rpc::caller().is_local() {
-            return Err(RpcError::Failed(
-                "An API key is sent to another device only from this computer's own Helm.".into(),
-            ));
-        }
-        let p: AddAgentApiKeyParams = serde_json::from_value(params.clone())
-            .map_err(|_| RpcError::BadParams("expected {harness, provider, key}".into()))?;
-        if let Some(name) = crate::agent_accounts::key_name(p.name.as_deref().unwrap_or_default())
-            .map_err(|e| RpcError::Failed(e.to_string()))?
-            && crate::agent_accounts::name_holds_key(&name, p.key.trim())
-        {
-            return Err(RpcError::Failed("That looks like a key — give it a name instead.".into()));
-        }
-        self.forward(target, methods::ADD_AGENT_API_KEY, params)
-            .await
-            .map_err(older_key_engine)
-    }
-
-    async fn forward(
-        &self,
-        target: &str,
-        method: &str,
-        params: serde_json::Value,
-    ) -> Result<RpcReply, RpcError> {
-        let Some(links) = &self.links else {
-            return Err(RpcError::Failed(format!(
-                "cannot reach device {target}: remote routing unavailable (offline)"
-            )));
-        };
-        let client = links.client(target).await?;
-        if is_stream_method(method) {
-            if matches!(
-                method,
-                methods::OWN_VOICE_V2
-                    | methods::WATCH_CHECKOUT_CHANGE_REQUEST
-                    | methods::WATCH_WORKSPACE_GIT_STATUS
-                    | methods::WATCH_HARNESS_UPDATES
-            ) {
-                let rx = match client.subscribe_checked(method, params).await {
-                    Ok(rx) => rx,
-                    Err(err) => {
-                        if should_invalidate_link(&err) {
-                            links.invalidate(target);
-                        }
-                        return Err(err);
-                    }
-                };
-                let stream = futures::stream::unfold((rx, client), |(mut rx, client)| async move {
-                    rx.recv().await.map(|item| (item, (rx, client)))
-                });
-                return Ok(RpcReply::Stream(stream.boxed()));
-            }
-            let rx = match client.subscribe_scoped(method, params).await {
-                Ok(rx) => rx,
-                Err(err) => {
-                    if should_invalidate_link(&err) {
-                        links.invalidate(target);
-                    }
-                    return Err(err);
-                }
-            };
-            let stream = futures::stream::unfold((rx, client), |(mut rx, client)| async move {
-                rx.recv().await.map(|item| (item, (rx, client)))
-            });
-            return Ok(RpcReply::Stream(stream.boxed()));
-        }
-        let deadline = forward_deadline(method);
-        match tokio::time::timeout(deadline, client.call(method, params)).await {
-            Ok(Ok(value)) => Ok(RpcReply::Value(value)),
-            Ok(Err(err)) => {
-                if should_invalidate_link(&err) {
-                    links.invalidate(target);
-                }
-                Err(err)
-            }
-            Err(_) if method == methods::APPLY_HARNESS_UPDATE => {
-                Err(RpcError::Failed(
-                    "The update is still running on that device. Its row shows how it ends.".into(),
-                ))
-            }
-            Err(_) => {
-                links.invalidate(target);
-                Err(RpcError::Transport(format!(
-                    "no reply from device {target} for {method} within {}s",
-                    deadline.as_secs()
-                )))
-            }
-        }
-    }
-
-    fn show_command(&self, device: Option<&str>, started: &serde_json::Value) {
+    fn show_command(&self, started: &serde_json::Value) {
         let zeron_rpc::Caller::Agent { chat: Some(chat) } = zeron_rpc::caller() else {
             return;
         };
         let Some(id) = started["id"].as_str() else {
             return;
         };
-        let name = device.and_then(|device| {
-            self.workspace
-                .read_devices()
-                .ok()?
-                .into_iter()
-                .find(|d| d.id == device)
-                .map(|d| d.name)
-        });
-        let task = crate::commands::CommandTask {
-            device: device.map(str::to_owned),
+        let task = zeron_proto::BackgroundTask {
             id: id.to_owned(),
-            task: zeron_proto::BackgroundTask {
-                id: match device {
-                    Some(device) => format!("{id}@{device}"),
-                    None => id.to_owned(),
-                },
-                command: started["command"].as_str().unwrap_or_default().to_owned(),
-                description: name.map(|name| format!("on {name}")),
-                started_at: chrono::Utc::now(),
-            },
+            command: started["command"].as_str().unwrap_or_default().to_owned(),
+            description: None,
+            started_at: chrono::Utc::now(),
         };
         let follower = self.clone();
-        let (chat_id, device) = (chat.clone(), task.device.clone());
+        let chat_id = chat.clone();
         self.commands.show(&self.sessions, &chat, task, move || {
-            tokio::spawn(follower.follow_commands(chat_id, device))
+            tokio::spawn(follower.follow_commands(chat_id))
         });
     }
 
-    async fn follow_commands(self, chat: String, device: Option<String>) {
-        const COMMANDS_UNREACHABLE: Duration = Duration::from_secs(120);
-        const REDIAL: Duration = Duration::from_secs(3);
+    async fn follow_commands(self, chat: String) {
         let heartbeat_every =
             Duration::from_millis(zeron_proto::view::SESSION_HEARTBEAT_MS as u64 / 2);
         let mut heartbeat = tokio::time::interval(heartbeat_every);
         heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        let mut lost_since: Option<tokio::time::Instant> = None;
+        let mut listed = self.commands.watch(chat.clone());
         loop {
-            let watched = match &device {
-                None => Ok(self.commands.watch(chat.clone())),
-                Some(target) => match self
-                    .forward(
-                        target,
-                        methods::WATCH_BACKGROUND_COMMANDS,
-                        serde_json::json!({ "chatId": chat }),
-                    )
-                    .await
-                {
-                    Ok(RpcReply::Stream(stream)) => Ok(stream),
-                    Ok(RpcReply::Value(_)) => Err(()),
-                    Err(error) => {
-                        tracing::debug!(%chat, %target, %error, "commands' device not followed yet");
-                        Err(())
-                    }
-                },
-            };
-            if let Ok(mut listed) = watched {
-                lost_since = None;
-                loop {
-                    tokio::select! {
-                        item = listed.next() => {
-                            let Some(item) = item else { break };
-                            let running: HashSet<String> = item
-                                .as_array()
-                                .into_iter()
-                                .flatten()
-                                .filter(|c| c["status"] == "running")
-                                .filter_map(|c| c["id"].as_str().map(str::to_owned))
-                                .collect();
-                            self.sessions.retain_commands(&chat, &device, |id| running.contains(id));
-                            if !self.commands.followed(&self.sessions, &chat, &device) {
-                                return;
-                            }
-                        }
-                        _ = heartbeat.tick() => self.sessions.heartbeat(&chat),
+            tokio::select! {
+                item = listed.next() => {
+                    let Some(item) = item else { return };
+                    let running: HashSet<String> = item
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|c| c["status"] == "running")
+                        .filter_map(|c| c["id"].as_str().map(str::to_owned))
+                        .collect();
+                    self.sessions.retain_commands(&chat, |id| running.contains(id));
+                    if !self.commands.followed(&self.sessions, &chat) {
+                        return;
                     }
                 }
-            }
-            let since = *lost_since.get_or_insert_with(tokio::time::Instant::now);
-            if since.elapsed() >= COMMANDS_UNREACHABLE {
-                tracing::info!(%chat, ?device, "commands' device out of reach: no longer shown");
-                self.sessions.retain_commands(&chat, &device, |_| false);
-            }
-            if !self.commands.followed(&self.sessions, &chat, &device) {
-                return;
-            }
-            self.sessions.heartbeat(&chat);
-            tokio::time::sleep(REDIAL).await;
-        }
-    }
-
-    async fn remote_terminal(
-        &self,
-        target: &str,
-        method: &str,
-        params: serde_json::Value,
-    ) -> Result<RpcReply, RpcError> {
-        use crate::remote_terminals::Write;
-        let relay: std::sync::Arc<dyn crate::remote_terminals::Relay> =
-            std::sync::Arc::new(self.clone());
-        let ok = || RpcReply::value(&serde_json::json!({ "ok": true }));
-        match method {
-            methods::SUBSCRIBE_TERMINAL => {
-                let p: SubscribeTerminalParams = parse_params(params)?;
-                let direct = self.previews.clone().map(|previews| {
-                    std::sync::Arc::new(previews)
-                        as std::sync::Arc<dyn crate::remote_terminals::Direct>
-                });
-                let stream = self
-                    .remote_terminals
-                    .subscribe(
-                        relay,
-                        direct,
-                        target,
-                        &p.terminal_id,
-                        p.after_seq.unwrap_or(0),
-                        p.host_replies,
-                    )
-                    .await?;
-                Ok(RpcReply::Stream(stream))
-            }
-            methods::WRITE_TERMINAL => {
-                let p: WriteTerminalParams = parse_params(params)?;
-                let bytes = base64::engine::general_purpose::STANDARD
-                    .decode(&p.data)
-                    .unwrap_or_else(|_| p.data.into_bytes());
-                self.remote_terminals
-                    .send(&relay, target, &p.terminal_id, Write::Input(bytes))?;
-                ok()
-            }
-            methods::RESIZE_TERMINAL => {
-                let p: ResizeTerminalParams = parse_params(params)?;
-                self.remote_terminals.send(
-                    &relay,
-                    target,
-                    &p.terminal_id,
-                    Write::Resize {
-                        cols: p.cols,
-                        rows: p.rows,
-                    },
-                )?;
-                ok()
-            }
-            _ => {
-                let p: TerminalIdParams = parse_params(params.clone())?;
-                let reply = self.forward(target, method, params).await;
-                if reply.is_ok() {
-                    self.remote_terminals.ended(target, &p.terminal_id);
-                }
-                reply
+                _ = heartbeat.tick() => self.sessions.heartbeat(&chat),
             }
         }
     }
@@ -1771,7 +1368,7 @@ impl EngineRpc {
                 if device_id == self.workspace.device_id() {
                     return Err(RpcError::BadParams("this_device".into()));
                 }
-                if self.workspace.peer_liveness(&device_id) == zeron_rpc::PeerLiveness::Live {
+                if self.workspace.peer_liveness(&device_id) == crate::workspace_host::PeerLiveness::Live {
                     return Err(RpcError::Failed("device_online".into()));
                 }
                 self.workspace
@@ -1818,10 +1415,6 @@ fn chat_descendants(chats: &[zeron_proto::Chat], root: &str) -> Vec<String> {
         }
     }
     out
-}
-
-fn should_invalidate_link(error: &RpcError) -> bool {
-    matches!(error, RpcError::Closed | RpcError::Transport(_))
 }
 
 fn change_request_rpc_error(error: ChangeRequestError) -> RpcError {
@@ -1937,33 +1530,6 @@ fn refresh_harnesses(params: &serde_json::Value) -> bool {
         .unwrap_or(false)
 }
 
-fn forward_deadline(method: &str) -> std::time::Duration {
-    if method == methods::PREPARE_VOICE_V2 {
-        return Duration::from_secs(65);
-    }
-    if method == methods::NEGOTIATE_VOICE_V2 {
-        return Duration::from_secs(95);
-    }
-    use std::time::Duration;
-    match method {
-        methods::CLONE_REPO | methods::FETCH_ALL | methods::APPLY_UPDATE => {
-            Duration::from_secs(15 * 60)
-        }
-        methods::INSTALL_HARNESS | methods::ADD_ACP_AGENT => Duration::from_secs(15 * 60),
-        methods::LIST_ACP_REGISTRY => Duration::from_secs(60),
-        methods::ADD_AGENT_API_KEY => crate::agent_accounts::HERMES_KEY_TIMEOUT * 2,
-        methods::GET_ACP_AGENT_SIGN_IN | methods::SIGN_OUT_ACP_AGENT => Duration::from_secs(90),
-        methods::CHECK_HARNESS_UPDATES => Duration::from_secs(4 * 60),
-        methods::APPLY_HARNESS_UPDATE => crate::harness_updates::APPLY_REPLY_DEADLINE,
-        methods::CREATE_WORKTREE => Duration::from_secs(120),
-        methods::RUN_COMMAND => crate::commands::MAX_TIMEOUT + Duration::from_secs(30),
-        methods::LIST_MODELS | methods::LIST_COMMANDS => Duration::from_secs(100),
-        _ => Duration::from_secs(30),
-    }
-}
-
-const LOGIN_TUNNEL_TTL: Duration = Duration::from_secs(15 * 60);
-
 fn warm_signed_out(
     snapshot: Option<&zeron_proto::AgentAccountsSnapshot>,
     harness: zeron_proto::HarnessId,
@@ -1989,192 +1555,6 @@ fn warm_signed_out(
             .accounts
             .iter()
             .any(|account| account.harness == harness && account.active)
-}
-
-fn older_key_engine(error: RpcError) -> RpcError {
-    if error.to_string().contains("only answered over this device's local IPC") {
-        RpcError::Failed(
-            "That device's Helm is too old to take an API key from another device. \
-             Update Helm there, or add the key on that device."
-                .into(),
-        )
-    } else {
-        error
-    }
-}
-
-fn forwardable(method: &str) -> bool {
-    if voice_remote::handles(method) {
-        return true;
-    }
-    matches!(
-        method,
-        methods::FORK_SIDE_CHAT
-            | methods::LIST_HARNESSES
-            | methods::LIST_ACP_REGISTRY
-            | methods::ADD_ACP_AGENT
-            | methods::REMOVE_ACP_AGENT
-            | methods::GET_ACP_AGENT_ENV
-            | methods::SET_ACP_AGENT_ENV
-            | methods::GET_ACP_AGENT_SIGN_IN
-            | methods::SIGN_OUT_ACP_AGENT
-            | methods::SET_ACP_AGENT_KEY
-            | methods::ADD_OWN_AGENT
-            | methods::INSTALL_HARNESS
-            | methods::CANCEL_INSTALL
-            | methods::GET_TITLE_SETTINGS
-            | methods::SET_TITLE_SETTINGS
-            | methods::GET_COMMIT_CREDIT
-            | methods::SET_COMMIT_CREDIT
-            | methods::GET_ASYNC_DELEGATION
-            | methods::SET_ASYNC_DELEGATION
-            | methods::GET_NATIVE_SUBAGENTS
-            | methods::SET_NATIVE_SUBAGENTS
-            | methods::GET_CODE_MODE
-            | methods::SET_CODE_MODE
-            | methods::GET_ZERON_MCP_ONLY
-            | methods::SET_ZERON_MCP_ONLY
-            | methods::SET_HARNESS_ENABLED
-            | methods::LIST_MODELS
-            | methods::LIST_SKILLS
-            | methods::LIST_COMMANDS
-            | methods::QUEUE_COMMAND
-            | methods::TAKE_PROJECT_ACTION_SETUP
-            | methods::WATCH_DOC_MESSAGES
-            | methods::WATCH_QUEUE
-            | methods::QUEUE_MESSAGE
-            | methods::UPDATE_QUEUED_MESSAGE
-            | methods::BEGIN_QUEUED_MESSAGE_EDIT
-            | methods::RENEW_QUEUED_MESSAGE_EDIT
-            | methods::FINISH_QUEUED_MESSAGE_EDIT
-            | methods::MOVE_QUEUED_MESSAGE
-            | methods::REMOVE_QUEUED_MESSAGE
-            | methods::SEND_QUEUED_MESSAGE_NOW
-            | methods::STEER_QUEUED_MESSAGE_NOW
-            | methods::LIST_REPOS
-            | methods::ADD_REPO
-            | methods::CLONE_REPO
-            | methods::CREATE_REPO
-            | methods::LIST_BRANCHES
-            | methods::LIST_REFS
-            | methods::LIST_GIT_HISTORY
-            | methods::SEARCH_GIT_HISTORY
-            | methods::RESOLVE_GIT_AVATARS
-            | methods::FETCH_ALL
-            | methods::SWITCH_REF
-            | methods::LIST_FOLDERS
-            | methods::GET_WORKTREE_SETTINGS
-            | methods::SET_WORKTREE_SETTINGS
-            | methods::LIST_DRIVES
-            | methods::SEARCH_HOME_FOLDERS
-            | methods::RELEASE_HOME_FOLDER_SEARCH
-            | methods::SEARCH_FILES
-            | methods::LIST_WORKSPACE_DIRECTORY
-            | methods::SEARCH_WORKSPACE_FILES
-            | methods::WARM_WORKSPACE_SEARCH
-            | methods::SEARCH_WORKSPACE_CONTENT
-            | methods::READ_WORKSPACE_IMAGE
-            | methods::READ_WORKSPACE_FILE
-            | methods::DELETE_WORKSPACE_ENTRY
-            | methods::MOVE_WORKSPACE_ENTRY
-            | methods::CREATE_WORKSPACE_ENTRY
-            | methods::WRITE_WORKSPACE_FILE
-            | methods::WATCH_WORKSPACE_FILES
-            | methods::CREATE_WORKTREE
-            | methods::DELETE_WORKTREE
-            | methods::LIST_PROJECT_ACTIONS
-            | methods::UPSERT_PROJECT_ACTION
-            | methods::DELETE_PROJECT_ACTION
-            | methods::RUN_PROJECT_ACTION
-            | methods::STOP_BACKGROUND_TASK
-            | methods::READ_BACKGROUND_TASK_OUTPUT
-            | methods::STOP_WAITING
-            | methods::LIST_DELEGATED_TASKS
-            | methods::WATCH_CHECKOUT_DIFFS
-            | methods::WATCH_WORKSPACE_GIT_STATUS
-            | methods::WATCH_CHECKOUT_CHANGE_REQUEST
-            | methods::LIST_CHANGE_REQUEST_PAGE
-            | methods::GET_CHANGE_REQUEST_REPOSITORY
-            | methods::GET_CHANGE_REQUEST
-            | methods::GET_CHANGE_REQUEST_DIFF
-            | methods::POST_CHANGE_REQUEST_COMMENT
-            | methods::POST_CHANGE_REQUEST_REVIEW_COMMENT
-            | methods::REPLY_CHANGE_REQUEST_THREAD
-            | methods::RESOLVE_CHANGE_REQUEST_THREAD
-            | methods::GET_CHECKOUT_DIFF
-            | methods::DISCARD_WORKING_TREE
-            | methods::GET_CHECKOUT_FILE_DIFF_TEXT
-            | methods::OPEN_TERMINAL
-            | methods::SUBSCRIBE_TERMINAL
-            | methods::WRITE_TERMINAL
-            | methods::RESIZE_TERMINAL
-            | methods::CLOSE_TERMINAL
-            | methods::TERMINAL_STATUS
-            | methods::RUN_COMMAND
-            | methods::READ_COMMAND_OUTPUT
-            | methods::STOP_COMMAND
-            | methods::LIST_BACKGROUND_COMMANDS
-            | methods::WATCH_BACKGROUND_COMMANDS
-            | methods::LIST_AGENT_ACCOUNTS
-            | methods::ACTIVATE_AGENT_ACCOUNT
-            | methods::FORGET_AGENT_ACCOUNT
-            | methods::RENAME_AGENT_ACCOUNT
-            | methods::ADD_AGENT_API_KEY
-            | methods::START_AGENT_LOGIN
-            | methods::COMPLETE_AGENT_LOGIN
-            | methods::POLL_AGENT_LOGIN
-            | methods::CANCEL_AGENT_LOGIN
-            | methods::RELAY_AGENT_LOGIN_CALLBACK
-            | methods::CONSUME_CODEX_RESET_CREDIT
-            | methods::UPLOAD_CHUNK
-            | methods::UPLOAD_COMMIT
-            | methods::READ_ATTACHMENT_CHUNK
-            | methods::READ_CHAT_IMAGE_CHUNK
-            | methods::READ_TOOL_OUTPUT
-            | methods::UPDATE_STATUS
-            | methods::APPLY_UPDATE
-            | methods::WATCH_HARNESS_UPDATES
-            | methods::CHECK_HARNESS_UPDATES
-            | methods::APPLY_HARNESS_UPDATE
-            | methods::CANCEL_HARNESS_UPDATE
-            | methods::DISMISS_HARNESS_UPDATE
-            | methods::SET_HARNESS_UPDATE_POLICY
-            | methods::LIST_PLUGINS
-            | methods::WATCH_PLUGINS
-            | methods::REVIEW_PLUGIN
-            | methods::DECIDE_PLUGIN
-            | methods::SET_PLUGIN_OFF
-            | methods::REMOVE_PLUGIN
-            | methods::INSTALL_PLUGIN
-            | methods::STAGE_PLUGIN_PACKAGE
-            | methods::CHECK_PLUGIN_UPDATES
-            | methods::UPDATE_PLUGIN
-            | methods::PLUGIN_STATUS
-            | methods::LIST_MCP_SERVERS
-            | methods::WATCH_MCP_SERVERS
-            | methods::REFRESH_MCP_SERVERS
-    )
-}
-
-fn is_stream_method(method: &str) -> bool {
-    if method == methods::OWN_VOICE_V2 {
-        return true;
-    }
-    matches!(
-        method,
-        methods::WATCH_DOC_MESSAGES
-            | methods::WATCH_QUEUE
-            | methods::SUBSCRIBE_TERMINAL
-            | methods::WATCH_BACKGROUND_COMMANDS
-            | methods::WATCH_CHECKOUT_DIFFS
-            | methods::WATCH_WORKSPACE_GIT_STATUS
-            | methods::WATCH_CHECKOUT_CHANGE_REQUEST
-            | methods::WATCH_WORKSPACE_FILES
-            | methods::UPDATE_STATUS
-            | methods::WATCH_HARNESS_UPDATES
-            | methods::WATCH_PLUGINS
-            | methods::WATCH_MCP_SERVERS
-    )
 }
 
 fn watch_stream<T>(rx: watch::Receiver<T>) -> BoxStream<'static, serde_json::Value>
@@ -2504,32 +1884,6 @@ async fn opening_doc_messages_stream(
         .boxed())
 }
 
-#[async_trait]
-impl crate::remote_terminals::Relay for EngineRpc {
-    async fn call(
-        &self,
-        target: &str,
-        method: &str,
-        params: serde_json::Value,
-    ) -> Result<serde_json::Value, RpcError> {
-        match self.forward(target, method, params).await? {
-            RpcReply::Value(value) => Ok(value),
-            RpcReply::Stream(_) => Err(RpcError::Failed(format!("{method} replied with a stream"))),
-        }
-    }
-    async fn subscribe(
-        &self,
-        target: &str,
-        method: &str,
-        params: serde_json::Value,
-    ) -> Result<BoxStream<'static, serde_json::Value>, RpcError> {
-        match self.forward(target, method, params).await? {
-            RpcReply::Stream(stream) => Ok(stream),
-            RpcReply::Value(_) => Err(RpcError::Failed(format!("{method} replied with a value"))),
-        }
-    }
-}
-
 impl EngineRpc {
     fn delegation(&self, method: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
         match method {
@@ -2645,71 +1999,17 @@ impl RpcService for EngineRpc {
                 Some(_) => return Err(RpcError::BadParams("targetDeviceId must be a device id".into())),
             }
         }
-        if method == methods::DEVICE_STATS {
-            return self.device_stats(params).await;
-        }
-        if forwardable(method)
+        if !voice_remote::handles(method)
             && let Some(target) = params.get("targetDeviceId").and_then(|v| v.as_str())
+            && !target.is_empty()
             && target != self.doc_host.device_id()
         {
-            let target = target.to_string();
-            if method == methods::INSTALL_PLUGIN && params.get("path").is_some_and(|p| !p.is_null()) {
-                return Err(RpcError::BadParams(
-                    "Another device installs a plugin from a link (url), not a file on this one".into(),
-                ));
-            }
-            if zeron_rpc::peer_refused(method, &params) {
-                return Err(RpcError::Failed(format!(
-                    "{method}: only that device's own window can do that. It's waiting for you there."
-                )));
-            }
-            if zeron_rpc::app_forward_only(method, &params) {
-                if !zeron_rpc::caller().is_local() {
-                    return Err(crate::plugins::reviews::needed("Allowing a plugin on another device"));
-                }
-                let reply = self.forward(&target, method, params).await;
-                return reply.map_err(|error| remote_plugins::older_engine(&target, method, error));
-            }
-            if method == methods::ADD_AGENT_API_KEY {
-                return self.forward_api_key(&target, params).await;
-            }
-            if matches!(
-                method,
-                methods::START_AGENT_LOGIN
-                    | methods::POLL_AGENT_LOGIN
-                    | methods::COMPLETE_AGENT_LOGIN
-                    | methods::CANCEL_AGENT_LOGIN
-            ) {
-                return self.forward_agent_login(&target, method, params).await;
-            }
-            if method == methods::OPEN_TERMINAL
-                && let Some(previews) = &self.previews
-            {
-                previews.warm_peer(&target);
-            }
-            if matches!(
-                method,
-                methods::SUBSCRIBE_TERMINAL
-                    | methods::WRITE_TERMINAL
-                    | methods::RESIZE_TERMINAL
-                    | methods::CLOSE_TERMINAL
-            ) {
-                return self.remote_terminal(&target, method, params).await;
-            }
-            if method == methods::UPDATE_STATUS {
-                return self.follow_update_status(target, params).await;
-            }
-            if method == methods::APPLY_UPDATE {
-                return self.forward_apply_update(&target, params).await;
-            }
-            if method == methods::RUN_COMMAND && params["background"] == true {
-                let started = self.forward(&target, method, params).await?;
-                if let RpcReply::Value(started) = &started {
-                    self.show_command(Some(&target), started);
-                }
-                return Ok(started);
-            }
-            return self.forward(&target, method, params).await;
+            return Err(RpcError::Failed(format!(
+                "cannot reach device {target}: Helm only works on this computer"
+            )));
+        }
+        if method == methods::DEVICE_STATS {
+            return self.device_stats().await;
         }
         if matches!(
             method,
@@ -2939,7 +2239,7 @@ impl RpcService for EngineRpc {
                     #[serde(default)]
                     typed: bool,
                 }
-                let p: WarmStartParams = parse_params(params.clone())?;
+                let p: WarmStartParams = parse_params(params)?;
                 let Some(harness) = p.request.harness else {
                     return Err(RpcError::BadParams("a warm start names its harness".into()));
                 };
@@ -2952,13 +2252,6 @@ impl RpcService for EngineRpc {
                     return RpcReply::value(
                         &serde_json::json!({ "outcome": crate::sessions::WarmOutcome::Unsupported }),
                     );
-                }
-                if params
-                    .get("targetDeviceId")
-                    .and_then(|v| v.as_str())
-                    .is_some_and(|target| target != self.doc_host.device_id())
-                {
-                    return RpcReply::value(&serde_json::json!({ "outcome": crate::sessions::WarmOutcome::Unsupported }));
                 }
                 let outcome = self
                     .sessions
@@ -2992,15 +2285,6 @@ impl RpcService for EngineRpc {
                     .retry_delivery(&p.chat_id)
                     .map_err(|e| RpcError::Failed(e.to_string()))?;
                 RpcReply::value(&serde_json::json!({}))
-            }
-            methods::RELAY_COMMAND => {
-                let p: RelayCommandParams = parse_params(params)?;
-                let outcome = self
-                    .doc_host
-                    .ingest_relayed_command(&p.chat_id, p.entry)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "outcome": outcome }))
             }
             methods::FORK_SIDE_CHAT => {
                 #[derive(Deserialize)]
@@ -3366,20 +2650,8 @@ impl RpcService for EngineRpc {
             }
             methods::STOP_BACKGROUND_TASK => {
                 let p: BackgroundTaskParams = parse_params(params)?;
-                if let Some((id, device)) = crate::commands::CommandTask::parse(&p.task_id) {
-                    match device.filter(|d| d != self.doc_host.device_id()) {
-                        Some(device) => {
-                            self.forward(
-                                &device,
-                                methods::STOP_COMMAND,
-                                serde_json::json!({ "id": id }),
-                            )
-                            .await?;
-                        }
-                        None => {
-                            self.commands.stop(&id).await.map_err(RpcError::Failed)?;
-                        }
-                    }
+                if crate::commands::is_command(&p.task_id) {
+                    self.commands.stop(&p.task_id).await.map_err(RpcError::Failed)?;
                     self.sessions.hide_command(&p.chat_id, &p.task_id);
                     return RpcReply::value(&serde_json::json!({ "stopping": true }));
                 }
@@ -3423,23 +2695,8 @@ impl RpcService for EngineRpc {
             }
             methods::READ_BACKGROUND_TASK_OUTPUT => {
                 let p: BackgroundTaskParams = parse_params(params)?;
-                if let Some((id, device)) = crate::commands::CommandTask::parse(&p.task_id) {
-                    let output = match device.filter(|d| d != self.doc_host.device_id()) {
-                        Some(device) => match self
-                            .forward(
-                                &device,
-                                methods::READ_COMMAND_OUTPUT,
-                                serde_json::json!({ "id": id, "tail": true }),
-                            )
-                            .await
-                        {
-                            Ok(RpcReply::Value(value)) => serde_json::from_value(value).ok(),
-                            _ => None,
-                        },
-                        None => self.commands.tail(&id).ok(),
-                    };
-                    let output: Option<zeron_proto::BackgroundTaskOutput> = output;
-                    return RpcReply::value(&output);
+                if crate::commands::is_command(&p.task_id) {
+                    return RpcReply::value(&self.commands.tail(&p.task_id).ok());
                 }
                 let output = self
                     .sessions
@@ -4916,7 +4173,7 @@ impl RpcService for EngineRpc {
                         .start(&cwd, &p.command, p.chat_id.as_deref())
                         .map_err(RpcError::Failed)?;
                     if let Ok(value) = serde_json::to_value(&started) {
-                        self.show_command(None, &value);
+                        self.show_command(&value);
                     }
                     return RpcReply::value(&started);
                 }
@@ -5020,33 +4277,12 @@ impl RpcService for EngineRpc {
             }
             methods::START_AGENT_LOGIN => {
                 let p: StartAgentLoginParams = parse_params(params)?;
-                let own_id = self.doc_host.device_id();
-                let requester = p
-                    .requester_device_id
-                    .as_deref()
-                    .filter(|requester| !requester.is_empty() && *requester != own_id);
                 let start = self
                     .agent_accounts
-                    .start_login_with(p.harness, p.provider.as_deref(), requester)
+                    .start_login_with(p.harness, p.provider.as_deref())
                     .await
                     .map_err(|e| RpcError::Failed(e.to_string()))?;
                 RpcReply::value(&start)
-            }
-            methods::RELAY_AGENT_LOGIN_CALLBACK => {
-                #[derive(serde::Deserialize)]
-                #[serde(rename_all = "camelCase")]
-                struct Params {
-                    login_id: String,
-                    requester_device_id: String,
-                    path: String,
-                }
-                let p: Params = parse_params(params)?;
-                let relayed = self
-                    .agent_accounts
-                    .relay_callback(&p.login_id, &p.requester_device_id, &p.path)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&relayed)
             }
             methods::COMPLETE_AGENT_LOGIN => {
                 let p: CompleteAgentLoginParams = parse_params(params)?;
@@ -5447,7 +4683,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn voice_origin_uses_normal_remote_routing() {
+    async fn a_voice_chat_cannot_reach_another_device() {
         let temp = tempfile::tempdir().unwrap();
         let core = crate::EngineCore::assemble_with_profile(
             crate::EngineProfile::local(temp.path()).unwrap(),
@@ -5462,10 +4698,10 @@ mod tests {
         for method in [methods::QUEUE_COMMAND, methods::QUEUE_MESSAGE] {
             let error = match rpc.handle(method, serde_json::json!({"originChatId":"voice-origin","targetDeviceId":"remote","chatId":"other"})).await {
                 Err(error) => error,
-                Ok(_) => panic!("offline remote routing unexpectedly succeeded"),
+                Ok(_) => panic!("another device was reached"),
             };
             assert!(
-                matches!(error, RpcError::Failed(ref message) if message == "cannot reach device remote: remote routing unavailable (offline)")
+                matches!(error, RpcError::Failed(ref message) if message == "cannot reach device remote: Helm only works on this computer")
             );
         }
         rpc.handle(
@@ -5605,7 +4841,6 @@ mod tests {
             }
             _ => unreachable!(),
         }
-        assert!(forwardable(methods::CANCEL_INSTALL));
         core.shutdown().await;
     }
 
@@ -5737,11 +4972,6 @@ mod tests {
             })
             .await
             .is_err()
-        );
-        assert!(forwardable(methods::INSTALL_HARNESS));
-        assert_eq!(
-            forward_deadline(methods::INSTALL_HARNESS),
-            std::time::Duration::from_secs(15 * 60)
         );
     }
 
@@ -6011,117 +5241,6 @@ mod tests {
             MutateParams::ChangeSidebarPin { change: zeron_proto::SidebarPinChange::Move { session_id, before, .. } }
                 if session_id == "chat-b" && before.as_deref() == Some("chat-a")
         ));
-    }
-
-    #[test]
-    fn local_device_is_not_forwardable() {
-        assert!(!forwardable(methods::LOCAL_DEVICE));
-        assert!(!forwardable(methods::FOCUS_CHAT));
-        assert!(!forwardable(methods::ENGINE_INFO));
-        assert!(!forwardable(methods::ENGINE_READY));
-        assert!(forwardable(methods::ADD_AGENT_API_KEY));
-        assert!(!zeron_rpc::local_only(methods::ADD_AGENT_API_KEY));
-        assert!(!zeron_rpc::peer_refused(methods::ADD_AGENT_API_KEY, &serde_json::json!({})));
-        assert!(!zeron_rpc::agent_allowed(methods::ADD_AGENT_API_KEY));
-        assert!(forwardable(methods::START_AGENT_LOGIN));
-        assert!(forwardable(methods::ACTIVATE_AGENT_ACCOUNT));
-        assert!(forwardable(methods::RENAME_AGENT_ACCOUNT));
-        assert!(!zeron_rpc::local_only(methods::RENAME_AGENT_ACCOUNT));
-        assert!(forwardable(methods::QUEUE_COMMAND));
-        assert!(forwardable(methods::SEARCH_FILES));
-        assert!(forwardable(methods::SEARCH_GIT_HISTORY));
-        assert!(forwardable(methods::FETCH_ALL));
-        assert!(forwardable(methods::RESOLVE_GIT_AVATARS));
-        assert!(forwardable(methods::WATCH_CHECKOUT_CHANGE_REQUEST));
-        assert!(is_stream_method(methods::WATCH_CHECKOUT_CHANGE_REQUEST));
-        assert!(forwardable(methods::DISCARD_WORKING_TREE));
-        assert!(forwardable(methods::LIST_WORKSPACE_DIRECTORY));
-        assert!(forwardable(methods::SEARCH_WORKSPACE_FILES));
-        assert!(forwardable(methods::READ_WORKSPACE_FILE));
-        assert!(forwardable(methods::READ_WORKSPACE_IMAGE));
-        assert!(forwardable(methods::DELETE_WORKSPACE_ENTRY));
-        assert!(forwardable(methods::MOVE_WORKSPACE_ENTRY));
-        assert!(forwardable(methods::CREATE_WORKSPACE_ENTRY));
-        assert!(forwardable(methods::TERMINAL_STATUS));
-        assert!(forwardable(methods::WRITE_WORKSPACE_FILE));
-        assert!(forwardable(methods::WATCH_WORKSPACE_FILES));
-        assert!(forwardable(methods::WATCH_WORKSPACE_GIT_STATUS));
-        assert!(!is_stream_method(methods::LIST_WORKSPACE_DIRECTORY));
-        assert!(!is_stream_method(methods::SEARCH_WORKSPACE_FILES));
-        assert!(forwardable(methods::WARM_WORKSPACE_SEARCH));
-        assert!(!is_stream_method(methods::WARM_WORKSPACE_SEARCH));
-        assert!(forwardable(methods::SEARCH_WORKSPACE_CONTENT));
-        assert!(!is_stream_method(methods::SEARCH_WORKSPACE_CONTENT));
-        assert!(forwardable(methods::SEARCH_HOME_FOLDERS));
-        assert!(forwardable(methods::RELEASE_HOME_FOLDER_SEARCH));
-        assert!(!is_stream_method(methods::READ_WORKSPACE_FILE));
-        assert!(!is_stream_method(methods::WRITE_WORKSPACE_FILE));
-        assert!(is_stream_method(methods::WATCH_WORKSPACE_FILES));
-        assert!(is_stream_method(methods::WATCH_WORKSPACE_GIT_STATUS));
-        assert!(forwardable(methods::WATCH_HARNESS_UPDATES));
-        assert!(is_stream_method(methods::WATCH_HARNESS_UPDATES));
-        assert!(forwardable(methods::CHECK_HARNESS_UPDATES));
-        assert!(forwardable(methods::APPLY_HARNESS_UPDATE));
-        assert!(forwardable(methods::LIST_CHANGE_REQUEST_PAGE));
-        assert!(!is_stream_method(methods::LIST_CHANGE_REQUEST_PAGE));
-        assert!(forwardable(methods::GET_CHANGE_REQUEST_REPOSITORY));
-        assert!(forwardable(methods::GET_CHANGE_REQUEST));
-        assert!(forwardable(methods::GET_CHANGE_REQUEST_DIFF));
-        assert!(forwardable(methods::POST_CHANGE_REQUEST_COMMENT));
-        for method in [
-            methods::POST_CHANGE_REQUEST_REVIEW_COMMENT,
-            methods::REPLY_CHANGE_REQUEST_THREAD,
-            methods::RESOLVE_CHANGE_REQUEST_THREAD,
-        ] {
-            assert!(forwardable(method) && !is_stream_method(method), "{method}");
-        }
-        assert!(!is_stream_method(methods::POST_CHANGE_REQUEST_COMMENT));
-        assert!(!is_stream_method(methods::GET_CHANGE_REQUEST));
-        assert!(!is_stream_method(methods::GET_CHANGE_REQUEST_DIFF));
-    }
-
-    #[test]
-    fn forward_deadlines_are_tiered_and_bounded() {
-        assert!(
-            forward_deadline(methods::ADD_AGENT_API_KEY)
-                >= crate::agent_accounts::HERMES_KEY_TIMEOUT + std::time::Duration::from_secs(30),
-            "a remote Hermes key has time to save and list"
-        );
-        for method in [methods::LIST_MODELS, methods::LIST_COMMANDS] {
-            assert_eq!(
-                forward_deadline(method),
-                std::time::Duration::from_secs(100)
-            );
-        }
-        use std::time::Duration;
-        assert_eq!(
-            forward_deadline(methods::CREATE_WORKTREE),
-            Duration::from_secs(120)
-        );
-        assert_eq!(
-            forward_deadline(methods::CLONE_REPO),
-            Duration::from_secs(15 * 60)
-        );
-        assert!(
-            forward_deadline(methods::APPLY_HARNESS_UPDATE)
-                > crate::harness_updates::UPDATE_TIMEOUT
-        );
-        assert_eq!(
-            forward_deadline(methods::CHECK_HARNESS_UPDATES),
-            Duration::from_secs(4 * 60)
-        );
-        assert_eq!(
-            forward_deadline(methods::LIST_BRANCHES),
-            Duration::from_secs(30)
-        );
-        assert_eq!(
-            forward_deadline(methods::QUEUE_COMMAND),
-            Duration::from_secs(30)
-        );
-        assert_eq!(
-            forward_deadline(methods::LIST_CHANGE_REQUEST_PAGE),
-            Duration::from_secs(30)
-        );
     }
 
     #[test]

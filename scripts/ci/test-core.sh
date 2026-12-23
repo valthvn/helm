@@ -2,13 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-skip=" codex_availability windows_native managed_install muse_account_live pi_live omp_live real_acp_lifecycle real_quiet_survey coordinator "
+skip=" codex_availability windows_native managed_install muse_account_live pi_live omp_live real_acp_lifecycle real_quiet_survey "
 tests=()
 for f in crates/harness/tests/*.rs crates/preview/tests/*.rs crates/doc/tests/*.rs; do
   name="$(basename "$f" .rs)"
   [[ "$skip" == *" $name "* ]] || tests+=(--test "$name")
 done
-for t in misc geometry session_publication restart_resume side_chats message_queue voice_runtime device_routing device_room plugin_services restart_hook; do
+for t in misc geometry session_publication restart_resume side_chats message_queue voice_runtime device_target previews registry_login local_first restart_hook; do
   tests+=(--test "$t")
 done
 

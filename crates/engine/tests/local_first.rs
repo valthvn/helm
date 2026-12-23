@@ -66,7 +66,6 @@ async fn a_first_start_serves_local_data() {
     );
     assert!(dir.path().join("profiles/local").is_dir());
     assert!(!dir.path().join("orgs").exists());
-    assert!(runtime.core().links().is_none());
     runtime.shutdown().await;
 }
 

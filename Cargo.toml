@@ -6,7 +6,6 @@ members = [
     "crates/voice-session",
     "crates/orb",
     "crates/term",
-    "crates/term-link",
     "crates/theme",
     "crates/audio",
     "crates/proto",
@@ -38,7 +37,6 @@ publish = false
 [workspace.dependencies]
 zeron-voice-session = { path = "crates/voice-session" }
 zeron-orb = { path = "crates/orb" }
-zeron-term-link = { path = "crates/term-link" }
 zeron-voice-media = { path = "crates/voice-media" }
 zeron-proto = { path = "crates/proto" }
 zeron-preview = { path = "crates/preview" }

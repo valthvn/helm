@@ -23,7 +23,6 @@ mlua = { package = "zgx-mlua", version = "0.12.11", features = ["luau"] }
 loro.workspace = true
 tokio.workspace = true
 futures.workspace = true
-zeron-term-link.workspace = true
 async-trait.workspace = true
 zeron-mcp.workspace = true
 serde.workspace = true

@@ -39,7 +39,7 @@ struct Inner {
     running: Semaphore,
     background: Mutex<HashMap<String, Arc<Background>>>,
     changes: watch::Sender<u64>,
-    followers: Mutex<HashMap<(String, Option<String>), tokio::task::AbortHandle>>,
+    followers: Mutex<HashMap<String, tokio::task::AbortHandle>>,
 }
 
 impl Default for Commands {
@@ -81,23 +81,8 @@ pub struct CommandStatus {
     pub omitted_bytes: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommandTask {
-    pub device: Option<String>,
-    pub id: String,
-    pub task: zeron_proto::BackgroundTask,
-}
-
-impl CommandTask {
-    pub fn parse(task_id: &str) -> Option<(String, Option<String>)> {
-        if !task_id.starts_with("cmd-") {
-            return None;
-        }
-        Some(match task_id.rsplit_once('@') {
-            Some((id, device)) => (id.to_owned(), Some(device.to_owned())),
-            None => (task_id.to_owned(), None),
-        })
-    }
+pub fn is_command(task_id: &str) -> bool {
+    task_id.starts_with("cmd-")
 }
 
 struct Background {
@@ -395,14 +380,13 @@ impl Commands {
         &self,
         sessions: &crate::sessions::SessionsEngine,
         chat: &str,
-        task: CommandTask,
+        task: zeron_proto::BackgroundTask,
         follow: impl FnOnce() -> tokio::task::JoinHandle<()>,
     ) {
         let mut followers = lock(&self.inner.followers);
-        let key = (chat.to_owned(), task.device.clone());
         sessions.show_command(chat, task);
         followers
-            .entry(key)
+            .entry(chat.to_owned())
             .or_insert_with(|| follow().abort_handle());
     }
 
@@ -410,13 +394,12 @@ impl Commands {
         &self,
         sessions: &crate::sessions::SessionsEngine,
         chat: &str,
-        device: &Option<String>,
     ) -> bool {
         let mut followers = lock(&self.inner.followers);
-        if sessions.shown_commands_on(chat, device) > 0 {
+        if sessions.shown_commands(chat) > 0 {
             return true;
         }
-        followers.remove(&(chat.to_owned(), device.clone()));
+        followers.remove(chat);
         false
     }
 
@@ -1077,13 +1060,9 @@ mod tests {
     }
 
     #[test]
-    fn task_ids_name_their_command_and_device() {
-        assert_eq!(
-            CommandTask::parse("cmd-1@dev-2"),
-            Some(("cmd-1".into(), Some("dev-2".into())))
-        );
-        assert_eq!(CommandTask::parse("cmd-1"), Some(("cmd-1".into(), None)));
-        assert_eq!(CommandTask::parse("bash_1"), None);
+    fn only_command_ids_name_commands() {
+        assert!(is_command("cmd-1"));
+        assert!(!is_command("bash_1"));
     }
 
     #[test]

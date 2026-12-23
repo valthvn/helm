@@ -352,7 +352,7 @@ struct Inner {
     voice: crate::voice::VoiceManager,
     device_id: String,
     runtime_tasks: Mutex<HashMap<String, Vec<zeron_proto::BackgroundTask>>>,
-    command_tasks: Mutex<HashMap<String, Vec<crate::commands::CommandTask>>>,
+    command_tasks: Mutex<HashMap<String, Vec<zeron_proto::BackgroundTask>>>,
     shutting_down: std::sync::atomic::AtomicBool,
     revivals: Mutex<HashMap<String, Revival>>,
     revivals_starting: Mutex<std::collections::HashSet<String>>,
@@ -921,7 +921,7 @@ impl SessionsEngine {
         true
     }
 
-    pub fn show_command(&self, chat_id: &str, command: crate::commands::CommandTask) {
+    pub fn show_command(&self, chat_id: &str, command: zeron_proto::BackgroundTask) {
         lock(&self.inner.command_tasks)
             .entry(chat_id.to_owned())
             .or_default()
@@ -932,7 +932,6 @@ impl SessionsEngine {
     pub fn retain_commands(
         &self,
         chat_id: &str,
-        device: &Option<String>,
         keep: impl Fn(&str) -> bool,
     ) {
         let changed = {
@@ -941,7 +940,7 @@ impl SessionsEngine {
                 return;
             };
             let before = commands.len();
-            commands.retain(|c| &c.device != device || keep(&c.id));
+            commands.retain(|c| keep(&c.id));
             let changed = commands.len() != before;
             if commands.is_empty() {
                 shown.remove(chat_id);
@@ -954,21 +953,13 @@ impl SessionsEngine {
     }
 
     pub fn hide_command(&self, chat_id: &str, task_id: &str) {
-        let device = lock(&self.inner.command_tasks)
-            .get(chat_id)
-            .and_then(|commands| commands.iter().find(|c| c.task.id == task_id))
-            .map(|c| (c.device.clone(), c.id.clone()));
-        if let Some((device, id)) = device {
-            self.retain_commands(chat_id, &device, |shown| shown != id);
-        }
+        self.retain_commands(chat_id, |shown| shown != task_id);
     }
 
-    pub fn shown_commands_on(&self, chat_id: &str, device: &Option<String>) -> usize {
+    pub fn shown_commands(&self, chat_id: &str) -> usize {
         lock(&self.inner.command_tasks)
             .get(chat_id)
-            .map_or(0, |commands| {
-                commands.iter().filter(|c| &c.device == device).count()
-            })
+            .map_or(0, Vec::len)
     }
 
     pub fn heartbeat(&self, chat_id: &str) {
@@ -3041,7 +3032,7 @@ impl Inner {
             .cloned()
             .unwrap_or_default();
         if let Some(commands) = lock(&self.command_tasks).get(chat_id) {
-            tasks.extend(commands.iter().map(|c| c.task.clone()));
+            tasks.extend(commands.iter().cloned());
         }
         let session = {
             let mut statuses = lock(&self.statuses);
