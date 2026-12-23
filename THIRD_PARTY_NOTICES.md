@@ -296,10 +296,7 @@ Upstream NOTICE: "OpenAI Codex. Copyright 2025 OpenAI."
 Zeron runs the helper of the user's separately installed standalone Codex, on
 every platform; Zeron packages do not contain or redistribute Codex binaries or
 its native audio runtime. This adaptation uses asynchronous bounded pipes and
-the Zeron engine's owner leases. The iOS voice endpoint
-(`apps/ios/Zeron/Voice/CodexVoicePeer.swift`) implements the transport behavior
-described by `codex-rs/voice-host/src/transport.rs` at
-`a956835d020762cb2b570053af06f643a11c0ecc` without copying its code.
+the Zeron engine's owner leases.
 
 Voice sessions use OpenAI's service under the user's own ChatGPT-authenticated
 Codex account and OpenAI's terms; this license covers the adapted code only.
@@ -507,20 +504,6 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-
-## WebRTC for iOS voice
-
-The iOS app links the WebRTC XCFramework from the `stasel/WebRTC` Swift package,
-pinned to 150.0.0 (binary SHA-256
-`f9890492b0016e4c88ab20f07867b8b420054caedc8a692b2ec6ac041f3cf6b2`), a build of
-Google's WebRTC: https://github.com/stasel/WebRTC/tree/150.0.0. WebRTC is
-licensed under the BSD 3-Clause License, "Copyright (c) 2011, The WebRTC project
-authors. All rights reserved.", with Google's additional patent grant:
-https://webrtc.org/support/license. The full license text ships in the iOS app
-as `Voice/WebRTC-LICENSE.txt`. The binary also contains WebRTC's own bundled
-third-party components (such as BoringSSL, libsrtp, Opus, libyuv and Abseil)
-under their respective licenses; see the WebRTC source tree's `third_party/`
-for each license.
 
 ## Zeron in zgx (`apps/zgx`)
 
