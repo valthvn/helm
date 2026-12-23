@@ -5,7 +5,7 @@ local Activity = require("@ds/activity")
 local ToolDetail = require("@ds/tool_detail")
 
 local fetches = ui.state("test_tool_fetches", "")
-local fail = ui.state("test_tool_fail", false)
+local fail = ui.state("test_tool_fail", "")
 local generation = ui.state("test_tool_generation", 1)
 local stream = ui.state("test_tool_stream", "Compiling zeron\n")
 local whole = ui.state("test_tool_whole", "ok")
@@ -28,28 +28,25 @@ for i = 1, 30 do
 	table.insert(THIRTY, `line {i}`)
 end
 
-ToolDetail.fetch = function(blob_ref: string): any
-	fetches:set(fetches:peek() .. blob_ref .. "\n")
-	if blob_ref == "c/p1.diff" then
-		return settled({
-			kind = "diff",
-			path = "src/app.rs",
-			added = 1,
-			removed = 1,
-			lines = {
-				{ kind = "hunk", text = "@@ -1,3 +1,3 @@" },
-				{ kind = " ", old = 1, new = 1, text = "fn main() {" },
-				{ kind = "-", old = 2, text = "    old_call();" },
-				{ kind = "+", new = 2, text = "    new_call();" },
-				{ kind = " ", old = 3, new = 3, text = "}" },
-			},
-		})
+ToolDetail.fetch_diff = function(diff_ref: string, execution_key: string?): any
+	fetches:append(`{diff_ref}#{execution_key or ""}\n`)
+	local why = fail:peek()
+	if why ~= "" then
+		return settled(nil, why)
 	end
-	if fail:peek() then
-		fail:set(false)
-		return settled(nil, "offline")
-	end
-	return settled({ kind = "output", lines = THIRTY, more = 0 })
+	return settled({
+		kind = "diff",
+		path = "src/app.rs",
+		added = 1,
+		removed = 1,
+		lines = {
+			{ kind = "hunk", text = "@@ -1,3 +1,3 @@" },
+			{ kind = " ", old = 1, new = 1, text = "fn main() {" },
+			{ kind = "-", old = 2, text = "    old_call();" },
+			{ kind = "+", new = 2, text = "    new_call();" },
+			{ kind = " ", old = 3, new = 3, text = "}" },
+		},
+	})
 end
 
 local THREE_HUNDRED: { string } = {}
@@ -94,8 +91,8 @@ for i = 1, 5000 do
 end
 
 local TOOLS = {
-	{ id = "p1", kind = "edit", verb = "Edited", target = "app.rs", added = 1, removed = 1, stats = { { path = "src/app.rs", added = 1, removed = 1 } }, diff_ref = "c/p1.diff" },
-	{ id = "p2", kind = "exec", verb = "Ran", target = "cargo test", output = table.concat(THIRTY, "\n"), output_ref = "c/p2", output_bytes = 12345 },
+	{ id = "p1", kind = "edit", verb = "Edited", target = "app.rs", added = 1, removed = 1, stats = { { path = "src/app.rs", added = 1, removed = 1 } }, diff_ref = "c/p1.diff", execution_key = "ek-p1" },
+	{ id = "p2", kind = "exec", verb = "Ran", target = "cargo test", output = table.concat(THIRTY, "\n") },
 	{ id = "p3", kind = "read", verb = "Read", target = "notes.md", call = "docs/notes.md", output = "# Notes\nThe first line." },
 	{
 		id = "p4",
@@ -122,7 +119,6 @@ local TOOLS = {
 		output = table.concat(THREE_HUNDRED, "\n", 291, 300),
 		output_truncated = true,
 		output_lines = 300,
-		output_bytes = #WHOLE,
 		exit_code = 0,
 		chat = "c1",
 		execution_key = "ek-p9",

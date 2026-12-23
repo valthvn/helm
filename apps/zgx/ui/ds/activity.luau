@@ -29,8 +29,6 @@ export type Tool = {
 	review: { status: string, risk: string?, reason: string? }?,
 	output: string?,
 	exit_code: number?,
-	output_ref: string?,
-	output_bytes: number?,
 	diff_ref: string?,
 	stats: { ToolDetail.Stat }?,
 	diff: ToolDetail.Diff?,
@@ -286,9 +284,6 @@ end
 local function fallback_identity(t: any): string?
 	if type(t.execution_key) == "string" and t.execution_key ~= "" then
 		return `exec:{#t.execution_key}:{t.execution_key}`
-	end
-	if type(t.output_ref) == "string" and t.output_ref ~= "" then
-		return `out:{#t.output_ref}:{t.output_ref}`
 	end
 	if type(t.diff_ref) == "string" and t.diff_ref ~= "" then
 		return `diff:{#t.diff_ref}:{t.diff_ref}`

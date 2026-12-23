@@ -24,7 +24,6 @@ fn pending_chat() -> (TestApp, Rc<View>, Sending) {
         pending: RefCell::default(),
         subagents: app.host.shared("test.subagents", Value::Nil),
         generation: Cell::new(0),
-        snapshot: Cell::new(false),
     });
     CHATS.with(|chats| {
         chats.made(
@@ -177,7 +176,6 @@ fn switch_chat_view(chat_id: &str) -> (TestApp, Rc<View>, Vec<Json>) {
         pending: RefCell::default(),
         subagents: app.host.shared("test.subagents", Value::Nil),
         generation: Cell::new(0),
-        snapshot: Cell::new(false),
     });
     CHATS.with(|chats| {
         chats.made(

@@ -210,12 +210,10 @@ function M.view(slot: string): any
 	return views[slot]
 end
 
-function M.watch(slot: string, id: string?, frozen: boolean?, chat: string?)
+function M.watch(slot: string, id: string?)
 	ui.invoke("chat.open_lane", {
 		slot = slot,
 		id = if id then id else ui.null,
-		frozen = frozen == true,
-		chat = if chat then chat else ui.null,
 	})
 end
 
@@ -240,8 +238,7 @@ function M.open(session: string, lane: { kind: string, id: string, title: string
 end
 
 function M.open_subagent(session: string, sub: any)
-	local frozen = sub.status == "done" or sub.status == "failed"
-	M.open(session, { kind = "subagent", id = sub.ref, title = sub.title or locale.s("chat.lanes.subagent"), data = { frozen = frozen, parent = session } })
+	M.open(session, { kind = "subagent", id = sub.ref, title = sub.title or locale.s("chat.lanes.subagent"), data = { parent = session } })
 end
 
 M.unsent = ui.state("chat_lanes_unsent", {} :: { [string]: string })

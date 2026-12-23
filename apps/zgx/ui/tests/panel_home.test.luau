@@ -377,7 +377,7 @@ test("the side chats and subagents lists open their lanes' tabs", function()
 	back_home(app)
 	app:click('role:button "Open subagent read the docs"')
 	expect(eventually(app, function(): boolean
-		return calls(app):find("watch:chat-1--sub--2:frozen", 1, true) ~= nil
+		return calls(app):find("watch:chat-1--sub--2", 1, true) ~= nil
 	end)).to_be(true)
 end)
 
@@ -617,7 +617,7 @@ test("a finished lane shows its check until its tab is opened, then its time; fi
 	expect(lane_row(app, "Open subagent read the docs")).to_contain("Completed")
 	app:click('role:button "Open subagent read the docs"')
 	expect(eventually(app, function(): boolean
-		return calls(app):find("watch:chat-1--sub--2:frozen", 1, true) ~= nil
+		return calls(app):find("watch:chat-1--sub--2", 1, true) ~= nil
 	end)).to_be(true)
 	back_home(app)
 	expect(lane_row(app, "Open subagent read the docs")).never.to_contain("Completed")

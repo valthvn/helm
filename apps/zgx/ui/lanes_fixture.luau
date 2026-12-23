@@ -193,8 +193,8 @@ stub_store.interrupt = function(id: string)
 	note(`stop:{id}`)
 end
 local stub_lanes = lanes :: any
-stub_lanes.watch = function(slot: string, id: string?, frozen: boolean?, _chat: string?)
-	note(`watch:{id or "none"}{if frozen then ":frozen" else ""}`)
+stub_lanes.watch = function(slot: string, id: string?)
+	note(`watch:{id or "none"}`)
 	if id then
 		lanes.view(slot).messages:set({ { id = `{id}-m`, role = "assistant", text = `This is {id}` } })
 		if id == "side-a" then

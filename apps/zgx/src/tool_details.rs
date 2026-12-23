@@ -4,8 +4,6 @@ use zgx_script::{ScriptHost, Value};
 use crate::engine;
 
 pub const DIFF_MAX_LINES: usize = 600;
-pub const OUTPUT_MAX_LINES: usize = 400;
-const LINE_MAX_CHARS: usize = 8 * 1024;
 
 const OUTPUT_MAX_CHUNKS: usize = 64;
 
@@ -43,14 +41,15 @@ pub fn install(host: &ScriptHost) {
         Err("failed".into())
     });
 
-    host.async_action("chat.tool_blob", |arg| async move {
-        let blob = arg.field("ref").map(crate::auth::text).unwrap_or_default();
-        if blob.is_empty() {
-            return Err("no ref".into());
+    host.async_action("chat.tool_diff", |arg| async move {
+        let of = arg.field("ref").map(crate::auth::text).unwrap_or_default();
+        let (chat, id) = of.strip_suffix(".diff").and_then(|r| r.split_once('/')).ok_or("failed")?;
+        let mut params = json!({ "chatId": chat, "toolId": id });
+        if let Some(key) = arg.field("execution_key").map(crate::auth::text).filter(|k| !k.is_empty()) {
+            params["executionKey"] = Json::String(key);
         }
-        let reply = engine::get().call("FetchToolBlob", json!({ "blobRef": blob })).await?;
-        let text = reply["text"].as_str().unwrap_or_default();
-        blob_value(&blob, text).ok_or_else(|| "Nothing to show".to_string())
+        let diff = engine::get().call("ReadToolDiff", params).await.map_err(|e| output_error(&e))?;
+        diff_value(&diff).ok_or_else(|| "unavailable".to_string())
     });
 }
 
@@ -71,7 +70,7 @@ fn output_error(error: &str) -> String {
         "offline"
     } else if error.to_ascii_lowercase().contains("unknown method") {
         "update"
-    } else if error.contains("tool_output.unavailable") || error.contains("chat not found") {
+    } else if error.contains("tool_output.unavailable") || error.contains("tool_diff.unavailable") || error.contains("chat not found") {
         "unavailable"
     } else if error.contains("tool_output.not_finished") {
         "running"
@@ -79,38 +78,6 @@ fn output_error(error: &str) -> String {
         "failed"
     };
     word.to_owned()
-}
-
-fn blob_value(blob: &str, text: &str) -> Option<Value> {
-    if blob.ends_with(".diff") {
-        let diff: Json = serde_json::from_str(text).ok()?;
-        return diff_value(&diff);
-    }
-    output_value(text, OUTPUT_MAX_LINES)
-}
-
-pub fn output_value(text: &str, max: usize) -> Option<Value> {
-    let mut lines: Vec<String> = text.lines().map(cut).collect();
-    while lines.last().is_some_and(|l| l.trim().is_empty()) {
-        lines.pop();
-    }
-    if lines.is_empty() {
-        return None;
-    }
-    let more = lines.len().saturating_sub(max);
-    lines.truncate(max);
-    Some(Value::record([
-        ("kind", Value::from("output")),
-        ("lines", Value::List(lines.iter().map(|l| Value::from(l.as_str())).collect::<Vec<_>>().into())),
-        ("more", Value::Num(more as f64)),
-    ]))
-}
-
-fn cut(line: &str) -> String {
-    match line.char_indices().nth(LINE_MAX_CHARS) {
-        Some((at, _)) => format!("{}…", &line[..at]),
-        None => line.to_owned(),
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -216,12 +183,6 @@ pub fn tool_fields(part: &Json) -> Vec<(&'static str, Value)> {
         fields.push(("output", Value::from(output)));
     }
     let text = |k: &str| part[k].as_str().filter(|v| !v.is_empty());
-    if let Some(r) = text("outputRef") {
-        fields.push(("output_ref", Value::from(r)));
-    }
-    if let Some(n) = part["outputBytes"].as_u64() {
-        fields.push(("output_bytes", Value::Num(n as f64)));
-    }
     if let Some(code) = part["exitCode"].as_i64() {
         fields.push(("exit_code", Value::Num(code as f64)));
     }
@@ -417,17 +378,6 @@ mod tests {
     }
 
     #[test]
-    fn output_drops_trailing_blanks_and_counts_what_it_leaves_out() {
-        let text = (1..=30).map(|i| format!("{i}\n")).collect::<String>() + "\n\n";
-        let Some(Value::Map(fields)) = output_value(&text, 24) else { panic!() };
-        let get = |k: &str| fields.iter().find(|f| &*f.0 == k).map(|f| f.1.clone()).unwrap();
-        let Value::List(lines) = get("lines") else { panic!() };
-        assert_eq!(lines.len(), 24);
-        assert!(matches!(get("more"), Value::Num(n) if n == 6.0));
-        assert!(output_value("\n \n", 24).is_none());
-    }
-
-    #[test]
     fn a_part_brings_its_summary_counts_and_refs() {
         let part = json!({
             "output": "ok",
@@ -437,7 +387,7 @@ mod tests {
             "diffStats": [{ "path": "src/a.rs", "additions": 3, "deletions": 1 }],
         });
         let names: Vec<_> = tool_fields(&part).into_iter().map(|(k, _)| k).collect();
-        assert_eq!(names, vec!["output", "output_ref", "output_bytes", "diff_ref", "stats"]);
+        assert_eq!(names, vec!["output", "diff_ref", "stats"]);
         let old = json!({ "diff": { "path": "a.txt", "oldText": "a\n", "newText": "b\n" } });
         assert_eq!(tool_fields(&old).into_iter().map(|(k, _)| k).collect::<Vec<_>>(), vec!["diff"]);
     }
@@ -474,6 +424,7 @@ mod tests {
             ("relay: device unreachable", "offline"),
             ("unknown method: ReadToolOutput", "update"),
             ("capability error: tool_output.unavailable", "unavailable"),
+            ("capability error: tool_diff.unavailable", "unavailable"),
             ("bad params: chat not found", "unavailable"),
             ("capability error: tool_output.not_finished", "running"),
             ("bad params: Only a command's output can be shown in full.", "failed"),

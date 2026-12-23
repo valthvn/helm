@@ -71,16 +71,6 @@ tapi.view = function(props: any): Node
 end
 
 local ToolDetail = require("@ds/tool_detail") :: any
-ToolDetail.fetch = function(blob_ref: string): any
-	return settle({
-		kind = "output",
-		lines = {
-			`fetched blob {blob_ref}: 2026-12-09T16:40:00Z ok`,
-			"  target/release/zeron-zgx compiled cleanly in 1.42s",
-			"  scroll_copy=100% blur_passes=1 drawables=120.0fps",
-		},
-	})
-end
 ToolDetail.fetch_output = function(chat: string, id: string): any
 	return settle({
 		text = `full output for {chat}/{id}\nline 2: all 148 tests passed in 0.84s\n`,
