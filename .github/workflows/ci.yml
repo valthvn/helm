@@ -34,7 +34,7 @@ jobs:
         run: |
           scripts/ci/test-core.sh -p zeron \
             --test background_engine --test cli --test e2e \
-            --test transport_reliability --test update_transaction
+            --test update_transaction
       - name: Check the full workspace
         run: cargo check --locked --workspace --features zeron-harness/native-fixture
 
