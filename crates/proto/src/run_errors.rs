@@ -66,6 +66,28 @@ pub fn provider_problem(message: &str) -> Option<ProviderProblem> {
     None
 }
 
+/// Whether an agent stopped because the subscription's allowance is used up, which only time or another subscription
+/// mends. Being asked to slow down, an overloaded service or a full context is something else.
+pub fn out_of_quota(message: &str) -> bool {
+    let text = message.to_ascii_lowercase();
+    if ["rate limit reached", "context", "retrying", "maximum output"].iter().any(|other| text.contains(other)) {
+        return false;
+    }
+    let ran_out = [
+        "usage limit",
+        "limit reached",
+        "out of credits",
+        "out of extra usage",
+        "insufficient_quota",
+        "exceeded your current quota",
+        "quota exceeded",
+        "quota exhausted",
+    ];
+    ran_out.iter().any(|needle| text.contains(needle))
+        || (text.contains("hit your") && text.contains("limit"))
+        || (text.contains("rate_limit_error") && text.contains("resets"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +128,34 @@ mod tests {
             "Listening on port 4012",
         ] {
             assert_eq!(provider_problem(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_used_up_subscription_is_told_from_everything_else() {
+        for used_up in [
+            "Claude usage limit reached — try again after the limit resets.",
+            "Claude 5-hour limit reached — the turn was blocked. Try again after it resets.",
+            "Claude weekly (Opus) limit reached — the turn was blocked. Try again after it resets.",
+            "You've hit your Fable limit · resets Oct 9, 2am",
+            "API Error: 429 rate_limit_error (resets 3pm)",
+            "Codex usage limit reached — it resets in 2h 5m.",
+            "Codex usage limit reached. You've hit your usage limit.",
+            "You're out of credits. Add credits to keep going.",
+        ] {
+            assert!(out_of_quota(used_up), "{used_up}");
+        }
+        for other in [
+            "Codex rate limit reached — it resets in 1m.",
+            "The Claude API is rate limited — still retrying (attempt 3 of 10).",
+            "429 Too Many Requests",
+            "Claude is overloaded right now — try again shortly.",
+            "The conversation no longer fits the model's context window. Run /compact or start a new chat.",
+            "Codex isn't signed in. Sign in with ChatGPT or add an OpenAI API key in Settings → Providers, then send again.",
+            "The reply hit the maximum output length.",
+            "Harness exited with status 1",
+        ] {
+            assert!(!out_of_quota(other), "{other}");
         }
     }
 }

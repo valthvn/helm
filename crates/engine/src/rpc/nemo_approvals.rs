@@ -133,7 +133,8 @@ impl EngineRpc {
             store.note_started(&target).map_err(failed)?;
             return Ok(None);
         }
-        if !matches!(method, methods::KEEP_TASK | methods::DISCARD_TASK | methods::MUTATE | methods::QUEUE_COMMAND) {
+        if !matches!(method, 
+            methods::KEEP_TASK | methods::DISCARD_TASK | methods::CONTINUE_TASK | methods::MUTATE | methods::QUEUE_COMMAND) {
             return Ok(None);
         }
         let Some(task) = self.workspace.chat(&target).map_err(failed)?.filter(|c| !is_lead_chat(&c.id)) else {
@@ -148,6 +149,15 @@ impl EngineRpc {
         let own = store.started(&target) || names(&self.persons_request(&nemo), &target, task.title.as_deref());
         if method == methods::MUTATE {
             return if own { Ok(None) } else { ask(Asking::Rename, &target, title, params["title"].as_str().map(str::to_owned)) };
+        }
+        if method == methods::CONTINUE_TASK {
+            if !own {
+                return ask(Asking::Message, &target, title, None);
+            }
+            if params["when"] != "now" || store.takes_on(&target, |task| self.sessions.turn_in_flight(task)) {
+                return Ok(None);
+            }
+            return ask(Asking::Start, &target, title, None);
         }
         let command = &params["command"];
         let kind = command["kind"].as_str().unwrap_or_default();

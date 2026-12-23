@@ -97,13 +97,7 @@ impl EngineRpc {
     }
 
     pub(super) fn current_nemo(&self) -> Result<Option<Chat>, RpcError> {
-        Ok(self
-            .workspace
-            .read_chats()
-            .map_err(failed)?
-            .into_iter()
-            .filter(|c| is_nemo_chat(&c.id) && c.device_id == self.engine_info.device_id && !c.archived)
-            .max_by_key(|c| c.created_at))
+        crate::nemo::conversation(&self.workspace, &self.engine_info.device_id).map_err(failed)
     }
 
     async fn open_nemo(&self, fresh: bool) -> Result<NemoChat, RpcError> {

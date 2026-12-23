@@ -524,6 +524,9 @@ pub struct NativeTurnOutcome {
     pub finished_at: DateTime<Utc>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub resumes: bool,
+    /// The subscription ran out during the turn: the task is paused, not broken.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub out_of_quota: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -631,6 +634,14 @@ pub struct ToolOutputChunk {
     pub trimmed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,
+}
+
+impl Session {
+    /// Stopped because its subscription ran out, and nothing has gone on since.
+    pub fn paused_for_quota(&self) -> bool {
+        matches!(self.status, SessionStatus::Idle | SessionStatus::Errored)
+            && self.last_turn_outcome.is_some_and(|o| o.out_of_quota)
+    }
 }
 
 impl Session {

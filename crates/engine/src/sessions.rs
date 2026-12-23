@@ -391,6 +391,8 @@ struct Inner {
     delegations: OnceLock<crate::delegation::Delegations>,
     held_ends: Mutex<HashMap<String, HeldEnd>>,
     resuming: Mutex<std::collections::HashSet<String>>,
+    /// Chats whose running turn said the subscription ran out.
+    ran_out: Mutex<std::collections::HashSet<String>>,
     runtime_waits: Mutex<HashMap<String, zeron_proto::SessionWaiting>>,
     cli_shim_ready: std::sync::atomic::AtomicBool,
     wait_state: Mutex<HashMap<String, ChatWaitState>>,
@@ -584,6 +586,7 @@ impl SessionsEngine {
                 delegations: OnceLock::new(),
                 held_ends: Mutex::new(HashMap::new()),
                 resuming: Mutex::default(),
+                ran_out: Mutex::default(),
                 runtime_waits: Mutex::new(HashMap::new()),
                 cli_shim_ready: std::sync::atomic::AtomicBool::new(
                     zeron_harness::zeron_cli_bin_dir().is_some(),
@@ -2954,6 +2957,9 @@ impl Inner {
             AgentEvent::Done { error: Some(error), .. } => Some(error.as_str()),
             _ => None,
         };
+        if problem.is_some_and(zeron_proto::run_errors::out_of_quota) {
+            lock(&self.ran_out).insert(chat_id.to_owned());
+        }
         if let (Some(message), Some(plugins)) = (problem, self.plugins.get()) {
             plugins.agents().observe_problem(chat_id, message);
         }
@@ -3126,6 +3132,8 @@ impl Inner {
             }
             resuming.contains(chat_id)
         };
+        let out_of_quota = (status == SessionStatus::Errored || outcome == Some(DoneStatus::Errored))
+            && lock(&self.ran_out).contains(chat_id);
         let (mut completed_turn, mut outcome) = (completed_turn, outcome);
         if status == SessionStatus::Idle && delegated.is_some() {
             let mut held = lock(&self.held_ends);
@@ -3184,15 +3192,18 @@ impl Inner {
                     status: outcome,
                     finished_at: now,
                     resumes: resumes && outcome == DoneStatus::Interrupted,
+                    out_of_quota,
                 });
             } else if status == SessionStatus::Errored {
                 entry.last_turn_outcome = Some(zeron_proto::NativeTurnOutcome {
                     status: DoneStatus::Errored,
                     finished_at: now,
                     resumes: false,
+                    out_of_quota,
                 });
             } else if status == SessionStatus::Working && (fresh_start || !was_active) {
                 entry.last_turn_outcome = None;
+                lock(&self.ran_out).remove(chat_id);
             }
             entry.updated_at = now;
             match status {

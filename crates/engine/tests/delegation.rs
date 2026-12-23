@@ -588,6 +588,7 @@ fn remote_row(chat: &str, completed: Option<&str>, status: SessionStatus) -> Ses
             status: DoneStatus::Completed,
             finished_at: now,
             resumes: false,
+            out_of_quota: false,
         }),
         terminal_activity: None,
         last_completed_turn: completed.map(str::to_owned),

@@ -34,6 +34,10 @@ struct Stage {
     gates: Mutex<HashMap<String, watch::Sender<bool>>>,
     nemo: Mutex<Vec<RunRequest>>,
     worked: Mutex<Vec<(String, PathBuf)>>,
+    /// What each agent was sent, in full.
+    prompts: Mutex<Vec<(HarnessId, String)>>,
+    /// The agents whose subscription ran out.
+    dry: Mutex<Vec<HarnessId>>,
 }
 
 impl Stage {
@@ -67,7 +71,7 @@ struct Scripted {
     stage: Arc<Stage>,
 }
 
-async fn play(stage: &Stage, request: &RunRequest, controls: &mut RunControls) -> Result<String, DoneStatus> {
+async fn play(id: HarnessId, stage: &Stage, request: &RunRequest, controls: &mut RunControls) -> Result<String, DoneStatus> {
     let prompt = request.prompt.as_str();
     if request.orchestrates() {
         stage.nemo.lock().unwrap().push(request.clone());
@@ -81,7 +85,11 @@ async fn play(stage: &Stage, request: &RunRequest, controls: &mut RunControls) -
         });
     }
     let body = prompt.rsplit("]\n\n").next().unwrap().to_owned();
+    stage.prompts.lock().unwrap().push((id, prompt.to_owned()));
     stage.worked.lock().unwrap().push((body.clone(), PathBuf::from(&request.cwd)));
+    if stage.dry.lock().unwrap().contains(&id) {
+        return Err(DoneStatus::Errored);
+    }
     if let Some(name) = body.strip_prefix("hold ") {
         let mut gate = stage.gate(name);
         tokio::select! {
@@ -132,14 +140,20 @@ impl Harness for Scripted {
         mut controls: RunControls,
     ) -> Result<BoxStream<'static, Result<AgentEvent, HarnessError>>, HarnessError> {
         let (tx, rx) = mpsc::channel(16);
-        let stage = self.stage.clone();
+        let (id, stage) = (self.id, self.stage.clone());
         tokio::spawn(async move {
-            let status = match play(&stage, &request, &mut controls).await {
+            let status = match play(id, &stage, &request, &mut controls).await {
                 Ok(text) => {
                     let _ = tx.send(Ok(AgentEvent::TextDelta { text })).await;
                     DoneStatus::Completed
                 }
-                Err(status) => status,
+                Err(status) => {
+                    if status == DoneStatus::Errored {
+                        let message = "Codex usage limit reached — it resets in 2h.".into();
+                        let _ = tx.send(Ok(AgentEvent::Error { message })).await;
+                    }
+                    status
+                }
             };
             let _ = tx
                 .send(Ok(AgentEvent::Done { status, result: None, error: None, session_id: Some("s".into()) }))
@@ -620,4 +634,70 @@ async fn the_persons_own_tasks_are_read_but_not_touched_unless_named() {
     let stopped = ship.uses("stop_task", json!({ "task": "Fix the build" })).await;
     assert_eq!(stopped["stopped"], true);
     assert_eq!(ship.status("mine"), Some(SessionStatus::Idle));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_task_out_of_quota_pauses_until_the_person_has_another_agent_take_over() {
+    let ship = Ship::new().await;
+    ship.stage.dry.lock().unwrap().push(WORKER);
+    let task = ship.start("site", "Home page", "make the page").await;
+    ship.until("Nemo is told", |s| s.told().len() == 1).await;
+    let told = ship.told()[0].2.clone();
+    assert!(told.contains("paused: its subscription ran out") && told.contains("continue_task"), "{told}");
+    let listed = ship.uses("list_tasks", json!({})).await;
+    assert_eq!(listed["tasks"][0]["pausedForQuota"], true, "{listed}");
+
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let place = ship.stage.worked.lock().unwrap()[0].1.clone();
+    assert_eq!(ship.stage.worked.lock().unwrap().len(), 1, "nothing goes on by itself");
+    assert_eq!(ship.core.workspace.chat(&task).unwrap().unwrap().config.unwrap().harness, WORKER);
+    assert!(place.exists(), "its worktree is kept");
+    let paused = ship.client.call(methods::PAUSED_TASK, json!({ "chatId": task })).await.unwrap();
+    assert_eq!((&paused["harness"], &paused["backAt"]), (&json!("codex"), &Value::Null), "{paused}");
+    let said = ship.say(&format!("use continue_task {}", json!({ "task": task, "when": "later" }))).await;
+    assert!(said.contains("doesn't know when"), "{said}");
+
+    ship.uses("continue_task", json!({ "task": task, "when": "now", "agent": "claude-code" })).await;
+    ship.until("the other agent's work is told", |s| s.told().len() == 2).await;
+    let (agent, prompt) = ship.stage.prompts.lock().unwrap().last().unwrap().clone();
+    assert_eq!(agent, BRAIN);
+    assert!(prompt.contains("make the page") && prompt.contains("you take over"), "it is handed what came before: {prompt}");
+    assert_eq!(ship.stage.worked.lock().unwrap().last().unwrap().1, place, "in the same worktree");
+    assert_eq!(ship.core.workspace.chat(&task).unwrap().unwrap().config.unwrap().harness, BRAIN);
+    assert!(!ship.told()[1].2.contains("paused:"));
+    let paused = ship.client.call(methods::PAUSED_TASK, json!({ "chatId": task })).await.unwrap();
+    assert!(paused.is_null(), "{paused}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paused_task_goes_on_by_itself_only_once_told_to_wait() {
+    let ship = Ship::new().await;
+    ship.stage.dry.lock().unwrap().push(WORKER);
+    ship.persons("mine", "Fix the build", "fix it").await;
+    ship.until("it pauses", |s| {
+        s.core.sessions.session_status("mine").is_some_and(|row| row.paused_for_quota())
+    })
+    .await;
+    let go_on = |more: Value| {
+        let mut params = json!({ "chatId": "mine" });
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        ship.client.call(methods::CONTINUE_TASK, params)
+    };
+    let itself = zeron_rpc::memory_client(zeron_rpc::agent_service(ship.core.rpc_service(), "mine".into()));
+    assert!(itself.call(methods::CONTINUE_TASK, json!({ "chatId": "mine", "when": "now" })).await.is_err());
+
+    let soon = || chrono::Utc::now() + chrono::Duration::milliseconds(500);
+    let waits = go_on(json!({ "when": "later", "at": soon() })).await.unwrap();
+    assert!(waits["waitsUntil"].is_string(), "{waits}");
+    let waits = go_on(json!({ "when": "never" })).await.unwrap();
+    assert!(waits["waitsUntil"].is_null(), "{waits}");
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    assert_eq!(ship.stage.worked.lock().unwrap().len(), 1, "a wait that was given up starts nothing");
+
+    ship.stage.dry.lock().unwrap().clear();
+    go_on(json!({ "when": "later", "at": soon() })).await.unwrap();
+    ship.until("it goes on", |s| s.stage.worked.lock().unwrap().len() == 2).await;
+    assert_eq!(ship.stage.prompts.lock().unwrap()[1].0, WORKER, "with its own agent");
+    ship.until("it ends", |s| s.status("mine") == Some(SessionStatus::Idle)).await;
+    assert!(go_on(json!({ "when": "now" })).await.is_err(), "it isn't paused any more");
 }

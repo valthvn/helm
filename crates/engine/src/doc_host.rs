@@ -1868,6 +1868,18 @@ impl DocHost {
         message_id: &str,
         text: &str,
     ) -> Result<bool, EngineError> {
+        self.deliver_as(chat_id, message_id, text, None).await
+    }
+
+    /// Sends Helm's own message to a chat between two turns, to another agent when `config` names one. False when the
+    /// chat isn't free.
+    pub(crate) async fn deliver_as(
+        &self,
+        chat_id: &str,
+        message_id: &str,
+        text: &str,
+        config: Option<zeron_proto::ChatConfig>,
+    ) -> Result<bool, EngineError> {
         let Some(_dispatch) = self.dispatch_guard() else {
             return Ok(false);
         };
@@ -1882,7 +1894,8 @@ impl DocHost {
         if sessions.turn_in_flight(chat_id) {
             return Ok(false);
         }
-        let item = QueuedMessage::new(message_id, text, self.inner.config.device_id.clone());
+        let mut item = QueuedMessage::new(message_id, text, self.inner.config.device_id.clone());
+        item.config = config;
         self.dispatch_queued(&handle, &item, QueueSend::NextTurn).await?;
         Ok(true)
     }

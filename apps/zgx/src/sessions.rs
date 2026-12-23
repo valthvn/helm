@@ -689,6 +689,17 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
         }
     };
     host.async_action("tasks.work", move |id| task("TaskWork", id, Ok(())));
+    let pause = |method: &'static str, params: Json, allowed: Result<(), String>| async move {
+        allowed?;
+        let said = engine::get().call(method, params).await.map_err(|error| error.to_string())?;
+        Ok::<_, String>(paused_value(&said))
+    };
+    host.async_action("tasks.paused", move |id| pause("PausedTask", json!({ "chatId": text(&id) }), Ok(())));
+    host.async_action("tasks.continue", move |args| {
+        let part = |key: &str| args.field(key).map(text).filter(|v| !v.is_empty());
+        let params = json!({ "chatId": part("id"), "when": part("when"), "harness": part("harness") });
+        pause("ContinueTask", params, crate::plugins::preview::refuse("tasks.continue"))
+    });
     host.async_action("tasks.keep", move |id| task("KeepTask", id, crate::plugins::preview::refuse("tasks.keep")));
     host.async_action("tasks.discard", move |id| task("DiscardTask", id, crate::plugins::preview::refuse("tasks.discard")));
     let nemo = |method: &'static str, params: Json, allowed: Result<(), String>| async move {
@@ -1501,11 +1512,26 @@ fn seen_marks(chat: &Json) -> SeenMarks {
     SeenMarks { last_message_at: at("lastMessageAt"), last_seen_at: at("lastSeenAt") }
 }
 
+/// A paused task as the engine tells it, its times in seconds.
+fn paused_value(said: &Json) -> Value {
+    if said.is_null() {
+        return Value::Nil;
+    }
+    let mut said = said.clone();
+    for (key, name) in [("backAt", "back_at"), ("waitsUntil", "waits_until")] {
+        said[name] = said[key].as_str().and_then(unix_seconds).map_or(Json::Null, |at| json!(at));
+    }
+    crate::plugins::json_value(&said)
+}
+
 fn status_of(
     marks: SeenMarks,
     session: Option<&Session>,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Option<&'static str> {
+    if session.is_some_and(Session::paused_for_quota) {
+        return Some("limited");
+    }
     match zeron_proto::view::display_status_from(marks, session, now) {
         ChatIndicator::Working => Some("working"),
         ChatIndicator::Waiting => Some("waiting"),
@@ -1888,6 +1914,8 @@ mod tests {
                   "waiting": { "since": stamp(now - 5), "on": [{ "id": "bn1", "kind": "process", "label": "cargo test" }] } },
                 { "chatId": "gone", "deviceId": "d", "status": "idle", "updatedAt": stamp(now - 120),
                   "waiting": { "since": stamp(now - 120), "on": [] } },
+                { "chatId": "dry", "deviceId": "d", "status": "errored", "updatedAt": stamp(now - 120),
+                  "lastTurnOutcome": { "status": "errored", "finishedAt": stamp(now - 120), "outOfQuota": true } },
                 { "chatId": "two", "deviceId": "a", "status": "idle", "updatedAt": stamp(now - 1) },
                 { "chatId": "two", "deviceId": "b", "status": "working", "updatedAt": stamp(now - 5) },
             ]),
@@ -1897,6 +1925,7 @@ mod tests {
         let seen = seen_marks(&json!({ "lastMessageAt": stamp(now - 30), "lastSeenAt": stamp(now - 20) }));
         assert_eq!(status_of(seen, live.get("w"), at), Some("working"));
         assert_eq!(status_of(seen, live.get("q"), at), Some("input"));
+        assert_eq!(status_of(seen, live.get("dry"), at), Some("limited"), "until something goes on, seen or not");
         assert_eq!(status_of(unseen, live.get("z"), at), Some("waiting"));
         assert_eq!(status_of(seen, live.get("two"), at), Some("working"));
         assert_eq!(status_of(seen, live.get("old"), at), None);

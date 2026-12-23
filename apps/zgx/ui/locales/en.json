@@ -2849,7 +2849,8 @@
       },
       "failed": {
         "title": "That didn't work. Nothing was lost."
-      }
+      },
+      "title_paused": "Not finished, but you can already decide."
     },
     "nemo": {
       "brain": "Nemo's brain",
@@ -2880,6 +2881,19 @@
         "stop": "Stop your task “{title}”?",
         "rename": "Rename your task “{title}”?"
       }
+    },
+    "quota": {
+      "label": "This task is out of quota",
+      "title": "{name} is out of quota",
+      "back_at": "Nothing is lost. Its quota is back at {at}.",
+      "back_unknown": "Nothing is lost. Helm doesn't know when its quota is back.",
+      "waits": "It goes on by itself at {at}.",
+      "elsewhere": "Continue with {name} ({percent}% left)",
+      "elsewhere_unknown": "Continue with {name} (quota unknown)",
+      "wait": "Wait for it",
+      "no_wait": "Don't wait",
+      "again": "Try again",
+      "failed": "The task couldn't go on"
     }
   },
   "panel": {

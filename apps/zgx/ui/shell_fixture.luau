@@ -389,6 +389,45 @@ local keep_answer: any = { status = "kept", into = "main", files = {} }
 stub.task_work = function(id: string): any
 	return settle(works[id] or { isolated = false, files = 0, additions = 0, deletions = 0 })
 end
+-- The task a2 out of quota: "fixture.quota_out", "fixture.quota_unknown" when Helm knows neither when it is back nor what else is left.
+local pause: any = nil
+stub.paused_task = function(id: string): any
+	return settle(if id == "a2" then pause else nil)
+end
+local function set_status(id: string, status: string?)
+	for _, c in model.chats do
+		if c.id == id then
+			c.status = status
+		end
+	end
+	publish()
+end
+stub.continue_task = function(id: string, when: string, harness: string?): any
+	note(`continue:{id}:{when}:{harness or ""}`)
+	if when == "now" then
+		pause = nil
+		set_status(id, "working")
+	else
+		pause = table.clone(pause)
+		pause.waits_until = if when == "later" then pause.back_at else nil
+	end
+	return settle(pause)
+end
+for name, unknown in { quota_out = false, quota_unknown = true } do
+	ui.command {
+		id = `fixture.{name}`,
+		title = `Fixture: a2, {name}`,
+		run = function()
+			pause = {
+				harness = "codex",
+				name = "Codex",
+				back_at = if unknown then nil else os.time() + 2 * 3600,
+				elsewhere = { { harness = "claude-code", name = "Claude Code", leftPercent = if unknown then nil else 62 } },
+			}
+			set_status("a2", "limited")
+		end,
+	}
+end
 stub.keep_task = function(id: string): any
 	note(`keep:{id}`)
 	if type(keep_answer) == "string" then

@@ -122,6 +122,10 @@ pub mod methods {
     pub const ANSWER_NEMO: &str = "AnswerNemo";
     pub const PUSH_PROJECT: &str = "PushProject";
     pub const TASK_WORK: &str = "TaskWork";
+    /// A task whose subscription ran out: when it comes back, and which other agents could go on.
+    pub const PAUSED_TASK: &str = "PausedTask";
+    /// Goes on with a paused task: now, with its own agent or another, or once its quota is back.
+    pub const CONTINUE_TASK: &str = "ContinueTask";
     pub const KEEP_TASK: &str = "KeepTask";
     pub const DISCARD_TASK: &str = "DiscardTask";
     pub const LIST_PROJECT_ACTIONS: &str = "ListProjectActions";
@@ -279,6 +283,7 @@ pub fn agent_allowed(method: &str) -> bool {
             | methods::NOTE_HANDED
             | methods::LIST_DELEGATED_TASKS
             // Nemo's, and only to be put to the person.
+            | methods::CONTINUE_TASK
             | methods::KEEP_TASK
             | methods::DISCARD_TASK
             | methods::PUSH_PROJECT

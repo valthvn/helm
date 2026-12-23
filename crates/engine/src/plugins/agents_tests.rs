@@ -67,7 +67,7 @@ pub(crate) fn chat(id: &str, model: &str) -> Chat {
 
 pub(crate) fn session(chat: &str, status: SessionStatus, outcome: Option<DoneStatus>) -> Session {
     Session {
-        last_turn_outcome: outcome.map(|status| NativeTurnOutcome { status, finished_at: Utc::now(), resumes: false }),
+        last_turn_outcome: outcome.map(|status| NativeTurnOutcome { status, finished_at: Utc::now(), resumes: false, out_of_quota: false }),
         terminal_activity: None,
         last_completed_turn: None,
         chat_id: chat.into(),

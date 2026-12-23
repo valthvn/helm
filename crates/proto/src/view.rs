@@ -399,6 +399,7 @@ mod display_tests {
             status: DoneStatus::Interrupted,
             finished_at: now,
             resumes: false,
+            out_of_quota: false,
         });
         assert_eq!(
             display_status(&chat, Some(&session), now),
@@ -408,6 +409,7 @@ mod display_tests {
             status: DoneStatus::Completed,
             finished_at: now,
             resumes: false,
+            out_of_quota: false,
         });
         assert_eq!(
             display_status(&chat, Some(&session), now),

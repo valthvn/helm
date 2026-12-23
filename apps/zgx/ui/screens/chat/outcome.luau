@@ -147,7 +147,8 @@ function M.Bar(which: () -> string?): Node
 		if m then
 			return locale.s(`chat.outcome.{m.why}.title`, { branch = m.into or "" })
 		end
-		return locale.s("chat.outcome.title")
+		local c = chat(which())
+		return locale.s(if c and c.status == "limited" then "chat.outcome.title_paused" else "chat.outcome.title")
 	end
 	local function detail(): string
 		local s = state()

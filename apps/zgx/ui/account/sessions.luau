@@ -174,6 +174,16 @@ function M.task_work(id: string): any
 	return ui.call("tasks.work", id)
 end
 
+-- How a task whose subscription ran out stands; nil when it isn't paused.
+function M.paused_task(id: string): any
+	return ui.call("tasks.paused", id)
+end
+
+-- Goes on with it: now (with another agent when one is named), later once its quota is back, or never by itself.
+function M.continue_task(id: string, when: string, harness: string?): any
+	return ui.call("tasks.continue", { id = id, when = when, harness = harness })
+end
+
 function M.keep_task(id: string): any
 	return ui.call("tasks.keep", id)
 end
