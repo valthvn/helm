@@ -341,7 +341,7 @@ impl EngineCore {
             )));
         }
         sessions.set_plugins(plugins.clone());
-        let mcp_servers = mcp_servers::McpServers::new(&profile, data_dir, &device_id, edge.as_ref());
+        let mcp_servers = mcp_servers::McpServers::new(&profile, data_dir);
         sessions.set_mcp_servers(mcp_servers.clone());
         if let Some(bin_dir) = managed::ensure_cli_shim(data_dir) {
             zeron_harness::set_zeron_cli_bin_dir(bin_dir);
@@ -522,7 +522,6 @@ impl EngineCore {
 
     pub fn set_auth(&self, auth: Auth) {
         self.plugins.attach_auth(auth.clone());
-        self.mcp_servers.attach_auth(auth.clone());
         *self
             .auth
             .lock()

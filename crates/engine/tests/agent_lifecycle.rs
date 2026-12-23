@@ -815,7 +815,6 @@ async fn an_agent_whose_only_child_is_its_mcp_server_is_stopped() {
             oauth_client_secret: None,
             oauth_scopes: Vec::new(),
             account_label: None,
-            local_only: true,
             enabled: Some(true),
         })
         .await

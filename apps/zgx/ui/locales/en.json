@@ -2090,9 +2090,8 @@
     },
     "mcp": {
       "title": "MCP",
-      "terms": "mcp servers model context protocol tools connectors integrations oauth vault linear notion sentry stripe vercel",
-      "description_synced": "Tools your agents can use in every chat, with any provider. Sign-ins sync to your devices and Cloud with Helm Vault.",
-      "description_local": "Tools your agents can use in every chat, with any provider. Kept on this device; sign in to Helm to sync them to your other devices.",
+      "terms": "mcp servers model context protocol tools connectors integrations oauth linear notion sentry stripe vercel",
+      "description_local": "Tools your agents can use in every chat, with any provider. Kept on this device.",
       "servers": {
         "title": "Your servers",
         "terms": "connected servers accounts sign in sign out enable disable work personal"
@@ -2109,7 +2108,6 @@
         "signin": "Not signed in",
         "expired": "Signed out. Sign in again to use it.",
         "client": "Needs an OAuth app to sign in",
-        "this_device": "{line} · This device only",
         "command": "Runs {command}",
         "sign_in": "Sign in",
         "needs_attention": "Needs attention",
@@ -2135,7 +2133,6 @@
         "try_again": "Try again",
         "continue": "Continue in browser",
         "connect": "Connect",
-        "synced": "Syncs to your devices with Helm Vault",
         "local": "Kept on this device"
       },
       "client": {
@@ -2187,8 +2184,6 @@
         "env": "Environment",
         "env_kept": "Saved: {keys}. Variables you enter replace them.",
         "local_note": "Local commands run on this computer only and aren't synced.",
-        "sync": "Sync to your devices",
-        "sync_description": "Keep this server and its sign-in in Helm Vault, for your other devices and Cloud.",
         "save": "Save",
         "add": "Add server",
         "error_name": "Give the server a name.",
@@ -2200,8 +2195,8 @@
       },
       "remove": {
         "title": "Remove {name}?",
-        "body": "Its sign-in is deleted from Helm Vault and this device. You can connect it again any time.",
-        "body_all": "Removes all {n} accounts and their sign-ins from Helm Vault and this device. You can connect them again any time."
+        "body": "Its sign-in is deleted from this device. You can connect it again any time.",
+        "body_all": "Removes all {n} accounts and their sign-ins from this device. You can connect them again any time."
       },
       "toast": {
         "added": "{name} added",

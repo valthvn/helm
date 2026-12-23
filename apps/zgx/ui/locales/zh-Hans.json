@@ -2091,8 +2091,7 @@
     "mcp": {
       "title": "MCP",
       "terms": "mcp 服务器 模型上下文协议 工具 连接器 集成 oauth 保险库 linear notion sentry stripe vercel",
-      "description_synced": "你的智能体可在每个对话、任何提供方中使用这些工具。登录信息通过 Helm Vault 同步到你的设备和 Cloud。",
-      "description_local": "你的智能体可在每个对话、任何提供方中使用这些工具。仅保存在此设备上；登录 Helm 即可同步到你的其他设备。",
+      "description_local": "你的智能体可在每个对话、任何提供方中使用这些工具。仅保存在此设备上。",
       "servers": {
         "title": "你的服务器",
         "terms": "已连接 服务器 账号 登录 退出 启用 停用 工作 个人"
@@ -2109,7 +2108,6 @@
         "signin": "未登录",
         "expired": "已退出登录。请重新登录后使用。",
         "client": "需要 OAuth 应用才能登录",
-        "this_device": "{line} · 仅限此设备",
         "command": "运行 {command}",
         "sign_in": "登录",
         "needs_attention": "需要处理",
@@ -2135,7 +2133,6 @@
         "try_again": "重试",
         "continue": "在浏览器中继续",
         "connect": "连接",
-        "synced": "通过 Helm Vault 同步到你的设备",
         "local": "保存在此设备上"
       },
       "client": {
@@ -2187,8 +2184,6 @@
         "env": "环境变量",
         "env_kept": "已保存：{keys}。输入的变量将替换它们。",
         "local_note": "本地命令仅在此电脑上运行，不会同步。",
-        "sync": "同步到你的设备",
-        "sync_description": "将此服务器及其登录信息保存在 Helm Vault 中，供你的其他设备和 Cloud 使用。",
         "save": "保存",
         "add": "添加服务器",
         "error_name": "请为服务器命名。",
@@ -2200,8 +2195,8 @@
       },
       "remove": {
         "title": "移除 {name}？",
-        "body": "它的登录信息将从 Helm Vault 和此设备中删除。你可以随时重新连接。",
-        "body_all": "将从 Helm Vault 和此设备中移除全部 {n} 个账号及其登录信息。你可以随时重新连接。"
+        "body": "它的登录信息将从此设备中删除。你可以随时重新连接。",
+        "body_all": "将从此设备中移除全部 {n} 个账号及其登录信息。你可以随时重新连接。"
       },
       "toast": {
         "added": "已添加 {name}",

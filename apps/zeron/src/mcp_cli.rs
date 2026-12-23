@@ -8,7 +8,7 @@ use zeron_cli::{McpAdd, McpAuth, McpClientArgs, McpCommand};
 use zeron_proto::{
     CancelMcpAuthRequest, DeleteMcpServerRequest, DisconnectMcpAuthRequest, MCP_CLIENT_REQUIRED,
     McpAuthFlowStatus, McpAuthKind, McpPreset, McpServerStatus, McpServerView, McpServersSnapshot,
-    McpStorage, McpTransport, PollMcpAuthRequest, PollMcpAuthResponse, SetMcpServerEnabledRequest,
+    McpTransport, PollMcpAuthRequest, PollMcpAuthResponse, SetMcpServerEnabledRequest,
     StartMcpAuthRequest, StartMcpAuthResponse, UpsertMcpServerRequest,
 };
 use zeron_rpc::methods;
@@ -79,7 +79,6 @@ pub async fn run(
                 command: server.command.clone(),
                 args: server.args.clone(),
                 auth_kind: server.auth_kind,
-                local_only: server.storage == McpStorage::Local,
                 account_label: Some(account.to_owned()),
                 ..Default::default()
             };
@@ -173,7 +172,6 @@ impl Mcp {
             .map(str::to_owned);
         let mut request = UpsertMcpServerRequest {
             enabled: Some(true),
-            local_only: !snapshot.vault_available,
             account_label: account.clone(),
             oauth_client_id: app.id.clone(),
             oauth_client_secret: app.secret.clone(),
@@ -235,7 +233,6 @@ impl Mcp {
             request.command = Some(command);
             request.args = add.args;
             request.auth_kind = McpAuthKind::None;
-            request.local_only = true;
             for var in &add.env {
                 request.env.insert(var.clone(), passed_env(var)?);
             }
@@ -276,9 +273,6 @@ impl Mcp {
                     service_name(&snapshot, first)
                 );
             }
-            if request.transport != McpTransport::Stdio {
-                request.local_only = first.storage == McpStorage::Local;
-            }
         }
 
         let before: HashSet<&str> = snapshot.servers.iter().map(|s| s.id.as_str()).collect();
@@ -288,7 +282,7 @@ impl Mcp {
             .iter()
             .find(|s| !before.contains(s.id.as_str()))
             .ok_or_else(|| anyhow::anyhow!("Helm didn't add it (it isn't in the list after)."))?;
-        println!("Added {}, kept {}.", full_name(made), kept_in(made));
+        println!("Added {}.", full_name(made));
         if made.auth_kind == McpAuthKind::OAuth && made.transport != McpTransport::Stdio {
             println!();
             self.sign_in(made, &app, &after.client_redirect_uri).await
@@ -471,12 +465,8 @@ fn confirm_remove(server: &McpServerView) -> anyhow::Result<bool> {
     if !std::io::stdin().is_terminal() {
         anyhow::bail!("Removing {name} takes a yes: run it again with --yes.");
     }
-    let from = match server.storage {
-        McpStorage::Vault => "from Helm Vault, on every device",
-        McpStorage::Local => "from this device",
-    };
     print!(
-        "Remove {name} {from}? Agents lose {}, and its sign-in goes with it. [y/N] ",
+        "Remove {name} from this device? Agents lose {}, and its sign-in goes with it. [y/N] ",
         agent_name(server)
     );
     std::io::stdout().flush()?;
@@ -692,13 +682,6 @@ fn service_name(snapshot: &McpServersSnapshot, server: &McpServerView) -> String
         .map_or_else(|| server.name.clone(), |p| p.name.clone())
 }
 
-fn kept_in(server: &McpServerView) -> &'static str {
-    match server.storage {
-        McpStorage::Vault => "in Helm Vault",
-        McpStorage::Local => "on this device",
-    }
-}
-
 fn status_text(server: &McpServerView) -> &'static str {
     if !server.enabled {
         return "off";
@@ -727,8 +710,8 @@ fn list_text(snapshot: &McpServersSnapshot) -> String {
             }
         }
         let header =
-            ["SERVICE", "ACCOUNT", "AGENT NAME", "STATUS", "KEPT", "ID"].map(str::to_owned);
-        let mut rows: Vec<([String; 6], Option<String>)> = vec![(header, None)];
+            ["SERVICE", "ACCOUNT", "AGENT NAME", "STATUS", "ID"].map(str::to_owned);
+        let mut rows: Vec<([String; 5], Option<String>)> = vec![(header, None)];
         for (_, members) in &groups {
             for (place, server) in members.iter().enumerate() {
                 let service = if place == 0 {
@@ -751,17 +734,13 @@ fn list_text(snapshot: &McpServersSnapshot) -> String {
                         server.account_label.clone().unwrap_or_else(|| "-".into()),
                         agent_name(server).to_owned(),
                         status_text(server).to_owned(),
-                        match server.storage {
-                            McpStorage::Vault => "Helm Vault".into(),
-                            McpStorage::Local => "this device".into(),
-                        },
                         server.id.clone(),
                     ],
                     error,
                 ));
             }
         }
-        let mut widths = [0usize; 6];
+        let mut widths = [0usize; 5];
         for (cells, _) in &rows {
             for (width, cell) in widths.iter_mut().zip(cells) {
                 *width = (*width).max(cell.chars().count());
@@ -812,9 +791,6 @@ fn list_text(snapshot: &McpServersSnapshot) -> String {
                 preset.id, preset.name, preset.description
             ));
         }
-    }
-    if !snapshot.vault_available {
-        out.push_str("\nHelm Vault isn't available here (sign in to Helm for it): servers are kept on this device.\n");
     }
     out
 }
@@ -991,7 +967,6 @@ mod tests {
     fn the_list_groups_a_service_s_accounts_and_offers_what_s_left() {
         let mut servers = servers();
         servers[0].status = McpServerStatus::Connected;
-        servers[0].storage = McpStorage::Vault;
         servers[1].status = McpServerStatus::Error;
         servers[1].last_error = Some("token expired".into());
         servers[2].enabled = false;
@@ -1004,7 +979,6 @@ mod tests {
             ..Default::default()
         };
         let snapshot = McpServersSnapshot {
-            vault_available: true,
             presets: vec![
                 preset("linear", "Linear", false),
                 preset("notion", "Notion", false),
@@ -1017,12 +991,12 @@ mod tests {
         assert_eq!(
             list_text(&snapshot),
             "\
-SERVICE   ACCOUNT   AGENT NAME       STATUS         KEPT         ID
-Linear    Work      linear_work      connected      Helm Vault   linear
-          Personal  linear_personal  error          this device  linear-2
+SERVICE   ACCOUNT   AGENT NAME       STATUS         ID
+Linear    Work      linear_work      connected      linear
+          Personal  linear_personal  error          linear-2
           token expired
-Context7  -         context7         off            this device  context7
-Files     -         files            not signed in  this device  files
+Context7  -         context7         off            context7
+Files     -         files            not signed in  files
 
 Add with `helm-ade mcp add <id>`:
   notion  Notion: Notion things.
@@ -1032,7 +1006,7 @@ Add with `helm-ade mcp add <id>`:
         let empty = McpServersSnapshot::default();
         assert_eq!(
             list_text(&empty),
-            "No MCP servers yet.\n\nHelm Vault isn't available here (sign in to Helm for it): servers are kept on this device.\n"
+            "No MCP servers yet.\n"
         );
     }
 

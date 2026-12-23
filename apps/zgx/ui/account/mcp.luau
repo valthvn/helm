@@ -2,7 +2,6 @@ local M = {}
 
 export type Transport = "http" | "sse" | "stdio"
 export type AuthKind = "none" | "oauth" | "bearer" | "headers"
-export type Storage = "vault" | "local"
 export type ServerStatus = "connected" | "needsAuth" | "authorizing" | "reauthRequired" | "error" | "disabled"
 
 export type Preset = {
@@ -30,7 +29,6 @@ export type Server = {
 	authKind: AuthKind,
 	headerKeys: { string },
 	enabled: boolean,
-	storage: Storage,
 	status: ServerStatus,
 	accountLabel: string?,
 	agentName: string?,
@@ -62,8 +60,6 @@ export type Request = {
 
 export type Snapshot = {
 	loaded: boolean,
-	storage: Storage,
-	vaultAvailable: boolean,
 	presets: { Preset },
 	servers: { Server },
 	requests: { Request }?,
@@ -88,7 +84,6 @@ export type UpsertRequest = {
 	bearerToken: string?,
 	headers: { [string]: string }?,
 	enabled: boolean?,
-	localOnly: boolean?,
 	oauthClientId: string?,
 	oauthClientSecret: string?,
 	oauthScopes: { string }?,
@@ -104,8 +99,6 @@ export type StartAuthRequest = {
 
 M.now = ui.shared("mcp.servers", {
 	loaded = false,
-	storage = "local",
-	vaultAvailable = false,
 	presets = {},
 	servers = {},
 } :: Snapshot)

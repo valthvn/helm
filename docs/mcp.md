@@ -32,8 +32,8 @@ for one whose host doesn't know its parent yet.
 ### IPC authentication
 
 The IPC port is loopback-only, but loopback is not an identity: any local
-process could otherwise drive the engine (start agents, broker Cloud vault
-grants). Every engine start that binds the port mints a fresh 32-byte token
+process could otherwise drive the engine (start agents, read saved
+sign-ins). Every engine start that binds the port mints a fresh 32-byte token
 and writes it to `{data_dir}/ipc-token` (owner-only `0600`, atomic replace;
 on Windows the file inherits `%LOCALAPPDATA%\Zeron`'s per-user ACL). The
 WebSocket handshake must carry `Authorization: Bearer <token>` (compared in

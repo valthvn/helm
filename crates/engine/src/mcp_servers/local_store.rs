@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use zeron_proto::{
-    McpAuthKind, McpServerStatus, McpServerView, McpStorage, McpTransport, WorkspaceScope,
+    McpAuthKind, McpServerStatus, McpServerView, McpTransport, WorkspaceScope,
 };
 
 use crate::now_ms;
@@ -262,7 +262,6 @@ impl LocalMcpServer {
             auth_kind: self.auth_kind,
             header_keys,
             enabled: self.enabled,
-            storage: McpStorage::Local,
             status,
             account_label: self.account_label.clone(),
             agent_name: String::new(),
@@ -1109,7 +1108,6 @@ mod tests {
         assert_eq!(view.id, "my-tool");
         assert_eq!(view.env_keys, vec!["API_SECRET"]);
         assert_eq!(view.header_keys, vec!["X-Api-Key"]);
-        assert_eq!(view.storage, McpStorage::Local);
         assert_eq!(view.status, McpServerStatus::Connected);
 
         let view_json = serde_json::to_string(&view).unwrap();

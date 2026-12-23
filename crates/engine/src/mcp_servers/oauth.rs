@@ -286,7 +286,7 @@ const OFFLINE_ACCESS: &str = "offline_access";
 /// advertises it and neither it nor Hydra's `offline` alias is asked for yet.
 /// Resource metadata lists the resource's own scopes and never
 /// `offline_access`, and servers such as Ory Hydra issue a refresh token only
-/// when it is granted: without it the vault has nothing to refresh with, and
+/// when it is granted: without it Helm has nothing to refresh with, and
 /// the connection drops to signed-out when the access token expires.
 /// Applied to every sign-in's scopes, not only discovered ones: a re-sign-in
 /// asks for the scopes its connection was stored with, and a connection
@@ -1171,7 +1171,7 @@ mod tests {
         );
     }
 
-    /// Tripo, Dec 13: the vault connection was first signed in without
+    /// Tripo, Dec 13: the connection was first signed in without
     /// `offline_access` and stored with those scopes; every re-sign-in asked
     /// for them again, so the connection kept dropping to signed-out about an
     /// hour after each sign-in. A sign-in's scopes are mended whatever their

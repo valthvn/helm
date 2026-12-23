@@ -281,7 +281,6 @@ impl McpServers {
             req.command = Some(command.trim().to_owned());
             req.args = args.clone();
             req.auth_kind = McpAuthKind::None;
-            req.local_only = true;
         }
         Ok(req)
     }
@@ -328,7 +327,7 @@ mod tests {
     fn manager() -> (tempfile::TempDir, std::sync::Arc<McpServers>) {
         let dir = tempfile::tempdir().unwrap();
         let profile = EngineProfile::local(dir.path()).unwrap();
-        let mgr = McpServers::new(&profile, dir.path(), "dev-local", None);
+        let mgr = McpServers::new(&profile, dir.path());
         (dir, mgr)
     }
 
