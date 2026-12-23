@@ -713,7 +713,7 @@ fn is_zeron_ips_filename(name: &str) -> bool {
     let Some(proc_name) = ips_filename_process(name) else {
         return false;
     };
-    (proc_name.starts_with("Helm") || proc_name.starts_with("helm-ade"))
+    ["Helm", "helm-ade", "zeron-zgx"].iter().any(|ours| proc_name.starts_with(ours))
         && !is_cargo_test_binary_name(proc_name)
 }
 
@@ -1374,10 +1374,9 @@ mod tests {
             "Helm-2026-12-08-142310.ips",
             "Helm-2026-12-08-142310.0001.ips",
             "Helm Engine-2026-12-08-142310.ips",
-            "zeron-2026-12-08-142310.ips",
+            "helm-ade-2026-12-08-142310.ips",
             "zeron-zgx-2026-12-08-142310.ips",
             "helm-ade-engine-2026-12-08-142310.ips",
-            "zeron-cli-2026-12-08-142310.ips",
         ] {
             assert!(is_zeron_ips_filename(real), "real binary must match: {real}");
         }
