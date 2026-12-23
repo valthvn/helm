@@ -59,14 +59,6 @@ local function publish()
 	})
 end
 
-ui.command {
-	id = "setup_incomplete",
-	title = "Fixture: the account's setup isn't finished",
-	run = function()
-		state.now:set({ state = "setup", list = {} } :: any)
-	end,
-}
-ui.command { id = "set_up", title = "Fixture: setup finished", run = publish }
 
 local said: { string } = {}
 local calls = ui.state("calls", "")

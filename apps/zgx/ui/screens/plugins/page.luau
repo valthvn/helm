@@ -599,13 +599,6 @@ function M.View(): Node
 					body = ui.t("plugins.page.offline_body"),
 				}
 			end,
-			setup = function(): Node
-				return ds.Callout {
-					tone = "info",
-					title = ui.t("plugins.page.setup_title"),
-					body = ui.t("plugins.page.setup_body"),
-				}
-			end,
 			away = away_notice,
 		},
 		found = found,

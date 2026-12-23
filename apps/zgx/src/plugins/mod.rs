@@ -238,8 +238,8 @@ pub struct Bridge {
     rewatch: RefCell<Option<zgx::task::LatestSender<()>>>,
     tasks: TaskSpawner,
     rpc: RefCell<Option<Rpc>>,
-    plugins_watch: RefCell<Option<crate::engine::rpc::SetUpWatch>>,
-    watches: RefCell<Vec<crate::engine::rpc::SetUpWatch>>,
+    plugins_watch: RefCell<Option<crate::engine::rpc::Watch>>,
+    watches: RefCell<Vec<crate::engine::rpc::Watch>>,
     pub(crate) consent: RefCell<Option<consent::Consent>>,
     reviewed: Cell<bool>,
     pub(crate) remote: remote::Remote,
@@ -330,8 +330,7 @@ fn start_plugins_watch(b: &Rc<Bridge>, rpc: &Rpc, mark_builtin_registered: bool)
     let watch_gen = b.plugins_watch_gen.get().wrapping_add(1);
     b.plugins_watch_gen.set(watch_gen);
     let me = Rc::downgrade(b);
-    let wait_me = Rc::downgrade(b);
-    let watch = rpc.watch_set_up(
+    let watch = rpc.watch(
         "WatchPlugins",
         json!({}),
         move |item| {
@@ -345,11 +344,6 @@ fn start_plugins_watch(b: &Rc<Bridge>, rpc: &Rpc, mark_builtin_registered: bool)
                     return;
                 }
                 b.heard(&item);
-            }
-        },
-        move |again| {
-            if let Some(b) = wait_me.upgrade() {
-                b.wait_for_setup(again);
             }
         },
     );
@@ -373,16 +367,12 @@ fn connect(b: &Rc<Bridge>, rpc: &Rpc) {
         let me = Rc::downgrade(b);
         let rpc_for_builtin = rpc.clone();
         b.tasks.spawn(async move {
-            let asked = crate::auth::after_setup(|| {
-                let builtin = builtin.clone();
-                let params = if dev {
-                    json!({ "dir": builtin, "dev": true })
-                } else {
-                    json!({ "dir": builtin })
-                };
-                async move { call("SetBuiltinPlugins", params).await }
-            });
-            match asked.await {
+            let params = if dev {
+                json!({ "dir": builtin, "dev": true })
+            } else {
+                json!({ "dir": builtin })
+            };
+            match call("SetBuiltinPlugins", params).await {
                 Ok(reply) => {
                     if let Some(b) = me.upgrade()
                         && b.connection_gen.get() == next_gen
@@ -410,17 +400,9 @@ fn connect(b: &Rc<Bridge>, rpc: &Rpc) {
         b.builtin_registered.set(true);
     }
     start_plugins_watch(b, rpc, false);
-    let wait = |b: &Rc<Bridge>| {
-        let me = Rc::downgrade(b);
-        move |again: crate::engine::rpc::Again| {
-            if let Some(b) = me.upgrade() {
-                b.wait_for_setup(again);
-            }
-        }
-    };
     let mut watches = Vec::new();
     let me = Rc::downgrade(b);
-    watches.push(rpc.watch_set_up(
+    watches.push(rpc.watch(
         "ServePluginTools",
         json!({}),
         move |call| {
@@ -428,10 +410,9 @@ fn connect(b: &Rc<Bridge>, rpc: &Rpc) {
                 b.tool_call(&call);
             }
         },
-        wait(b),
     ));
     let me = Rc::downgrade(b);
-    watches.push(rpc.watch_set_up(
+    watches.push(rpc.watch(
         "WatchPluginChannel",
         json!({}),
         move |message| {
@@ -439,7 +420,6 @@ fn connect(b: &Rc<Bridge>, rpc: &Rpc) {
                 b.message(&message);
             }
         },
-        wait(b),
     ));
     *b.watches.borrow_mut() = watches;
     remote::load(b);
@@ -2350,24 +2330,6 @@ impl Bridge {
             eprintln!("zeron-zgx: the window didn't reload with its plugins: {error}");
             self.blame(&error);
         }
-    }
-
-    fn wait_for_setup(self: &Rc<Self>, again: crate::engine::rpc::Again) {
-        if self.state.get() != "setup" {
-            eprintln!("zeron-zgx: plugins: waiting for the account's setup to be finished");
-            self.state.set("setup");
-            self.publish_page();
-        }
-        let me = Rc::downgrade(self);
-        self.tasks.spawn(async move {
-            crate::auth::set_up().await;
-            let Some(b) = me.upgrade() else { return };
-            if b.state.get() == "setup" {
-                b.state.set("loading");
-                b.publish_page();
-            }
-            again();
-        });
     }
 
     fn later_blame(&self, error: String) {
@@ -4308,7 +4270,7 @@ pub fn slug(name: &str) -> String {
 }
 
 async fn template_call(method: &str, params: Json) -> Result<Json, String> {
-    crate::auth::after_setup(|| call(method, params.clone())).await
+    call(method, params).await
 }
 
 async fn call(method: &str, params: Json) -> Result<Json, String> {

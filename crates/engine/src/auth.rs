@@ -319,6 +319,7 @@ impl Auth {
             None
         };
         let initial = match (&workos, &stored) {
+            _ if config.edge_url.trim().is_empty() => AuthState::SignedOut,
             (None, _) => AuthState::SignedIn {
                 user: AuthUser {
                     id: config.dev_user_id.clone(),

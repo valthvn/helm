@@ -165,6 +165,24 @@ pub struct EngineConfig {
     pub workos_client_id: Option<String>,
 }
 
+impl EngineConfig {
+    pub fn local(data_dir: PathBuf, ipc_port: u16, default_harness: HarnessId) -> Self {
+        Self {
+            data_dir,
+            edge_url: String::new(),
+            edge_token: None,
+            ipc_port,
+            default_harness,
+            org_id: None,
+            workos_client_id: None,
+        }
+    }
+
+    pub fn is_local(&self) -> bool {
+        self.edge_url.trim().is_empty()
+    }
+}
+
 pub struct EngineCore {
     pub sessions: SessionsEngine,
     pub doc_host: DocHost,
@@ -831,6 +849,9 @@ impl Engine {
     }
 
     pub async fn build_auth(config: &EngineConfig) -> Auth {
+        if config.is_local() {
+            return Auth::new(AuthConfig::new("", config.data_dir.clone()));
+        }
         match runner::RunnerIdentity::load(&config.data_dir) {
             Ok(Some(identity)) => {
                 let auth_config = AuthConfig::new(identity.edge_url(), config.data_dir.clone());
@@ -859,7 +880,9 @@ impl Engine {
     }
 
     pub fn initial_workspace_scope(auth: &Auth) -> WorkspaceScope {
-        if auth.is_runner() {
+        if auth.edge_url().trim().is_empty() {
+            WorkspaceScope::Local
+        } else if auth.is_runner() {
             WorkspaceScope::Synced
         } else if !auth.workos_enabled() {
             WorkspaceScope::Development
@@ -1122,10 +1145,12 @@ impl Engine {
         tokio::task::yield_now().await;
         core.previews.start(projects, preview_signaling).await?;
         let quiescent = core.update_quiescence(runner::is_cloud_platform());
-        core.harness_updates.set_compatibility_feed(format!(
-            "{}/releases/harness-compatibility.json",
-            config.edge_url.trim_end_matches('/')
-        ));
+        if !config.is_local() {
+            core.harness_updates.set_compatibility_feed(format!(
+                "{}/releases/harness-compatibility.json",
+                config.edge_url.trim_end_matches('/')
+            ));
+        }
         zeron_update::channel::set_data_dir(&config.data_dir);
         let updater = zeron_update::Updater::spawn(config.edge_url.clone(), Some(quiescent));
         updater.follow_wakes(zeron_sync::wake::subscribe());
@@ -1199,7 +1224,9 @@ impl Engine {
 
         std::fs::create_dir_all(&config.data_dir)?;
         update_trial::boot(&config.data_dir)?;
-        if let Some(identity) = runner::bootstrap(&config.data_dir, &config.edge_url).await? {
+        if !config.is_local()
+            && let Some(identity) = runner::bootstrap(&config.data_dir, &config.edge_url).await?
+        {
             wake_trace::enable(&config.data_dir);
             if identity.edge_url() != config.edge_url.trim_end_matches('/') {
                 tracing::info!(edge = %identity.edge_url(), "runner: using the edge this device enrolled with");

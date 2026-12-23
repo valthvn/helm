@@ -292,18 +292,3 @@ test("one Helm can't vouch for says Unverified by its version, and where it came
 	expect(app:tree()).never.to_contain("Unknown author")
 	expect(badges()).to_be(1)
 end)
-
-
-test("with the account's setup unfinished it says so, and the plugins load once it's done", function()
-	local app = open()
-	app:command("setup_incomplete")
-	app:frames(20)
-	local tree = app:tree()
-	expect(tree).to_contain("Finish setting up your account")
-	expect(tree).never.to_contain("Compact sidebar")
-	app:command("set_up")
-	app:frames(20)
-	tree = app:tree()
-	expect(tree).never.to_contain("Finish setting up your account")
-	expect(tree).to_contain("Compact sidebar")
-end)

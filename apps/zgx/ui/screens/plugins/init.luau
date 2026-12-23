@@ -5,8 +5,6 @@ local settings = require("@app/screens/shell/settings")
 local route = require("@app/screens/shell/route")
 local boundary = require("@app/screens/shell/boundary")
 local sessions = require("@account/sessions")
-local auth = require("@account/auth")
-local store = require("@app/screens/settings/store")
 local PrivateText = require("@ds/private_text")
 local state = require("@app/screens/plugins/state")
 local page = require("@app/screens/plugins/page")
@@ -70,20 +68,7 @@ ui.effect(function()
 		put(out.page_session, id)
 	end
 end)
-ui.effect(function()
-	local user: any = auth.user:get()
-	local me: any = store.me:get() or {}
-	local id = if user then user.id else nil
-	put(out.profile, {
-		id = id or ui.null,
-		name = me.name or (if user then user.first_name else nil) or ui.null,
-		username = store.username:get() or ui.null,
-		email = me.email or (if user then user.email else nil) or ui.null,
-	})
-	if out.profile_id:peek() ~= id then
-		put(out.profile_id, id)
-	end
-end)
+put(out.profile, { id = ui.null, name = ui.null, username = ui.null, email = ui.null })
 ui.effect(function()
 	local hidden = PrivateText.hidden:get()
 	if out.hide_emails:peek() ~= hidden then

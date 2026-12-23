@@ -8,7 +8,6 @@ use std::{
 use zeron_proto::{HarnessId, Model, ModelOption, ModelOptionChoice, ReasoningLevel};
 
 pub const SCHEMA: u32 = 1;
-pub const PATH: &str = "/models/v1.json";
 pub const MAX_BYTES: usize = 64 * 1024;
 const MAX_HARNESSES: usize = 16;
 const MAX_MODELS: usize = 100;
@@ -19,7 +18,7 @@ const MAX_DESCRIPTION: usize = 200;
 pub const TTL: Duration = Duration::from_secs(6 * 60 * 60);
 const RETRY: Duration = Duration::from_secs(30 * 60);
 const TIMEOUT: Duration = Duration::from_secs(10);
-const DEFAULT_EDGE: &str = "https://edge.zeron.sh";
+const LIST_URL: &str = "https://raw.githubusercontent.com/valthvn/helm/main/crates/engine/src/hosted_models.json";
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -315,14 +314,6 @@ fn now() -> u64 {
         .as_secs()
 }
 
-pub fn list_url(edge: &str) -> Option<String> {
-    let url = reqwest::Url::parse(edge.trim()).ok()?;
-    let host = url.host_str()?;
-    let ours = host == "zeron.sh" || host.ends_with(".zeron.sh");
-    (url.scheme() == "https" && ours && url.port().is_none() && url.username().is_empty())
-        .then(|| format!("https://{host}{PATH}"))
-}
-
 struct State {
     list: Option<HostedList>,
     fetched_at: u64,
@@ -340,15 +331,7 @@ pub struct HostedModels {
 
 impl HostedModels {
     pub fn for_engine(data_dir: &Path) -> Arc<Self> {
-        let edge = std::env::var("HELM_ADE_EDGE_URL")
-            .ok()
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| DEFAULT_EDGE.into());
-        let url = list_url(&edge);
-        if url.is_none() {
-            tracing::info!(%edge, "Hosted model list off: edge is not HTTPS on zeron.sh");
-        }
-        Self::new(data_dir, url, false)
+        Self::new(data_dir, Some(LIST_URL.into()), false)
     }
 
     pub fn shared(data_dir: &Path) -> Arc<Self> {
