@@ -52,7 +52,7 @@ end
 
 local function same(a: number, b: number, what: string)
 	if math.abs(a - b) > 1 then
-		error(`{what}: the chat page's {a}, the side chat's {b}`, 2)
+		error(`{what}: the task page's {a}, the side task's {b}`, 2)
 	end
 end
 

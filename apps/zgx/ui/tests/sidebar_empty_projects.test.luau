@@ -65,7 +65,7 @@ test("an empty project's header starts a new chat in it and has its menu", funct
 	toggle(app, "2 empty projects")
 	app:hover(`{SIDE} >> role:button "Cobalt"`)
 	app:frames(20)
-	app:click(`{SIDE} >> role:button "New chat in Cobalt"`)
+	app:click(`{SIDE} >> role:button "New task in Cobalt"`)
 	app:frames(30)
 	expect(app:state("shell_project")).to_be("cobalt")
 	expect(app:state("shell_route_path")).to_be("/")

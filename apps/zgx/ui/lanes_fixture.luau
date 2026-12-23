@@ -125,7 +125,7 @@ end
 stub_sessions.fork = function(source: string, _parent: string?, id: string?): any
 	note(`fork:{source}:{id}`)
 	if fork_fails:peek() then
-		return settled(false, { message = "Wait for a completed response before starting a side chat" })
+		return settled(false, { message = "Wait for a completed response before starting a side task" })
 	end
 	if fork_hold:peek() then
 		return {

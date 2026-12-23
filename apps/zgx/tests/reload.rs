@@ -358,7 +358,7 @@ fn a_launch_with_devtools_comes_up_once_as_the_engine_arrives() {
             r#"{"state":"ready","here":"mac",
                 "devices":[{"id":"mac","name":"This Mac","platform":"macos","here":true}],
                 "projects":[{"id":"atlas","name":"Atlas","device":"mac","path":"/work/atlas","git":true}],
-                "chats":[{"id":"c1","title":"Fix the build","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
+                "tasks":[{"id":"c1","title":"Fix the build","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
                 "archived":[],"places":{"pinned":[],"sections":[]},"places_ready":true}"#,
         )
         .unwrap(),
@@ -372,7 +372,7 @@ fn a_launch_with_devtools_comes_up_once_as_the_engine_arrives() {
 const SESSIONS: &str = r#"{"state":"ready","here":"mac",
     "devices":[{"id":"mac","name":"This Mac","platform":"macos","here":true}],
     "projects":[{"id":"atlas","name":"Atlas","device":"mac","path":"/work/atlas","git":true}],
-    "chats":[{"id":"c1","title":"Fix the build","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
+    "tasks":[{"id":"c1","title":"Fix the build","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
     "archived":[],"places":{"pinned":[],"sections":[]},"places_ready":true}"#;
 
 fn first_under(app: &mut TestApp, under: &str, kind: &str) -> String {
@@ -560,7 +560,7 @@ fn many_sessions() -> String {
         r#"{{"state":"ready","here":"mac",
     "devices":[{{"id":"mac","name":"This Mac","platform":"macos","here":true}}],
     "projects":[{{"id":"atlas","name":"Atlas","device":"mac","path":"/work/atlas","git":true}}],
-    "chats":[{}],
+    "tasks":[{}],
     "archived":[],"places":{{"pinned":[],"sections":[]}},"places_ready":true}}"#,
         chats.join(",")
     )
@@ -976,7 +976,7 @@ fn a_shrinking_window_keeps_a_streaming_reply_in_view() {
 const TWO_SESSIONS: &str = r#"{"state":"ready","here":"mac",
     "devices":[{"id":"mac","name":"This Mac","platform":"macos","here":true}],
     "projects":[{"id":"atlas","name":"Atlas","device":"mac","path":"/work/atlas","git":true}],
-    "chats":[{"id":"c1","title":"Fix the build","project":"atlas","device":"mac","updated":2,"created":1,"agent":"claude"},
+    "tasks":[{"id":"c1","title":"Fix the build","project":"atlas","device":"mac","updated":2,"created":1,"agent":"claude"},
         {"id":"c2","title":"Write the docs","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
     "archived":[],"places":{"pinned":[],"sections":[]},"places_ready":true}"#;
 

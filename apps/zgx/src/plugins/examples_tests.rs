@@ -821,7 +821,7 @@ fn github_leaves_what_the_engine_watches_to_the_engine() {
 fn sessions_in(app: &mut TestApp, items: &[Item], chats: &[(&str, &str, &str)]) {
     let shared = app.host.shared("sessions", zgx_script::Value::Nil);
     let mut sessions = value_json(&shared.signal().with_untracked(zgx_script::Value::clone));
-    for chat in sessions["chats"].as_array_mut().into_iter().flatten() {
+    for chat in sessions["tasks"].as_array_mut().into_iter().flatten() {
         if let Some((_, cwd, branch)) = chats.iter().find(|(id, _, _)| chat["id"] == *id) {
             chat["cwd"] = json!(cwd);
             chat["branch"] = json!(branch);

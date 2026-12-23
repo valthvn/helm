@@ -48,11 +48,11 @@ test("`@` opens the launcher: what's typed and how many match, the scopes, the s
 	app:type(BOX, "@")
 	settle(app)
 	local tree = app:tree("#mention-launcher")
-	for _, tab in { "All", "Files", "Chats", "Attachments" } do
+	for _, tab in { "All", "Files", "Tasks", "Attachments" } do
 		expect(tree).to_contain(`tab "{tab}"`)
 	end
 	local shown = rows(app)
-	local files, chats, attached = table.find(shown, "# Files"), table.find(shown, "# Chats"), table.find(shown, "# Attachments")
+	local files, chats, attached = table.find(shown, "# Files"), table.find(shown, "# Tasks"), table.find(shown, "# Attachments")
 	expect(files ~= nil and chats ~= nil and attached ~= nil).to_be(true)
 	expect((files :: number) < (chats :: number) and (chats :: number) < (attached :: number)).to_be(true)
 	expect(shown).to_contain("zgx.png")
@@ -86,7 +86,7 @@ test("Tab and Shift+Tab go through the scopes, each listing its own kind; the ar
 	expect(attached).never.to_contain("Long chat")
 	app:key("Tab")
 	settle(app)
-	expect(rows(app)).to_contain("# Chats")
+	expect(rows(app)).to_contain("# Tasks")
 	app:key("shift+Tab")
 	settle(app)
 	expect(rows(app)).never.to_contain("Long chat")
@@ -104,7 +104,7 @@ test("an `@` before what's written, the caret back past it, lists the other chat
 	app:key("cmd+ArrowUp")
 	app:key("ArrowRight")
 	settle(app)
-	expect(rows(app)).to_contain("# Chats")
+	expect(rows(app)).to_contain("# Tasks")
 	expect(rows(app)).to_contain("Long chat")
 	app:fill(BOX, "")
 	settle(app)
@@ -142,7 +142,7 @@ test("each scope says when it has nothing, and when nothing matches", function()
 	expect(app:tree("#mention-launcher")).to_contain("No attachments match “zzzz”")
 	app:key("shift+Tab")
 	settle(app)
-	expect(app:tree("#mention-launcher")).to_contain("No chats match “zzzz”")
+	expect(app:tree("#mention-launcher")).to_contain("No tasks match “zzzz”")
 end)
 
 test("a file picked goes as its mention, a chat as Helm's chat link", function()
@@ -253,8 +253,8 @@ test("a tab clicked switches to it and the launcher stays, the draft keeping the
 	settle(app)
 	app:type(BOX, "look @")
 	settle(app)
-	local wants = { Files = "chat.rs", Chats = "Long chat", Attachments = "zgx.png", All = "# Chats" }
-	for _, tab in { "Files", "Chats", "Attachments", "All" } do
+	local wants = { Files = "chat.rs", Tasks = "Long chat", Attachments = "zgx.png", All = "# Tasks" }
+	for _, tab in { "Files", "Tasks", "Attachments", "All" } do
 		app:click(`role:tab "{tab}"`)
 		settle(app)
 		expect(`{tab}: {open_now(app)}`).to_be(`{tab}: true`)

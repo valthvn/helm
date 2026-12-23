@@ -78,7 +78,7 @@
       "reveal": "Reveal in {platform, select, linux {File Manager} windows {Explorer} other {Finder}}",
       "new_file": "New File…",
       "new_folder": "New Folder…",
-      "add_to_chat": "Add to Chat",
+      "add_to_chat": "Add to Task",
       "copy_path": "Copy Path",
       "copy_paths": "Copy Paths",
       "copy_relative_path": "Copy Relative Path",
@@ -109,12 +109,12 @@
       "actions": "Files actions"
     },
     "session_lanes": {
-      "open_side": "Open side chat {title}",
+      "open_side": "Open side task {title}",
       "open_subagent": "Open subagent {title}",
       "show_more": "Show {n} more",
-      "side_chats": "Side chats",
-      "new_side": "New side chat",
-      "fork": "Fork chat",
+      "side_chats": "Side tasks",
+      "new_side": "New side task",
+      "fork": "Fork task",
       "subagents": "Subagents",
       "collapse_finished": "Collapse {n} finished subagents",
       "expand_finished": "Expand {n} finished subagents",
@@ -446,20 +446,20 @@
         "label": "Pull request {n}, {state, select, open {open} merged {merged} closed {closed} other {draft}}"
       },
       "subagents_running": "{n, plural, one {# subagent running} other {# subagents running}}",
-      "session_name": "Session name",
+      "session_name": "Task name",
       "archive": "Archive",
       "unarchive": "Unarchive",
-      "session_actions": "Session actions",
+      "session_actions": "Task actions",
       "projects": "Projects",
       "devices": "Devices",
-      "sessions": "Sessions",
-      "new_chat_in": "New chat in {name}",
-      "new_chat_in_on": "New chat in {name} on {device}",
-      "new_chat": "New chat",
+      "sessions": "Tasks",
+      "new_chat_in": "New task in {name}",
+      "new_chat_in_on": "New task in {name} on {device}",
+      "new_chat": "New task",
       "search": "Search",
       "pinned": "Pinned",
       "drop_to_pin": "Drop here to pin",
-      "drop_sessions": "Drop sessions here",
+      "drop_sessions": "Drop tasks here",
       "archived": "Archived",
       "section_options": "Section options",
       "rename": "Rename",
@@ -496,7 +496,7 @@
         "activity": "Activity",
         "activity_settings": "Activity settings…"
       },
-      "empty": "No sessions yet",
+      "empty": "No tasks yet",
       "resize": "Resize sidebar",
       "show_less": "Show less",
       "empty_projects_word": "Empty",
@@ -762,10 +762,10 @@
         "open_chat": "Open {title}",
         "delegating": "{n, plural, one {Delegating to a subagent} other {Delegating to # subagents}}",
         "delegated": "{n, plural, one {Delegated to a subagent} other {Delegated to # subagents}}",
-        "starting": "{n, plural, one {Starting a chat} other {Starting # chats}}",
-        "started": "{n, plural, one {Started a chat} other {Started # chats}}",
-        "messaging": "{n, plural, one {Messaging a chat} other {Messaging # chats}}",
-        "messaged": "{n, plural, one {Messaged a chat} other {Messaged # chats}}",
+        "starting": "{n, plural, one {Starting a task} other {Starting # tasks}}",
+        "started": "{n, plural, one {Started a task} other {Started # tasks}}",
+        "messaging": "{n, plural, one {Messaging a task} other {Messaging # tasks}}",
+        "messaged": "{n, plural, one {Messaged a task} other {Messaged # tasks}}",
         "running": "{n, plural, one {# running} other {# running}}",
         "need_you": "{n, plural, one {# needs you} other {# need you}}",
         "needs_approval": "Needs approval",
@@ -925,7 +925,7 @@
     "provider_card": {
       "resets_at": "resets {when}",
       "usage": "{label} usage",
-      "session": "Session",
+      "session": "5 hours",
       "week": "Week",
       "account_actions": "Account actions",
       "switch": "Switch to this account",
@@ -936,11 +936,11 @@
       "limit_reached_plan": "{plan} · Limit reached, {words}",
       "limit_reached": "Limit reached, {words}",
       "window_resets": "{window}: {words}",
-      "windows": "Session · Week",
+      "windows": "5 hours · Week",
       "account": "Account",
       "in_use": "In use",
       "banked": "{n, plural, =0 {No resets banked} one {# reset banked} other {# resets banked}}",
-      "banked_now": "One starts the session and week over now, instead of waiting until {at}.",
+      "banked_now": "One starts the 5-hour and weekly limits over now, instead of waiting until {at}.",
       "banked_kept": "Kept for the next time a limit is hit.",
       "use_reset": "Use a reset",
       "connect": "Connect a {name} account",
@@ -970,7 +970,7 @@
       "unavailable_hint": "Agents already set up keep working. Helm will look again when it can.",
       "sign_in": "Sign in to {name}",
       "sign_in_hint": "Opens your browser to sign in.",
-      "banked_now_soon": "One starts the session and week over now.",
+      "banked_now_soon": "One starts the 5-hour and weekly limits over now.",
       "reset_using": "Using a reset…",
       "reset_failed": "Couldn't use the reset",
       "reset_why": {
@@ -984,8 +984,8 @@
       "reset_gone": "That reset was no longer available.",
       "reset_last": "That was the last one banked.",
       "resets_title": "Use a Codex reset?",
-      "resets_body": "The session and week limits for {email} start over now. A reset is spent only if a window needed it.",
-      "resets_body_hidden": "The session and week limits for this account start over now. A reset is spent only if a window needed it.",
+      "resets_body": "The 5-hour and weekly limits for {email} start over now. A reset is spent only if a window needed it.",
+      "resets_body_hidden": "The 5-hour and weekly limits for this account start over now. A reset is spent only if a window needed it.",
       "resets_label": "Banked resets",
       "reset_option": "{title} · expires {expires}",
       "reset_option_soonest": "{title} · expires {expires} (soonest)",
@@ -995,7 +995,7 @@
       "open_page": "Open the page again",
       "signed_in": "Signed in to {name}",
       "signed_in_as": "Signed in as {who}.",
-      "signed_in_hint": "Its chats use this sign-in.",
+      "signed_in_hint": "Its tasks use this sign-in.",
       "sign_out": "Sign out",
       "code_check": "Check this code matches the one on the page that opened, then confirm there.",
       "use_key": "Use {method}",
@@ -1025,7 +1025,7 @@
     "command_palette": {
       "scope": {
         "all": "All",
-        "sessions": "Sessions",
+        "sessions": "Tasks",
         "commands": "Commands",
         "files": "Files",
         "settings": "Settings"
@@ -1037,7 +1037,7 @@
       "back_from": "Back from {title}",
       "back_tip": "Back  ⌫",
       "search": "Search",
-      "placeholder": "Search sessions, commands and settings…",
+      "placeholder": "Search tasks, commands and settings…",
       "next_scope": "Next scope",
       "show_all_n": "Show all {n} {what}",
       "archived": "Archived",
@@ -1078,7 +1078,7 @@
       "copy_path": "Copy path",
       "reveal": "Reveal in {platform, select, linux {File Manager} windows {Explorer} other {Finder}}",
       "copied_link": "Link copied",
-      "link_not_ready": "This chat's link isn't ready yet"
+      "link_not_ready": "This task's link isn't ready yet"
     },
     "emoji_picker": {
       "search": "Search emoji",
@@ -1133,16 +1133,16 @@
       "empty": {
         "all": "Nothing to mention yet",
         "files": "No files",
-        "chats": "No other chats",
+        "chats": "No other tasks",
         "attachments": "Nothing attached to this message"
       },
       "none": {
         "all": "Nothing matches “{q}”",
         "files": "No files match “{q}”",
-        "chats": "No chats match “{q}”",
+        "chats": "No tasks match “{q}”",
         "attachments": "No attachments match “{q}”"
       },
-      "placeholder": "Search files, chats, attachments"
+      "placeholder": "Search files, tasks, attachments"
     }
   },
   "settings": {
@@ -1154,7 +1154,7 @@
         "chosen": "The menu bar changes the next time Helm opens."
       },
       "title": "General",
-      "terms": "preferences composer conversations behavior",
+      "terms": "preferences composer conversations behavior task tasks",
       "send_with": {
         "label": "Send messages with",
         "terms": "enter return submit modifier keyboard composer",
@@ -1184,17 +1184,17 @@
       },
       "links_in": {
         "external": "Your default browser.",
-        "tab": "A browser tab beside the conversation."
+        "tab": "A browser tab beside the task."
       },
       "open_links": {
         "label": "Open links in",
         "terms": "web link url browser tab panel helm external"
       },
       "thread_naming": {
-        "label": "Thread naming",
-        "terms": "titles rename sessions model",
-        "session_agent": "Session agent",
-        "auto": "Each thread is named by its own agent.",
+        "label": "Task naming",
+        "terms": "titles rename sessions model task tasks",
+        "session_agent": "The task's agent",
+        "auto": "Each task is named by its own agent.",
         "model": "A small model keeps titles fast and cheap."
       },
       "git": "Git",
@@ -1216,8 +1216,8 @@
       },
       "keep_running": {
         "label": "Keep Helm running after you quit",
-        "on": "Chats keep working.",
-        "off": "When you quit, Helm stops once its chats are done.",
+        "on": "Tasks keep working.",
+        "off": "When you quit, Helm stops once its tasks are done.",
         "terms": "background quit close engine agents running stop memory battery"
       }
     },
@@ -1246,8 +1246,8 @@
       "description": "How Helm looks on this computer.",
       "motion": "Motion",
       "fonts": "Fonts and layout",
-      "new_chat": "New chat",
-      "new_chat_description": "What a new chat opens on.",
+      "new_chat": "New task",
+      "new_chat_description": "What a new task opens on.",
       "pt": "{n} pt",
       "pt_default": "{n} pt (default)",
       "scheme": {
@@ -1291,8 +1291,8 @@
       "font_none": "No fonts match.",
       "interface_font": {
         "label": "Interface font",
-        "terms": "typeface family font menus conversations geist system installed",
-        "description": "Menus and conversations."
+        "terms": "typeface family font menus conversations geist system installed task tasks",
+        "description": "Menus and tasks."
       },
       "code_font": {
         "label": "Code font",
@@ -1301,8 +1301,8 @@
       },
       "text_size": {
         "label": "Interface text size",
-        "terms": "interface font typeface text size menus conversations bigger smaller",
-        "description": "Menus and conversations. Code has its own, below."
+        "terms": "interface font typeface text size menus conversations bigger smaller task tasks",
+        "description": "Menus and tasks. Code has its own, below."
       },
       "heavier_text": {
         "label": "Heavier text",
@@ -1315,7 +1315,7 @@
         "description": "Code, diffs, and files."
       },
       "conversation_width": {
-        "label": "Conversation width",
+        "label": "Task width",
         "terms": "transcript messages composer column maximum wide narrow",
         "description": "Maximum width for messages and the composer."
       },
@@ -1335,9 +1335,9 @@
       },
       "wallpaper": {
         "label": "Wallpaper",
-        "terms": "background image picture new thread plugin scene",
+        "terms": "background image picture new thread plugin scene task tasks",
         "none": "None",
-        "none_description": "A new chat opens on the window itself.",
+        "none_description": "A new task opens on the window itself.",
         "image_description": "A picture of your own.",
         "choose_title": "Choose a Background Image",
         "images": "Images",
@@ -1409,7 +1409,7 @@
         "description": "None while Helm is the app you're in."
       },
       "sounds": {
-        "label": "Session sounds",
+        "label": "Task sounds",
         "terms": "audio chime mute"
       },
       "sound_done": {
@@ -1435,7 +1435,7 @@
     "files": {
       "title": "Files",
       "terms": "editor autosave wrap hidden",
-      "description": "How files are edited and listed in a session's files.",
+      "description": "How files are edited and listed in a task's files.",
       "editor": "Editor",
       "tree": "Tree",
       "autosave": {
@@ -1513,13 +1513,13 @@
       },
       "destination": {
         "label": "Destination",
-        "terms": "session composer",
-        "last_description": "Use the open session, or return to the last session used for an Appshot.",
-        "new_description": "Stage captures in a new-session composer, keeping existing drafts intact.",
-        "automatic_description": "Use the open session, or the new-session composer when no session is open.",
+        "terms": "session composer task tasks",
+        "last_description": "Use the open task, or return to the last task used for an Appshot.",
+        "new_description": "Stage captures in a new task, keeping existing drafts intact.",
+        "automatic_description": "Use the open task, or a new one when no task is open.",
         "automatic": "Automatic",
-        "last": "Last session",
-        "new": "New session"
+        "last": "Last task",
+        "new": "New task"
       },
       "capture": {
         "label": "Window capture",
@@ -1545,7 +1545,7 @@
       "native_subagents": {
         "label": "Native subagents",
         "terms": "subagent delegate side chats tasks spawn",
-        "description": "Off, it delegates through side chats."
+        "description": "Off, it delegates through side tasks."
       },
       "code_mode": {
         "label": "Code mode",
@@ -1580,7 +1580,7 @@
         "auto": "Auto when idle",
         "off": "Off",
         "notify_note": "Only when you choose Update.",
-        "auto_note": "On its own, once no chat runs on it.",
+        "auto_note": "On its own, once no task runs on it.",
         "off_note": "New versions aren't looked for."
       },
       "dialog_body": "On {device}. Changes apply as you make them.",
@@ -1650,7 +1650,7 @@
         "remove": "Remove",
         "remove_row": "Remove from {device}",
         "remove_title": "Remove {name} from {device}?",
-        "remove_body": "Its install goes. Chats that used it stay, and carry on once it's added again.",
+        "remove_body": "Its install goes. Tasks that used it stay, and carry on once it's added again.",
         "couldnt_remove": "Couldn't remove {name}",
         "own_row": "Run your own agent",
         "own_row_description": "One you built, or one that isn't in the registry yet.",
@@ -1675,7 +1675,7 @@
           "body": "Its sign-in runs on {device}. Answer what it asks, then choose Done.",
           "label": "{name}'s sign-in"
         },
-        "remove_row_description": "Chats that used it stay."
+        "remove_row_description": "Tasks that used it stay."
       },
       "couldnt_switch": "Couldn't switch accounts",
       "zeron_mcp_only": {
@@ -1691,11 +1691,11 @@
     },
     "projects": {
       "title": "Projects",
-      "description": "The folders your sessions work in.",
+      "description": "The folders your tasks work in.",
       "terms": "projects folders repositories repos rename remove delete forget finder file manager explorer icon emoji color picture",
       "yours": {
         "label": "Your projects",
-        "terms": "folders paths devices sessions"
+        "terms": "folders paths devices sessions task tasks"
       },
       "rename_one": {
         "label": "Rename a project",
@@ -1709,8 +1709,8 @@
       "add": "Add project",
       "device_gone": "A removed device",
       "its_device": "its device",
-      "sessions": "{n, plural, one {# session} other {# sessions}}",
-      "no_sessions": "No sessions",
+      "sessions": "{n, plural, one {# task} other {# tasks}}",
+      "no_sessions": "No tasks",
       "more_for": "More for {name}",
       "name_of": "Name for {name}",
       "rename": "Rename",
@@ -1720,8 +1720,8 @@
       "show": "Show in {platform, select, linux {File Manager} windows {Explorer} other {Finder}}",
       "remove": "Remove…",
       "remove_title": "Remove “{name}”?",
-      "remove_sessions": "{n, plural, one {Its session is deleted for good.} other {Its # sessions are deleted for good.}}",
-      "remove_none": "It has no sessions.",
+      "remove_sessions": "{n, plural, one {Its task is deleted for good.} other {Its # tasks are deleted for good.}}",
+      "remove_none": "It has no tasks.",
       "remove_running": "{n, plural, one {One of them is running now and is stopped first.} other {# of them are running now and are stopped first.}}",
       "remove_running_only": "It's running now and is stopped first.",
       "remove_keeps_folder": "The folder {path} stays on {device} with all its files. Helm just forgets it.",
@@ -1730,7 +1730,7 @@
       "couldnt_rename": "Couldn't rename it",
       "couldnt_show": "Couldn't show the folder",
       "empty_title": "No projects yet",
-      "empty_body": "Add a folder to start sessions in it.",
+      "empty_body": "Add a folder to start tasks in it.",
       "nothing_found": "No projects match",
       "nothing_found_body": "Try another name or folder.",
       "offline_title": "Can't show your projects"
@@ -1833,30 +1833,30 @@
     },
     "archived": {
       "title": "Archived",
-      "description": "{n, plural, one {# session, hidden from the sidebar until restored.} other {# sessions, hidden from the sidebar until restored.}}",
+      "description": "{n, plural, one {# task, hidden from the sidebar until restored.} other {# tasks, hidden from the sidebar until restored.}}",
       "description_none": "Hidden from the sidebar until restored.",
       "empty_title": "Nothing archived",
-      "empty_body": "Archive a session from its menu in the sidebar.",
-      "search": "Search archived sessions",
-      "none_match": "No archived sessions match “{q}”",
+      "empty_body": "Archive a task from its menu in the sidebar.",
+      "search": "Search archived tasks",
+      "none_match": "No archived tasks match “{q}”",
       "group": {
         "today": "Today",
         "yesterday": "Yesterday",
         "week": "This week",
         "earlier": "Earlier"
       },
-      "untitled": "Untitled session",
+      "untitled": "Untitled task",
       "restore": "Restore to sidebar",
       "delete_one": "Delete…",
       "delete_all": "Delete all",
-      "delete_all_title": "Delete all archived sessions?",
-      "sessions": "{n, plural, one {# archived session} other {# archived sessions}}",
+      "delete_all_title": "Delete all archived tasks?",
+      "sessions": "{n, plural, one {# archived task} other {# archived tasks}}",
       "delete_all_body": "{what} will be permanently deleted. This can’t be undone.",
-      "couldnt_delete": "{n, plural, one {Couldn’t delete # archived session. Try again.} other {Couldn’t delete # archived sessions. Try again.}}",
+      "couldnt_delete": "{n, plural, one {Couldn’t delete # archived task. Try again.} other {Couldn’t delete # archived tasks. Try again.}}",
       "show_more": "Show more"
     },
     "shell": {
-      "back": "Back to chats",
+      "back": "Back to tasks",
       "heading": "Settings",
       "group": {
         "personal": "Personal",
@@ -1948,7 +1948,7 @@
     "activity": {
       "title": "Activity",
       "terms": "activity inbox sidebar working sleep asleep snooze archive auto-archive idle",
-      "description": "One list of the chats that need you, the latest at the top. Working, asleep and archived chats fold away at its end.",
+      "description": "One list of the tasks that need you, the latest at the top. Working, asleep and archived tasks fold away at its end.",
       "view": {
         "label": "Activity sidebar",
         "description": "Show the sidebar as Activity instead of grouped by project or device. Also in the sidebar's … menu.",
@@ -1956,19 +1956,19 @@
       },
       "list_section": "Activity",
       "working": {
-        "label": "Fold working chats into Working",
-        "description": "A chat moves into Working while its agent runs, or waits on work that will wake it, and comes back to the top when it's done or needs you.",
+        "label": "Fold working tasks into Working",
+        "description": "A task moves into Working while its agent runs, or waits on work that will wake it, and comes back to the top when it's done or needs you.",
         "terms": "running agent shelf"
       },
       "sleep": {
         "label": "Sleep",
-        "description": "Right-click a chat and choose Sleep to put it in Asleep until a time you pick. It wakes early if it asks you something, needs an approval or fails, and comes back to the top.",
+        "description": "Right-click a task and choose Sleep to put it in Asleep until a time you pick. It wakes early if it asks you something, needs an approval or fails, and comes back to the top.",
         "terms": "snooze later remind wake"
       },
       "archive_section": "Archiving",
       "archive_after": {
-        "label": "Archive idle chats",
-        "description": "Chats with nothing new for this long move to Archived. Pinned, working and asleep chats stay, as do chats waiting on you.",
+        "label": "Archive idle tasks",
+        "description": "Tasks with nothing new for this long move to Archived. Pinned, working and asleep tasks stay, as do tasks waiting on you.",
         "terms": "auto archive idle old clean up",
         "never": "Never",
         "days": "{n, plural, one {After # day} other {After # days}}"
@@ -2056,7 +2056,7 @@
     "mcp": {
       "title": "MCP",
       "terms": "mcp servers model context protocol tools connectors integrations oauth linear notion sentry stripe vercel",
-      "description_local": "Tools your agents can use in every chat, with any provider. Kept on this device.",
+      "description_local": "Tools your agents can use in every task, with any provider. Kept on this device.",
       "servers": {
         "title": "Your servers",
         "terms": "connected servers accounts sign in sign out enable disable work personal"
@@ -2252,7 +2252,7 @@
   "shell": {
     "sidebar": {
       "unknown_device": "Unknown device",
-      "chats": "Chats",
+      "chats": "Tasks",
       "local": "Local",
       "you": "You",
       "filter": {
@@ -2267,7 +2267,7 @@
         },
         "list_sep": ", ",
         "list_last": "{rest} and {last}",
-        "notice": "{by} is showing {list} sessions only",
+        "notice": "{by} is showing {list} tasks only",
         "show_all": "Show all"
       },
       "project_filter": {
@@ -2283,11 +2283,11 @@
         "new_section": "New section",
         "path": "Path",
         "no_folder": "It has no folder yet",
-        "zeron_link": "Helm conversation link",
-        "link_not_ready": "Conversation link is not ready yet",
-        "codex_link": "Codex conversation link",
-        "harness_session_id": "Harness session ID",
-        "session_id": "Session ID",
+        "zeron_link": "Helm task link",
+        "link_not_ready": "Task link is not ready yet",
+        "codex_link": "Codex task link",
+        "harness_session_id": "Agent's own ID",
+        "session_id": "Task ID",
         "pin": "Pin",
         "unpin": "Unpin",
         "move_to": "Move to",
@@ -2304,9 +2304,9 @@
         "remove_title": "Remove project?",
         "this_project": "this project",
         "its_device": "its device",
-        "removing_where": "Choose where to remove “{name}”. Its sessions there are permanently deleted. This can’t be undone.",
-        "checkout": "{n, plural, one {# session} other {# sessions}} · {path}",
-        "removing": "Removing “{name}” permanently deletes {n, plural, one {its # session} other {its # sessions}} on {device}. This can’t be undone.",
+        "removing_where": "Choose where to remove “{name}”. Its tasks there are permanently deleted. This can’t be undone.",
+        "checkout": "{n, plural, one {# task} other {# tasks}} · {path}",
+        "removing": "Removing “{name}” permanently deletes {n, plural, one {its # task} other {its # tasks}} on {device}. This can’t be undone.",
         "couldnt_remove": "Couldn't remove the project",
         "edit": {
           "title": "Edit project",
@@ -2360,19 +2360,19 @@
         }
       },
       "session": {
-        "new_session": "New session",
+        "new_session": "New task",
         "will_delete": "“{title}” will be permanently deleted. This can’t be undone.",
-        "will_delete_some": "{n, plural, one {# session} other {# sessions}} will be permanently deleted. This can’t be undone.",
+        "will_delete_some": "{n, plural, one {# task} other {# tasks}} will be permanently deleted. This can’t be undone.",
         "will_delete_with": "{will} {also}",
-        "also_deletes_side": "{n, plural, one {This also deletes {of, plural, one {its} other {their}} side chat.} other {This also deletes {of, plural, one {its} other {their}} # side chats.}}",
+        "also_deletes_side": "{n, plural, one {This also deletes {of, plural, one {its} other {their}} side task.} other {This also deletes {of, plural, one {its} other {their}} # side tasks.}}",
         "also_deletes_subagents": "{n, plural, one {This also deletes {of, plural, one {its} other {their}} subagent.} other {This also deletes {of, plural, one {its} other {their}} # subagents.}}",
-        "also_deletes_both": "This also deletes {of, plural, one {its} other {their}} {subagents, plural, one {# subagent} other {# subagents}} and {sides, plural, one {# side chat} other {# side chats}}.",
-        "delete_title": "Delete session?",
-        "delete_title_some": "{n, plural, one {Delete # session?} other {Delete # sessions?}}",
+        "also_deletes_both": "This also deletes {of, plural, one {its} other {their}} {subagents, plural, one {# subagent} other {# subagents}} and {sides, plural, one {# side task} other {# side tasks}}.",
+        "delete_title": "Delete task?",
+        "delete_title_some": "{n, plural, one {Delete # task?} other {Delete # tasks?}}",
         "couldnt_delete": "Couldn’t delete “{title}”",
-        "rename_title": "Rename session",
+        "rename_title": "Rename task",
         "name": "Name",
-        "name_placeholder": "Session name"
+        "name_placeholder": "Task name"
       }
     },
     "boundary": {
@@ -2382,8 +2382,8 @@
       },
       "screen": {
         "update_notice": "The update notice",
-        "session_page": "The session page",
-        "new_chat_page": "The new chat page",
+        "session_page": "The task page",
+        "new_chat_page": "The new task page",
         "composer": "The composer",
         "panel": "The panel",
         "files": "Files",
@@ -2398,8 +2398,8 @@
       }
     },
     "title_bar": {
-      "hide_details": "Hide session details",
-      "show_details": "Show session details",
+      "hide_details": "Hide task details",
+      "show_details": "Show task details",
       "panel": "Panel",
       "panel_tooltip": "Panel  {key}"
     },
@@ -2410,10 +2410,10 @@
     },
     "keys": {
       "title": {
-        "shell_new_chat": "New chat",
+        "shell_new_chat": "New task",
         "shell_new_project": "New project",
-        "shell_archive": "Archive session",
-        "shell_pin": "Pin or unpin this session",
+        "shell_archive": "Archive task",
+        "shell_pin": "Pin or unpin this task",
         "shell_model_picker": "Choose model",
         "shell_toggle_sidebar": "Toggle sidebar",
         "shell_toggle_files": "Toggle panel",
@@ -2423,9 +2423,9 @@
         "panel_new_browser_tab": "New Browser Tab",
         "panel_focus_address": "Open Location",
         "panel_reload_page": "Reload Page",
-        "shell_next_session": "Next session",
-        "shell_previous_session": "Previous session",
-        "session_n": "Session {i}",
+        "shell_next_session": "Next task",
+        "shell_previous_session": "Previous task",
+        "session_n": "Task {i}",
         "shell_palette": "Search",
         "shell_check_updates": "Check for Updates…",
         "shell_settings": "Settings",
@@ -2437,17 +2437,17 @@
         "shell_focus_composer": "Focus composer"
       },
       "group": {
-        "sessions": "Sessions",
+        "sessions": "Tasks",
         "panels": "Panels",
         "go": "Go",
         "app": "App"
       }
     },
     "palette": {
-      "sessions": "Sessions",
+      "sessions": "Tasks",
       "open": "Open",
       "unarchive": "Unarchive",
-      "new_chat_in": "New chat in…",
+      "new_chat_in": "New task in…",
       "search_projects": "Search projects…",
       "projects": "Projects",
       "start": "Start",
@@ -2467,16 +2467,16 @@
       "recent_files": "Recent files",
       "files": "Files",
       "in_files": "In Files",
-      "new_chat": "New chat",
+      "new_chat": "New task",
       "actions": "Actions",
       "new_project": "New project",
       "toggle_sidebar": "Toggle sidebar",
-      "archive_session": "Archive session",
+      "archive_session": "Archive task",
       "settings": "Settings",
       "settings_page": "Settings: {title}",
       "go_to": "Go to",
       "frosted_glass": "Frosted glass",
-      "search": "Search sessions, commands and files…",
+      "search": "Search tasks, commands and files…",
       "app": "App",
       "reload_zeron": "Reload Helm",
       "reload_interface": "Reload interface",
@@ -2538,13 +2538,13 @@
       "offline": "Offline",
       "on_that_device": "updates from that device",
       "plan_agents": "Agents wait for what's running to finish",
-      "plan_chats": "{n, plural, one {Stops # running chat. It picks up again after the restart} other {Stops # running chats. They pick up again after the restart}}",
+      "plan_chats": "{n, plural, one {Stops # running task. It picks up again after the restart} other {Stops # running tasks. They pick up again after the restart}}",
       "plan_here": "Downloads Helm for this device, then asks you to restart",
       "preparing": "Preparing…",
       "ready": "{version} is ready. Restart to finish",
       "restart": "Restart",
       "retry": "Retry update",
-      "stops_chats": "{n, plural, one {Stops # running chat, which picks up again after} other {Stops # running chats, which pick up again after}}",
+      "stops_chats": "{n, plural, one {Stops # running task, which picks up again after} other {Stops # running tasks, which pick up again after}}",
       "this_device": "This device",
       "title": "Updates",
       "update": "Update",
@@ -2580,15 +2580,15 @@
         "next_week": "Next week",
         "custom": "Custom…",
         "custom_title": "Sleep until",
-        "failed": "Couldn't put this chat to sleep",
-        "needs_update": "Helm on this chat's device needs an update for Sleep.",
+        "failed": "Couldn't put this task to sleep",
+        "needs_update": "Helm on this task's device needs an update for Sleep.",
         "until_when": "{day}, {date} at {time}"
       },
       "stop_waiting": "Stop waiting",
       "stop_waiting_failed": "Couldn't stop waiting",
-      "wake_failed": "Couldn't wake this chat",
+      "wake_failed": "Couldn't wake this task",
       "waiting_more": "{first} and {n} more",
-      "waiting_on_chat": "Another chat",
+      "waiting_on_chat": "Another task",
       "stop_delegated": "Stop subagents",
       "stop_delegated_failed": "Couldn't stop the subagents"
     }
@@ -2601,7 +2601,7 @@
     },
     "done": {
       "local": {
-        "label": "Chats stay on this computer",
+        "label": "Tasks stay on this computer",
         "description": "Nothing is sent to a Helm server: there isn't one."
       },
       "open_zeron": "Open Helm",
@@ -2621,7 +2621,7 @@
       "title": "Welcome\nto Helm",
       "lines": {
         "agents": "Run several coding agents side by side.",
-        "local": "Your chats and code stay on this computer.",
+        "local": "Your tasks and code stay on this computer.",
         "account": "No account to create: use the subscriptions you have."
       },
       "start": "Get started"
@@ -2638,15 +2638,15 @@
   "chat": {
     "init": {
       "couldnt_show": "{what} couldn't be shown",
-      "home": "The new chat page",
-      "session": "This chat",
+      "home": "The new task page",
+      "session": "This task",
       "composer": "The composer"
     },
     "session": {
-      "missing_title": "This chat isn't here",
+      "missing_title": "This task isn't here",
       "missing_body": "It may have been archived, or it's on a device that hasn't synced yet.",
-      "new_chat": "New chat",
-      "offline_title": "Can't load this chat right now",
+      "new_chat": "New task",
+      "offline_title": "Can't load this task right now",
       "offline_body": "Helm will show it as soon as it can reach your agents again."
     },
     "home": {
@@ -2660,35 +2660,35 @@
     },
     "lane_tab": {
       "subagent": "Subagent",
-      "side_chat": "Side chat",
-      "placeholder": "Ask the side chat…",
+      "side_chat": "Side task",
+      "placeholder": "Ask the side task…",
       "didnt_send": "Your message didn't send",
       "file_too_large": "That file is too large to upload (24 MB max).",
-      "couldnt_fork": "Couldn't fork this chat",
+      "couldnt_fork": "Couldn't fork this task",
       "forking": "Forking…",
       "retry": "Retry"
     },
     "lanes": {
       "subagent": "Subagent",
-      "need_conversation": "Start a conversation before creating a side chat.",
-      "new_side_chat": "New side chat",
-      "side_chat": "Side chat",
-      "couldnt_create": "Couldn't create the side chat."
+      "need_conversation": "Start the task before creating a side task.",
+      "new_side_chat": "New side task",
+      "side_chat": "Side task",
+      "couldnt_create": "Couldn't create the side task."
     },
     "zeron_commands": {
       "model": "Helm: choose agent, model, and reasoning",
-      "new": "Helm: start a new conversation",
-      "resume": "Helm: search and open conversations",
+      "new": "Helm: start a new task",
+      "resume": "Helm: search and open tasks",
       "settings": "Helm: open settings",
       "files": "Helm: open project files",
       "terminal": "Helm: open a terminal",
-      "rename": "Helm: rename this conversation",
+      "rename": "Helm: rename this task",
       "stop": "Helm: stop the active run"
     },
     "find": {
       "no_results": "No results",
       "tally": "{at} of {n}",
-      "toolbar": "Find in chat",
+      "toolbar": "Find in task",
       "find": "Find",
       "previous": "Previous Match",
       "next": "Next Match"
@@ -2698,7 +2698,7 @@
       "couldnt_capture": "Couldn't capture an Appshot"
     },
     "chat_links": {
-      "untitled": "Untitled chat"
+      "untitled": "Untitled task"
     },
     "invocations": {
       "couldnt_list": "Commands couldn't be listed"
@@ -2749,8 +2749,8 @@
       "edit_not_saved": "Your edit wasn't saved",
       "didnt_send": "Your message didn't send",
       "file_too_large": "That file is too large to upload (24 MB max).",
-      "starting": "Starting the chat…",
-      "didnt_start": "The chat didn't start",
+      "starting": "Starting the task…",
+      "didnt_start": "The task didn't start",
       "attach_files": "Attach files",
       "edit_locked": "That message is being edited on another device",
       "edit_unavailable": "That message can't be edited now",
@@ -2759,14 +2759,14 @@
       "drop_to_mention": "Drop to mention",
       "mention_sections": {
         "files": "Files",
-        "chats": "Chats",
+        "chats": "Tasks",
         "attachments": "Attachments"
       },
       "attachment_kind": {
         "comment": "Comment",
         "quote": "Quote",
         "annotation": "Annotation",
-        "chat": "Chat",
+        "chat": "Task",
         "appshot": "Appshot",
         "image": "Image",
         "file": "File"
@@ -2799,7 +2799,7 @@
     "delegates": {
       "allow": "Allow once",
       "deny": "Deny",
-      "answer": "Answer in its chat",
+      "answer": "Answer in its task",
       "other": "Something else",
       "failed": "Couldn't answer that subagent",
       "stop_failed": "Couldn't stop that subagent"
@@ -2835,8 +2835,8 @@
       "files": "File viewer",
       "terminal": "Terminal",
       "title": "Open a tab",
-      "side_chat": "Side chat",
-      "fork": "Fork chat"
+      "side_chat": "Side task",
+      "fork": "Fork task"
     },
     "plugin_off": "Its plugin isn't on right now.",
     "broken": {
@@ -2856,7 +2856,7 @@
     "escape_hint": "Escape moves to the file's tab",
     "nothing": {
       "title": "Nothing open",
-      "body": "Open a session to use its panel."
+      "body": "Open a task to use its panel."
     },
     "close_question": {
       "title": "Close this tab?",
@@ -2864,8 +2864,8 @@
       "unsaved": "“{title}” has unsaved changes. Closing the tab lets them go."
     },
     "terminal": {
-      "no_session": "This tab has no session to run in.",
-      "offline": "Helm can't reach this session's device right now.",
+      "no_session": "This tab has no task to run in.",
+      "offline": "Helm can't reach this task's device right now.",
       "update": "Update Helm to use terminals here.",
       "failed": "The terminal didn't open",
       "label": "Terminal"
@@ -2901,7 +2901,7 @@
       "start": {
         "open_preview": "Open {name} preview",
         "preview_title": "Preview your work",
-        "browse_title": "Browse beside the chat",
+        "browse_title": "Browse beside the task",
         "preview_body": "A dev server running in this project, or any website or localhost address above.",
         "looking": "Looking for dev servers in this project…",
         "body": "Enter a website or a localhost address. Point at parts of a page to attach them to your message."
@@ -2960,13 +2960,13 @@
     "browser_api": {
       "empty": "Enter a website or localhost address.",
       "invalid_characters": "This address contains invalid characters.",
-      "local_file": "Local files can't be opened in the Browser. Open them from Files or from a file link in the chat.",
+      "local_file": "Local files can't be opened in the Browser. Open them from Files or from a file link in the task.",
       "invalid": "Enter a valid website or localhost address.",
       "scheme": "Only http and https addresses are supported.",
       "credentials": "Use an address without an embedded username or password."
     },
     "home": {
-      "label": "Session home",
+      "label": "Task home",
       "open": "Open",
       "unknown_device": "Unknown device",
       "away": "Away: it can't be reached now",
@@ -2981,14 +2981,14 @@
       "run_named": "Run {name}",
       "import": "Import",
       "import_named": "Import {name}",
-      "side_chats": "Side chats",
+      "side_chats": "Side tasks",
       "subagents": "Subagents",
-      "open_side": "Open side chat {title}",
+      "open_side": "Open side task {title}",
       "open_subagent": "Open subagent {title}",
       "working_first": "Working first",
       "mark_all_read": "Mark all done as read",
-      "new_side_in": "New side chat in {name}",
-      "new_side_on": "New side chat on {name}",
+      "new_side_in": "New side task in {name}",
+      "new_side_on": "New side task on {name}",
       "editor": {
         "add_title": "Add action",
         "edit_title": "Edit action",
@@ -3035,7 +3035,7 @@
     },
     "unreachable": {
       "title": "Can't reach these files",
-      "body": "The device this session runs on isn't answering."
+      "body": "The device this task runs on isn't answering."
     },
     "unreadable": {
       "title": "These files couldn't be read",
@@ -3043,14 +3043,14 @@
     },
     "none": {
       "title": "No files here",
-      "body": "Open a session in a project to see its files."
+      "body": "Open a task in a project to see its files."
     },
     "broken": {
       "title": "Files didn't load",
       "body": "Save the file again once it's fixed, and they come back here as they were."
     },
     "workspace": {
-      "offline": "Helm can't reach this session's device right now.",
+      "offline": "Helm can't reach this task's device right now.",
       "unreadable_text": "It isn't text Helm can read.",
       "not_remade": "{name} couldn't be made again",
       "not_saved": "{name} couldn't be saved",
@@ -3080,7 +3080,7 @@
       "short_old": "Needs a newer engine"
     },
     "quit": {
-      "working": "{n, plural, one {# chat is still working.} other {# chats are still working.}}",
+      "working": "{n, plural, one {# task is still working.} other {# tasks are still working.}}",
       "detail": "Keep running in the background until they finish, or stop them now?",
       "keep": "Keep Running",
       "stop": "Stop Them Now"
@@ -3096,10 +3096,10 @@
         "title_bar": "the title bar",
         "rail": "the sidebar's rail",
         "settings": "Settings",
-        "new_chat": "a new chat",
-        "new_chat_background": "a new chat's background",
-        "chat": "a chat",
-        "chat_header": "a chat's header",
+        "new_chat": "a new task",
+        "new_chat_background": "a new task's background",
+        "chat": "a task",
+        "chat_header": "a task's header",
         "message": "a message",
         "message_box": "the message box",
         "files_pane": "the files pane",
@@ -3107,11 +3107,11 @@
         "file_tab": "a file's tab",
         "open_file": "the open file",
         "side_panel": "the side panel",
-        "chats": "chats",
+        "chats": "tasks",
         "main_window": "the main window",
         "page_area": "the page area",
-        "chat_page": "the chat page",
-        "new_chat_page": "the new chat page",
+        "chat_page": "the task page",
+        "new_chat_page": "the new task page",
         "zeron": "part of Helm",
         "zeron_parts": "parts of Helm"
       },
@@ -3135,10 +3135,10 @@
           "title": "See your name, username and picture"
         },
         "sessions_read": {
-          "title": "See your sessions' titles and status"
+          "title": "See your tasks' titles and status"
         },
         "messages_read": {
-          "title": "Read messages in the open chat"
+          "title": "Read messages in the open task"
         },
         "account_email": {
           "title": "See your email address"
@@ -3147,7 +3147,7 @@
           "title": "See file names and paths in your projects"
         },
         "panel_tabs": {
-          "title": "Open tabs in your chats' panels"
+          "title": "Open tabs in your tasks' panels"
         },
         "pages_add": {
           "title": "Add pages to the sidebar"
@@ -3176,27 +3176,27 @@
           "detail": "It can make another saved account the active one. It can't sign in or remove an account."
         },
         "accounts_pin": {
-          "title": "Run chats on other saved accounts",
-          "detail": "It can run a chat on a saved account instead of the active one, and decide the account a new chat starts on. The active account stays as it is. It can't sign in or remove an account."
+          "title": "Run tasks on other saved accounts",
+          "detail": "It can run a task on a saved account instead of the active one, and decide the account a new task starts on. The active account stays as it is. It can't sign in or remove an account."
         },
         "models_read": {
           "title": "See your agents' models",
-          "detail": "The models, efforts and options each offers, and what a chat uses."
+          "detail": "The models, efforts and options each offers, and what a task uses."
         },
         "models_set": {
-          "title": "Change the model your chats use",
-          "detail": "A chat's model, effort and options for its next turn, and what new chats start with."
+          "title": "Change the model your tasks use",
+          "detail": "A task's model, effort and options for its next turn, and what new tasks start with."
         },
         "messages_send": {
           "title": "Send messages to your agents as you",
-          "detail": "It can send any chat a message, start new chats and answer their questions, as if you'd typed it. Your agents then do what it says."
+          "detail": "It can send any task a message, start new tasks and answer their questions, as if you'd typed it. Your agents then do what it says."
         },
         "links_open": {
           "title": "Open links",
           "detail": "Where you open links: Settings → Links."
         },
         "navigate": {
-          "title": "Open chats and pages"
+          "title": "Open tasks and pages"
         },
         "compose": {
           "title": "Put text in the message box",
@@ -3204,7 +3204,7 @@
         },
         "draft": {
           "title": "Read what you type in the message box, and set it aside",
-          "detail": "It sees your words in any chat before you send them, and can take the draft away and put it back later. It never sends it."
+          "detail": "It sees your words in any task before you send them, and can take the draft away and put it back later. It never sends it."
         },
         "network": {
           "title": "Connect to the internet",
@@ -3402,10 +3402,10 @@
       "permission_terms": "permission privacy macos allow",
       "wallpaper": {
         "label": "Use as wallpaper",
-        "on": "A new chat opens on what {name} draws, in place of Appearance's wallpaper.",
-        "off": "Open new chats on what {name} draws. Appearance's wallpaper comes back when this is off.",
+        "on": "A new task opens on what {name} draws, in place of Appearance's wallpaper.",
+        "off": "Open new tasks on what {name} draws. Appearance's wallpaper comes back when this is off.",
         "instead_of": "{other} is the wallpaper now. Turning this on uses {name} instead.",
-        "terms": "wallpaper background new chat effect"
+        "terms": "wallpaper background new chat effect task tasks"
       }
     },
     "init": {
@@ -3533,7 +3533,7 @@
       "keep_files_detail": "If they change again, Helm asks again.",
       "keep": "Keep",
       "trust": "Install it only if you trust {whom}",
-      "trust_body": "A template runs as part of Helm: it replaces Helm's interface and can do anything Helm can, with your chats, files, accounts and agents.",
+      "trust_body": "A template runs as part of Helm: it replaces Helm's interface and can do anything Helm can, with your tasks, files, accounts and agents.",
       "unknown_body": "Helm can't tell whose key signed it. Install it only if you trust where it came from.",
       "signature": "Its signature checks out",
       "signature_detail": "Nothing in it changed since it was signed, by key {key}.",

@@ -102,7 +102,7 @@ fn the_title_bar_moves_the_window_across_its_width() {
     collapsed_alone(&mut app, "reloaded");
     assert!(app.host.run_command("shell.new_chat"));
     app.frames(40);
-    collapsed_alone(&mut app, "a new chat");
+    collapsed_alone(&mut app, "a new task");
     app.click("#titlebar >> role:button \"Back\"");
     app.frames(40);
     app.click("#titlebar >> role:button \"Toggle sidebar\"");

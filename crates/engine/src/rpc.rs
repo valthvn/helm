@@ -2322,7 +2322,7 @@ impl RpcService for EngineRpc {
                     })
                     .ok_or_else(|| {
                         RpcError::Failed(
-                            "Wait for a completed response before starting a side chat".into(),
+                            "Wait for a completed response before starting a side task".into(),
                         )
                     })?;
                 let mut chat = source.clone();

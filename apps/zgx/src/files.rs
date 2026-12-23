@@ -700,7 +700,7 @@ impl Files {
         }
         let path = text(arg.field("path"));
         if !host_absolute(&path) {
-            return Err("That picture isn't a path on the chat's device.".into());
+            return Err("That picture isn't a path on the task's device.".into());
         }
         params.insert("path".into(), Json::String(path));
         let mut read = PictureRead::default();
@@ -845,7 +845,7 @@ impl Files {
                 if !self.is_local(target).await {
                     return Err("That device's Helm is too old to make files. Update it, then try again.".into());
                 }
-                let root = opt_text(target.field("root")).ok_or("This session has no folder to make files in")?;
+                let root = opt_text(target.field("root")).ok_or("This task has no folder to make files in")?;
                 make(Path::new(&root), &relative, dir)?;
                 Ok(Value::record([("status", Value::from("applied"))]))
             }
@@ -858,7 +858,7 @@ impl Files {
         if !self.is_local(target).await {
             return Err("That file is on another device".into());
         }
-        let root = opt_text(target.field("root")).ok_or("This session's folder isn't known")?;
+        let root = opt_text(target.field("root")).ok_or("This task's folder isn't known")?;
         let path = inside(Path::new(&root), &text(arg.field("path")))?;
         let opened = if reveal { reveal_in_finder(&path) } else { open::that_detached(&path) };
         opened.map_err(|error| error.to_string())?;
@@ -1016,7 +1016,7 @@ fn inside(root: &Path, relative: &str) -> Result<PathBuf, String> {
     if !rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
         return Err("That path can't be used".into());
     }
-    let root = root.canonicalize().map_err(|_| "This session's folder isn't there".to_string())?;
+    let root = root.canonicalize().map_err(|_| "This task's folder isn't there".to_string())?;
     let path = root.join(rel).canonicalize().map_err(|_| "That file isn't there any more".to_string())?;
     if !path.starts_with(&root) {
         return Err("That's outside this project".into());
@@ -1047,7 +1047,7 @@ fn reveal_in_finder(path: &Path) -> std::io::Result<()> {
 
 fn make(root: &Path, relative: &str, dir: bool) -> Result<(), String> {
     if !root.is_absolute() {
-        return Err("This session's folder isn't known".into());
+        return Err("This task's folder isn't known".into());
     }
     let rel = Path::new(relative);
     let plain = !relative.is_empty()
@@ -1056,7 +1056,7 @@ fn make(root: &Path, relative: &str, dir: bool) -> Result<(), String> {
     if !plain {
         return Err("That name can't be used".into());
     }
-    let root = root.canonicalize().map_err(|_| "This session's folder isn't there".to_string())?;
+    let root = root.canonicalize().map_err(|_| "This task's folder isn't there".to_string())?;
     let target: PathBuf = root.join(rel);
     let parent = target.parent().ok_or("That name can't be used")?;
     let parent = parent.canonicalize().map_err(|_| "Its folder isn't there any more".to_string())?;

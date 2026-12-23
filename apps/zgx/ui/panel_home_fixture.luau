@@ -207,7 +207,7 @@ end
 
 ui.command { id = "many", title = "Many lanes", run = function()
 	for i = 1, 300 do
-		table.insert(children, { id = `side-{i}`, parent = "chat-1", title = `Side chat {i}`, device = "d", status = if i == 250 then "input" else nil, updated = NOW - 3000 - i, created = NOW - 9000 })
+		table.insert(children, { id = `side-{i}`, parent = "chat-1", title = `Side task {i}`, device = "d", status = if i == 250 then "input" else nil, updated = NOW - 3000 - i, created = NOW - 9000 })
 	end
 	publish()
 	for i = 3, 202 do

@@ -170,16 +170,16 @@ test("Shortcuts lists the shell's shortcuts under their groups, each with its ke
 	if shows(app, PAGE, "No shortcuts yet") then
 		return
 	end
-	for _, title in { "New chat", "Search", "Settings" } do
+	for _, title in { "New task", "Search", "Settings" } do
 		expect(shows(app, PAGE, title)).to_be(true)
 	end
-	expect(shows(app, PAGE, "Sessions")).to_be(true)
+	expect(shows(app, PAGE, "Tasks")).to_be(true)
 end)
 
 test("Appearance's conversation width is a slider kept as set, within production's range", function()
 	local app = open("Appearance")
 	expect(app:state("settings_conversation_width")).to_be(660)
-	local slider = `{PAGE} >> role:slider ~"Conversation width"`
+	local slider = `{PAGE} >> role:slider ~"Task width"`
 	expect(app:has(slider)).to_be(true)
 	app:scroll(PAGE, 600)
 	app:frames(4)
@@ -439,7 +439,7 @@ end
 test("the pages are one tab list: the open one selected, the arrows between them; the search's hint reads as one", function()
 	local app = open("Providers")
 	expect(app:has(`{NAV} >> role:tablist "Settings pages"`)).to_be(true)
-	expect(app:has(`{NAV} >> role:button "Back to chats"`)).to_be(true)
+	expect(app:has(`{NAV} >> role:button "Back to tasks"`)).to_be(true)
 	app:click(`{NAV} >> role:textbox "Search settings"`)
 	app:key("Tab")
 	app:frames(4)

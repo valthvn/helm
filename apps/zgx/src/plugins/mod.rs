@@ -3409,7 +3409,7 @@ impl Bridge {
                     }
                     let session = text(&asked);
                     if session.chars().count() > 200 {
-                        return Err("That isn't a chat".to_string());
+                        return Err("That isn't a task".to_string());
                     }
                     let read = |name: &str, initial: Value| b.host.shared(name, initial).signal().with_untracked(Value::clone);
                     let here = read(DRAFT_HERE, Value::from(""));
@@ -5585,13 +5585,13 @@ mod menu_tests {
             command(super::USE_ZERON_TEMPLATE, "Stay Here", "View"),
             command(super::KEEP_TEMPLATE, "Keep Me", "View"),
             command("zeron.anything", "Mine", "File"),
-            command("new-chat", "New Chat", "File"),
+            command("new-chat", "New Task", "File"),
         ];
         let bar = crate::menu_bar::Bar::of(&commands, &[], &[], None).menus;
         let shown = format!("{bar:?}");
         assert!(zgx_desktop::app_menu_bar(bar, |_| {}).is_ok(), "the platform takes the bar: {shown}");
         assert_eq!(shown.matches(super::USE_ZERON_TEMPLATE).count(), 1, "{shown}");
         assert!(shown.contains("Use Helm v3") && !shown.contains("Stay Here") && !shown.contains("Keep Me"), "{shown}");
-        assert!(!shown.contains("zeron.anything") && shown.contains("New Chat"), "{shown}");
+        assert!(!shown.contains("zeron.anything") && shown.contains("New Task"), "{shown}");
     }
 }

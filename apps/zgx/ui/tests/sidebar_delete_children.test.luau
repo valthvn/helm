@@ -1,4 +1,4 @@
-local DIALOG = `role:dialog "Delete session?"`
+local DIALOG = `role:dialog "Delete task?"`
 local ROW = '#shell-sidebar >> role:button "Tidy the tests"'
 local WILL = "“Tidy the tests” will be permanently deleted. This can’t be undone."
 
@@ -28,10 +28,10 @@ end)
 
 test("its side chats are said, as many as go", function()
 	local app = open({ "tidy_side_chats" })
-	expect(app:has(`{DIALOG} >> "{WILL} This also deletes its 3 side chats."`)).to_be(true)
+	expect(app:has(`{DIALOG} >> "{WILL} This also deletes its 3 side tasks."`)).to_be(true)
 end)
 
 test("subagents and side chats are named both", function()
 	local app = open({ "tidy_side_chats", "tidy_subagent" })
-	expect(app:has(`{DIALOG} >> "{WILL} This also deletes its 1 subagent and 3 side chats."`)).to_be(true)
+	expect(app:has(`{DIALOG} >> "{WILL} This also deletes its 1 subagent and 3 side tasks."`)).to_be(true)
 end)

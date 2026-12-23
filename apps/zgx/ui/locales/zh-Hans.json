@@ -78,7 +78,7 @@
       "reveal": "在{platform, select, linux {文件管理器} windows {资源管理器} other {访达}}中显示",
       "new_file": "新建文件…",
       "new_folder": "新建文件夹…",
-      "add_to_chat": "添加到对话",
+      "add_to_chat": "添加到任务",
       "copy_path": "拷贝路径",
       "copy_paths": "拷贝路径",
       "copy_relative_path": "拷贝相对路径",
@@ -109,12 +109,12 @@
       "actions": "文件操作"
     },
     "session_lanes": {
-      "open_side": "打开侧边对话 {title}",
+      "open_side": "打开侧边任务 {title}",
       "open_subagent": "打开子智能体 {title}",
       "show_more": "再显示 {n} 项",
-      "side_chats": "侧边对话",
-      "new_side": "新建侧边对话",
-      "fork": "分叉对话",
+      "side_chats": "侧边任务",
+      "new_side": "新建侧边任务",
+      "fork": "分叉任务",
       "subagents": "子智能体",
       "collapse_finished": "收起 {n} 个已完成的子智能体",
       "expand_finished": "展开 {n} 个已完成的子智能体",
@@ -446,20 +446,20 @@
         "label": "拉取请求 {n}，{state, select, open {打开} merged {已合并} closed {已关闭} other {草稿}}"
       },
       "subagents_running": "{n, plural, other {# 个子智能体运行中}}",
-      "session_name": "会话名称",
+      "session_name": "任务名称",
       "archive": "归档",
       "unarchive": "取消归档",
-      "session_actions": "会话操作",
+      "session_actions": "任务操作",
       "projects": "项目",
       "devices": "设备",
-      "sessions": "会话",
-      "new_chat_in": "在 {name} 中新建对话",
-      "new_chat_in_on": "在 {device} 上的 {name} 中新建对话",
-      "new_chat": "新建对话",
+      "sessions": "任务",
+      "new_chat_in": "在 {name} 中新建任务",
+      "new_chat_in_on": "在 {device} 上的 {name} 中新建任务",
+      "new_chat": "新建任务",
       "search": "搜索",
       "pinned": "已置顶",
       "drop_to_pin": "拖到此处以置顶",
-      "drop_sessions": "将会话拖到此处",
+      "drop_sessions": "将任务拖到此处",
       "archived": "已归档",
       "section_options": "分区选项",
       "rename": "重命名",
@@ -496,7 +496,7 @@
         "activity": "动态",
         "activity_settings": "动态设置…"
       },
-      "empty": "暂无会话",
+      "empty": "暂无任务",
       "resize": "调整侧边栏大小",
       "show_less": "显示更少",
       "empty_projects_word": "空项目",
@@ -762,10 +762,10 @@
         "open_chat": "打开 {title}",
         "delegating": "{n, plural, other {正在委派给 # 个子代理}}",
         "delegated": "{n, plural, other {已委派给 # 个子代理}}",
-        "starting": "{n, plural, other {正在启动 # 个对话}}",
-        "started": "{n, plural, other {已启动 # 个对话}}",
-        "messaging": "{n, plural, other {正在向 # 个对话发送消息}}",
-        "messaged": "{n, plural, other {已向 # 个对话发送消息}}",
+        "starting": "{n, plural, other {正在启动 # 个任务}}",
+        "started": "{n, plural, other {已启动 # 个任务}}",
+        "messaging": "{n, plural, other {正在向 # 个任务发送消息}}",
+        "messaged": "{n, plural, other {已向 # 个任务发送消息}}",
         "running": "{n, plural, other {# 个运行中}}",
         "need_you": "{n, plural, other {# 个需要你处理}}",
         "needs_approval": "需要批准",
@@ -925,7 +925,7 @@
     "provider_card": {
       "resets_at": "{when}重置",
       "usage": "{label}用量",
-      "session": "会话",
+      "session": "5 小时",
       "week": "周",
       "account_actions": "账户操作",
       "switch": "切换到此账户",
@@ -936,11 +936,11 @@
       "limit_reached_plan": "{plan} · 已达限额，{words}",
       "limit_reached": "已达限额，{words}",
       "window_resets": "{window}：{words}",
-      "windows": "会话 · 周",
+      "windows": "5 小时 · 周",
       "account": "账户",
       "in_use": "使用中",
       "banked": "{n, plural, =0 {没有已储存的重置} other {已储存 # 次重置}}",
-      "banked_now": "使用一次可立即重置会话和周限额，无需等到 {at}。",
+      "banked_now": "使用一次可立即重置 5 小时和周限额，无需等到 {at}。",
       "banked_kept": "保留到下次达到限额时使用。",
       "use_reset": "使用一次重置",
       "connect": "连接 {name} 账户",
@@ -970,7 +970,7 @@
       "unavailable_hint": "已设置的智能体会继续运行。Helm 会在可以时再次查找。",
       "sign_in": "登录 {name}",
       "sign_in_hint": "在浏览器中打开以登录。",
-      "banked_now_soon": "使用一次可立即重置会话和周限额。",
+      "banked_now_soon": "使用一次可立即重置 5 小时和周限额。",
       "reset_using": "正在使用重置…",
       "reset_failed": "无法使用重置",
       "reset_why": {
@@ -984,8 +984,8 @@
       "reset_gone": "该重置已不可用。",
       "reset_last": "这是最后一次已储存的重置。",
       "resets_title": "使用一次 Codex 重置？",
-      "resets_body": "{email} 的会话和周限额将立即重置。只有在有窗口需要时才会用掉一次重置。",
-      "resets_body_hidden": "此账户的会话和周限额将立即重置。只有在有窗口需要时才会用掉一次重置。",
+      "resets_body": "{email} 的 5 小时和周限额将立即重置。只有在有窗口需要时才会用掉一次重置。",
+      "resets_body_hidden": "此账户的 5 小时和周限额将立即重置。只有在有窗口需要时才会用掉一次重置。",
       "resets_label": "已储存的重置",
       "reset_option": "{title} · {expires} 到期",
       "reset_option_soonest": "{title} · {expires} 到期（最早）",
@@ -995,7 +995,7 @@
       "open_page": "再次打开页面",
       "signed_in": "已登录 {name}",
       "signed_in_as": "已登录为 {who}。",
-      "signed_in_hint": "它的聊天使用此登录。",
+      "signed_in_hint": "它的任务使用此登录。",
       "sign_out": "退出登录",
       "code_check": "请确认此代码与打开的页面上的代码一致，然后在页面上确认。",
       "use_key": "使用 {method}",
@@ -1025,7 +1025,7 @@
     "command_palette": {
       "scope": {
         "all": "全部",
-        "sessions": "会话",
+        "sessions": "任务",
         "commands": "命令",
         "files": "文件",
         "settings": "设置"
@@ -1037,7 +1037,7 @@
       "back_from": "从{title}返回",
       "back_tip": "返回  ⌫",
       "search": "搜索",
-      "placeholder": "搜索会话、命令和设置…",
+      "placeholder": "搜索任务、命令和设置…",
       "next_scope": "下一个范围",
       "show_all_n": "显示全部 {n} 个{what}",
       "archived": "已归档",
@@ -1078,7 +1078,7 @@
       "copy_path": "拷贝路径",
       "reveal": "在{platform, select, linux {文件管理器} windows {资源管理器} other {访达}}中显示",
       "copied_link": "已拷贝链接",
-      "link_not_ready": "此聊天的链接尚未就绪"
+      "link_not_ready": "此任务的链接尚未就绪"
     },
     "emoji_picker": {
       "search": "搜索表情",
@@ -1133,16 +1133,16 @@
       "empty": {
         "all": "暂无可提及的内容",
         "files": "没有文件",
-        "chats": "没有其他对话",
+        "chats": "没有其他任务",
         "attachments": "这条消息没有附件"
       },
       "none": {
         "all": "没有与“{q}”匹配的内容",
         "files": "没有与“{q}”匹配的文件",
-        "chats": "没有与“{q}”匹配的对话",
+        "chats": "没有与“{q}”匹配的任务",
         "attachments": "没有与“{q}”匹配的附件"
       },
-      "placeholder": "搜索文件、对话和附件"
+      "placeholder": "搜索文件、任务和附件"
     }
   },
   "settings": {
@@ -1184,17 +1184,17 @@
       },
       "links_in": {
         "external": "默认浏览器。",
-        "tab": "对话旁边的浏览器标签页。"
+        "tab": "任务旁边的浏览器标签页。"
       },
       "open_links": {
         "label": "打开链接的位置",
         "terms": "网页 链接 网址 浏览器 标签页 面板 外部 web link url browser tab panel helm external"
       },
       "thread_naming": {
-        "label": "对话命名",
+        "label": "任务命名",
         "terms": "标题 重命名 会话 模型 titles rename sessions model",
-        "session_agent": "会话智能体",
-        "auto": "每个对话由其智能体命名。",
+        "session_agent": "任务智能体",
+        "auto": "每个任务由其智能体命名。",
         "model": "使用小型模型快速、低成本地生成标题。"
       },
       "git": "Git",
@@ -1216,8 +1216,8 @@
       },
       "keep_running": {
         "label": "退出后让 Helm 继续运行",
-        "on": "对话会继续进行。",
-        "off": "退出时，Helm 会在对话完成后停止。",
+        "on": "任务会继续进行。",
+        "off": "退出时，Helm 会在任务完成后停止。",
         "terms": "后台 退出 关闭 引擎 智能体 运行 停止 内存 电池 background quit close engine agents"
       }
     },
@@ -1246,8 +1246,8 @@
       "description": "此电脑上 Helm 的外观。",
       "motion": "动态效果",
       "fonts": "字体与布局",
-      "new_chat": "新建对话",
-      "new_chat_description": "新建对话时显示的内容。",
+      "new_chat": "新建任务",
+      "new_chat_description": "新建任务时显示的内容。",
       "pt": "{n} 磅",
       "pt_default": "{n} 磅（默认）",
       "scheme": {
@@ -1292,7 +1292,7 @@
       "interface_font": {
         "label": "界面字体",
         "terms": "字体 字型 菜单 对话 系统 已安装 typeface family font menus conversations geist system installed",
-        "description": "适用于菜单和对话。"
+        "description": "适用于菜单和任务。"
       },
       "code_font": {
         "label": "代码字体",
@@ -1302,7 +1302,7 @@
       "text_size": {
         "label": "界面文字大小",
         "terms": "界面 字体 文字 大小 菜单 对话 放大 缩小 interface font typeface text size menus conversations bigger smaller",
-        "description": "适用于菜单和对话。代码大小可在下方单独设置。"
+        "description": "适用于菜单和任务。代码大小可在下方单独设置。"
       },
       "heavier_text": {
         "label": "加粗文字",
@@ -1315,7 +1315,7 @@
         "description": "适用于代码、差异和文件。"
       },
       "conversation_width": {
-        "label": "对话宽度",
+        "label": "任务宽度",
         "terms": "对话记录 消息 输入框 栏 最大 宽 窄 transcript messages composer column maximum wide narrow",
         "description": "消息和输入框的最大宽度。"
       },
@@ -1337,7 +1337,7 @@
         "label": "墙纸",
         "terms": "背景 图像 图片 新建对话 插件 场景 background image picture new thread plugin scene",
         "none": "无",
-        "none_description": "新建对话直接显示窗口本身。",
+        "none_description": "新建任务直接显示窗口本身。",
         "image_description": "你自己的图片。",
         "choose_title": "选择背景图片",
         "images": "图片",
@@ -1409,7 +1409,7 @@
         "description": "使用 Helm 时不显示通知。"
       },
       "sounds": {
-        "label": "会话声音",
+        "label": "任务声音",
         "terms": "音频 提示音 静音 audio chime mute"
       },
       "sound_done": {
@@ -1435,7 +1435,7 @@
     "files": {
       "title": "文件",
       "terms": "编辑器 自动保存 换行 隐藏 editor autosave wrap hidden",
-      "description": "会话中文件的编辑和显示方式。",
+      "description": "任务中文件的编辑和显示方式。",
       "editor": "编辑器",
       "tree": "文件树",
       "autosave": {
@@ -1514,12 +1514,12 @@
       "destination": {
         "label": "目标位置",
         "terms": "会话 输入框 session composer",
-        "last_description": "使用已打开的会话，或返回上次用于 Appshot 的会话。",
-        "new_description": "在新会话的输入框中将截取内容设为待提交，保留现有草稿。",
-        "automatic_description": "使用已打开的会话；没有打开的会话时使用新会话输入框。",
+        "last_description": "使用已打开的任务，或返回上次用于 Appshot 的任务。",
+        "new_description": "在新任务的输入框中将截取内容设为待提交，保留现有草稿。",
+        "automatic_description": "使用已打开的任务；没有打开的任务时使用新任务输入框。",
         "automatic": "自动",
-        "last": "上次会话",
-        "new": "新建会话"
+        "last": "上次任务",
+        "new": "新建任务"
       },
       "capture": {
         "label": "窗口截取",
@@ -1545,7 +1545,7 @@
       "native_subagents": {
         "label": "原生子智能体",
         "terms": "子智能体 委派 侧边对话 任务 创建 subagent delegate side chats tasks spawn",
-        "description": "关闭时，通过侧边对话委派任务。"
+        "description": "关闭时，通过侧边任务委派任务。"
       },
       "code_mode": {
         "label": "代码模式",
@@ -1580,7 +1580,7 @@
         "auto": "空闲时自动更新",
         "off": "关闭",
         "notify_note": "仅在你选择更新时更新。",
-        "auto_note": "没有对话使用它运行时自动更新。",
+        "auto_note": "没有任务使用它运行时自动更新。",
         "off_note": "不检查新版本。"
       },
       "dialog_body": "位于 {device}。更改立即生效。",
@@ -1650,7 +1650,7 @@
         "remove": "移除",
         "remove_row": "从 {device} 移除",
         "remove_title": "要从 {device} 移除 {name} 吗？",
-        "remove_body": "它的安装将被删除。使用过它的对话会保留，重新添加后即可继续。",
+        "remove_body": "它的安装将被删除。使用过它的任务会保留，重新添加后即可继续。",
         "couldnt_remove": "无法移除 {name}",
         "own_row": "运行你自己的智能体",
         "own_row_description": "你自己构建的，或尚未收录在注册表中的智能体。",
@@ -1675,7 +1675,7 @@
           "body": "它的登录在 {device} 上运行。回答它的提问，然后选择完成。",
           "label": "{name} 的登录"
         },
-        "remove_row_description": "使用过它的对话会保留。"
+        "remove_row_description": "使用过它的任务会保留。"
       },
       "couldnt_switch": "无法切换账户",
       "zeron_mcp_only": {
@@ -1691,7 +1691,7 @@
     },
     "projects": {
       "title": "项目",
-      "description": "你的会话所在的文件夹。",
+      "description": "你的任务所在的文件夹。",
       "terms": "项目 文件夹 仓库 重命名 移除 删除 访达 文件管理器 资源管理器 projects folders repositories repos rename remove delete forget finder file manager explorer 图标 表情 颜色 icon emoji color picture",
       "yours": {
         "label": "你的项目",
@@ -1709,8 +1709,8 @@
       "add": "添加项目",
       "device_gone": "已移除的设备",
       "its_device": "其设备",
-      "sessions": "{n, plural, other {# 个会话}}",
-      "no_sessions": "没有会话",
+      "sessions": "{n, plural, other {# 个任务}}",
+      "no_sessions": "没有任务",
       "more_for": "{name}的更多选项",
       "name_of": "{name}的名称",
       "rename": "重命名",
@@ -1720,8 +1720,8 @@
       "show": "在{platform, select, linux {文件管理器} windows {资源管理器} other {访达}}中显示",
       "remove": "移除…",
       "remove_title": "移除“{name}”？",
-      "remove_sessions": "{n, plural, other {它的 # 个会话将被永久删除。}}",
-      "remove_none": "它没有会话。",
+      "remove_sessions": "{n, plural, other {它的 # 个任务将被永久删除。}}",
+      "remove_none": "它没有任务。",
       "remove_running": "{n, plural, other {其中 # 个正在运行，会先被停止。}}",
       "remove_running_only": "它正在运行，会先被停止。",
       "remove_keeps_folder": "文件夹 {path} 及其中所有文件会保留在 {device} 上，Helm 只是不再记录它。",
@@ -1730,7 +1730,7 @@
       "couldnt_rename": "无法重命名",
       "couldnt_show": "无法显示该文件夹",
       "empty_title": "暂无项目",
-      "empty_body": "添加一个文件夹，即可在其中开始会话。",
+      "empty_body": "添加一个文件夹，即可在其中开始任务。",
       "nothing_found": "没有匹配的项目",
       "nothing_found_body": "试试其他名称或文件夹。",
       "offline_title": "无法显示你的项目"
@@ -1833,30 +1833,30 @@
     },
     "archived": {
       "title": "已归档",
-      "description": "{n, plural, other {# 个会话，恢复前不会显示在侧边栏中。}}",
+      "description": "{n, plural, other {# 个任务，恢复前不会显示在侧边栏中。}}",
       "description_none": "恢复前不会显示在侧边栏中。",
       "empty_title": "没有已归档的会话",
-      "empty_body": "在侧边栏中的会话菜单中归档会话。",
-      "search": "搜索已归档的会话",
-      "none_match": "没有与“{q}”匹配的已归档会话",
+      "empty_body": "在侧边栏中的任务菜单中归档任务。",
+      "search": "搜索已归档的任务",
+      "none_match": "没有与“{q}”匹配的已归档任务",
       "group": {
         "today": "今天",
         "yesterday": "昨天",
         "week": "本周",
         "earlier": "更早"
       },
-      "untitled": "未命名会话",
+      "untitled": "未命名任务",
       "restore": "恢复到侧边栏",
       "delete_one": "删除…",
       "delete_all": "全部删除",
-      "delete_all_title": "删除所有已归档的会话？",
-      "sessions": "{n, plural, other {# 个已归档的会话}}",
+      "delete_all_title": "删除所有已归档的任务？",
+      "sessions": "{n, plural, other {# 个已归档的任务}}",
       "delete_all_body": "{what}将被永久删除。此操作无法撤销。",
-      "couldnt_delete": "{n, plural, other {有 # 个已归档的会话无法删除。请重试。}}",
+      "couldnt_delete": "{n, plural, other {有 # 个已归档的任务无法删除。请重试。}}",
       "show_more": "显示更多"
     },
     "shell": {
-      "back": "返回对话",
+      "back": "返回任务",
       "heading": "设置",
       "group": {
         "personal": "个人",
@@ -1948,7 +1948,7 @@
     "activity": {
       "title": "动态",
       "terms": "动态 收件箱 侧边栏 进行中 休眠 稍后 归档 自动归档 闲置",
-      "description": "把需要你处理的会话放在一个列表里，最新的在最上面。进行中、休眠和已归档的会话收起在列表末尾。",
+      "description": "把需要你处理的任务放在一个列表里，最新的在最上面。进行中、休眠和已归档的任务收起在列表末尾。",
       "view": {
         "label": "动态侧边栏",
         "description": "以动态方式显示侧边栏，而不是按项目或设备分组。也可以在侧边栏的 … 菜单中开启。",
@@ -1956,19 +1956,19 @@
       },
       "list_section": "动态",
       "working": {
-        "label": "将进行中的会话收进“进行中”",
-        "description": "代理运行时，或在等待会唤醒它的后台任务时，会话移入“进行中”；完成或需要你时，回到列表顶部。",
+        "label": "将进行中的任务收进“进行中”",
+        "description": "代理运行时，或在等待会唤醒它的后台任务时，任务移入“进行中”；完成或需要你时，回到列表顶部。",
         "terms": "运行 代理 分组"
       },
       "sleep": {
         "label": "休眠",
-        "description": "右键点击会话并选择“休眠”，它会进入“已休眠”直到你选的时间。如果它向你提问、需要批准或失败，会提前唤醒并回到顶部。",
+        "description": "右键点击任务并选择“休眠”，它会进入“已休眠”直到你选的时间。如果它向你提问、需要批准或失败，会提前唤醒并回到顶部。",
         "terms": "稍后 提醒 唤醒"
       },
       "archive_section": "归档",
       "archive_after": {
-        "label": "归档闲置会话",
-        "description": "在这段时间内没有新动态的会话会移入“已归档”。已置顶、进行中、休眠以及等待你处理的会话不受影响。",
+        "label": "归档闲置任务",
+        "description": "在这段时间内没有新动态的任务会移入“已归档”。已置顶、进行中、休眠以及等待你处理的任务不受影响。",
         "terms": "自动 归档 闲置 旧 清理",
         "never": "从不",
         "days": "{n, plural, other {# 天后}}"
@@ -2056,7 +2056,7 @@
     "mcp": {
       "title": "MCP",
       "terms": "mcp 服务器 模型上下文协议 工具 连接器 集成 oauth 保险库 linear notion sentry stripe vercel",
-      "description_local": "你的智能体可在每个对话、任何提供方中使用这些工具。仅保存在此设备上。",
+      "description_local": "你的智能体可在每个任务、任何提供方中使用这些工具。仅保存在此设备上。",
       "servers": {
         "title": "你的服务器",
         "terms": "已连接 服务器 账号 登录 退出 启用 停用 工作 个人"
@@ -2252,7 +2252,7 @@
   "shell": {
     "sidebar": {
       "unknown_device": "未知设备",
-      "chats": "对话",
+      "chats": "任务",
       "local": "本地",
       "you": "你",
       "filter": {
@@ -2267,7 +2267,7 @@
         },
         "list_sep": "、",
         "list_last": "{rest}和{last}",
-        "notice": "{by}仅显示{list}的会话",
+        "notice": "{by}仅显示{list}的任务",
         "show_all": "显示全部"
       },
       "project_filter": {
@@ -2283,11 +2283,11 @@
         "new_section": "新建分区",
         "path": "路径",
         "no_folder": "尚无文件夹",
-        "zeron_link": "Helm 对话链接",
-        "link_not_ready": "对话链接尚未就绪",
-        "codex_link": "Codex 对话链接",
-        "harness_session_id": "提供方会话 ID",
-        "session_id": "会话 ID",
+        "zeron_link": "Helm 任务链接",
+        "link_not_ready": "任务链接尚未就绪",
+        "codex_link": "Codex 任务链接",
+        "harness_session_id": "提供方任务 ID",
+        "session_id": "任务 ID",
         "pin": "置顶",
         "unpin": "取消置顶",
         "move_to": "移至",
@@ -2304,9 +2304,9 @@
         "remove_title": "移除项目？",
         "this_project": "此项目",
         "its_device": "其设备",
-        "removing_where": "选择要从哪些设备移除“{name}”。这些设备上的会话将被永久删除。此操作无法撤销。",
-        "checkout": "{n, plural, other {# 个会话}} · {path}",
-        "removing": "移除“{name}”会永久删除 {device} 上的{n, plural, other {# 个会话}}。此操作无法撤销。",
+        "removing_where": "选择要从哪些设备移除“{name}”。这些设备上的任务将被永久删除。此操作无法撤销。",
+        "checkout": "{n, plural, other {# 个任务}} · {path}",
+        "removing": "移除“{name}”会永久删除 {device} 上的{n, plural, other {# 个任务}}。此操作无法撤销。",
         "couldnt_remove": "无法移除项目",
         "edit": {
           "title": "编辑项目",
@@ -2360,19 +2360,19 @@
         }
       },
       "session": {
-        "new_session": "新建会话",
+        "new_session": "新建任务",
         "will_delete": "“{title}”将被永久删除。此操作无法撤销。",
-        "will_delete_some": "{n, plural, other {# 个会话}}将被永久删除。此操作无法撤销。",
+        "will_delete_some": "{n, plural, other {# 个任务}}将被永久删除。此操作无法撤销。",
         "will_delete_with": "{will}{also}",
-        "also_deletes_side": "{n, plural, other {{of, plural, =1 {它的} other {它们的}} # 个侧边对话也会一并删除。}}",
+        "also_deletes_side": "{n, plural, other {{of, plural, =1 {它的} other {它们的}} # 个侧边任务也会一并删除。}}",
         "also_deletes_subagents": "{n, plural, other {{of, plural, =1 {它的} other {它们的}} # 个子智能体也会一并删除。}}",
-        "also_deletes_both": "{of, plural, =1 {它的} other {它们的}} {subagents, plural, other {# 个子智能体}}和 {sides, plural, other {# 个侧边对话}}也会一并删除。",
-        "delete_title": "删除会话？",
-        "delete_title_some": "{n, plural, other {删除 # 个会话？}}",
+        "also_deletes_both": "{of, plural, =1 {它的} other {它们的}} {subagents, plural, other {# 个子智能体}}和 {sides, plural, other {# 个侧边任务}}也会一并删除。",
+        "delete_title": "删除任务？",
+        "delete_title_some": "{n, plural, other {删除 # 个任务？}}",
         "couldnt_delete": "无法删除“{title}”",
-        "rename_title": "重命名会话",
+        "rename_title": "重命名任务",
         "name": "名称",
-        "name_placeholder": "会话名称"
+        "name_placeholder": "任务名称"
       }
     },
     "boundary": {
@@ -2382,8 +2382,8 @@
       },
       "screen": {
         "update_notice": "更新通知",
-        "session_page": "会话页面",
-        "new_chat_page": "新建对话页面",
+        "session_page": "任务页面",
+        "new_chat_page": "新建任务页面",
         "composer": "输入框",
         "panel": "面板",
         "files": "文件",
@@ -2398,8 +2398,8 @@
       }
     },
     "title_bar": {
-      "hide_details": "隐藏会话详情",
-      "show_details": "显示会话详情",
+      "hide_details": "隐藏任务详情",
+      "show_details": "显示任务详情",
       "panel": "面板",
       "panel_tooltip": "面板  {key}"
     },
@@ -2410,10 +2410,10 @@
     },
     "keys": {
       "title": {
-        "shell_new_chat": "新建对话",
+        "shell_new_chat": "新建任务",
         "shell_new_project": "新建项目",
-        "shell_archive": "归档会话",
-        "shell_pin": "置顶或取消置顶此会话",
+        "shell_archive": "归档任务",
+        "shell_pin": "置顶或取消置顶此任务",
         "shell_model_picker": "选择模型",
         "shell_toggle_sidebar": "切换侧边栏",
         "shell_toggle_files": "切换面板",
@@ -2423,9 +2423,9 @@
         "panel_new_browser_tab": "新建浏览器标签页",
         "panel_focus_address": "打开位置",
         "panel_reload_page": "重新载入页面",
-        "shell_next_session": "下一个会话",
-        "shell_previous_session": "上一个会话",
-        "session_n": "会话 {i}",
+        "shell_next_session": "下一个任务",
+        "shell_previous_session": "上一个任务",
+        "session_n": "任务 {i}",
         "shell_palette": "搜索",
         "shell_check_updates": "检查更新…",
         "shell_settings": "设置",
@@ -2437,17 +2437,17 @@
         "shell_focus_composer": "聚焦输入框"
       },
       "group": {
-        "sessions": "会话",
+        "sessions": "任务",
         "panels": "面板",
         "go": "前往",
         "app": "应用"
       }
     },
     "palette": {
-      "sessions": "会话",
+      "sessions": "任务",
       "open": "打开",
       "unarchive": "取消归档",
-      "new_chat_in": "在以下位置新建对话…",
+      "new_chat_in": "在以下位置新建任务…",
       "search_projects": "搜索项目…",
       "projects": "项目",
       "start": "开始",
@@ -2467,16 +2467,16 @@
       "recent_files": "最近使用的文件",
       "files": "文件",
       "in_files": "在文件中",
-      "new_chat": "新建对话",
+      "new_chat": "新建任务",
       "actions": "操作",
       "new_project": "新建项目",
       "toggle_sidebar": "切换侧边栏",
-      "archive_session": "归档会话",
+      "archive_session": "归档任务",
       "settings": "设置",
       "settings_page": "设置：{title}",
       "go_to": "前往",
       "frosted_glass": "磨砂玻璃",
-      "search": "搜索会话、命令和文件…",
+      "search": "搜索任务、命令和文件…",
       "app": "应用",
       "reload_zeron": "重新启动 Helm",
       "reload_interface": "重新加载界面",
@@ -2538,13 +2538,13 @@
       "offline": "离线",
       "on_that_device": "请在该设备上更新",
       "plan_agents": "智能体会等正在运行的任务完成",
-      "plan_chats": "{n, plural, other {将停止 # 个运行中的聊天。重新启动后会继续}}",
+      "plan_chats": "{n, plural, other {将停止 # 个运行中的任务。重新启动后会继续}}",
       "plan_here": "为此设备下载 Helm，然后请你重新启动",
       "preparing": "正在准备…",
       "ready": "{version} 已就绪。重新启动以完成",
       "restart": "重新启动",
       "retry": "重试更新",
-      "stops_chats": "{n, plural, other {将停止 # 个运行中的聊天，之后会继续}}",
+      "stops_chats": "{n, plural, other {将停止 # 个运行中的任务，之后会继续}}",
       "this_device": "此设备",
       "title": "更新",
       "update": "更新",
@@ -2580,15 +2580,15 @@
         "next_week": "下周",
         "custom": "自定义…",
         "custom_title": "休眠至",
-        "failed": "无法让此会话休眠",
-        "needs_update": "此会话所在设备上的 Helm 需要更新才能使用休眠。",
+        "failed": "无法让此任务休眠",
+        "needs_update": "此任务所在设备上的 Helm 需要更新才能使用休眠。",
         "until_when": "{date}（{day}）{time}"
       },
       "stop_waiting": "停止等待",
       "stop_waiting_failed": "无法停止等待",
-      "wake_failed": "无法唤醒此会话",
+      "wake_failed": "无法唤醒此任务",
       "waiting_more": "{first} 等另外 {n} 个",
-      "waiting_on_chat": "另一个对话",
+      "waiting_on_chat": "另一个任务",
       "stop_delegated": "停止子代理",
       "stop_delegated_failed": "无法停止子代理"
     }
@@ -2601,7 +2601,7 @@
     },
     "done": {
       "local": {
-        "label": "对话保留在此电脑上",
+        "label": "任务保留在此电脑上",
         "description": "不会向任何 Helm 服务器发送数据：根本没有这样的服务器。"
       },
       "open_zeron": "打开 Helm",
@@ -2621,7 +2621,7 @@
       "title": "欢迎使用\nHelm",
       "lines": {
         "agents": "并行运行多个编程智能体。",
-        "local": "你的对话和代码都留在这台电脑上。",
+        "local": "你的任务和代码都留在这台电脑上。",
         "account": "无需注册账号：直接使用你已有的订阅。"
       },
       "start": "开始使用"
@@ -2638,15 +2638,15 @@
   "chat": {
     "init": {
       "couldnt_show": "无法显示{what}",
-      "home": "新建对话页面",
-      "session": "此对话",
+      "home": "新建任务页面",
+      "session": "此任务",
       "composer": "输入框"
     },
     "session": {
-      "missing_title": "找不到此对话",
+      "missing_title": "找不到此任务",
       "missing_body": "它可能已归档，或所在设备尚未同步。",
-      "new_chat": "新建对话",
-      "offline_title": "暂时无法载入此对话",
+      "new_chat": "新建任务",
+      "offline_title": "暂时无法载入此任务",
       "offline_body": "Helm 重新连接到智能体后将立即显示。"
     },
     "home": {
@@ -2660,35 +2660,35 @@
     },
     "lane_tab": {
       "subagent": "子智能体",
-      "side_chat": "侧边对话",
-      "placeholder": "询问侧边对话…",
+      "side_chat": "侧边任务",
+      "placeholder": "询问侧边任务…",
       "didnt_send": "消息未发送",
       "file_too_large": "文件太大，无法上传（最大 24 MB）。",
-      "couldnt_fork": "无法分叉此对话",
+      "couldnt_fork": "无法分叉此任务",
       "forking": "正在分叉…",
       "retry": "重试"
     },
     "lanes": {
       "subagent": "子智能体",
-      "need_conversation": "开始对话后才能创建侧边对话。",
-      "new_side_chat": "新建侧边对话",
-      "side_chat": "侧边对话",
-      "couldnt_create": "无法创建侧边对话。"
+      "need_conversation": "开始任务后才能创建侧边任务。",
+      "new_side_chat": "新建侧边任务",
+      "side_chat": "侧边任务",
+      "couldnt_create": "无法创建侧边任务。"
     },
     "zeron_commands": {
       "model": "Helm：选择智能体、模型和推理强度",
-      "new": "Helm：开始新对话",
-      "resume": "Helm：搜索并打开对话",
+      "new": "Helm：开始新任务",
+      "resume": "Helm：搜索并打开任务",
       "settings": "Helm：打开设置",
       "files": "Helm：打开项目文件",
       "terminal": "Helm：打开终端",
-      "rename": "Helm：重命名此对话",
+      "rename": "Helm：重命名此任务",
       "stop": "Helm：停止当前运行"
     },
     "find": {
       "no_results": "无结果",
       "tally": "第 {at} 项，共 {n} 项",
-      "toolbar": "在对话中查找",
+      "toolbar": "在任务中查找",
       "find": "查找",
       "previous": "上一个匹配项",
       "next": "下一个匹配项"
@@ -2698,7 +2698,7 @@
       "couldnt_capture": "无法捕获 Appshot"
     },
     "chat_links": {
-      "untitled": "未命名对话"
+      "untitled": "未命名任务"
     },
     "invocations": {
       "couldnt_list": "无法列出命令"
@@ -2749,8 +2749,8 @@
       "edit_not_saved": "你的编辑未保存",
       "didnt_send": "消息未发送",
       "file_too_large": "文件太大，无法上传（最大 24 MB）。",
-      "starting": "正在开始对话…",
-      "didnt_start": "对话未能开始",
+      "starting": "正在开始任务…",
+      "didnt_start": "任务未能开始",
       "attach_files": "附加文件",
       "edit_locked": "该消息正在其他设备上编辑",
       "edit_unavailable": "暂时无法编辑该消息",
@@ -2759,14 +2759,14 @@
       "drop_to_mention": "松开以提及",
       "mention_sections": {
         "files": "文件",
-        "chats": "对话",
+        "chats": "任务",
         "attachments": "附件"
       },
       "attachment_kind": {
         "comment": "评论",
         "quote": "引用",
         "annotation": "标注",
-        "chat": "对话",
+        "chat": "任务",
         "appshot": "应用截图",
         "image": "图片",
         "file": "文件"
@@ -2799,7 +2799,7 @@
     "delegates": {
       "allow": "允许一次",
       "deny": "拒绝",
-      "answer": "在其对话中回答",
+      "answer": "在其任务中回答",
       "other": "其他",
       "failed": "无法回复该子代理",
       "stop_failed": "无法停止该子代理"
@@ -2835,8 +2835,8 @@
       "files": "文件查看器",
       "terminal": "终端",
       "title": "打开标签页",
-      "side_chat": "侧边对话",
-      "fork": "分叉对话"
+      "side_chat": "侧边任务",
+      "fork": "分叉任务"
     },
     "plugin_off": "其插件目前未启用。",
     "broken": {
@@ -2856,7 +2856,7 @@
     "escape_hint": "按 Escape 前往文件所在的标签页",
     "nothing": {
       "title": "没有打开的项目",
-      "body": "打开会话以使用其面板。"
+      "body": "打开任务以使用其面板。"
     },
     "close_question": {
       "title": "关闭此标签页？",
@@ -2864,8 +2864,8 @@
       "unsaved": "“{title}”有未保存的更改。关闭标签页会舍弃这些更改。"
     },
     "terminal": {
-      "no_session": "此标签页没有可供运行的会话。",
-      "offline": "Helm 暂时无法连接到此会话的设备。",
+      "no_session": "此标签页没有可供运行的任务。",
+      "offline": "Helm 暂时无法连接到此任务的设备。",
       "update": "更新 Helm 以在此使用终端。",
       "failed": "终端未能打开",
       "label": "终端"
@@ -2901,7 +2901,7 @@
       "start": {
         "open_preview": "打开 {name} 预览",
         "preview_title": "预览你的成果",
-        "browse_title": "在对话旁浏览",
+        "browse_title": "在任务旁浏览",
         "preview_body": "在上方输入此项目中运行的开发服务器、任意网站或 localhost 地址。",
         "looking": "正在查找此项目中的开发服务器…",
         "body": "输入网站或 localhost 地址。指向页面中的部分内容，即可将其附加到消息。"
@@ -2960,13 +2960,13 @@
     "browser_api": {
       "empty": "输入网站或 localhost 地址。",
       "invalid_characters": "此地址包含无效字符。",
-      "local_file": "无法在浏览器中打开本地文件。请从“文件”或对话中的文件链接打开。",
+      "local_file": "无法在浏览器中打开本地文件。请从“文件”或任务中的文件链接打开。",
       "invalid": "输入有效的网站或 localhost 地址。",
       "scheme": "仅支持 http 和 https 地址。",
       "credentials": "请使用不含用户名或密码的地址。"
     },
     "home": {
-      "label": "会话主页",
+      "label": "任务主页",
       "open": "打开",
       "unknown_device": "未知设备",
       "away": "离线：暂时无法连接",
@@ -2981,14 +2981,14 @@
       "run_named": "运行 {name}",
       "import": "导入",
       "import_named": "导入 {name}",
-      "side_chats": "侧边对话",
+      "side_chats": "侧边任务",
       "subagents": "子代理",
-      "open_side": "打开侧边对话 {title}",
+      "open_side": "打开侧边任务 {title}",
       "open_subagent": "打开子代理 {title}",
       "working_first": "进行中的优先",
       "mark_all_read": "将已完成的全部标为已读",
-      "new_side_in": "在 {name} 中新建侧边对话",
-      "new_side_on": "在 {name} 上新建侧边对话",
+      "new_side_in": "在 {name} 中新建侧边任务",
+      "new_side_on": "在 {name} 上新建侧边任务",
       "editor": {
         "add_title": "添加操作",
         "edit_title": "编辑操作",
@@ -3035,7 +3035,7 @@
     },
     "unreachable": {
       "title": "无法连接到这些文件",
-      "body": "运行此会话的设备没有响应。"
+      "body": "运行此任务的设备没有响应。"
     },
     "unreadable": {
       "title": "无法读取这些文件",
@@ -3043,14 +3043,14 @@
     },
     "none": {
       "title": "这里没有文件",
-      "body": "打开项目中的会话以查看其文件。"
+      "body": "打开项目中的任务以查看其文件。"
     },
     "broken": {
       "title": "文件未能载入",
       "body": "修复后再次保存文件，即可在此恢复原状。"
     },
     "workspace": {
-      "offline": "Helm 暂时无法连接到此会话的设备。",
+      "offline": "Helm 暂时无法连接到此任务的设备。",
       "unreadable_text": "这不是 Helm 可读取的文本。",
       "not_remade": "无法重新创建 {name}",
       "not_saved": "无法保存 {name}",
@@ -3080,7 +3080,7 @@
       "short_old": "需要更新的引擎"
     },
     "quit": {
-      "working": "{n, plural, other {还有 # 个对话正在进行。}}",
+      "working": "{n, plural, other {还有 # 个任务正在进行。}}",
       "detail": "要在后台继续运行直到完成，还是现在停止？",
       "keep": "继续运行",
       "stop": "立即停止"
@@ -3096,10 +3096,10 @@
         "title_bar": "标题栏",
         "rail": "侧边栏的导航栏",
         "settings": "设置",
-        "new_chat": "新对话",
-        "new_chat_background": "新建对话的背景",
-        "chat": "对话",
-        "chat_header": "对话的标题区",
+        "new_chat": "新任务",
+        "new_chat_background": "新建任务的背景",
+        "chat": "任务",
+        "chat_header": "任务的标题区",
         "message": "消息",
         "message_box": "消息输入框",
         "files_pane": "文件面板",
@@ -3107,11 +3107,11 @@
         "file_tab": "文件标签页",
         "open_file": "打开的文件",
         "side_panel": "侧边面板",
-        "chats": "对话",
+        "chats": "任务",
         "main_window": "主窗口",
         "page_area": "页面区域",
-        "chat_page": "对话页面",
-        "new_chat_page": "新建对话页面",
+        "chat_page": "任务页面",
+        "new_chat_page": "新建任务页面",
         "zeron": "Helm 的一部分",
         "zeron_parts": "Helm 的部分内容"
       },
@@ -3135,10 +3135,10 @@
           "title": "查看你的姓名、用户名和照片"
         },
         "sessions_read": {
-          "title": "查看你的会话标题和状态"
+          "title": "查看你的任务标题和状态"
         },
         "messages_read": {
-          "title": "读取当前对话中的消息"
+          "title": "读取当前任务中的消息"
         },
         "account_email": {
           "title": "查看你的电子邮件地址"
@@ -3147,7 +3147,7 @@
           "title": "查看项目中的文件名和路径"
         },
         "panel_tabs": {
-          "title": "在对话的面板中打开标签页"
+          "title": "在任务的面板中打开标签页"
         },
         "pages_add": {
           "title": "向侧边栏添加页面"
@@ -3176,27 +3176,27 @@
           "detail": "它可以把另一个已保存的账户设为当前账户。它不能登录或删除账户。"
         },
         "accounts_pin": {
-          "title": "让对话使用其他已保存的账户",
-          "detail": "它可以让某个对话使用已保存的账户而不是当前账户，并决定新对话从哪个账户开始。当前账户保持不变。它不能登录或删除账户。"
+          "title": "让任务使用其他已保存的账户",
+          "detail": "它可以让某个任务使用已保存的账户而不是当前账户，并决定新任务从哪个账户开始。当前账户保持不变。它不能登录或删除账户。"
         },
         "models_read": {
           "title": "查看你的智能体模型",
-          "detail": "每个智能体提供的模型、推理强度和选项，以及对话正在使用的模型。"
+          "detail": "每个智能体提供的模型、推理强度和选项，以及任务正在使用的模型。"
         },
         "models_set": {
-          "title": "更改对话使用的模型",
-          "detail": "对话下一轮的模型、推理强度和选项，以及新对话的默认设置。"
+          "title": "更改任务使用的模型",
+          "detail": "任务下一轮的模型、推理强度和选项，以及新任务的默认设置。"
         },
         "messages_send": {
           "title": "以你的身份向智能体发送消息",
-          "detail": "它可以向任何对话发送消息、开始新对话并回答它们的问题，就像你亲自输入一样。你的智能体会照它说的去做。"
+          "detail": "它可以向任何任务发送消息、开始新任务并回答它们的问题，就像你亲自输入一样。你的智能体会照它说的去做。"
         },
         "links_open": {
           "title": "打开链接",
           "detail": "使用你在“设置”→“链接”中选择的打开方式。"
         },
         "navigate": {
-          "title": "打开对话和页面"
+          "title": "打开任务和页面"
         },
         "compose": {
           "title": "在消息输入框中填写文本",
@@ -3204,7 +3204,7 @@
         },
         "draft": {
           "title": "读取你在消息输入框中输入的内容，并可暂存",
-          "detail": "它能在你发送前看到你在任意聊天中输入的文字，也能把草稿暂时取走、稍后放回。它不会替你发送。"
+          "detail": "它能在你发送前看到你在任意任务中输入的文字，也能把草稿暂时取走、稍后放回。它不会替你发送。"
         },
         "network": {
           "title": "连接互联网",
@@ -3402,8 +3402,8 @@
       "permission_terms": "权限 隐私 允许 permission privacy macos allow",
       "wallpaper": {
         "label": "用作墙纸",
-        "on": "新建对话显示 {name} 绘制的内容，代替“外观”中的墙纸。",
-        "off": "让新建对话显示 {name} 绘制的内容。关闭后恢复“外观”中的墙纸。",
+        "on": "新建任务显示 {name} 绘制的内容，代替“外观”中的墙纸。",
+        "off": "让新建任务显示 {name} 绘制的内容。关闭后恢复“外观”中的墙纸。",
         "instead_of": "当前墙纸来自 {other}。开启后改用 {name}。",
         "terms": "墙纸 背景 新建对话 效果 wallpaper background new chat effect"
       }
@@ -3533,7 +3533,7 @@
       "keep_files_detail": "如果它们再次改动，Helm 会再次询问。",
       "keep": "保留",
       "trust": "仅在信任{whom}时安装",
-      "trust_body": "模板作为 Helm 的一部分运行：它会替换 Helm 的界面，并能做 Helm 能做的一切，可访问你的对话、文件、账户和智能体。",
+      "trust_body": "模板作为 Helm 的一部分运行：它会替换 Helm 的界面，并能做 Helm 能做的一切，可访问你的任务、文件、账户和智能体。",
       "unknown_body": "Helm 无法确定签名所用密钥的所有者。仅在信任来源时安装。",
       "signature": "签名有效",
       "signature_detail": "自使用密钥 {key} 签名后，内容未发生更改。",

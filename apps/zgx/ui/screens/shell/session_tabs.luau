@@ -193,7 +193,7 @@ local function pane_tile(id: string, place: number): Node
 			size = TILE,
 			label = function(): string?
 				local p = now()
-				return if p then p.name else "Chat"
+				return if p then p.name else "Task"
 			end,
 			hue = function(): string?
 				local p = now()
@@ -589,7 +589,7 @@ function M.Strip(props: { window_x: (() -> number)?, width: (() -> number)?, sta
 		ui.row(strip.zone {
 			id = "session-tabs",
 			role = "tablist",
-			label = "Open chats",
+			label = "Open tasks",
 			relative = true,
 			grow = 1,
 			min_w = 0,

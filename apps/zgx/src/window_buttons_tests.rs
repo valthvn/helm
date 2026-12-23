@@ -91,7 +91,7 @@ fn beside_windows_caption_buttons_zerons_controls_start_at_the_left_on_their_lin
     let caption = W - 138.;
     let toggle = app.bounds(TOGGLE);
     assert_eq!(toggle.x, 10., "the toggle {toggle:?}");
-    on_line(&mut app, 16., "a new chat");
+    on_line(&mut app, 16., "a new task");
 
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(30);
@@ -146,7 +146,7 @@ fn beside_gnomes_buttons_at_the_right_the_line_stays_and_the_toggle_starts_at_th
     let mut app = mount(gnome(W));
     let toggle = app.bounds(TOGGLE);
     assert_eq!(toggle.x, 10., "the toggle {toggle:?}");
-    on_line(&mut app, BAR_LINE, "a new chat");
+    on_line(&mut app, BAR_LINE, "a new task");
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(30);
     let panel = app.bounds(PANEL);

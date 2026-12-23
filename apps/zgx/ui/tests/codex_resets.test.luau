@@ -61,7 +61,7 @@ test("Codex resets: a Codex account at its limit shows its banked resets and Use
 	local app = open()
 	expect(shows(app, PAGE, "2 resets banked")).to_be(true)
 	local until_at = clock(os.time() + 2 * 3600)
-	expect(app:has(`{PAGE} >> "One starts the session and week over now, instead of waiting until {until_at}."`)).to_be(true)
+	expect(app:has(`{PAGE} >> "One starts the 5-hour and weekly limits over now, instead of waiting until {until_at}."`)).to_be(true)
 	expect(app:has(`{PAGE} >> role:button "Use a reset"`)).to_be(true)
 	local rows = 0
 	for _ in app:tree(PAGE):gmatch("resets? banked") do
@@ -77,7 +77,7 @@ test("Codex resets: the dialog lists the soonest first, chosen and focused; Use 
 	local switch = node(app, PAGE, "switch", "Codex on")
 	local count = node(app, PAGE, "text", "2 resets banked")
 	use_reset(app)
-	expect(app:has(`{DIALOG} >> "The session and week limits for ada@example.com start over now. A reset is spent only if a window needed it."`)).to_be(true)
+	expect(app:has(`{DIALOG} >> "The 5-hour and weekly limits for ada@example.com start over now. A reset is spent only if a window needed it."`)).to_be(true)
 	local list = radios(app)
 	expect(#list).to_be(2)
 	expect(list[1].label:find("(soonest)", 1, true) ~= nil).to_be(true)
@@ -230,6 +230,6 @@ test("Codex resets: with addresses hidden the dialog doesn't name the account", 
 	app:set_state("private_text_hidden", true)
 	settle(app)
 	use_reset(app)
-	expect(app:has(`{DIALOG} >> "The session and week limits for this account start over now. A reset is spent only if a window needed it."`)).to_be(true)
+	expect(app:has(`{DIALOG} >> "The 5-hour and weekly limits for this account start over now. A reset is spent only if a window needed it."`)).to_be(true)
 	expect(shows(app, DIALOG, "ada@example.com")).to_be(false)
 end)

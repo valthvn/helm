@@ -191,7 +191,7 @@ test("Activity: the view menu opens its settings, and holds what it stands aside
 	app:click('role:button "Activity settings…"')
 	settle(app)
 	expect(app:has('"Activity sidebar"')).to_be(true)
-	expect(app:has('"Archive idle chats"')).to_be(true)
+	expect(app:has('"Archive idle tasks"')).to_be(true)
 end)
 
 test("Activity: turned off from the view menu, the sidebar is grouped again", function()
