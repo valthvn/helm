@@ -354,7 +354,6 @@ struct Inner {
     runtime_tasks: Mutex<HashMap<String, Vec<zeron_proto::BackgroundTask>>>,
     command_tasks: Mutex<HashMap<String, Vec<crate::commands::CommandTask>>>,
     shutting_down: std::sync::atomic::AtomicBool,
-    revive_after_shutdown: std::sync::atomic::AtomicBool,
     revivals: Mutex<HashMap<String, Revival>>,
     revivals_starting: Mutex<std::collections::HashSet<String>>,
     cancelled_sends: Mutex<HashMap<String, std::collections::HashSet<String>>>,
@@ -546,7 +545,6 @@ impl SessionsEngine {
                 runtime_tasks: Mutex::new(HashMap::new()),
                 command_tasks: Mutex::new(HashMap::new()),
                 shutting_down: std::sync::atomic::AtomicBool::new(false),
-                revive_after_shutdown: std::sync::atomic::AtomicBool::new(true),
                 revivals: Mutex::new(HashMap::new()),
                 revivals_starting: Mutex::new(std::collections::HashSet::new()),
                 cancelled_sends: Mutex::new(HashMap::new()),
@@ -2651,10 +2649,6 @@ impl SessionsEngine {
             .store(true, std::sync::atomic::Ordering::Release);
         self.warm_stop_all().await;
         self.inner.voice.retire();
-        if self
-            .inner
-            .revive_after_shutdown
-            .load(std::sync::atomic::Ordering::Acquire)
         {
             let working: Vec<String> = lock(&self.inner.statuses)
                 .values()
@@ -2671,13 +2665,6 @@ impl SessionsEngine {
                         .store(true, std::sync::atomic::Ordering::Release);
                 }
             }
-        } else {
-            let live: Vec<String> = lock(&self.inner.runs).keys().cloned().collect();
-            for chat_id in live {
-                if self.turn_in_flight(&chat_id) {
-                    self.inner.journal.note_user_stop(&chat_id);
-                }
-            }
         }
         let chats: Vec<String> = lock(&self.inner.runs).keys().cloned().collect();
         for chat_id in chats {
@@ -2686,12 +2673,6 @@ impl SessionsEngine {
             }
         }
         self.inner.journal.flush_all();
-    }
-
-    pub fn forgo_revival(&self) {
-        self.inner
-            .revive_after_shutdown
-            .store(false, std::sync::atomic::Ordering::Release);
     }
 
     fn is_live(&self, chat_id: &str, run_id: &str) -> bool {
@@ -4180,11 +4161,7 @@ impl Inner {
     }
 
     fn abandon_retry(&self, chat_id: &str, cut_by_shutdown: bool) {
-        let cut = cut_by_shutdown
-            && self
-                .revive_after_shutdown
-                .load(std::sync::atomic::Ordering::Acquire);
-        if cut {
+        if cut_by_shutdown {
             self.journal.note_shutdown_interrupt(chat_id, now_ms());
         }
         lock(&self.fresh_start_notices).remove(chat_id);
@@ -4193,7 +4170,7 @@ impl Inner {
             &AgentEvent::Done {
                 status: DoneStatus::Interrupted,
                 result: None,
-                error: cut.then(|| SHUTDOWN_NOTE.into()),
+                error: cut_by_shutdown.then(|| SHUTDOWN_NOTE.into()),
                 session_id: None,
             },
         );

@@ -32,39 +32,17 @@ Packaged releases ship the ZGX app binary (`helm-ade`) alongside the engine help
 
 ### Local-first workspace profiles
 
-Authentication and workspace selection are deliberately separate state machines:
+Helm has no accounts. Every engine opens the one local profile (`EngineProfile::local`), reports `WorkspaceScope::Local`, and starts no online transport.
 
-- `AuthState` is live credential state: `SignedOut`, `NeedsOrganization`, or `SignedIn`. It may change after login, refresh, revocation, or logout.
-- `WorkspaceScope` is the immutable storage and transport boundary captured once at engine startup: `Local`, `Synced`, or explicit `Development`.
+The profile holds the session snapshots, registry snapshot, run journals, and attachments: the store and journals are in `{data_dir}/profiles/local/`, uploads in `{data_dir}/profiles/local/uploads/`. Its identity lives in `{data_dir}/local-profile.json`; that UUID is stable across restarts.
 
-The engine never re-resolves an open store because `AuthState` changed. This prevents a sign-in, token refresh, or revocation from silently swapping databases or attaching online transports to a runtime that started local-only.
-
-| Startup condition | `WorkspaceScope` | Online transports |
-| --- | --- | --- |
-| WorkOS enabled, no parseable saved `session.json` | `Local` | Disabled |
-| Parseable saved WorkOS session | `Synced` | Enabled when a bearer is available; organization onboarding completes before opening the store when needed |
-| WorkOS disabled without a dev bearer | `Development` | Disabled |
-| Explicit non-empty dev bearer | `Development` | Enabled |
-
-Helm has no accounts: every shipped build starts with an empty edge URL (`EngineConfig::local`), which always resolves to `Local` and disables every online transport. The other rows describe inherited code that only tests reach until it is removed.
-
-The resolved profile selects the session snapshots, registry snapshot, run journals, and attachment cache that may contain workspace data:
-
-| Scope | Store and journals | Uploads |
-| --- | --- | --- |
-| `Local` | `{data_dir}/profiles/local/` | `{data_dir}/profiles/local/uploads/` |
-| `Synced` | `{data_dir}/orgs/{org_id}/{user_id}/` | `{data_dir}/orgs/{org_id}/{user_id}/uploads/` |
-| `Development` | `{data_dir}/orgs/{org_id}/{user_id}/` | `{data_dir}/orgs/{org_id}/{user_id}/uploads/` |
-
-The synced and development store roots preserve the historical cloud layout while their attachment caches are account-scoped. Local identity lives in `{data_dir}/local-profile.json`; its UUID is stable across restarts and is not an account or development identity.
-
-Older releases wrote every synced and development attachment to `{data_dir}/uploads/`, and persisted those absolute paths in transcripts. On upgrade, the first synced or development account that opens this legacy cache claims it in `{data_dir}/legacy-uploads-owner.json`. That account may read the cache as a compatibility fallback, but all new staging and commits use its account-scoped uploads root; other accounts cannot read or write the legacy cache.
+`WorkspaceScope::Development` profiles live in `{data_dir}/orgs/{org_id}/{user_id}/`. Only tests open them, to run several engines side by side.
 
 Device identity and machine resources remain device-scoped under the common data directory: `device-id`, repository registration, managed worktrees, agent credentials/accounts, plugins/templates/themes, and UI settings. They are available across profiles, but they do not contain or expose another profile's transcripts or attachments.
 
 #### Privacy boundary and follow-ups
 
-Local sessions are never silently uploaded, imported, linked, or deleted when a user signs in. Local attachments remain jailed under the local upload root and are not readable through the synced attachment cache. Returning to local-only mode reopens the same local identity and data.
+Local sessions are never uploaded. Attachments stay jailed under the profile's upload root.
 
 ##### Remote workspace file trust boundary
 
@@ -174,7 +152,7 @@ Engine async runtime is **tokio** throughout:
 - **Repos, worktrees & diffs:** `git` subprocess operations, managed worktrees under `~/.helm-ade/worktrees`, filesystem watchers (`notify`) + periodic repair, bounded checkout diffs (3 MiB cap, sha256) published to workspace registry summaries and diff sidecars, workspace search via `fff-search`.
 - **Terminals (`crates/engine/src/terminals/`):** `portable-pty` sessions (1 MB replay buffer, detach ≠ close, Job Objects on Windows), plus direct WebRTC peer-to-peer links (`zeron-term-link`) for remote terminals with seamless relay fallback and numbered/acknowledged input.
 - **Plugin host & MCP server:** Ed25519 signature verification, snapshot staging, headless plugin services (`service.luau`), guardrails (`zeron-plugin-guard`), and Helm's MCP server (`crates/mcp`) exposing chat, device, plugin, template, theme, visual, and command tools to agents.
-- **Agent accounts & auth:** multi-account credential-slot management, usage/rate-limit probes, OAuth flows, WorkOS auth through edge `/auth/*` routes (loopback callback headed, paste-code headless).
+- **Agent accounts & auth:** multi-account credential-slot management, usage/rate-limit probes, OAuth flows.
 - **Local previews (`crates/preview`):** automatic discovery of local dev servers and tunnelled preview sharing via `PreviewRoom` DO.
 
 ## 6. Deliberate design decisions

@@ -1151,13 +1151,13 @@ mod tests {
 
         let reached = Arc::new(AtomicUsize::new(0));
         let guard = super::RelayGuard { inner: Arc::new(Echo(reached.clone())), device: None };
-        assert!(crate::local_only(methods::ACCESS_TOKEN));
+        assert!(crate::local_only(methods::QUIT_CHECK));
         match guard
-            .handle(methods::ACCESS_TOKEN, serde_json::json!({}))
+            .handle(methods::QUIT_CHECK, serde_json::json!({}))
             .await
         {
             Err(crate::RpcError::Failed(message)) => assert!(message.contains("local IPC")),
-            _ => panic!("a peer must never get the device's bearer"),
+            _ => panic!("a peer must never ask what quitting would stop"),
         }
         assert_eq!(
             reached.load(Ordering::SeqCst),
@@ -1167,8 +1167,8 @@ mod tests {
 
         for method in [
             methods::LIST_HARNESSES,
-            methods::AUTH_STATUS,
-            methods::SIGN_IN,
+            methods::ENGINE_INFO,
+            methods::LIST_REPOS,
         ] {
             assert!(!crate::local_only(method));
             match guard.handle(method, serde_json::json!({})).await {

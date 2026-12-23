@@ -1,6 +1,6 @@
 local PAGE = "#settings-page"
 local NAV = "#settings-nav"
-local ADA = "zeron-user_ada"
+local PROFILE = "zeron-local"
 
 local function shows(app: any, scope: string, text: string): boolean
 	return app:tree(scope):find(text, 1, true) ~= nil
@@ -19,7 +19,6 @@ local function settings(page: string?): any
 	local app = mount("shell_fixture.luau")
 	app:resize(1200, 900)
 	app:frames(30)
-	app:command("settings_stub.sign_in")
 	app:command("shell.settings")
 	app:frames(20)
 	app:click(`{NAV} >> role:tab "{page or "Browsing"}"`)
@@ -30,7 +29,7 @@ end
 local function seed(app: any)
 	local now = os.time()
 	app:set_state("browser_history", {
-		[ADA] = {
+		[PROFILE] = {
 			{ url = "https://react.dev/learn", title = "Quick Start – React", at = now - 60, count = 2 },
 			{ url = "https://zeron.sh/", title = "Helm", at = now - 1800, count = 1 },
 			{ url = "https://example.com/", title = "Example Domain", at = now - 3 * 86400, count = 1 },
@@ -93,7 +92,7 @@ test("Browser settings: history lists, filters, and lets one page go in place", 
 	app:frames(20)
 	expect(shows(app, PAGE, "Example Domain")).to_be(false)
 	expect(node(app, PAGE, "Helm")).to_be(zeron)
-	local kept = (app:state("browser_history") :: any)[ADA]
+	local kept = (app:state("browser_history") :: any)[PROFILE]
 	expect(#kept).to_be(2)
 end)
 
@@ -104,7 +103,7 @@ test("Browser settings: Clear history clears the span chosen, then all of it", f
 	app:frames(10)
 	app:click("#settings-browser-clear")
 	app:frames(20)
-	local kept = (app:state("browser_history") :: any)[ADA]
+	local kept = (app:state("browser_history") :: any)[PROFILE]
 	expect(#kept).to_be(1)
 	expect(kept[1].url).to_be("https://example.com/")
 	expect(shows(app, PAGE, "1 page kept.")).to_be(true)
@@ -112,7 +111,7 @@ test("Browser settings: Clear history clears the span chosen, then all of it", f
 	app:frames(10)
 	app:click("#settings-browser-clear")
 	app:frames(20)
-	expect((app:state("browser_history") :: any)[ADA]).to_be_nil()
+	expect((app:state("browser_history") :: any)[PROFILE]).to_be_nil()
 	expect(shows(app, PAGE, "Nothing kept yet.")).to_be(true)
 end)
 

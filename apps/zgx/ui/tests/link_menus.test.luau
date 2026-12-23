@@ -213,7 +213,6 @@ test("a settings link (About's rows): Open, as its click, and Copy link", functi
 	local app = mount("shell_fixture.luau")
 	app:resize(1200, 900)
 	app:frames(30)
-	app:command("settings_stub.sign_in")
 	app:command("shell.settings")
 	app:frames(20)
 	app:click('#settings-nav >> role:tab "About & updates"')

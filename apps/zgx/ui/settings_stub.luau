@@ -1,5 +1,4 @@
 local host = require("@app/screens/settings/host")
-local auth = require("@account/auth")
 
 local M = {}
 
@@ -277,16 +276,6 @@ sessions_stub.rename_device = function(id: string, name: string): any
 	return change(nil)
 end
 
-ui.command {
-	id = "settings_stub.sign_in",
-	title = "Signed in",
-	run = function()
-		auth.account:set({
-			state = "signed_in",
-			user = { id = "user_ada", email = "ada@example.net", first_name = "Ada" },
-		} :: any)
-	end,
-}
 local window_theme = ui.state("settings_stub_window_theme", {} :: { [string]: any })
 ui.command {
 	id = "settings_stub.read_theme",

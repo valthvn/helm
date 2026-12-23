@@ -10,14 +10,12 @@ use std::time::{Duration, Instant};
 const ZERON: [&str; 4] = ["zeron.sh", "zeron-edge", "client_01KWD0E", "workos.com"];
 
 /// Files that may name those hosts: they never leave the test suite or the
-/// design gallery, or belong to the inherited account code no build turns on.
+/// design gallery.
 fn exempt(path: &str) -> bool {
     path.contains("/tests/")
         || path.contains("/ui/demos/")
         || path.ends_with("_fixture.luau")
         || path.ends_with("_tests.rs")
-        // The fallback address of the inherited account code, unused without an edge.
-        || path == "crates/engine/src/auth.rs"
 }
 
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) {

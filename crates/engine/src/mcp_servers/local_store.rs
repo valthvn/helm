@@ -21,7 +21,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub fn store_path_for(profile: &EngineProfile, data_dir: &Path) -> PathBuf {
     match profile.scope() {
         WorkspaceScope::Local => profile.store_root().join("mcp-servers.json"),
-        WorkspaceScope::Synced | WorkspaceScope::Development => {
+        WorkspaceScope::Development => {
             let path = profile.store_root().join("mcp-local-servers.json");
             let shared = data_dir.join("mcp-local-servers.json");
             if !path.exists() && shared.exists() {
@@ -996,10 +996,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn path_isolation_between_local_and_synced_profiles() {
+    fn path_isolation_between_local_and_development_profiles() {
         let dir = tempfile::tempdir().unwrap();
         let local_profile = EngineProfile::local(dir.path()).unwrap();
-        let synced_profile = EngineProfile::synced(dir.path(), "org-1", "user-1");
         let dev_profile = EngineProfile::development(dir.path(), "dev-org", "dev-user");
 
         assert_eq!(
@@ -1007,16 +1006,12 @@ mod tests {
             local_profile.store_root().join("mcp-servers.json")
         );
         assert_eq!(
-            store_path_for(&synced_profile, dir.path()),
-            synced_profile.store_root().join("mcp-local-servers.json")
-        );
-        assert_eq!(
             store_path_for(&dev_profile, dir.path()),
             dev_profile.store_root().join("mcp-local-servers.json")
         );
         assert_ne!(
             store_path_for(&local_profile, dir.path()),
-            store_path_for(&synced_profile, dir.path())
+            store_path_for(&dev_profile, dir.path())
         );
     }
 
@@ -1075,8 +1070,8 @@ mod tests {
     fn a_shared_store_becomes_the_first_accounts_own() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("mcp-local-servers.json"), "first").unwrap();
-        let first = EngineProfile::synced(dir.path(), "org-1", "user-1");
-        let second = EngineProfile::synced(dir.path(), "org-1", "user-2");
+        let first = EngineProfile::development(dir.path(), "org-1", "user-1");
+        let second = EngineProfile::development(dir.path(), "org-1", "user-2");
         let path = store_path_for(&first, dir.path());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "first");
         assert!(!dir.path().join("mcp-local-servers.json").exists());
