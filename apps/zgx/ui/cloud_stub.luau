@@ -1,6 +1,5 @@
 local auth = require("@account/auth")
 local cloud = require("@account/cloud")
-local billing = require("@account/billing")
 local github = require("@account/github")
 
 local calls = ui.state("cloud_stub_calls", {} :: { string })
@@ -218,48 +217,6 @@ c.branches = function(repo: string, default: string?): any
 	}
 end
 
-local plans: { billing.Plan } = {
-	{ id = "base", name = "Base", price_cents = 2000, monthly_credits = 45000 },
-	{ id = "pro", name = "Pro", price_cents = 5000, monthly_credits = 112500 },
-	{ id = "max", name = "Max", price_cents = 20000, monthly_credits = 450000 },
-}
-local extra = 0
-local function billing_status(): billing.Status
-	return {
-		available = true,
-		plan = {
-			id = "base",
-			name = "Base",
-			price_cents = 2000,
-			monthly_credits = 45000,
-			status = "active",
-			period_end = 1795608000,
-			cancel_at_period_end = false,
-		},
-		credits = { monthly = 44099, monthly_total = 45000, monthly_ends = 1795608000, extra = extra, total = 44099 + extra },
-		plans = plans,
-		pack = { price_cents = 1000, credits = 12000 },
-		has_customer = true,
-	}
-end
-
-local b = billing :: any
-b.status = function(): any
-	log("billing.status")
-	return answer(billing_status())
-end
-b.subscribe = function(plan: string): any
-	log(`billing.subscribe:{plan}`)
-	return answer(true)
-end
-b.buy = function(packs: number): any
-	log(`billing.buy:{packs}`)
-	return answer(true)
-end
-b.manage = function(): any
-	log("billing.portal")
-	return answer(true)
-end
 
 local function publish_github()
 	if connected:peek() then
@@ -320,7 +277,7 @@ ui.command {
 		offered:set(true)
 		state = "ready"
 		if auth.state:peek() ~= "signed_in" then
-			auth.account:set({ state = "signed_in", env = "staging", user = { id = "user_ada", email = "ada@example.net", first_name = "Ada" } } :: any)
+			auth.account:set({ state = "signed_in", user = { id = "user_ada", email = "ada@example.net", first_name = "Ada" } } :: any)
 		end
 		cloud.load()
 		publish_github()
@@ -345,13 +302,6 @@ ui.command {
 	title = "Cloud's status read again (as turning off is followed)",
 	run = function()
 		cloud.load()
-	end,
-}
-ui.command {
-	id = "cloud_stub.last_7_days",
-	title = "Usage over the last 7 days",
-	run = function()
-		require("@app/screens/settings/cloud").range:set("7d")
 	end,
 }
 ui.command {

@@ -9,13 +9,7 @@ const SYSTEMD_UNIT: &str = "helm-ade.service";
 const CAPTURED_ENV: &[&str] = &[
     "PATH",
     "HELM_ADE_DATA_DIR",
-    "HELM_ADE_EDGE_URL",
-    "HELM_ADE_EDGE_TOKEN",
-    "HELM_ADE_ORG_ID",
-    "HELM_ADE_WORKOS_CLIENT_ID",
-    "HELM_ADE_WORKOS_API_BASE",
     "HELM_ADE_IPC_PORT",
-    "HELM_ADE_CALLBACK_PORT",
     "HELM_ADE_HARNESS",
     "HELM_ADE_DEVICE_NAME",
     "RUST_LOG",
@@ -54,9 +48,6 @@ pub fn install(data_dir: &Path) -> anyhow::Result<()> {
     } else {
         bail!("helm-ade daemon is only supported on macOS (launchd) and Linux (systemd)");
     }
-    println!(
-        "Without a saved account the engine stays local-only; sign-in and restart are optional for sync."
-    );
     println!(
         "Logs: {}",
         if cfg!(target_os = "macos") {
@@ -346,13 +337,13 @@ mod tests {
             Path::new("/usr/local/bin/helm-ade"),
             &[
                 ("PATH".into(), "/usr/bin:/bin".into()),
-                ("HELM_ADE_EDGE_URL".into(), "https://edge.example".into()),
+                ("HELM_ADE_DEVICE_NAME".into(), "desk".into()),
                 ("RUST_LOG".into(), "info,zeron=\"debug\"".into()),
             ],
         );
         assert!(unit.contains("ExecStart=/usr/local/bin/helm-ade headless\n"));
         assert!(unit.contains("Environment=\"PATH=/usr/bin:/bin\"\n"));
-        assert!(unit.contains("Environment=\"HELM_ADE_EDGE_URL=https://edge.example\"\n"));
+        assert!(unit.contains("Environment=\"HELM_ADE_DEVICE_NAME=desk\"\n"));
         assert!(unit.contains("Environment=\"RUST_LOG=info,zeron=\\\"debug\\\"\"\n"));
         assert!(unit.contains("StartLimitIntervalSec=60\n"));
         assert!(unit.contains("StartLimitBurst=5\n"));
@@ -395,12 +386,12 @@ mod tests {
     fn launchd_plist_shape() {
         let plist = render_launchd_plist(
             Path::new("/Users/x/zeron & co/helm-ade"),
-            &[("HELM_ADE_EDGE_URL".into(), "https://e?a=1&b=2".into())],
+            &[("HELM_ADE_DEVICE_NAME".into(), "a=1&b=2".into())],
             Path::new("/Users/x/.helm-ade/daemon.log"),
         );
         assert!(plist.contains("<key>Label</key><string>io.github.valthvn.helm-ade</string>"));
         assert!(plist.contains("<string>/Users/x/zeron &amp; co/helm-ade</string>"));
-        assert!(plist.contains("<string>https://e?a=1&amp;b=2</string>"));
+        assert!(plist.contains("<string>a=1&amp;b=2</string>"));
         assert!(plist.contains("<string>headless</string>"));
         assert!(plist.contains("<key>SuccessfulExit</key><false/>"));
         assert!(

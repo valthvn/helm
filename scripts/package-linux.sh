@@ -75,11 +75,11 @@ sys.exit(r.returncode)' "$ENGINE_BIN" "$@"
     echo "$BIN was built with Luau's asserts: LUAU_CXXFLAGS=-DNDEBUG (apps/zgx/.cargo/config.toml) didn't reach it" >&2
     exit 1
   fi
-  STAGING_MARKS='staging\.zeron\.sh|zeron-edge-staging|client_01KWD0E9SYPV2WE4QN9TP9DP0W'
+  ZERON_MARKS='(edge|staging)\.zeron\.sh|zeron-edge|client_01KWD0E'
   for bin in "$BIN" "$ENGINE_BIN"; do
-    if LC_ALL=C grep -aqE "$STAGING_MARKS" "$bin"; then
-      echo "$bin carries staging's edge or sign-in client:" >&2
-      LC_ALL=C grep -aoE "$STAGING_MARKS" "$bin" | sort -u >&2
+    if LC_ALL=C grep -aqE "$ZERON_MARKS" "$bin"; then
+      echo "$bin carries one of Zeron's servers or its sign-in client:" >&2
+      LC_ALL=C grep -aoE "$ZERON_MARKS" "$bin" | sort -u >&2
       exit 1
     fi
   done

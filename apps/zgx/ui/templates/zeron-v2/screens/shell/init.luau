@@ -1,6 +1,5 @@
 local ds = require("@ds")
 local material = require("@ds/material")
-local auth = require("@account/auth")
 local sessions = require("@account/sessions")
 local route = require("@app/screens/shell/route")
 local boundary = require("@app/screens/shell/boundary")
@@ -276,17 +275,6 @@ return function(): Node
 			sessions.seen(id)
 		end
 	end)
-	local was_signed_in = auth.signed_in:peek()
-	ui.effect(function()
-		local state = auth.state:get()
-		if state == "signed_in" then
-			was_signed_in = true
-		elseif state == "signed_out" and was_signed_in then
-			was_signed_in = false
-			ui.invoke("app.onboard")
-		end
-	end)
-
 	local root = ui.ref()
 	local function window_w(): number
 		return root.width or 1240

@@ -318,16 +318,10 @@ echo "✓ helm-ade $ver installed$path_hint"
 echo ""
 case "$service" in
   running)
-    echo "the engine is running with the new version (local-only unless sync is enabled)."
+    echo "the engine is running with the new version."
     echo "  systemctl --user status helm-ade    check the service"
-    echo ""
-    echo "optional sync (local sessions stay local):"
-    echo "  systemctl --user stop helm-ade"
-    echo "  helm-ade login"
-    echo "  systemctl --user restart helm-ade"
     ;;
   manual)
-    echo "next: run the local-only engine with \`helm-ade headless\`."
-    echo "optional sync: run \`helm-ade login\` before starting the engine."
+    echo "next: run the engine with \`helm-ade headless\`."
     ;;
 esac

@@ -1190,17 +1190,6 @@
         "description": "Blurred everywhere, for screen sharing. Click one to see it.",
         "terms": "screen sharing recording blur blurred mosaic private censor redact"
       },
-      "keep_chats_local": {
-        "label": "Keep chats on this device",
-        "description": "Stay signed in, but this device's chats, chat list and projects aren't synced to Helm's servers. Your other devices won't see them, and this one won't see theirs. Helm restarts its engine to switch.",
-        "terms": "sync synced local only offline private privacy server cloud upload chats transcripts devices"
-      },
-      "error_reporting": {
-        "label": "Send crash and error reports",
-        "description": "Automatically send scrubbed crash and error reports to Helm to help fix bugs. Applies to this app and its engine, including when signed out.",
-        "env": "Disabled by HELM_ADE_DISABLE_ERROR_REPORTING.",
-        "terms": "crash error reports telemetry diagnostics privacy bug logging"
-      },
       "links_in": {
         "external": "Your default browser.",
         "tab": "A browser tab beside the conversation."
@@ -1795,72 +1784,6 @@
       "nothing_found_body": "Try another name or folder.",
       "offline_title": "Can't show your projects"
     },
-    "members": {
-      "title": "Members",
-      "terms": "organization team people workspace seats",
-      "org_section": "Organization",
-      "org_name": {
-        "label": "Organization name",
-        "terms": "rename team workspace"
-      },
-      "people": {
-        "label": "Members",
-        "terms": "people team roles admin remove"
-      },
-      "invite": {
-        "label": "Invite",
-        "terms": "invite add teammates email"
-      },
-      "invitations": {
-        "label": "Invitations",
-        "terms": "pending resend revoke invites",
-        "description": "Each holds until it's accepted or it expires."
-      },
-      "admin": "Admin",
-      "member": "Member",
-      "someone": "Someone",
-      "more_for": "More for {name}",
-      "you": "You",
-      "role_of": "{name}'s role",
-      "remove_from_org": "Remove from organization",
-      "invited_on": "Invited {day} · Member",
-      "invited": "Invited · Member",
-      "expired": "Expired",
-      "resend": "Resend",
-      "revoke": "Revoke",
-      "couldnt_load": "Couldn't load members",
-      "couldnt_load_body": "Your team's access hasn't changed.",
-      "nobody": "No one by that name",
-      "nobody_admin": "Check the spelling, or invite them.",
-      "nobody_member": "Check the spelling.",
-      "invite_someone": "Invite someone",
-      "bad_address": "One address doesn't look right.",
-      "sent": "{n, plural, one {# invite sent} other {# invites sent}}",
-      "sent_body": "They'll get an email from Helm.",
-      "exists_one": "Already a member or invited.",
-      "exists_many": "These are already members or invited.",
-      "some_failed": "Some couldn't be sent. Check them and try again.",
-      "remove_name": "Remove {name}?",
-      "remove_them": "Remove them?",
-      "remove_body": "They lose access to the organization at once. Chats they started stay with the team.",
-      "remove": "Remove",
-      "invite_to": "Invite to {org}",
-      "invite_teammates": "Invite your teammates",
-      "invite_body": "They join as members. Each gets an email from Helm.",
-      "send_invites": "Send invites",
-      "addresses": "Email addresses",
-      "addresses_hint": "Enter or a comma adds another.",
-      "couldnt_load_org": "Couldn't load your organization",
-      "couldnt_load_org_body": "Check your connection and try again.",
-      "no_org": "No organization yet",
-      "no_org_body": "Sign in again to make one or join one.",
-      "name": "Name",
-      "name_admin": "How it shows to everyone in it.",
-      "name_member": "Only an admin can rename it.",
-      "everyone_in": "Everyone in {org}, and what they can do here.",
-      "everyone": "Everyone in your organization.",
-      "find": "Find someone"
-    },
     "about": {
       "title": "About & updates",
       "terms": "about version build updates upgrade release",
@@ -1995,299 +1918,6 @@
         "customize": "Customize",
         "plugins": "Plugins",
         "browser": "Browser"
-      }
-    },
-    "store": {
-      "says": {
-        "refused": "Only an admin of the organization can do that.",
-        "self": "You can't change your own membership here.",
-        "not_found": "That's already gone.",
-        "invalid": "That doesn't look right.",
-        "too_large": "That picture is too large. Try a smaller one.",
-        "last_admin": "You're the only admin of your organization. Make someone else an admin first.",
-        "busy": "Someone in your organization is changing roles right now. Try again in a moment.",
-        "try_again": "Your account couldn't be deleted just now. Nothing was removed. Try again in a moment.",
-        "timed_out": "Signing in again took too long, so nothing was deleted. Try again."
-      },
-      "couldnt_save_name": "Couldn't save your name",
-      "couldnt_rename_org": "Couldn't rename the organization",
-      "couldnt_remove": "Couldn't remove {name}",
-      "couldnt_remove_them": "Couldn't remove them",
-      "couldnt_change_role": "Couldn't change their role",
-      "couldnt_revoke": "Couldn't revoke the invitation",
-      "invitation_resent": "Invitation sent again",
-      "couldnt_resend": "Couldn't send it again",
-      "couldnt_save_title": "Couldn't save your title",
-      "couldnt_change_photo": "Couldn't change your photo",
-      "couldnt_remove_photo": "Couldn't remove your photo"
-    },
-    "cloud": {
-      "title": "Cloud",
-      "terms": "cloud sandboxes remote machines run agents github repositories usage credits",
-      "description": "Run agents on machines of their own, in your GitHub repositories.",
-      "credit": "{number} credit",
-      "credits": "{number} credits",
-      "range": {
-        "7d": "Last 7 days",
-        "30d": "Last 30 days",
-        "month": "This month",
-        "last_month": "Last month",
-        "90d": "Last 90 days"
-      },
-      "bar": {
-        "label": "{day}, {credits}",
-        "tooltip": "{day} · {credits}"
-      },
-      "usage": {
-        "title": "Usage",
-        "terms": "credits used spent minutes chart days range",
-        "description": "Credits Cloud chats used. A credit is a minute of a small machine.",
-        "used": "{credits} used",
-        "reading": "Reading usage…",
-        "failed": "Couldn't read usage. It shows once Helm can reach Cloud.",
-        "out": "Out of credits. Add some in Billing.",
-        "left": "{credits} left",
-        "range_name": "Usage range"
-      },
-      "github": {
-        "terms": "connect disconnect account clone push another reconnect organization login",
-        "description": "Cloud chats clone your repositories and push their branches through GitHub.",
-        "connected": "Connected",
-        "needs_reconnect": "Needs reconnecting",
-        "needs_reconnect_description": "Chats using it can't push until you do.",
-        "reconnect": "Reconnect",
-        "disconnect": "Disconnect",
-        "another": "Another GitHub account",
-        "another_description": "A work and a personal login, say. Each brings the repositories it reaches.",
-        "another_action": "Connect another",
-        "another_hint": "GitHub connects whichever account your browser is signed in to. To connect a different one, switch accounts on github.com first.",
-        "already_title": "{login} is already connected",
-        "already_body": "GitHub connected the account your browser is signed in to. Switch accounts on github.com, then connect again.",
-        "install": "Another account or organization",
-        "install_description": "Install the Helm app there, or change which repositories it covers. GitHub offers what your browser's account can install on.",
-        "forget_title": "Disconnect {login}?",
-        "forget_body": "Chats using this account stop with a message until you connect it again. Others keep their accounts. New chats use the accounts that are left."
-      },
-      "repos": {
-        "title": "Repositories",
-        "terms": "repos choose github app install private",
-        "description": "Projects on these repositories can run on Cloud. Choose which on GitHub.",
-        "refresh": "Check repositories again",
-        "checking": "Checking repositories…",
-        "none": "None yet",
-        "none_description": "Choose the repositories Cloud chats can open.",
-        "choose": "Choose on GitHub",
-        "private": "Private",
-        "more": "and {n} more"
-      },
-      "unreachable": {
-        "title": "Couldn't check Cloud",
-        "outdated": "This version of Helm can't manage Cloud yet. Update it in About.",
-        "failed": "Helm couldn't reach Cloud. Try again in a moment."
-      },
-      "attention": {
-        "title": "Cloud needs attention",
-        "failed": "Something went wrong with Cloud."
-      },
-      "machine": {
-        "title": "Default machine",
-        "terms": "machine size vcpu memory disk credits rate xlarge large small standard",
-        "description": "The size new Cloud chats start on. Bigger machines use credits faster.",
-        "failed": "Couldn't change the default machine. Try again in a moment."
-      },
-      "reach": {
-        "title": "New chats reach",
-        "terms": "reach access devices isolated isolate remote commands security",
-        "description": "Whether new Cloud chats work with your other devices — their chats, and commands on them — or stay on their own machine. You can change it for each chat from its composer.",
-        "failed": "Couldn't change what new Cloud chats reach. Try again in a moment."
-      }
-    },
-    "billing": {
-      "title": "Billing",
-      "terms": "billing payment stripe credits plan subscription purchase invoice",
-      "description": "Credits run your Cloud chats.",
-      "hours": "about {n} small-machine hours",
-      "try_later": "Try again in a moment.",
-      "changed": {
-        "plan": "You're on {plan}: {credits} a month",
-        "ended": "Your plan has ended",
-        "wont_renew": "Your plan won't renew",
-        "will_renew": "Your plan will renew",
-        "added": "Added {credits}"
-      },
-      "plan_line": {
-        "past_due": "Your last payment didn't go through. Update your card to keep your plan.",
-        "ends": "Ends {date}. You keep its credits until then.",
-        "renews": "Renews {date}."
-      },
-      "stripe_failed": "Stripe's page didn't open",
-      "credits": {
-        "title": "Credits",
-        "terms": "balance left remaining monthly extra hours",
-        "description": "What Cloud chats can spend. A credit is a minute of a small machine.",
-        "none": "Choose a plan or buy credits to run Cloud chats.",
-        "unit": "{n, plural, one {credit} other {credits}}",
-        "split": "{plan} plan credits, {extra} extra",
-        "plan_label": "Plan credits",
-        "no_plan": "No plan yet. Choose one below.",
-        "of_resets": "Of {total} · resets {date}",
-        "of": "Of {total}",
-        "extra_label": "Extra credits",
-        "extra_description": "Never expire. Used once plan credits run out."
-      },
-      "plan": {
-        "title": "Plan",
-        "terms": "subscription subscribe base pro max monthly price manage cancel renew",
-        "description": "A plan's credits come each month and run out at its end.",
-        "current_plan": "Current plan",
-        "switch": "Switch",
-        "choose": "Choose {plan}",
-        "card_name": "{plan} plan",
-        "current": "Current",
-        "per_month": "/ month",
-        "a_month": "{credits} a month",
-        "current_row": "{plan} · {price} a month",
-        "manage": "Manage subscription"
-      },
-      "extra": {
-        "title": "Extra credits",
-        "terms": "buy purchase packs top up never expire",
-        "description": "Bought once, never expire, and used once a plan's credits run out.",
-        "packs": "{n, plural, one {# pack} other {# packs}} · {hours}",
-        "packs_name": "Packs",
-        "buy": "Buy for {price}"
-      },
-      "load_failed": "Couldn't load billing",
-      "unavailable": {
-        "title": "Plans and credits can't be bought here yet",
-        "body": "Your credits still show here."
-      },
-      "pending": {
-        "title": "Finish in your browser",
-        "body": "This page updates when it's done."
-      }
-    },
-    "profile": {
-      "title": "Account",
-      "terms": "account profile you me card member sign in",
-      "description_org": "How you appear to everyone in {org}.",
-      "description_team": "How you appear to your team.",
-      "photo": {
-        "label": "Photo",
-        "terms": "avatar picture image",
-        "own": "Shows beside your name across Helm.",
-        "from_sign_in": "From the account you signed in with.",
-        "avatar": "Your photo",
-        "change": "Change",
-        "choose": "Choose a photo",
-        "images": "Images",
-        "open_failed": "Couldn't open that picture",
-        "open_failed_body": "Helm couldn't read it as a PNG or JPEG.",
-        "preview": "Your photo, as it will show",
-        "zoom": "Zoom"
-      },
-      "crop": {
-        "title": "Your photo",
-        "body": "Drag to place it; zoom to fill the circle.",
-        "confirm": "Use photo"
-      },
-      "name": {
-        "label": "Name",
-        "terms": "display name first last rename",
-        "description": "What your teammates call you. It's on your card.",
-        "empty": "Your teammates need something to call you.",
-        "too_long": "That's longer than a name needs to be."
-      },
-      "job_title": {
-        "label": "Title",
-        "terms": "job role position what you do",
-        "description": "Under your name, wherever it shows.",
-        "placeholder": "What you do",
-        "too_long": "That's longer than a title needs to be."
-      },
-      "username": {
-        "label": "Username",
-        "terms": "handle card address claim",
-        "not_chosen": "Not chosen yet. Your card needs one."
-      },
-      "email": {
-        "label": "Signed in as",
-        "terms": "email address mail account organization sync",
-        "not_signed_in": "Not signed in",
-        "local": "Sessions stay on this computer.",
-        "org": "In {org}. Your sessions sync across your devices.",
-        "sync": "Your sessions sync across your devices."
-      },
-      "card": {
-        "label": "Member card",
-        "terms": "share copy link x twitter",
-        "share_text": "Just claimed my Helm card",
-        "none": "No card yet"
-      },
-      "devices": {
-        "label": "Signed in on",
-        "terms": "devices machines computers",
-        "this": "This device"
-      },
-      "sign_out": {
-        "label": "Sign out",
-        "terms": "log out logout leave account session",
-        "busy": "Signing out…",
-        "description": "This computer stops syncing until you sign in again.",
-        "confirm_title": "Sign out of Helm?",
-        "confirm_body": "Your sessions stay in your account. On this computer, setup opens again."
-      },
-      "delete": {
-        "label": "Delete account",
-        "terms": "remove close account erase forever",
-        "busy": "Deleting your account…",
-        "description": "Your account, its card and your place in your organization, for good.",
-        "failed": "Couldn't delete your account",
-        "confirm_title": "Delete your account?",
-        "confirm_body_org": "You'll leave {org} and be signed out everywhere. Your card's address is retired. This can't be undone. You'll sign in again to confirm it's you.",
-        "confirm_body": "You'll be signed out everywhere. Your card's address is retired. This can't be undone. You'll sign in again to confirm it's you.",
-        "step_up": {
-          "title": "To delete your account, sign in again",
-          "body": "Finish signing in in your browser. Your account is deleted as soon as you have."
-        }
-      },
-      "claim": {
-        "open": "Claim a username",
-        "title": "Claim a username",
-        "body": "Your card's address. It's chosen once, and yours for good.",
-        "confirm": "Claim",
-        "placeholder": "yourname",
-        "invalid": "3 to 20 letters, digits, _ or -."
-      },
-      "save": "Save changes",
-      "signed_out": {
-        "description": "Sign in to show up as yourself across Helm.",
-        "yours": "Yours when you sign in",
-        "name": "Your name and photo",
-        "name_description": "How your team sees you, beside every chat you share.",
-        "card": "Your member card",
-        "card_description": "Numbered by when you joined, with an address of your own.",
-        "sessions": "Your sessions, everywhere",
-        "sessions_description": "Pick up any chat on your phone or another computer.",
-        "sign_in": "Sign in"
-      },
-      "keys": {
-        "label": "Signing keys",
-        "terms": "keys signing plugins templates security revoke fingerprint devices",
-        "description": "Your devices sign the plugins and templates you make with these. If you don't recognise a key, revoke it.",
-        "this_mac": "This computer",
-        "another_device": "Another device",
-        "new": "New",
-        "added": "Added {date}",
-        "revoked": "Revoked {date}",
-        "revoke": "Revoke",
-        "revoke_title": "Revoke this key?",
-        "revoke_body": "Plugins and templates it signed will stop counting as yours.",
-        "revoke_failed": "Couldn't revoke the key",
-        "none": "No signing keys yet.",
-        "none_how": "One is made when you sign a plugin.",
-        "failed": "Couldn't load your signing keys",
-        "retry": "Try again"
       }
     },
     "browser": {
@@ -3043,102 +2673,18 @@
   },
   "onboarding": {
     "skip_for_now": "Skip for now",
-    "not_now": "Not now",
-    "signin": {
-      "title": "Welcome\nto Helm",
-      "lines": {
-        "phone": "Pick up any chat on your phone.",
-        "machines": "Run agents on any of your machines.",
-        "cloud": "Hand a chat to Helm Cloud and walk away."
-      },
-      "waiting": "Finish signing in in your browser.",
-      "failed": "Couldn't sign in. Nothing was changed.",
-      "have_account": "I already have an account",
-      "waiting_browser": "Waiting for the browser",
-      "create": "Create an account"
-    },
     "appearance": {
-      "sign_out": "Sign out",
       "title": "Make it yours",
       "body": "Pick a look. You can change it any time in Settings."
     },
     "done": {
-      "owner": "Owner",
-      "member": "Member",
-      "who": {
-        "two": "{a} and {b}",
-        "more": "{a}, {b} and {n} more"
-      },
-      "invites_sent": "{n, plural, one {# invite sent} other {# invites sent}}",
-      "invites_join": "{n, plural, one {{who} joins as a member once they accept.} other {{who} join as members once they accept.}}",
-      "synced": {
-        "label": "Chats stay in step",
-        "description": "Your chats and agents sync across all your devices."
-      },
       "local": {
         "label": "Chats stay on this computer",
-        "description": "Sign in any time to sync them to your other devices."
+        "description": "Nothing is sent to a Helm server: there isn't one."
       },
-      "open_org": "Open {org}",
       "open_zeron": "Open Helm",
-      "title_org": "{org} is ready",
       "title": "You're all set",
-      "body": "Here's what was set up.",
-      "body_owner": "You're its owner. Here's what was set up.",
-      "body_member": "You're a member. Here's what was set up."
-    },
-    "github": {
-      "title": "Connect GitHub",
-      "body": "Cloud agents work in your repositories on machines of their own. Connect GitHub so they can clone and push."
-    },
-    "org": {
-      "creating": "Creating",
-      "title": "Name your organization",
-      "failed": "Couldn't create {name}. Nothing was saved.",
-      "body": "It's what your teammates see when they join.",
-      "field": "Organization name",
-      "placeholder": "Your company or team"
-    },
-    "invite": {
-      "one_address": "One address",
-      "failed_one": "{why, select, invalid {{who} isn't an address Helm can send to.} exists {{who} is already in or invited.} other {{who} couldn't be sent.}}",
-      "failed_many": "{why, select, invalid {{who} isn't an address Helm can send to, and {n} more weren't sent.} exists {{who} is already in or invited, and {n} more weren't sent.} other {{who} couldn't be sent, and {n} more weren't sent.}}",
-      "nothing_sent": "Nothing was sent. {says}",
-      "bad_addresses": "{n, plural, one {One address doesn't look right.} other {# addresses don't look right.}}",
-      "too_many": "Up to {max} at a time.",
-      "invited_teammate": "Invited teammate",
-      "invited": "Invited",
-      "sending": "Sending",
-      "send_invites": "Send invites",
-      "send_n": "{n, plural, one {Send # invite} other {Send # invites}}",
-      "title": "Invite your teammates",
-      "sent": "{n, plural, one {# invite sent. They'll get an email from Helm.} other {# invites sent. They'll get an email from Helm.}}",
-      "body": "Chats and agents you share stay in step for everyone.",
-      "field": "Email addresses",
-      "hint": "Enter or a comma adds another. They join as members."
-    },
-    "username": {
-      "checking_label": "Checking the username",
-      "checking": "Checking",
-      "available": "Available",
-      "taken": "Taken",
-      "reserved": "Reserved",
-      "invalid": "Letters, digits, _ and - only",
-      "start": "Start with a letter or digit",
-      "short": "At least {n} characters",
-      "long": "At most {n} characters",
-      "unknown": "Couldn't check",
-      "saving": "Saving",
-      "title": "Claim your username",
-      "failed": "Couldn't save @{name}. {says} Nothing was changed.",
-      "body": "It's your card's address, and it's yours for good.",
-      "field": "Username",
-      "placeholder": "username"
-    },
-    "card": {
-      "draft": "Just claimed my Helm card",
-      "failed_title": "Your card didn't load",
-      "failed_body": "{says} Try again in a moment."
+      "body": "Here's what was set up."
     },
     "providers": {
       "title_install": "Install an agent",
@@ -3149,7 +2695,15 @@
       "found": "{n, plural, one {Found # agent on this computer. Sign in to any you'd like to use.} other {Found # agents on this computer. Sign in to any you'd like to use.}}",
       "this_mac": "this computer"
     },
-    "try_again": "Try again"
+    "welcome": {
+      "title": "Welcome\nto Helm",
+      "lines": {
+        "agents": "Run several coding agents side by side.",
+        "local": "Your chats and code stay on this computer.",
+        "account": "No account to create: use the subscriptions you have."
+      },
+      "start": "Get started"
+    }
   },
   "intro": {
     "headline": {
@@ -3716,16 +3270,6 @@
         "failed": "Something went wrong."
       }
     },
-    "auth": {
-      "says": {
-        "cancelled": "Sign-in was cancelled.",
-        "denied": "Sign-in was turned down in the browser. Try again when you're ready.",
-        "timed_out": "The browser didn't finish signing you in. Try again.",
-        "offline": "Helm can't be reached. Check your connection and try again.",
-        "expired": "You were signed out. Sign in again to carry on.",
-        "failed": "Sign-in didn't finish. Try again."
-      }
-    },
     "cloud": {
       "reach_not_changed": "Couldn't change what this Cloud chat reaches."
     }
@@ -3994,9 +3538,7 @@
       "try_again": "Try again",
       "remove_body_device": "It stops everywhere in Helm on {device} at once. Its folder goes to the removed items in that computer's plugins folder, in case you want it back.",
       "install_dialog_title_device": "Install a plugin on {device}",
-      "install_dialog_body_device": "Paste a link to a .zeron-plugin file, a GitHub release or a repository, or choose a file on this computer. Helm checks who signed it, and you allow what it asks before it runs there.",
-      "setup_title": "Finish setting up your account",
-      "setup_body": "Your plugins load as soon as you've chosen where you work."
+      "install_dialog_body_device": "Paste a link to a .zeron-plugin file, a GitHub release or a repository, or choose a file on this computer. Helm checks who signed it, and you allow what it asks before it runs there."
     },
     "consent": {
       "made_by_you": "Made by you",

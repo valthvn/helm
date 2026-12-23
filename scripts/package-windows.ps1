@@ -162,11 +162,11 @@ try {
     $version = Get-ZeronVersion $built
     if ($ZgxVersion) {
         if ($version -ne $ZgxVersion) { throw "$built isn't the $ZgxVersion app (it says $version)" }
-        $stagingMarks = 'staging\.zeron\.sh|zeron-edge-staging|client_01KWD0E9SYPV2WE4QN9TP9DP0W'
+        $zeronMarks = '(edge|staging)\.zeron\.sh|zeron-edge|client_01KWD0E'
         $engineBuiltinsDigest = $null
         foreach ($binary in @($built, $ZgxEngine)) {
             $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($binary))
-            if ($text -match $stagingMarks) { throw "$binary carries staging's edge or sign-in client: $($Matches[0])" }
+            if ($text -match $zeronMarks) { throw "$binary carries one of Zeron's servers or its sign-in client: $($Matches[0])" }
             if ($binary -eq $built -and $text.Contains('Luau was built with its asserts')) {
                 throw "$built was built with Luau's asserts: LUAU_CXXFLAGS=-DNDEBUG (apps/zgx/.cargo/config.toml) didn't reach it"
             }

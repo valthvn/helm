@@ -227,8 +227,8 @@ mod tests {
 
     #[test]
     fn beta_reads_its_own_folder() {
-        assert_eq!(Channel::Stable.base("https://edge.zeron.sh/releases/"), "https://edge.zeron.sh/releases");
-        assert_eq!(Channel::Beta.base("https://edge.zeron.sh/releases"), "https://edge.zeron.sh/releases/beta");
+        assert_eq!(Channel::Stable.base("https://edge.example/releases/"), "https://edge.example/releases");
+        assert_eq!(Channel::Beta.base("https://edge.example/releases"), "https://edge.example/releases/beta");
     }
 
     #[test]

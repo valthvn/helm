@@ -1,5 +1,4 @@
 local SIDE = "#shell-sidebar"
-local SIGNED_OUT_PAGE = "Sign in to show up as yourself across Helm."
 
 local function open(command: string): any
 	local app = mount("shell_fixture.luau")
@@ -14,32 +13,14 @@ local function shows(app: any, scope: string, text: string): boolean
 	return app:tree(scope):find(text, 1, true) ~= nil
 end
 
-test("restoring: the sidebar's foot says no workspace of its own", function()
-	local app = open("settings_stub.restoring")
-	expect(shows(app, SIDE, "Local")).to_be(false)
-end)
-
-test("signed out, said by the engine: the sidebar's foot says Local", function()
-	local app = open("settings_stub.signed_out")
+test("the sidebar's foot says Local and opens the settings", function()
+	local app = mount("shell_fixture.luau")
+	app:resize(1200, 1000)
+	app:frames(30)
 	expect(shows(app, SIDE, "Local")).to_be(true)
-end)
-
-test("restoring: the Account page isn't the signed-out one", function()
-	local app = open("settings_stub.restoring")
-	app:command("shell.settings")
+	app:click(`{SIDE} >> role:button "Local"`)
 	app:frames(20)
-	app:click(`#settings-nav >> role:tab "Account"`)
-	app:frames(30)
-	expect(shows(app, "#settings-page", SIGNED_OUT_PAGE)).to_be(false)
-end)
-
-test("signed out, said by the engine: the Account page offers signing in", function()
-	local app = open("settings_stub.signed_out")
-	app:command("shell.settings")
-	app:frames(20)
-	app:click(`#settings-nav >> role:tab "Account"`)
-	app:frames(30)
-	expect(shows(app, "#settings-page", SIGNED_OUT_PAGE)).to_be(true)
+	expect(app:state("shell_route_path")).to_be("/settings/general")
 end)
 
 test("loading: the sidebar doesn't say there are no sessions", function()

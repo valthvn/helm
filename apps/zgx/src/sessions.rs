@@ -1776,23 +1776,13 @@ fn connection(c: &Json) -> Option<&'static str> {
     }
 }
 
-fn workspace_locator(scope: &str, device: Option<&str>, signed_in: Option<(String, Option<String>)>) -> Option<String> {
-    let (name, identity) = match scope {
-        "synced" | "development" => {
-            let (user, org) = signed_in?;
-            let name = if scope == "synced" { "Synced" } else { "Development" };
-            (name, format!("user:{user}:org:{}", org.as_deref().unwrap_or("personal")))
-        }
-        "local" => ("Local", format!("device:{}", device?)),
-        _ => return None,
-    };
-    Some(zeron_notify::links::workspace_locator_of(name, &identity))
+fn local_locator(device: &str) -> String {
+    zeron_notify::links::workspace_locator_of("Local", &format!("device:{device}"))
 }
 
 pub(crate) async fn current_locator() -> Option<String> {
     let info = engine::get().call("EngineInfo", json!({})).await.ok()?;
-    let scope = info["workspaceScope"].as_str().unwrap_or_default();
-    workspace_locator(scope, info["deviceId"].as_str(), crate::auth::signed_in())
+    Some(local_locator(info["deviceId"].as_str()?))
 }
 
 use zeron_notify::links::conversation_link;
@@ -1910,13 +1900,7 @@ mod tests {
 
     #[test]
     fn conversation_links_match_production() {
-        let who = || Some(("u1".to_string(), Some("o1".to_string())));
-        assert_eq!(super::workspace_locator("synced", None, who()).as_deref(), Some("9a37c6ea679064d8"));
-        assert_eq!(super::workspace_locator("synced", None, Some(("u1".into(), None))).as_deref(), Some("0ddcd6f86c3d02d2"));
-        assert_eq!(super::workspace_locator("development", None, who()).as_deref(), Some("a86094ce7b623374"));
-        assert_eq!(super::workspace_locator("local", Some("d9"), None).as_deref(), Some("e2ee91fa9d910190"));
-        assert_eq!(super::workspace_locator("synced", None, None), None, "signed out: not knowable");
-        assert_eq!(super::workspace_locator("local", None, who()), None);
+        assert_eq!(super::local_locator("d9"), "e2ee91fa9d910190");
         assert_eq!(super::conversation_link("c 1/x", "abc"), "helm-ade://open/chat/c%201%2Fx?workspace=abc");
     }
 

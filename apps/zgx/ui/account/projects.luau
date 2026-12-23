@@ -43,16 +43,16 @@ function M.artwork(p: { id: string, device: string, path: string }, done: (src: 
 	end)
 end
 function M.upload_icon(path: string, crop: { x: number, y: number, side: number }): any
-	return ui.call("account.upload_image", { path = path, x = crop.x, y = crop.y, side = crop.side })
+	return ui.call("projects.save_image", { path = path, x = crop.x, y = crop.y, side = crop.side })
 end
 function M.forget_icon(url: string)
-	ui.call("account.delete_image", { url = url }):after(function() end, function() end)
+	ui.call("projects.forget_image", { url = url }):after(function() end, function() end)
 end
 function M.icon_file(url: string): any
-	return ui.call("account.photo_file", { url = url })
+	return ui.call("projects.image_file", { url = url })
 end
 function M.picture_size(path: string): any
-	return ui.call("account.photo_size", { path = path })
+	return ui.call("projects.image_size", { path = path })
 end
 
 return M

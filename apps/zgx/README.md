@@ -4,25 +4,21 @@ Helm's desktop app, built on [zgx](https://zgx.zeron.sh). The interface is
 Luau (`ui/`): it hot-reloads as it is saved, keeping its state, so most work
 never rebuilds Rust. The Rust host (`src/main.rs`) makes windows, registers
 fonts, answers the scripts' actions, and speaks to a Helm engine
-(`src/engine/`), which owns the account, this machine's agents, plugins, and
-GitHub for Cloud.
+(`src/engine/`), which owns this machine's agents and plugins.
 
 Subsystem guides: [Composer](docs/composer.md) · [Plugins](docs/plugins.md) ·
 [Templates](docs/templates.md) · [Themes](docs/themes.md) · [i18n](docs/i18n.md).
 
 ## Running it
 
-**Dev builds talk to Helm's staging servers, not production.** Signing in
-uses staging's edge (`https://staging.zeron.sh`) and sign-in client, and
-the engine zgx starts keeps its data in `~/.helm-ade-staging`: your production
-account, chats and devices aren't there. `HELM_ADE_ZGX_ENV=production` points a
-build at production instead (`src/auth.rs` lists the other overrides). Release
-packages build with `--features beta`, which targets production only and uses
-the installed `~/.helm-ade` data dir and port `27754` (see `dist/README.md`).
+Dev builds keep their data in `~/.helm-ade-staging`, apart from the installed
+app's `~/.helm-ade`. Release packages build with `--features beta`, which uses
+`~/.helm-ade` and port `27754` (see `dist/README.md`). There is no account and
+no server: the engine always runs its local profile.
 
 You need Rust 1.85 or newer (edition 2024). The app builds and ships on macOS
 (Apple silicon, macOS 13+), Linux (x86_64 and aarch64), and Windows (x86_64).
-It lives in `apps/zgx` in `zeronsh/zeron`.
+It lives in `apps/zgx` in `valthvn/helm`.
 
 On macOS you also need Zig 0.16 (`brew install zig@0.16`): Ghostty draws the
 panel's terminals there (`zgx-desktop`'s `ghostty` feature), and zgx builds it
@@ -352,7 +348,7 @@ it opened on. From a fullscreen app it is covered and waits; zgx's
 
 **When a plugin fails** (at load, at build, or later), Helm goes on without it, with the window's state kept (`src/plugins/recovery.rs`).
 
-**Examples and how to write one:** `plugins-dev/README.md`. A staging rig of three engines is in `plugins-dev/rig/`.
+**Examples and how to write one:** `plugins-dev/README.md`.
 
 ```sh
 helm-ade plugin new my-plugin          # yours, signed; edit init.luau and it reloads

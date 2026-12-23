@@ -94,17 +94,15 @@ impl Desktop {
                 Err(error) => eprintln!("zeron-zgx: updates: couldn't leave the beta channel: {error}"),
             }
         }
-        let edge = crate::auth::endpoint().edge;
         let checker = {
             let _runtime = tokio().enter();
-            Updater::spawn_desktop(edge.clone())
+            Updater::spawn_desktop(String::new())
         };
         let blocker = install.desktop_update_blocker();
         Some(Rc::new(Self {
             install,
             blocker,
             automatic: zeron_update::desktop_auto_update_enabled(),
-            edge,
             data_dir,
             checker,
             status: RefCell::default(),
@@ -159,7 +157,7 @@ impl Desktop {
         let Some(version) = self.available() else { return };
         *self.flow.borrow_mut() = Flow::Downloading { version: version.clone() };
         publish();
-        let (edge, data_dir, install) = (self.edge.clone(), self.data_dir.clone(), self.install.clone());
+        let (data_dir, install) = (self.data_dir.clone(), self.install.clone());
         let me = self.clone();
         engine::get().spawn(async move {
             let staged = on_tokio(async move {
@@ -285,7 +283,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
                 desktop.status_heard(status);
                 return Ok(Value::record([("latest", Value::from(latest.as_str())), ("available", Value::Bool(available))]));
             }
-            let manifest = on_tokio(async { zeron_update::fetch_latest_on(zeron_cli::DEFAULT_EDGE_URL, Channel::Stable).await })
+            let manifest = on_tokio(async { zeron_update::fetch_latest_on("", Channel::Stable).await })
                 .await
                 .ok_or("failed")?
                 .map_err(|err| feed_outcome(&format!("{err:#}")))?;
@@ -397,9 +395,6 @@ fn start(about: &Rc<About>) {
         let heard = Rc::downgrade(&about);
         let watch = rpc.watch("UpdateStatus", json!({}), move |item| {
             if let Some(about) = heard.upgrade() {
-                if let Some(version) = item["currentVersion"].as_str() {
-                    crate::errors::set_engine_version(Some(version.to_owned()));
-                }
                 *about.status.borrow_mut() = item;
                 about.publish();
             }
@@ -408,9 +403,6 @@ fn start(about: &Rc<About>) {
         let (me, rpc) = (about.clone(), rpc.clone());
         engine::get().spawn(async move {
             if let Ok(info) = rpc.call("EngineInfo", json!({})).await {
-                if let Some(version) = info["version"].as_str() {
-                    crate::errors::set_engine_version(Some(version.to_owned()));
-                }
                 *me.build.borrow_mut() = info["build"].as_str().map(Into::into);
                 me.publish();
             }

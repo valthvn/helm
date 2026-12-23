@@ -1,33 +1,20 @@
 use zeron_cli::EngineCommand;
 
-use crate::{auth_cli, engine_config_from_env, ipc_cli, mcp_cli, plugin_cli};
+use crate::{status_cli, engine_config_from_env, ipc_cli, mcp_cli, plugin_cli};
 
 pub fn run_engine_command(command: EngineCommand) -> anyhow::Result<()> {
     match command {
         EngineCommand::Headless => {
-            crate::crash::install_panic_hook();
             let config = engine_config_from_env();
             let runtime = tokio::runtime::Runtime::new()?;
             runtime.block_on(async {
-                crate::crash::maybe_spawn_startup_upload(
-                    config.data_dir.clone(),
-                    config.edge_url.clone(),
-                );
                 let engine = zeron_engine::Engine::new(config);
                 engine.run().await
             })
         }
-        EngineCommand::Login => {
-            let runtime = tokio::runtime::Runtime::new()?;
-            runtime.block_on(auth_cli::login(engine_config_from_env()))
-        }
-        EngineCommand::Logout => {
-            let runtime = tokio::runtime::Runtime::new()?;
-            runtime.block_on(auth_cli::logout(engine_config_from_env()))
-        }
         EngineCommand::Status => {
             let runtime = tokio::runtime::Runtime::new()?;
-            runtime.block_on(auth_cli::status(engine_config_from_env()))
+            runtime.block_on(status_cli::status(engine_config_from_env()))
         }
         EngineCommand::Sync => {
             let runtime = tokio::runtime::Runtime::new()?;

@@ -17,7 +17,6 @@ mod desktop_blur;
 mod engine;
 mod engine_update;
 mod editor_menu;
-mod errors;
 mod favicons;
 mod files;
 mod fonts;
@@ -225,7 +224,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         windows_install::show_missing_files(&message);
         return Err(message.into());
     }
-    errors::init();
     let mut screen = Screen::Intro;
     let mut asked_for_intro = false;
     let mut inspect = false;
@@ -258,13 +256,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if matches!(screen, Screen::Intro) && !asked_for_intro {
-        let session = auth::session_exists();
-        match opening(session, session && finished_setup_before(), welcomed(), onboarded()) {
-            Opening::Intro => {}
-            Opening::Welcome => WELCOME.store(true, std::sync::atomic::Ordering::Relaxed),
-            Opening::Setup => screen = Screen::Onboarding,
-            Opening::Main => screen = Screen::Main,
-        }
+        screen = first_screen(onboarded());
     }
 
     compile_ahead(&screen);
@@ -487,52 +479,11 @@ fn onboarded_marker() -> Option<PathBuf> {
 }
 
 fn onboarded() -> bool {
-    onboarded_marker().is_some_and(|path| path.is_file()) || (cfg!(feature = "beta") && finished_in_zeron_app())
+    onboarded_marker().is_some_and(|path| path.is_file())
 }
 
-static WELCOME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-fn welcomed_marker() -> Option<PathBuf> {
-    zgx_script::app_data_dir(APP_ID).map(|dir| dir.join("welcomed"))
-}
-
-fn welcomed() -> bool {
-    welcomed_marker().is_some_and(|path| path.is_file())
-}
-
-fn finished_setup_before() -> bool {
-    onboarded_marker().is_some_and(|path| path.is_file()) || finished_in_zeron_app()
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum Opening {
-    Intro,
-    Welcome,
-    Setup,
-    Main,
-}
-
-fn opening(session: bool, finished_before: bool, welcomed: bool, onboarded: bool) -> Opening {
-    if session && welcome_due(finished_before, welcomed) {
-        Opening::Welcome
-    } else if onboarded {
-        Opening::Main
-    } else if session {
-        Opening::Setup
-    } else {
-        Opening::Intro
-    }
-}
-
-fn welcome_due(finished_before: bool, welcomed: bool) -> bool {
-    finished_before && !welcomed
-}
-
-fn finished_in_zeron_app() -> bool {
-    engine::data_dir()
-        .and_then(|dir| std::fs::read(dir.join("ui-settings.json")).ok())
-        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-        .is_some_and(|settings| settings["onboardingCompleted"].as_bool() == Some(true))
+fn first_screen(onboarded: bool) -> Screen {
+    if onboarded { Screen::Main } else { Screen::Intro }
 }
 
 const LOAD_BUDGET: Duration = Duration::from_secs(30);
@@ -561,7 +512,6 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
         ScriptHost::new(&cx.ui.runtime, path).app_id(APP_ID).large_heap_goal(150).limits(script_limits()),
         &lent,
     );
-    errors::attach_host(&host, entry);
     zgx_run::install_fetcher(&host);
     host.window_chrome(
         cx.window_info.titlebar_area.clone(),
@@ -582,9 +532,6 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
     if let Ok(step) = std::env::var("HELM_ADE_ZGX_STEP") {
         host.shared("onboarding.start", step.as_str());
     }
-    if WELCOME.load(std::sync::atomic::Ordering::Relaxed) {
-        host.shared("onboarding.welcome", true);
-    }
     if std::env::var_os("HELM_ADE_ZGX_REPLAY").is_some() {
         host.shared("onboarding.replay", true);
     }
@@ -604,17 +551,10 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
         if left.replace(true) {
             return;
         }
-        WELCOME.store(false, std::sync::atomic::Ordering::Relaxed);
         if let Some(path) = onboarded_marker() {
             let _ = path.parent().map(std::fs::create_dir_all);
             if let Err(error) = std::fs::write(&path, b"") {
                 eprintln!("zeron-zgx: setup's end wasn't remembered: {error}");
-            }
-        }
-        if let Some(path) = welcomed_marker() {
-            let _ = path.parent().map(std::fs::create_dir_all);
-            if let Err(error) = std::fs::write(&path, b"") {
-                eprintln!("zeron-zgx: the welcome wasn't remembered: {error}");
             }
         }
         windows.open(main_window(), move |cx| open_main(cx, false));
@@ -626,7 +566,6 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
         if left.replace(true) {
             return;
         }
-        WELCOME.store(false, std::sync::atomic::Ordering::Relaxed);
         windows.open(onboarding_window(), move |cx| open(cx, "app.luau", false));
         window.close();
     });
@@ -672,7 +611,6 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
     haptics::install(&host);
     heavier_text::install(cx, &host);
     if entry != "intro.luau" {
-        auth::install(cx, &host);
         agents::install(&host);
         mcp::install(&host);
         acp_registry::install(cx, &host);
@@ -1633,23 +1571,13 @@ mod glass_tests {
 }
 
 #[cfg(test)]
-mod welcome_tests {
-    #[test]
-    fn the_welcome_is_for_who_had_finished_setup_and_only_once() {
-        assert!(super::welcome_due(true, false));
-        assert!(!super::welcome_due(true, true));
-        assert!(!super::welcome_due(false, false));
-    }
+mod first_screen_tests {
+    use super::{Screen, first_screen};
 
     #[test]
-    fn setup_finished_without_an_account_opens_the_main_window() {
-        use super::{Opening, opening};
-        assert_eq!(opening(false, false, false, true), Opening::Main);
-        assert_eq!(opening(false, false, false, false), Opening::Intro);
-        assert_eq!(opening(true, false, false, true), Opening::Main);
-        assert_eq!(opening(true, false, false, false), Opening::Setup);
-        assert_eq!(opening(true, true, false, true), Opening::Welcome);
-        assert_eq!(opening(true, true, true, true), Opening::Main);
+    fn setup_shows_once_and_never_waits_for_an_account() {
+        assert!(matches!(first_screen(false), Screen::Intro));
+        assert!(matches!(first_screen(true), Screen::Main));
     }
 }
 

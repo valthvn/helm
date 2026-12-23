@@ -1,5 +1,4 @@
 local ds = require("@ds")
-local state = require("./state")
 local Onboarding = ds.Onboarding
 
 local M = {}
@@ -29,11 +28,11 @@ M.MEMBERS = {
 } :: { [string]: ds.CardMember }
 local MEMBERS = M.MEMBERS
 
-local TITLE = ui.t("onboarding.signin.title")
+local TITLE = ui.t("onboarding.welcome.title")
 local LINES = {
-	ui.t("onboarding.signin.lines.phone"),
-	ui.t("onboarding.signin.lines.machines"),
-	ui.t("onboarding.signin.lines.cloud"),
+	ui.t("onboarding.welcome.lines.agents"),
+	ui.t("onboarding.welcome.lines.local"),
+	ui.t("onboarding.welcome.lines.account"),
 }
 
 local WORD, MEASURE = 184, 300
@@ -62,27 +61,14 @@ export type Wall = {
 	intrudes: number,
 }
 
-export type Props = {
-	status: State<string>?,
-	walls: { [string]: () -> Wall }?,
-	direction: State<string>?,
-	on_create: (() -> ())?,
-	on_existing: (() -> ())?,
-	on_cancel: (() -> ())?,
-	on_skip: (() -> ())?,
-	says: (() -> string?)?,
-}
-
 function M.wall(): Wall
 	local inset = ui.theme.get("space.6") :: number
 	return {
 		build = function()
 			local handed = (epoch:peek() :: number) > 0
-			local again = state.wall_again:peek()
-			local first = arrived:peek() and (again or (not handed and born:peek() == 0))
+			local first = arrived:peek() and not handed and born:peek() == 0
 			if first then
 				born:set(ui.now())
-				state.wall_again:set(false)
 			end
 			return ds.CardWall.Wall {
 				z = M.WALL.z,
@@ -106,93 +92,19 @@ function M.wall(): Wall
 	}
 end
 
-function M.screen(props: Props?): Node
-	local p: Props = props or {}
-	local status = p.status or ui.state("signin_status", "ready")
-	local walls = p.walls or { one = M.wall }
-	local direction = p.direction or ui.state("signin_wall", "one")
-	local function said(): string
-		local s = status:get()
-		if s == "waiting" then
-			return ui.t("onboarding.signin.waiting"):get()
-		elseif s == "failed" then
-			return (if p.says then p.says() else nil) or ui.t("onboarding.signin.failed"):get()
-		end
-		return ""
-	end
+function M.screen(props: { on_start: () -> () }): Node
 	local lines: { Node } = {}
 	for _, l in LINES do
 		table.insert(lines, ui.text { l, text_size = "$font.size.lg", line_height = "$font.line.lg", color = "$text.secondary", wrap = true })
 	end
-	local gap = ui.theme.get("space.5") :: number
-	local line_h = ui.theme.get("font.line.md") :: number
-	local words = ui.column {
-		id = "copy",
-		relative = true,
-		grow = 1,
-		min_w = WORD,
-		max_w = MEASURE,
-		ml = "$space.4",
-		gap = "$space.5",
-		ds.Text { TITLE, style = "display", heading = 1, wrap = true },
-		ui.column { w_full = true, gap = "$space.2", table.unpack(lines) },
-		ui.text {
-			said,
-			absolute = true,
-			left = 0,
-			bottom = -(gap + line_h),
-			h = line_h,
-			text_size = "$font.size.md",
-			line_height = "$font.line.md",
-			color = function()
-				return if status:get() == "failed" then "$zeron.tone.danger.ink" else "$text.secondary"
-			end,
-		},
-	}
+	local wall = M.wall()
 	local inset = ui.theme.get("space.6") :: number
 	local pad = ui.theme.get("space.4") :: number
 	local room = ui.ref()
-	local function row_w(): number
-		local kept = walls[direction:get()]().intrudes + pad
-		return math.max(WORD, math.min(MEASURE + pad, (room.width or 680 - 2 * inset) - kept))
-	end
 	return Onboarding.Step {
 		center = true,
-		lead = Onboarding.Quiet {
-			label = function()
-				return if status:get() == "waiting" then ui.t("common.cancel"):get() else ui.t("onboarding.signin.have_account"):get()
-			end,
-			on_click = function()
-				local go = if status:peek() == "waiting" then p.on_cancel else p.on_existing
-				if go then
-					go()
-				end
-			end,
-		},
-		aside = Onboarding.Quiet { label = ui.t("onboarding.skip_for_now") :: any, on_click = p.on_skip },
-		continue = {
-			label = function()
-				local s = status:get()
-				return if s == "waiting"
-					then ui.t("onboarding.signin.waiting_browser"):get()
-					elseif s == "failed" then ui.t("onboarding.try_again"):get()
-					else ui.t("onboarding.signin.create"):get()
-			end,
-			disabled = function()
-				return status:get() == "waiting"
-			end,
-			on_click = p.on_create,
-		},
-		ui.div {
-			absolute = true,
-			left = 0,
-			right = 0,
-			top = 0,
-			bottom = 0,
-			ui.presence(direction, function(d: string): Node
-				return walls[d]().build()
-			end, { enter = { opacity = { 0, 1 }, duration = 320 }, exit = { opacity = 0, duration = 200 } }),
-		},
+		continue = { label = ui.t("onboarding.welcome.start") :: any, on_click = props.on_start },
+		ui.div { absolute = true, left = 0, right = 0, top = 0, bottom = 0, wall.build() },
 		ui.column {
 			ref = room,
 			w_full = true,
@@ -203,9 +115,20 @@ function M.screen(props: Props?): Node
 			pointer_events = "none",
 			ui.row {
 				id = "words",
-				w = row_w,
+				w = function(): number
+					return math.max(WORD, math.min(MEASURE + pad, (room.width or 680 - 2 * inset) - wall.intrudes - pad))
+				end,
 				items = "center",
-				words,
+				ui.column {
+					id = "copy",
+					grow = 1,
+					min_w = WORD,
+					max_w = MEASURE,
+					ml = "$space.4",
+					gap = "$space.5",
+					ds.Text { TITLE, style = "display", heading = 1, wrap = true },
+					ui.column { w_full = true, gap = "$space.2", table.unpack(lines) },
+				},
 			},
 		},
 	}
