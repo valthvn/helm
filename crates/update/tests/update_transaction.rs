@@ -147,7 +147,6 @@ struct Rig {
     app: PathBuf,
     mac: Option<MacRig>,
     windows: Option<(PathBuf, PathBuf)>,
-    platform: Option<&'static str>,
 }
 
 struct MacRig {
@@ -174,7 +173,7 @@ impl Rig {
         let root = std::fs::canonicalize(dir.path()).unwrap();
         let data = root.join(".helm-ade");
         let app = data.join("app");
-        let rig = Self { _dir: dir, data, app, mac: None, windows: None, platform: None };
+        let rig = Self { _dir: dir, data, app, mac: None, windows: None };
         std::fs::create_dir_all(docs(&rig.data).parent().unwrap()).unwrap();
         std::fs::write(docs(&rig.data), ORIGINAL).unwrap();
         std::fs::write(docs(&rig.data).with_file_name("docs.sqlite3-wal"), "the wal").unwrap();
@@ -276,11 +275,7 @@ impl Rig {
             .args(["--exact", "fake_engine", "--test-threads=1", "--nocapture"])
             .env(DATA_ENV, &self.data)
             .env_remove("HELM_ADE_UPDATE_CRASH_AT")
-            .env_remove("HELM_ADE_DEVICE_PLATFORM")
             .stdout(std::process::Stdio::null());
-        if let Some(platform) = self.platform {
-            command.env("HELM_ADE_DEVICE_PLATFORM", platform);
-        }
         if let Some(step) = crash_at {
             command.env("HELM_ADE_UPDATE_CRASH_AT", step);
         }
@@ -417,43 +412,35 @@ mod versioned {
                 names.sort();
                 names
             };
-            let kept = if self.platform == Some("cloud") { 0 } else { 1 };
             let record = self.record();
             let abandoned = matches!(record.phase, Phase::RolledBack | Phase::Failed)
                 .then_some(record.target.as_str());
             let waited = Instant::now();
             while left() != expected && waited.elapsed() < Duration::from_secs(5) {
                 std::thread::sleep(Duration::from_millis(100));
-                zeron_update::prune_installed_versions(&self.app, kept, abandoned);
+                zeron_update::prune_installed_versions(&self.app, 1, abandoned);
             }
-            assert_eq!(left(), expected, "platform {:?}", self.platform);
+            assert_eq!(left(), expected);
         }
     }
 
     #[test]
-    fn a_settled_update_keeps_the_version_before_except_on_cloud() {
-        for (platform, expected) in [
-            (None, &["1.0.0", "2.0.0", "current"][..]),
-            (Some("cloud"), &["2.0.0", "current"][..]),
-        ] {
-            let mut rig = Rig::new("ok");
-            rig.platform = platform;
-            rig.install_old(&["0.8.0", "0.9.0"]);
-            for version in ["1.0.0", "2.0.0"] {
-                std::fs::write(rig.app.join(version).join("helm-ade-engine"), "desktop").unwrap();
-            }
-            let id = rig.request(Rig::service(), 60);
-            rig.run_until_settled();
-            rig.assert_updated(&id);
-            rig.app_settles_to(expected);
-            assert!(rig.app.join("2.0.0/helm-ade-engine").exists(), "platform {platform:?}");
+    fn a_settled_update_keeps_the_version_before() {
+        let mut rig = Rig::new("ok");
+        rig.install_old(&["0.8.0", "0.9.0"]);
+        for version in ["1.0.0", "2.0.0"] {
+            std::fs::write(rig.app.join(version).join("helm-ade-engine"), "desktop").unwrap();
         }
+        let id = rig.request(Rig::service(), 60);
+        rig.run_until_settled();
+        rig.assert_updated(&id);
+        rig.app_settles_to(&["1.0.0", "2.0.0", "current"]);
+        assert!(rig.app.join("2.0.0/helm-ade-engine").exists());
     }
 
     #[test]
     fn a_release_it_went_back_from_is_removed() {
         let mut rig = Rig::new("exit-1");
-        rig.platform = Some("cloud");
         let id = rig.request(Rig::service(), 60);
         rig.run_until_settled();
         rig.assert_back_on_the_old_version(&id, Phase::RolledBack);
@@ -463,14 +450,13 @@ mod versioned {
     #[test]
     fn a_start_after_a_settled_update_removes_what_piled_up() {
         let mut rig = Rig::new("ok");
-        rig.platform = Some("cloud");
         let id = rig.request(Rig::service(), 60);
         rig.run_until_settled();
         rig.assert_updated(&id);
-        rig.app_settles_to(&["2.0.0", "current"]);
+        rig.app_settles_to(&["1.0.0", "2.0.0", "current"]);
         rig.install_old(&["0.8.0", "1.0.0"]);
         rig.start(None);
-        rig.app_settles_to(&["2.0.0", "current"]);
+        rig.app_settles_to(&["1.0.0", "2.0.0", "current"]);
     }
 
     #[test]

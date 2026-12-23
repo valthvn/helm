@@ -45,11 +45,6 @@ enum Command {
         about = "Live sync introspection from the running engine: per-room connection state, last pushed-frame/ack ages, rejoin/probe/resync counters."
     )]
     Sync,
-    #[command(
-        hide = true,
-        about = "Cloud sleep handshake: ask the running engine to start no new work. Exits 0 when quiesced, 75 when busy (a turn in flight, a message waiting) — the edge then keeps the machine awake."
-    )]
-    Quiesce,
     #[cfg(target_os = "linux")]
     #[command(about = "Trigger an Appshot in the running headed instance (desktop shortcut fallback).")]
     Appshot,
@@ -378,7 +373,6 @@ pub enum EngineCommand {
     Engine,
     Status,
     Sync,
-    Quiesce,
     Mcp,
     McpServers(McpCommand),
     McpPool(Vec<String>),
@@ -474,7 +468,6 @@ pub fn run(version: &'static str, engines: Engines) -> Launch {
         Some(Command::Engine) => engine(EngineCommand::Engine),
         Some(Command::Status) => engine(EngineCommand::Status),
         Some(Command::Sync) => engine(EngineCommand::Sync),
-        Some(Command::Quiesce) => engine(EngineCommand::Quiesce),
         Some(Command::Mcp { command: None }) => engine(EngineCommand::Mcp),
         Some(Command::Mcp { command: Some(McpCommand::Servers { args }) }) => {
             let mut full = vec!["servers".to_owned()];
@@ -531,7 +524,6 @@ impl Command {
             | Self::Engine
             | Self::Status
             | Self::Sync
-            | Self::Quiesce
             | Self::Mcp { .. }
             | Self::Tool { .. }
             | Self::Plugin { .. }
@@ -609,7 +601,6 @@ mod tests {
             &["engine"],
             &["status"],
             &["sync"],
-            &["quiesce"],
             &["mcp"],
             &["mcp", "list"],
             &["mcp", "add"],
@@ -641,7 +632,6 @@ mod tests {
             &["engine"],
             &["status"],
             &["sync"],
-            &["quiesce"],
             &["mcp"],
             &["plugin", "list"],
             &["plugin", "export", "focus"],

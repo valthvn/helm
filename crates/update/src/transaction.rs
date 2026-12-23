@@ -169,7 +169,6 @@ impl Layout {
         match self {
             Self::Versioned { app_root } => {
                 crate::prune_installed_versions(app_root, crate::older_versions_kept(), abandoned);
-                crate::strip_cloud_unused_installed(app_root);
             }
             Self::MacBundle { bundle, .. } => crate::prune_retired_mac_bundles(bundle),
             Self::WindowsFolder { incoming, .. } => {
@@ -1316,7 +1315,7 @@ fn kill_process(pid: u32) {
 fn kill_process(_pid: u32) {}
 
 fn unit_has_job(unit: &str) -> bool {
-    crate::systemctl_query(unit)
+    crate::user_systemctl()
         .args(["show", unit, "-p", "Job", "--value"])
         .output()
         .is_ok_and(|output| {
@@ -1326,7 +1325,7 @@ fn unit_has_job(unit: &str) -> bool {
 }
 
 fn start_unit(unit: &str) {
-    let started = crate::systemctl_action(unit)
+    let started = crate::user_systemctl()
         .args(["--no-block", "start", unit])
         .status();
     if !started.is_ok_and(|status| status.success()) {

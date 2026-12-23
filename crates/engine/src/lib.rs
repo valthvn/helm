@@ -35,13 +35,9 @@ pub mod change_requests;
 mod chat2_checkpoint;
 pub mod chat2_host;
 mod chat_persistence;
-mod cloud_accounts;
-pub mod cloud_client;
-pub mod cloud_disk;
 pub mod commands;
 pub mod commit_credit;
 pub mod delegation;
-pub mod credentials;
 pub mod deferred;
 pub mod desktop_notify;
 pub mod device_stats;
@@ -60,8 +56,8 @@ pub mod managed;
 pub mod mcp_servers;
 mod hosted_models;
 mod model_catalogs;
-pub mod model_publish;
 mod plugin_agents;
+mod private_file;
 pub mod plugins;
 pub mod profile;
 pub mod project_actions;
@@ -70,9 +66,6 @@ pub mod remote_terminals;
 pub mod repos;
 pub mod rpc;
 pub mod run_journal;
-pub mod runner;
-pub mod wake_trace;
-pub mod wake_update;
 pub mod self_schedule;
 pub mod sign_in_catalog;
 pub mod sessions;
@@ -211,7 +204,6 @@ pub struct EngineCore {
     links: std::sync::Mutex<Option<Arc<zeron_rpc::LinkCache>>>,
     updater: std::sync::Mutex<Option<zeron_update::Updater>>,
     updater_wake: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
-    cloud: std::sync::Mutex<Option<runner::CloudRunner>>,
     _agent_ledger: zeron_harness::process::registry::Attachment,
     _instance_lock: InstanceLock,
 }
@@ -269,9 +261,6 @@ impl EngineCore {
         let device_id = load_or_create_device_id(data_dir)?;
         registry.load_prefs(data_dir);
         let store = Arc::new(DocsStore::open(profile.store_root())?);
-        if store.recovery().is_some() {
-            runner::note_store_recovered(chrono::Utc::now().timestamp_millis());
-        }
         let store_for_import = store.clone();
         let journal = Arc::new(RunJournal::open(profile.store_root().join("journals"))?);
         let sessions = SessionsEngine::new(device_id.clone(), journal, registry.clone());
@@ -284,7 +273,7 @@ impl EngineCore {
                 edge: edge.clone(),
             },
         );
-        let holds_work = zeron_update::transaction::in_trial() || wake_update::armed();
+        let holds_work = zeron_update::transaction::in_trial();
         if holds_work {
             doc_host.hold_work();
         }
@@ -293,7 +282,7 @@ impl EngineCore {
             WorkspaceHostConfig {
                 device_id: device_id.clone(),
                 device_name: local_device_name(&device_id),
-                platform: runner::device_platform(),
+                platform: std::env::consts::OS.into(),
                 org_id: profile.org_id().to_string(),
                 user_id: profile.user_id().to_string(),
                 edge: edge.clone(),
@@ -301,10 +290,6 @@ impl EngineCore {
             },
         )?;
         doc_host.set_workspace(workspace.clone());
-        if runner::is_cloud_platform() {
-            let workspace = workspace.clone();
-            registry.follow_cloud_choices(move |harness| workspace.cloud_agent_choices(harness));
-        }
         doc_host.set_sessions(sessions.clone());
         sessions.follow_chat_deletions(workspace.watch_chats());
         let plugins = plugins::Plugins::new(data_dir, &device_id);
@@ -334,7 +319,7 @@ impl EngineCore {
                 desktop_notify::post_for(&data_dir, &focus, source, &title, body, session).to_owned()
             });
         }
-        if let Some(edge) = edge.as_ref().filter(|_| !runner::is_cloud_platform()) {
+        if let Some(edge) = edge.as_ref() {
             plugins.set_directory(Arc::new(plugins::keys::EdgeDirectory::new(
                 &edge.url,
                 edge.token.clone(),
@@ -356,24 +341,14 @@ impl EngineCore {
                 Ok(recovered) => tracing::info!(recovered, "stale sessions recovered on boot"),
                 Err(err) => tracing::error!(error = %err, "stale-session recovery failed"),
             }
-            doc_host.boot_recovery_finished();
+            doc_host.kick_drains();
         }
         doc_host.spawn_transcript_salvage(profile.store_root().join("journals"));
         let repos = Repos::new(data_dir, &device_id);
         sessions.set_scratch_root(repos.scratch_root());
         doc_host.set_repos(repos.clone());
         let change_requests = CheckoutChangeRequests::start(repos.clone(), &device_id);
-        let workspace_files = WorkspaceFiles::with_cloud_checkout(
-            repos.clone(),
-            workspace.clone(),
-            device_id.clone(),
-            runner::session().and_then(|session| {
-                Some(workspace_files::CloudCheckout {
-                    path: std::path::PathBuf::from(session.path.clone()?),
-                    chat_id: session.chat_id.clone(),
-                })
-            }),
-        );
+        let workspace_files = WorkspaceFiles::new(repos.clone(), workspace.clone(), device_id.clone());
         let terminals = Terminals::new();
         sessions.track_terminal_activity(terminals.clone(), workspace.clone());
         delegation::Supervisor {
@@ -409,12 +384,7 @@ impl EngineCore {
         }
         doc_host.set_uploads(uploads.clone());
         let agent_accounts_config = AgentAccountsConfig::detect(data_dir);
-        let codex_home = if runner::is_cloud_platform() {
-            credentials::managed_codex_home(data_dir)
-        } else {
-            agent_accounts_config.codex_home.clone()
-        };
-        sessions.set_generated_images(uploads.clone(), codex_home.join("generated_images"));
+        sessions.set_generated_images(uploads.clone(), agent_accounts_config.codex_home.join("generated_images"));
         let local_import = (profile.scope() == WorkspaceScope::Synced).then(|| {
             local_import::LocalImporter::new(
                 data_dir,
@@ -496,7 +466,6 @@ impl EngineCore {
             links: std::sync::Mutex::new(None),
             updater: std::sync::Mutex::new(None),
             updater_wake: std::sync::Mutex::new(None),
-            cloud: std::sync::Mutex::new(None),
             viewport_focus,
             _agent_ledger: agent_ledger,
             _instance_lock: lock,
@@ -507,16 +476,14 @@ impl EngineCore {
         self.workspace_scope
     }
 
-    pub fn update_quiescence(&self, cloud: bool) -> zeron_update::QuiescentCheck {
+    pub fn update_quiescence(&self) -> zeron_update::QuiescentCheck {
         let sessions = self.sessions.clone();
         let terminals = self.terminals.clone();
         let commands = self.commands.clone();
-        let doc_host = cloud.then(|| self.doc_host.clone());
         Arc::new(move || {
             !sessions.any_active()
                 && !terminals.any_open()
                 && commands.running() == 0
-                && !doc_host.as_ref().is_some_and(DocHost::has_waiting_commands)
         })
     }
 
@@ -597,15 +564,10 @@ impl EngineCore {
 
     pub fn start_host_relay(&self, edge_url: &str) -> zeron_rpc::HostRelay {
         let auth = self.auth();
-        let mut config =
+        let config =
             zeron_rpc::HostRelayConfig::new(edge_url, self.device_id.clone(), Arc::new(auth));
-        if runner::is_cloud_platform() {
-            config.max_jitter = std::time::Duration::from_millis(100);
-            config.on_connected = Some(Arc::new(|| wake_trace::mark(wake_trace::Stage::Relay)));
-        }
         let doc_host = self.doc_host.clone();
         let on_nudge: zeron_rpc::NudgeHandler = Arc::new(move |chat_id: String| {
-            wake_trace::mark(wake_trace::Stage::Nudge);
             match doc_host.enqueue_wakeup(&chat_id) {
                 Ok(()) => true,
                 Err(err) => {
@@ -614,10 +576,7 @@ impl EngineCore {
                 }
             }
         });
-        let mut service: Arc<dyn RpcService> = self.rpc_service();
-        if let Some(activity) = self.relay_activity() {
-            service = activity.wrap(service);
-        }
+        let service: Arc<dyn RpcService> = self.rpc_service();
         zeron_rpc::HostRelay::spawn(config, service, on_nudge)
     }
 
@@ -654,9 +613,6 @@ impl EngineCore {
         if let Some(importer) = self.local_import.clone() {
             rpc = rpc.with_local_import(importer);
         }
-        if let Some(broker) = self.credentials() {
-            rpc = rpc.with_credentials(broker);
-        }
         Arc::new(rpc)
     }
 
@@ -669,34 +625,7 @@ impl EngineCore {
         self.workspace.disconnect_edge();
     }
 
-    pub fn set_cloud(&self, cloud: runner::CloudRunner) {
-        *self
-            .cloud
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cloud);
-    }
-
-    pub fn relay_activity(&self) -> Option<runner::RelayActivity> {
-        self.cloud
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .map(|cloud| cloud.activity().clone())
-    }
-
-    pub fn credentials(&self) -> Option<credentials::CredentialBroker> {
-        self.cloud
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .map(|cloud| cloud.broker().clone())
-    }
-
     pub async fn shutdown(&self) {
-        self.cloud
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
         self.plugins.shutdown().await;
         self.mcp_servers.shutdown();
         self.previews.shutdown().await;
@@ -756,30 +685,12 @@ pub struct EngineRuntime {
 
 struct HeadlessRpc {
     inner: Arc<dyn RpcService>,
-    doc_host: DocHost,
     stop_tx: tokio::sync::mpsc::UnboundedSender<()>,
-    data_dir: PathBuf,
 }
 
 #[async_trait]
 impl RpcService for HeadlessRpc {
     async fn handle(&self, method: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
-        if method == methods::QUIESCE_FOR_SLEEP {
-            return RpcReply::value(&match self.doc_host.quiesce_for_sleep().await {
-                Ok(()) => {
-                    cloud_disk::pre_sleep_cleanup(&self.data_dir).await;
-                    let doc_host = self.doc_host.clone();
-                    let checkpointed = tokio::task::spawn_blocking(move || {
-                        doc_host.flush_all();
-                        doc_host.checkpoint_store()
-                    })
-                    .await
-                    .unwrap_or(false);
-                    serde_json::json!({ "quiesced": true, "checkpointed": checkpointed })
-                }
-                Err(busy) => serde_json::json!({ "quiesced": false, "busy": busy }),
-            });
-        }
         if method != methods::STOP_ENGINE {
             return self.inner.handle(method, params).await;
         }
@@ -851,14 +762,6 @@ impl Engine {
         if config.is_local() {
             return Auth::new(AuthConfig::new("", config.data_dir.clone()));
         }
-        match runner::RunnerIdentity::load(&config.data_dir) {
-            Ok(Some(identity)) => {
-                let auth_config = AuthConfig::new(identity.edge_url(), config.data_dir.clone());
-                return Auth::new_runner(auth_config, Arc::new(identity));
-            }
-            Ok(None) => {}
-            Err(err) => tracing::error!(error = %err, "runner identity unusable; ignoring it"),
-        }
         let mut auth_config = AuthConfig::new(config.edge_url.clone(), config.data_dir.clone());
         auth_config.workos_client_id = config.workos_client_id.clone();
         if let Ok(base) = std::env::var("HELM_ADE_WORKOS_API_BASE")
@@ -881,8 +784,6 @@ impl Engine {
     pub fn initial_workspace_scope(auth: &Auth) -> WorkspaceScope {
         if auth.edge_url().trim().is_empty() {
             WorkspaceScope::Local
-        } else if auth.is_runner() {
-            WorkspaceScope::Synced
         } else if !auth.workos_enabled() {
             WorkspaceScope::Development
         } else if auth.loaded_workos_session() && !auth.keeps_chats_local() {
@@ -1004,11 +905,7 @@ impl Engine {
         });
 
         let preview_org = profile.org_id().to_string();
-        let device_root = profile.device_root().to_path_buf();
         let registry = Arc::new(default_registry());
-        if auth.runner_identity().is_some() {
-            registry.expect_run_environment();
-        }
         let core = match lock {
             Some(lock) => EngineCore::assemble_with_profile_locked(
                 profile,
@@ -1028,69 +925,7 @@ impl Engine {
         core.registry
             .set_commit_credit(Arc::new(commit_credit::CommitCredit::open(
                 &config.data_dir,
-                runner::is_cloud_platform(),
             )));
-        if let Some(identity) = auth.runner_identity() {
-            if runner::is_cloud_platform()
-                && let Some((dir, (major, minor, patch))) = zeron_harness::newest_node_dir()
-            {
-                tracing::info!(dir = %dir.display(), version = %format!("{major}.{minor}.{patch}"),
-                    "agents run on the machine's newest Node");
-                zeron_harness::prefer_node_dir(dir);
-            }
-            let tokens: Arc<dyn zeron_rpc::TokenSource> = Arc::new(auth.clone());
-            wake_trace::report_to(identity.edge_url(), tokens.clone());
-            let broker = credentials::CredentialBroker::new(
-                credentials::BrokerConfig::detect(&device_root),
-                identity.clone(),
-                tokens.clone(),
-            );
-            core.registry.set_run_environment(Arc::new(broker.clone()));
-            broker.start();
-            let publisher = model_publish::ModelPublisher::new(
-                &core.registry,
-                Arc::new(model_publish::EdgeSink::new(
-                    identity.edge_url(),
-                    tokens.clone(),
-                )),
-            );
-            core.registry
-                .set_catalog_publisher(Arc::new(publisher.clone()));
-            publisher.prime();
-            let sessions = core.sessions.clone();
-            let commands = core.commands.clone();
-            let activity = runner::RelayActivity::default();
-            let heartbeat = runner::spawn_heartbeat(
-                identity.edge_url(),
-                tokens,
-                Arc::new(move || {
-                    let mut counts = sessions.run_counts();
-                    counts.background += commands.running();
-                    counts
-                }),
-                Arc::new(cloud_disk::machine_usage),
-                activity.clone(),
-                runner::HEARTBEAT_INTERVAL,
-                runner::HEARTBEAT_BUSY_INTERVAL,
-            );
-            if runner::session().is_some()
-                && let Err(err) = core.doc_host.enqueue_wakeup("*")
-            {
-                tracing::warn!(error = %err, "runner: couldn't schedule the hosted chats' reconcile");
-            }
-            if let Some(session) = runner::session()
-                && session.repo.is_some()
-            {
-                runner::begin_setup();
-                let broker = broker.clone();
-                tokio::spawn(async move {
-                    if let Err(err) = runner::prepare_checkout(session, Some(&broker)).await {
-                        tracing::error!(error = %err, "runner: session checkout failed");
-                    }
-                });
-            }
-            core.set_cloud(runner::CloudRunner::new(broker, activity, heartbeat));
-        }
         let preview_chats = core.workspace.watch_chats();
         let preview_device = core.device_id.clone();
         let preview_terminals = core.terminals.clone();
@@ -1143,7 +978,7 @@ impl Engine {
         });
         tokio::task::yield_now().await;
         core.previews.start(projects, preview_signaling).await?;
-        let quiescent = core.update_quiescence(runner::is_cloud_platform());
+        let quiescent = core.update_quiescence();
         if !config.is_local() {
             core.harness_updates.set_compatibility_feed(format!(
                 "{}/releases/harness-compatibility.json",
@@ -1167,7 +1002,6 @@ impl Engine {
         });
         if let Some(mut token_changes) = edge
             .as_ref()
-            .filter(|_| !runner::is_cloud_platform())
             .and_then(EdgeConfig::token_changes)
         {
             let updater_for_tokens = updater.clone();
@@ -1180,9 +1014,7 @@ impl Engine {
         }
         core.set_updater(updater);
         tracing::info!(device_id = %core.device_id, "engine core assembled");
-        if !runner::is_cloud_platform() {
-            zeron_harness::acp::prewarm_managed_adapters();
-        }
+        zeron_harness::acp::prewarm_managed_adapters();
 
         let host_relay = edge.as_ref().map(|edge| {
             let mut link_config =
@@ -1217,30 +1049,12 @@ impl Engine {
     }
 
     pub async fn run(self) -> anyhow::Result<()> {
-        let mut config = self.config;
+        let config = self.config;
         tracing::info!(data_dir = %config.data_dir.display(), "engine starting");
         sessions::expect_ipc_port(true);
 
         std::fs::create_dir_all(&config.data_dir)?;
         update_trial::boot(&config.data_dir)?;
-        if !config.is_local()
-            && let Some(identity) = runner::bootstrap(&config.data_dir, &config.edge_url).await?
-        {
-            wake_trace::enable(&config.data_dir);
-            if identity.edge_url() != config.edge_url.trim_end_matches('/') {
-                tracing::info!(edge = %identity.edge_url(), "runner: using the edge this device enrolled with");
-                config.edge_url = identity.edge_url().to_string();
-            }
-            tracing::info!(device = %identity.device_id(), org = %identity.org_id(),
-                platform = %runner::device_platform(), "runner: Cloud device mode");
-            let session = runner::CloudSession::resolve(&config.data_dir);
-            if let Some(session) = &session {
-                tracing::info!(chat = %session.chat_id, account = %session.account,
-                    "runner: Cloud session machine");
-            }
-            runner::set_session(session);
-            wake_update::arm();
-        }
         let auth = Self::build_auth(&config).await;
         let mut auth_state = auth.watch_state();
         let workspace_scope = Self::initial_workspace_scope(&auth);
@@ -1262,9 +1076,7 @@ impl Engine {
         let (stop_tx, mut stop_rx) = tokio::sync::mpsc::unbounded_channel();
         let service: Arc<dyn RpcService> = Arc::new(HeadlessRpc {
             inner: runtime.core().rpc_service(),
-            doc_host: runtime.core().doc_host.clone(),
             stop_tx,
-            data_dir: config.data_dir.clone(),
         });
         let server = serve_ipc(config.ipc_port, &config.data_dir, service).await?;
         runtime
@@ -1281,10 +1093,8 @@ impl Engine {
         }
         runtime.core().sessions.set_ipc_port(config.ipc_port);
         update_trial::prove_and_commit(runtime.core(), &config);
-        wake_update::start(runtime.core());
         let corruption_watch = watch_store_corruption(
             runtime.core().doc_host.store().path().to_path_buf(),
-            runner::session().is_some(),
         );
 
         tokio::select! {
@@ -1316,24 +1126,18 @@ impl Engine {
     }
 }
 
-fn watch_store_corruption(store: PathBuf, restart: bool) -> tokio::task::JoinHandle<()> {
+fn watch_store_corruption(store: PathBuf) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             if zeron_sync::corruption_seen() {
                 zeron_sync::request_store_check(&store);
-                if restart {
-                    tracing::error!("the docs store is damaged; restarting to rebuild it");
-                    std::process::exit(STORE_DAMAGED_EXIT);
-                }
                 tracing::error!("the docs store is damaged; it's rebuilt on the next start");
                 return;
             }
         }
     })
 }
-
-const STORE_DAMAGED_EXIT: i32 = 70;
 
 pub(crate) fn forgoes_revival(scope: WorkspaceScope, auth: &AuthState) -> bool {
     scope == WorkspaceScope::Synced && matches!(auth, AuthState::SignedOut)

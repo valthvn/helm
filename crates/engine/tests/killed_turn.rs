@@ -317,57 +317,6 @@ async fn settle() {
     tokio::time::sleep(Duration::from_millis(600)).await;
 }
 
-fn on_a_cloud_machine() {
-    zeron_engine::runner::set_session(Some(zeron_engine::runner::CloudSession {
-        account: "cloud-acct".into(),
-        chat_id: CHAT.into(),
-        repo: None,
-        path: None,
-        branch: None,
-    }));
-}
-
-struct Logins;
-
-#[async_trait]
-impl zeron_engine::registry::RunEnvironment for Logins {
-    async fn prepare(
-        &self,
-        _harness: HarnessId,
-        _chat_id: Option<&str>,
-        request: &mut RunRequest,
-    ) -> Result<(), String> {
-        request.env.insert("LOGGED_IN".into(), "yes".into());
-        Ok(())
-    }
-}
-
-#[tokio::test]
-async fn a_revived_turn_waits_for_the_machines_logins() {
-    let now = now_ms();
-    let disk = Disk::new()
-        .user_message("m1", now - 60_000)
-        .streaming_reply("a1", now - 30_000)
-        .open_journal();
-    let (core, requests) = disk.boot_with(|registry| registry.expect_run_environment());
-    settle().await;
-    assert!(
-        requests.lock().unwrap().is_empty(),
-        "a run started ahead of the broker"
-    );
-    core.registry.set_run_environment(Arc::new(Logins));
-    wait_for(
-        || !requests.lock().unwrap().is_empty(),
-        "the killed turn to run once the logins are there",
-    )
-    .await;
-    assert_eq!(
-        requests.lock().unwrap()[0].env.get("LOGGED_IN").map(String::as_str),
-        Some("yes")
-    );
-    core.shutdown().await;
-}
-
 #[tokio::test]
 async fn a_recent_kill_resumes_the_turn() {
     let now = now_ms();
@@ -505,50 +454,7 @@ async fn a_resume_that_cant_start_says_so() {
 }
 
 #[tokio::test]
-async fn a_reply_streaming_with_no_journal_is_settled_on_a_cloud_machine() {
-    on_a_cloud_machine();
-    let now = now_ms();
-    let disk = Disk::new()
-        .user_message("m1", now - 60_000)
-        .streaming_reply("a1", now - 30_000)
-        .run_command("c1", "m1", SessionCommandStatus::Applied);
-    let (core, requests) = disk.boot();
-    core.doc_host.open(CHAT).unwrap();
-    wait_for(
-        || !error_notes(&core).is_empty(),
-        "the lost turn to be noted",
-    )
-    .await;
-    assert!(requests.lock().unwrap().is_empty());
-    let reply = entries(&core).into_iter().find(|e| e.id == "a1").unwrap();
-    assert_eq!(reply.status, Some(MessageStatus::Aborted));
-    assert!(error_notes(&core)[0].contains("Send a message to continue"));
-    core.shutdown().await;
-}
-
-#[tokio::test]
-async fn a_delivered_message_this_disk_never_ran_is_noted() {
-    on_a_cloud_machine();
-    let now = now_ms();
-    let disk = Disk::new().user_message("m1", now - 60_000).run_command(
-        "c1",
-        "m1",
-        SessionCommandStatus::Applied,
-    );
-    let (core, _) = disk.boot();
-    core.doc_host.open(CHAT).unwrap();
-    wait_for(
-        || !error_notes(&core).is_empty(),
-        "the lost turn to be noted",
-    )
-    .await;
-    assert_eq!(entries(&core).last().unwrap().role, MessageRole::Assistant);
-    core.shutdown().await;
-}
-
-#[tokio::test]
 async fn a_message_this_disk_did_run_is_left_alone() {
-    on_a_cloud_machine();
     let now = now_ms();
     let disk = Disk::new()
         .user_message("m1", now - 60_000)
@@ -564,7 +470,6 @@ async fn a_message_this_disk_did_run_is_left_alone() {
 
 #[tokio::test]
 async fn a_message_still_pending_just_runs() {
-    on_a_cloud_machine();
     let now = now_ms();
     let disk = Disk::new().user_message("m1", now - 60_000).run_command(
         "c1",
@@ -582,7 +487,6 @@ async fn a_message_still_pending_just_runs() {
 
 #[tokio::test]
 async fn consumed_but_unresolved_is_rejected_where_the_sender_sees_it() {
-    on_a_cloud_machine();
     let now = now_ms();
     let disk = Disk::new()
         .user_message("m1", now - 60_000)
@@ -608,7 +512,6 @@ async fn consumed_but_unresolved_is_rejected_where_the_sender_sees_it() {
 
 #[tokio::test]
 async fn a_damaged_store_is_rebuilt_and_the_waiting_message_runs_once() {
-    on_a_cloud_machine();
     let now = now_ms();
     let disk = Disk::new()
         .user_message("m1", now - 60_000)
@@ -631,7 +534,6 @@ async fn a_damaged_store_is_rebuilt_and_the_waiting_message_runs_once() {
 
 #[tokio::test]
 async fn a_rebuilt_store_never_runs_a_handled_command_again() {
-    on_a_cloud_machine();
     let now = now_ms();
     let disk = Disk::new()
         .user_message("m1", now - 60_000)

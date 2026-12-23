@@ -19,7 +19,6 @@ use crate::workspace_host::WorkspaceHost;
 const RESULT_LIMIT: usize = 12_000;
 const KEEP_SETTLED: chrono::Duration = chrono::Duration::days(3);
 const KEEP_PER_PARENT: usize = 100;
-const HOLDS_MACHINE: chrono::Duration = chrono::Duration::minutes(30);
 const QUESTION_RETRY: Duration = Duration::from_millis(500);
 const MAX_WAKE_TRIES: u32 = 8;
 
@@ -359,22 +358,6 @@ impl Delegations {
             .collect()
     }
 
-    pub fn parents_expecting(&self, now: DateTime<Utc>) -> usize {
-        let last_live = lock(&self.inner.last_live);
-        lock(&self.inner.state)
-            .tasks
-            .iter()
-            .filter(|t| {
-                let fresh_at = last_live
-                    .get(&t.task_id)
-                    .copied()
-                    .map_or(t.updated_at, |seen| t.updated_at.max(seen));
-                t.holds_parent() && now - fresh_at < HOLDS_MACHINE
-            })
-            .map(|t| t.parent_chat_id.as_str())
-            .collect::<HashSet<_>>()
-            .len()
-    }
 }
 
 fn prune(state: &mut State) {
@@ -1152,26 +1135,6 @@ mod tests {
         let kept = store.of_parent("parent");
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].child_chat_id, "b");
-    }
-
-    #[test]
-    fn parents_expecting_follows_live_child_evidence_past_thirty_minutes() {
-        let (_dir, store) = store();
-        let task = store.register(new_task("a", "t1")).unwrap();
-        let now = Utc::now();
-        store.update(|state| {
-            state.tasks[0].updated_at = now - HOLDS_MACHINE - chrono::Duration::minutes(5);
-        });
-        assert_eq!(store.parents_expecting(now), 0);
-
-        lock(&store.inner.last_live).insert(task.task_id.clone(), now - chrono::Duration::seconds(10));
-        assert_eq!(store.parents_expecting(now), 1);
-
-        lock(&store.inner.last_live).insert(
-            task.task_id,
-            now - HOLDS_MACHINE - chrono::Duration::seconds(1),
-        );
-        assert_eq!(store.parents_expecting(now), 0);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
