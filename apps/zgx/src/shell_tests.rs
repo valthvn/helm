@@ -566,12 +566,12 @@ fn a_sessions_copy_menu_copies_and_says_so() {
     app.frames(20);
     app.click("role:menuitem \"Copy\"");
     assert!(app.wait_until(|app| app.find("role:menuitem \"Agent's own ID\"").is_some()), "the submenu:\n{}", app.tree());
-    assert!(app.find("role:menuitem \"Codex conversation link\"").is_some(), "a Codex thread's link");
+    assert!(app.find("role:menuitem \"Codex task link\"").is_some(), "a Codex thread's link");
     app.frames(20);
-    app.click("role:menuitem \"Codex conversation link\"");
+    app.click("role:menuitem \"Codex task link\"");
     app.wait_until(|app| !app.desktop.as_ref().unwrap().clipboard().is_empty());
     assert_eq!(app.desktop.as_ref().unwrap().clipboard(), "codex://threads/th%207%2Fa", "its id encoded, as production's");
-    assert!(app.wait_until(|app| app.find("\"Codex conversation link copied\"").is_some()), "said so");
+    assert!(app.wait_until(|app| app.find("\"Codex task link copied\"").is_some()), "said so");
     let mut app = TestApp::with_desktop(|runtime| ScriptHost::new(runtime, path.clone()));
     app.ui.scene.borrow_mut().resize(W, H);
     app.frames(30);
@@ -583,13 +583,13 @@ fn a_sessions_copy_menu_copies_and_says_so() {
     assert!(app.wait_until(|app| app.find("role:menuitem \"Task ID\"").is_some()));
     assert!(app.find("role:menuitem \"Agent's own ID\"").is_none(), "no harness id, none offered");
     app.frames(20);
-    app.click("role:menuitem \"Helm conversation link\"");
+    app.click("role:menuitem \"Helm task link\"");
     assert!(
         app.wait_until(|app| app.desktop.as_ref().unwrap().clipboard().starts_with("helm-ade://open/chat/a3?workspace=")),
         "the Helm link: {:?}",
         app.desktop.as_ref().unwrap().clipboard()
     );
-    assert!(app.wait_until(|app| app.find("\"Helm conversation link copied\"").is_some()), "said so");
+    assert!(app.wait_until(|app| app.find("\"Helm task link copied\"").is_some()), "said so");
 }
 
 #[test]

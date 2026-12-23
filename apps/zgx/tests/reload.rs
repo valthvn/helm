@@ -197,6 +197,11 @@ fn mount_with(window: &'static str, step: &'static str, log: &Log, inspector: Op
     };
     app.ui.scene.borrow_mut().resize(1240., 820.);
     app.frames(1);
+    if window == "main" {
+        // These tests open the panel themselves.
+        app.host.set_state("settings_open_panel_with_task", Value::Bool(false)).expect("the panel's preference");
+        app.frames(1);
+    }
     app
 }
 
