@@ -31,7 +31,6 @@ const COMPATIBILITY_CACHE: &str = "harness-compatibility.json";
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(20);
 pub(crate) const UPDATE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-pub(crate) const APPLY_REPLY_DEADLINE: Duration = Duration::from_secs(40 * 60);
 const PROMPT_STALL: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 10 });
 const NONINTERACTIVE_ENV: &[(&str, &str)] = &[
     ("GIT_TERMINAL_PROMPT", "0"),
@@ -5935,11 +5934,6 @@ esac
         assert!(super::kept_install_failure(&prior, "1.5.0", Some("2.0.0"), true).is_none());
         prior.error.as_mut().unwrap().kind = zeron_proto::HarnessUpdateFailureKind::Check;
         assert!(super::kept_install_failure(&prior, "1.0.0", Some("2.0.0"), true).is_none());
-    }
-
-    #[test]
-    fn a_remote_update_is_waited_on_as_long_as_the_updater_runs() {
-        assert!(super::APPLY_REPLY_DEADLINE > super::UPDATE_TIMEOUT);
     }
 
     #[test]

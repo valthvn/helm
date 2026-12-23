@@ -15,7 +15,6 @@ use tokio::sync::{mpsc, watch};
 use zeron_doc::TERMINAL_OUTPUT_BATCH_MS;
 use zeron_proto::{TerminalActivity, TerminalEvent, TerminalSession, TerminalStatus};
 
-pub mod link;
 mod program_status;
 mod replies;
 use program_status::{ProgramTracker, SUPPORT_REPLY};

@@ -6,20 +6,15 @@ use serde::{Deserialize, Serialize};
 
 mod caller;
 mod client;
-pub mod device_room;
 pub mod ipc_auth;
 mod server;
+mod token;
 mod ws;
 
 pub use caller::{Caller, caller, with_caller};
 pub use client::{RpcClient, RpcSubscription, connect_ipc, connect_ipc_as_agent, connect_ws};
-pub use device_room::{
-    CallerProof, CallerProofFn, DeviceFrameHeader, DeviceLink, HostRelay, HostRelayConfig,
-    LinkCache, LinkCacheConfig, caller_proof_message,
-    NudgeHandler, PeerLiveness, PeerLivenessProbe, StaticToken, TokenError, TokenSource,
-    decode_device_frame, device_room_ws_url, encode_device_frame, is_liveness_probe,
-};
 pub use server::{agent_service, serve_connection, serve_ws_listener, serve_ws_listener_scoped};
+pub use token::{StaticToken, TokenError, TokenSource};
 
 pub mod methods {
     pub const VOICE_CAPABILITIES_V2: &str = "VoiceCapabilitiesV2";
@@ -61,7 +56,6 @@ pub mod methods {
     pub const WARM_START: &str = "WarmStart";
     pub const WARM_STOP: &str = "WarmStop";
     pub const TAKE_PROJECT_ACTION_SETUP: &str = "TakeProjectActionSetup";
-    pub const RELAY_COMMAND: &str = "RelayCommand";
     pub const RETRY_DELIVERY: &str = "RetryDelivery";
     pub const FORK_SIDE_CHAT: &str = "ForkSideChat";
     pub const WATCH_DOC_MESSAGES: &str = "WatchDocMessages";
@@ -177,7 +171,6 @@ pub mod methods {
     pub const ADD_AGENT_API_KEY: &str = "AddAgentApiKey";
     pub const RENAME_AGENT_ACCOUNT: &str = "RenameAgentAccount";
     pub const START_AGENT_LOGIN: &str = "StartAgentLogin";
-    pub const RELAY_AGENT_LOGIN_CALLBACK: &str = "RelayAgentLoginCallback";
     pub const COMPLETE_AGENT_LOGIN: &str = "CompleteAgentLogin";
     pub const POLL_AGENT_LOGIN: &str = "PollAgentLogin";
     pub const CANCEL_AGENT_LOGIN: &str = "CancelAgentLogin";
@@ -263,81 +256,6 @@ pub mod methods {
     pub const CANCEL_MCP_AUTH: &str = "CancelMcpAuth";
     pub const DISCONNECT_MCP_AUTH: &str = "DisconnectMcpAuth";
     pub const REFRESH_MCP_SERVERS: &str = "RefreshMcpServers";
-}
-
-pub fn local_only(method: &str) -> bool {
-    matches!(
-        method,
-        methods::GET_BACKGROUND_SETTINGS
-            | methods::SET_BACKGROUND_SETTINGS
-            | methods::QUIT_CHECK
-            | methods::APP_QUITTING
-            | methods::REVIEW_TEMPLATE
-            | methods::NEW_PLUGIN
-            | methods::SIGN_PLUGIN
-            | methods::VERIFY_PLUGIN
-            | methods::LIST_PLUGIN_TOOLS
-            | methods::WATCH_PLUGIN_TOOLS
-            | methods::CALL_PLUGIN_TOOL
-            | methods::SERVE_PLUGIN_TOOLS
-            | methods::PLUGIN_TOOL_RESULT
-            | methods::PLUGIN_SEND
-            | methods::CALL_PLUGIN_SERVICE
-            | methods::PLUGIN_AGENTS
-            | methods::WATCH_PLUGIN_CHANNEL
-            | methods::PLUGIN_SIGNING_KEY
-            | methods::LIST_TEMPLATES
-            | methods::CREATE_TEMPLATE
-            | methods::USE_TEMPLATE
-            | methods::TEMPLATE_STATUS
-            | methods::DELETE_TEMPLATE
-            | methods::EXPORT_TEMPLATE
-            | methods::IMPORT_TEMPLATE
-            | methods::DECIDE_TEMPLATE
-            | methods::CHECK_TEMPLATE_UPDATES
-            | methods::UPDATE_TEMPLATE
-            | methods::DESCRIBE_APP
-            | methods::DESCRIBE_ELEMENTS
-            | methods::LIST_THEMES
-            | methods::GET_THEME
-            | methods::CREATE_THEME
-            | methods::UPDATE_THEME
-            | methods::DELETE_THEME
-            | methods::USE_THEME
-            | methods::WATCH_THEMES
-            | methods::SET_BUILTIN_PLUGINS
-            | methods::POST_NOTIFICATION
-            | methods::EXPORT_PLUGIN
-            | methods::UPSERT_MCP_SERVER
-            | methods::SET_MCP_SERVER_ENABLED
-            | methods::DELETE_MCP_SERVER
-            | methods::START_MCP_AUTH
-            | methods::POLL_MCP_AUTH
-            | methods::CANCEL_MCP_AUTH
-            | methods::DISCONNECT_MCP_AUTH
-            | methods::REQUEST_MCP_CHANGE
-            | methods::GET_MCP_REQUEST
-            | methods::RESOLVE_MCP_REQUEST
-    )
-}
-
-pub fn peer_refused(method: &str, params: &serde_json::Value) -> bool {
-    if local_only(method) {
-        return true;
-    }
-    match method {
-        methods::INSTALL_PLUGIN => params.get("path").is_some_and(|path| !path.is_null()),
-        _ => false,
-    }
-}
-
-pub fn app_forward_only(method: &str, params: &serde_json::Value) -> bool {
-    match method {
-        methods::REVIEW_PLUGIN | methods::STAGE_PLUGIN_PACKAGE => true,
-        methods::DECIDE_PLUGIN => params.get("allow").is_none_or(|allow| allow != &serde_json::Value::Bool(false)),
-        methods::INSTALL_PLUGIN => params.get("upload").is_some_and(|upload| !upload.is_null()),
-        _ => false,
-    }
 }
 
 pub fn agent_allowed(method: &str) -> bool {
@@ -569,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn managed_mcp_server_mutations_and_auth_are_local_only_and_never_agent_allowed() {
+    fn managed_mcp_server_mutations_and_auth_are_never_agent_allowed() {
         for method in [
             methods::UPSERT_MCP_SERVER,
             methods::SET_MCP_SERVER_ENABLED,
@@ -579,80 +497,18 @@ mod tests {
             methods::CANCEL_MCP_AUTH,
             methods::DISCONNECT_MCP_AUTH,
         ] {
-            assert!(local_only(method), "{method}");
-            assert!(peer_refused(method, &serde_json::Value::Null), "{method}");
             assert!(!agent_allowed(method), "{method}");
         }
         for method in [methods::WATCH_MCP_SERVERS, methods::REFRESH_MCP_SERVERS] {
-            assert!(!local_only(method), "{method}");
             assert!(!agent_allowed(method), "{method}");
         }
-        assert!(!local_only(methods::LIST_MCP_SERVERS));
         assert!(agent_allowed(methods::LIST_MCP_SERVERS));
         for method in [methods::REQUEST_MCP_CHANGE, methods::GET_MCP_REQUEST] {
-            assert!(local_only(method), "{method}");
             assert!(agent_allowed(method), "{method}");
         }
-        assert!(local_only(methods::RESOLVE_MCP_REQUEST));
-        assert!(peer_refused(methods::RESOLVE_MCP_REQUEST, &serde_json::Value::Null));
         assert!(!agent_allowed(methods::RESOLVE_MCP_REQUEST));
-    }
-
-    #[test]
-    fn plugin_methods_are_local_only_but_managing_delivering_and_serving() {
-        for method in [
-            methods::NEW_PLUGIN,
-            methods::SIGN_PLUGIN,
-            methods::VERIFY_PLUGIN,
-            methods::LIST_PLUGIN_TOOLS,
-            methods::WATCH_PLUGIN_TOOLS,
-            methods::CALL_PLUGIN_TOOL,
-            methods::SERVE_PLUGIN_TOOLS,
-            methods::PLUGIN_TOOL_RESULT,
-            methods::PLUGIN_SEND,
-            methods::CALL_PLUGIN_SERVICE,
-            methods::WATCH_PLUGIN_CHANNEL,
-            methods::PLUGIN_SIGNING_KEY,
-            methods::LIST_TEMPLATES,
-            methods::CREATE_TEMPLATE,
-            methods::USE_TEMPLATE,
-            methods::TEMPLATE_STATUS,
-            methods::DELETE_TEMPLATE,
-            methods::EXPORT_TEMPLATE,
-            methods::IMPORT_TEMPLATE,
-            methods::DECIDE_TEMPLATE,
-            methods::CHECK_TEMPLATE_UPDATES,
-            methods::UPDATE_TEMPLATE,
-            methods::DESCRIBE_APP,
-            methods::LIST_THEMES,
-            methods::GET_THEME,
-            methods::CREATE_THEME,
-            methods::UPDATE_THEME,
-            methods::DELETE_THEME,
-            methods::USE_THEME,
-            methods::WATCH_THEMES,
-        ] {
-            assert!(local_only(method), "{method}");
-        }
-        assert!(!local_only(methods::PLUGIN_DELIVER));
-        assert!(!local_only(methods::SERVE_PLUGIN_CALL));
-        assert!(local_only(methods::PLUGIN_AGENTS));
-        assert!(!local_only(methods::SERVE_PLUGIN_AGENTS));
-        assert!(!agent_allowed(methods::PLUGIN_AGENTS) && !agent_allowed(methods::SERVE_PLUGIN_AGENTS));
-        for method in [
-            methods::LIST_PLUGINS,
-            methods::WATCH_PLUGINS,
-            methods::DECIDE_PLUGIN,
-            methods::SET_PLUGIN_OFF,
-            methods::REMOVE_PLUGIN,
-            methods::INSTALL_PLUGIN,
-            methods::STAGE_PLUGIN_PACKAGE,
-            methods::REVIEW_PLUGIN,
-            methods::CHECK_PLUGIN_UPDATES,
-            methods::UPDATE_PLUGIN,
-            methods::PLUGIN_STATUS,
-        ] {
-            assert!(!local_only(method), "{method}");
+        for method in [methods::PLUGIN_AGENTS, methods::SERVE_PLUGIN_AGENTS, methods::REVIEW_PLUGIN, methods::STAGE_PLUGIN_PACKAGE, methods::DECIDE_PLUGIN, methods::ADD_AGENT_API_KEY] {
+            assert!(!agent_allowed(method), "{method}");
         }
     }
 
@@ -1007,37 +863,6 @@ mod tests {
             let asked = app.call(method, serde_json::json!({})).await.unwrap();
             assert_eq!(asked, serde_json::json!("Local"), "{method}");
         }
-    }
-
-    #[test]
-    fn peers_may_review_allow_and_install_but_not_sign_or_name_a_path() {
-        let hash = "ab".repeat(32);
-        assert!(!peer_refused(methods::DECIDE_PLUGIN, &serde_json::json!({"id": "x", "allow": true, "hash": hash, "review": "r"})));
-        assert!(!peer_refused(methods::DECIDE_PLUGIN, &serde_json::json!({"id": "x", "allow": false})));
-        assert!(!peer_refused(methods::REVIEW_PLUGIN, &serde_json::json!({"id": "x", "hash": hash})));
-        assert!(!peer_refused(methods::STAGE_PLUGIN_PACKAGE, &serde_json::json!({"data": ""})));
-        assert!(!peer_refused(methods::INSTALL_PLUGIN, &serde_json::json!({"upload": "u"})));
-        assert!(peer_refused(methods::INSTALL_PLUGIN, &serde_json::json!({"path": "/x"})));
-        assert!(!peer_refused(methods::INSTALL_PLUGIN, &serde_json::json!({"url": "https://x", "path": null})));
-        assert!(peer_refused(methods::REVIEW_TEMPLATE, &serde_json::json!({})));
-        assert!(peer_refused(methods::SIGN_PLUGIN, &serde_json::json!({})));
-    }
-
-    #[test]
-    fn approvals_and_files_go_to_another_device_only_from_the_app() {
-        for (method, params) in [
-            (methods::REVIEW_PLUGIN, serde_json::json!({})),
-            (methods::STAGE_PLUGIN_PACKAGE, serde_json::json!({})),
-            (methods::DECIDE_PLUGIN, serde_json::json!({"allow": true})),
-            (methods::DECIDE_PLUGIN, serde_json::json!({"allow": "yes"})),
-            (methods::INSTALL_PLUGIN, serde_json::json!({"upload": "u"})),
-        ] {
-            assert!(app_forward_only(method, &params), "{method} {params}");
-            assert!(!agent_allowed(method) || method == methods::INSTALL_PLUGIN, "{method}");
-        }
-        assert!(!app_forward_only(methods::DECIDE_PLUGIN, &serde_json::json!({"allow": false})));
-        assert!(!app_forward_only(methods::INSTALL_PLUGIN, &serde_json::json!({"url": "https://x"})));
-        assert!(!app_forward_only(methods::LIST_PLUGINS, &serde_json::json!({})));
     }
 
     #[tokio::test]

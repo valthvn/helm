@@ -198,7 +198,7 @@ async fn a_token_about_to_expire_is_refreshed_first_and_kept_in_its_slot() {
     let (token_url, hits) =
         fixed_server("200 OK", r#"{"access_token":"fresh","refresh_token":"rt-new","expires_in":3600}"#).await;
     let endpoints = ProbeEndpoints { claude_token: token_url, ..Default::default() };
-    let accounts = AgentAccounts::with_endpoints(config(tmp.path()), endpoints, Default::default());
+    let accounts = AgentAccounts::with_endpoints(config(tmp.path()), endpoints);
     write_live_claude(tmp.path(), "acct-a", "a@example.com");
     let saved = claude_slot("acct-b", "b@example.com", "at-b", now_ms() + 60_000);
     accounts.write_slot(&saved).unwrap();
@@ -218,7 +218,7 @@ async fn a_spent_login_stops_the_run_and_says_where_to_sign_in() {
     let tmp = tempfile::tempdir().unwrap();
     let (token_url, _) = fixed_server("400 Bad Request", r#"{"error":"invalid_grant"}"#).await;
     let endpoints = ProbeEndpoints { claude_token: token_url, ..Default::default() };
-    let accounts = AgentAccounts::with_endpoints(config(tmp.path()), endpoints, Default::default());
+    let accounts = AgentAccounts::with_endpoints(config(tmp.path()), endpoints);
     write_live_claude(tmp.path(), "acct-a", "a@example.com");
     let spent = claude_slot("acct-b", "b@example.com", "at-b", now_ms() - 60_000);
     accounts.write_slot(&spent).unwrap();

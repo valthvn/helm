@@ -60,7 +60,6 @@ pub mod plugins;
 pub mod profile;
 pub mod project_actions;
 pub mod registry;
-pub mod remote_terminals;
 pub mod repos;
 pub mod rpc;
 pub mod run_journal;
@@ -172,7 +171,6 @@ pub struct EngineCore {
     pub workspace_files: WorkspaceFiles,
     pub terminals: Terminals,
     pub commands: commands::Commands,
-    pub remote_terminals: remote_terminals::RemoteTerminals,
     pub project_actions: ProjectActionsStore,
     pub previews: zeron_preview::PreviewService,
     pub change_requests: CheckoutChangeRequests,
@@ -186,7 +184,6 @@ pub struct EngineCore {
     pub plugins: plugins::Plugins,
     pub mcp_servers: Arc<mcp_servers::McpServers>,
     workspace_scope: WorkspaceScope,
-    links: std::sync::Mutex<Option<Arc<zeron_rpc::LinkCache>>>,
     updater: std::sync::Mutex<Option<zeron_update::Updater>>,
     _agent_ledger: zeron_harness::process::registry::Attachment,
     _instance_lock: InstanceLock,
@@ -344,16 +341,11 @@ impl EngineCore {
             local_device_name(&device_id),
         )
         .map_err(|e| EngineError::Other(e.to_string()))?;
-        previews.serve_streams(
-            terminals::link::SERVICE_PREFIX,
-            Arc::new(terminals::link::Service::new(terminals.clone())),
-        );
         let uploads = Uploads::from_root(profile.uploads_root());
         doc_host.set_uploads(uploads.clone());
         let agent_accounts_config = AgentAccountsConfig::detect(data_dir);
         sessions.set_generated_images(uploads.clone(), agent_accounts_config.codex_home.join("generated_images"));
-        let agent_accounts =
-            AgentAccounts::with_callback_routes(agent_accounts_config, previews.callback_routes());
+        let agent_accounts = AgentAccounts::new(agent_accounts_config);
         registry.set_account_environment(Arc::new(agent_accounts::PinRunEnvironment(
             agent_accounts.clone(),
         )));
@@ -403,7 +395,6 @@ impl EngineCore {
             workspace_files,
             terminals,
             commands,
-            remote_terminals: Default::default(),
             project_actions,
             previews,
             change_requests,
@@ -416,7 +407,6 @@ impl EngineCore {
             plugins,
             mcp_servers,
             workspace_scope: profile.scope(),
-            links: std::sync::Mutex::new(None),
             updater: std::sync::Mutex::new(None),
             viewport_focus,
             _agent_ledger: agent_ledger,
@@ -439,22 +429,6 @@ impl EngineCore {
         })
     }
 
-    pub fn set_links(&self, links: Arc<zeron_rpc::LinkCache>) {
-        self.doc_host.set_links(links.clone());
-        self.plugins.set_links(links.clone());
-        *self
-            .links
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(links);
-    }
-
-    pub fn links(&self) -> Option<Arc<zeron_rpc::LinkCache>> {
-        self.links
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-    }
-
     pub fn set_updater(&self, updater: zeron_update::Updater) {
         *self
             .updater
@@ -467,37 +441,6 @@ impl EngineCore {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
-    }
-
-    pub async fn dial_device(
-        &self,
-        device_id: &str,
-    ) -> Result<Arc<zeron_rpc::RpcClient>, EngineError> {
-        let links = self
-            .links()
-            .ok_or_else(|| EngineError::Other("peer links unavailable (offline)".into()))?;
-        links
-            .client(device_id)
-            .await
-            .map_err(|e| EngineError::Other(e.to_string()))
-    }
-
-    pub fn start_host_relay(&self, edge_url: &str) -> zeron_rpc::HostRelay {
-        let token = zeron_rpc::StaticToken(DEFAULT_USER_ID.into());
-        let config =
-            zeron_rpc::HostRelayConfig::new(edge_url, self.device_id.clone(), Arc::new(token));
-        let doc_host = self.doc_host.clone();
-        let on_nudge: zeron_rpc::NudgeHandler = Arc::new(move |chat_id: String| {
-            match doc_host.enqueue_wakeup(&chat_id) {
-                Ok(()) => true,
-                Err(err) => {
-                    tracing::warn!(chat = %chat_id, %err, "nudge: durable admission failed; withholding ACK");
-                    false
-                }
-            }
-        });
-        let service: Arc<dyn RpcService> = self.rpc_service();
-        zeron_rpc::HostRelay::spawn(config, service, on_nudge)
     }
 
     pub fn rpc_service(&self) -> Arc<EngineRpc> {
@@ -517,15 +460,11 @@ impl EngineCore {
             self.workspace_scope,
         )
         .with_previews(self.previews.clone())
-        .with_remote_terminals(self.remote_terminals.clone())
         .with_commands(self.commands.clone())
         .with_harness_updates(self.harness_updates.clone())
         .with_viewport_focus(self.viewport_focus.clone())
         .with_plugins(self.plugins.clone())
         .with_mcp_servers(self.mcp_servers.clone());
-        if let Some(links) = self.links() {
-            rpc = rpc.with_links(links);
-        }
         if let Some(updater) = self.updater() {
             rpc = rpc.with_updater(updater);
         }
@@ -534,9 +473,6 @@ impl EngineCore {
 
     pub fn disconnect_edge(&self) {
         self.previews.stop();
-        if let Some(links) = self.links() {
-            links.disconnect_all();
-        }
         self.doc_host.disconnect_edge();
         self.workspace.disconnect_edge();
     }
@@ -726,7 +662,7 @@ impl Engine {
             });
         }
         tokio::task::yield_now().await;
-        core.previews.start(projects, None).await?;
+        core.previews.start(projects).await?;
         let quiescent = core.update_quiescence();
         zeron_update::channel::set_data_dir(&config.data_dir);
         let updater = zeron_update::Updater::spawn(config.releases_url.clone(), Some(quiescent));

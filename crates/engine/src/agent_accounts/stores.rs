@@ -1065,7 +1065,6 @@ impl AgentAccounts {
 
     pub(super) async fn start_grok_login(
         &self,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
         self.reap_spawned_flows(HarnessId::Grok);
         let login_id = new_id();
@@ -1095,7 +1094,6 @@ impl AgentAccounts {
             home,
             SpawnedCompletion::CredentialFile,
             scan_grok_url,
-            requester,
         )
         .await
     }
@@ -1130,21 +1128,18 @@ impl AgentAccounts {
             home,
             SpawnedCompletion::ExitSuccess,
             scan_hermes_url,
-            None,
         )
         .await
     }
 
     pub(super) fn start_devin_login(
         &self,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
-        self.start_devin_login_with(requester, None, None)
+        self.start_devin_login_with(None, None)
     }
 
     pub(super) fn start_devin_login_with(
         &self,
-        requester: Option<&str>,
         capture: Option<CaptureSink>,
         catalog: Option<crate::sign_in_catalog::CatalogPublisher>,
     ) -> Result<AgentLoginStart, EngineError> {
@@ -1175,10 +1170,7 @@ impl AgentAccounts {
             ],
             url_filter: Some(devin_login_url),
         };
-        let state = Arc::new(Mutex::new(TaskLoginState {
-            requester: requester.map(str::to_string),
-            ..Default::default()
-        }));
+        let state = Arc::new(Mutex::new(TaskLoginState::default()));
         let this = self.clone();
         let task_state = state.clone();
         let task_home = home.clone();

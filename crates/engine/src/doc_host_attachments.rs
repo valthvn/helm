@@ -206,22 +206,6 @@ impl DocHost {
         Ok(true)
     }
 
-    pub(super) fn spawn_row_transfers(&self, chat_id: &str, transfers: Vec<AttachmentTransfer>) {
-        if transfers.is_empty() {
-            return;
-        }
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        let host = self.clone();
-        let chat = chat_id.to_string();
-        self.spawn_worker_on(&runtime, async move {
-            if host.remote_host_for(&chat).is_some() {
-                host.deliver_attachments(&chat, &transfers).await;
-            }
-        });
-    }
-
     fn hold(
         &self,
         id: &str,
@@ -363,10 +347,6 @@ impl DocHost {
         Ok(true)
     }
 
-    pub(super) fn peer_transfers_needed(&self, chat_id: &str) -> bool {
-        self.attachment_route(chat_id) != AttachmentRoute::Store { also_peer: false }
-    }
-
     pub fn watch_held_sends(&self) -> tokio::sync::watch::Receiver<Vec<HeldSendStatus>> {
         self.inner.held_status.subscribe()
     }
@@ -453,8 +433,8 @@ impl DocHost {
                 TRANSFER_BACKOFF_CAP,
             );
             match outcome {
-                Ok(peer) => {
-                    if let Err(err) = self.release_held(&send, peer) {
+                Ok(()) => {
+                    if let Err(err) = self.release_held(&send) {
                         tracing::warn!(chat = %chat, send = %send.id, %err, "held send not released");
                     } else {
                         backoff = TRANSFER_BACKOFF_BASE;
@@ -488,16 +468,16 @@ impl DocHost {
         }
     }
 
-    async fn store_uploads(&self, send: &HeldSend) -> Result<bool, PutError> {
+    async fn store_uploads(&self, send: &HeldSend) -> Result<(), PutError> {
         let route = self.attachment_route(&send.chat_id);
-        let AttachmentRoute::Store { also_peer } = route else {
-            return Ok(true);
+        let AttachmentRoute::Store { .. } = route else {
+            return Ok(());
         };
         let Some(edge) = self.inner.config.edge.as_ref() else {
-            return Ok(true);
+            return Ok(());
         };
         let Some(uploads) = self.inner.uploads.get() else {
-            return Ok(true);
+            return Ok(());
         };
         for upload in &send.payload.uploads {
             let source = uploads.pending_target(&upload.upload_id, &upload.file_name);
@@ -530,16 +510,16 @@ impl DocHost {
                 }
                 Err(PutError::Unsupported) => {
                     tracing::info!(chat = %send.chat_id,
-                        "this edge has no attachment store; using the peer link");
-                    return Ok(true);
+                        "this edge has no attachment store");
+                    return Ok(());
                 }
                 Err(err) => return Err(err),
             }
         }
-        Ok(also_peer || send.payload.also_peer)
+        Ok(())
     }
 
-    fn release_held(&self, send: &HeldSend, peer: bool) -> Result<(), EngineError> {
+    fn release_held(&self, send: &HeldSend) -> Result<(), EngineError> {
         let gate = lock(&self.inner.held_gate);
         if self.inner.store.held_send(&send.id)?.is_none() {
             drop(gate);
@@ -547,19 +527,6 @@ impl DocHost {
             return Ok(());
         }
         let handle = self.open(&send.chat_id)?;
-        let transfers: Vec<AttachmentTransfer> = if peer {
-            send.payload
-                .uploads
-                .iter()
-                .map(|u| AttachmentTransfer {
-                    upload_id: u.upload_id.clone(),
-                    file_name: u.file_name.clone(),
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let mut escort = None;
         match &send.payload.body {
             HeldBody::Command { payload } => {
                 let commands = handle.doc.read_commands()?;
@@ -580,7 +547,6 @@ impl DocHost {
                         resolution: None,
                     };
                     handle.doc.queue_command(&entry)?;
-                    escort = Some(entry);
                 }
             }
             HeldBody::Row { item } => {
@@ -596,11 +562,6 @@ impl DocHost {
         drop(gate);
         self.publish_held_sends();
         self.nudge_remote_host(&send.chat_id);
-        if let Some(entry) = escort {
-            self.spawn_command_delivery(&send.chat_id, entry, transfers);
-        } else if matches!(send.payload.body, HeldBody::Row { .. }) {
-            self.spawn_row_transfers(&send.chat_id, transfers);
-        }
         Ok(())
     }
 

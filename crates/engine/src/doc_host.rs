@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
-use base64::Engine as _;
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 use tokio::sync::watch;
@@ -64,27 +63,11 @@ enum SyncAdmission {
     Seed,
 }
 
-const TRANSFER_CHUNK_B64: usize = 60_000;
-const TRANSFER_CHUNK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-const TRANSFER_COMMIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 const TRANSFER_BACKOFF_BASE: std::time::Duration = std::time::Duration::from_secs(2);
 const TRANSFER_BACKOFF_CAP: std::time::Duration = std::time::Duration::from_secs(30);
 const ATTACHMENT_WAIT_MAX: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 const ATTACHMENT_WAIT_MAX_MS: i64 = ATTACHMENT_WAIT_MAX.as_millis() as i64;
 const ATTACHMENT_WAIT_RECHECK: std::time::Duration = std::time::Duration::from_secs(30);
-
-enum TransferError {
-    Transient(String),
-    Permanent(String),
-}
-
-const ROWS_GRACE: std::time::Duration = std::time::Duration::from_secs(10);
-const ROWS_POLL: std::time::Duration = std::time::Duration::from_secs(1);
-const RELAY_BACKOFF_BASE: std::time::Duration = std::time::Duration::from_secs(5);
-const RELAY_BACKOFF_CAP: std::time::Duration = std::time::Duration::from_secs(30);
-const RELAY_CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
-const RELAY_GIVE_UP: std::time::Duration = std::time::Duration::from_secs(15 * 60);
-const RELAY_MIN_VERSION: (u64, u64, u64) = (0, 2, 12);
 
 #[derive(Clone)]
 pub struct EdgeConfig {
@@ -302,7 +285,6 @@ struct DocHostInner {
     transfers: watch::Sender<Vec<zeron_proto::TransferProgress>>,
     connectivity_grace: Mutex<DegradeGrace>,
     executing: Mutex<HashSet<String>>,
-    links: OnceLock<Arc<zeron_rpc::LinkCache>>,
     http: reqwest::Client,
     held_active: Mutex<HashSet<String>>,
     held_gate: Mutex<()>,
@@ -1708,7 +1690,6 @@ impl DocHost {
                 store_looks: Mutex::new(HashMap::new()),
                 connectivity_grace: Mutex::new(DegradeGrace::default()),
                 executing: Mutex::new(HashSet::new()),
-                links: OnceLock::new(),
                 http: reqwest::Client::builder()
                     .pool_max_idle_per_host(2)
                     .pool_idle_timeout(std::time::Duration::from_secs(10))
@@ -1866,10 +1847,6 @@ impl DocHost {
         if tokio::runtime::Handle::try_current().is_ok() {
             self.resume_held_sends();
         }
-    }
-
-    pub fn set_links(&self, links: Arc<zeron_rpc::LinkCache>) {
-        let _ = self.inner.links.set(links);
     }
 
     pub fn kick_drains(&self) {
@@ -4290,7 +4267,6 @@ impl DocHost {
             self.unarchive_on_send(chat_id);
         }
         self.nudge_remote_host(chat_id);
-        self.spawn_command_delivery(chat_id, entry, transfers);
         Ok(id)
     }
 
@@ -4379,7 +4355,6 @@ impl DocHost {
         }
         handle.doc.push_queued(&item)?;
         handle.publish_queue();
-        self.spawn_row_transfers(chat_id, transfers);
         self.unarchive_on_send(chat_id);
         self.nudge_remote_host(chat_id);
         Ok(id)
@@ -5198,169 +5173,6 @@ impl DocHost {
         (host_device != self.inner.config.device_id).then_some(host_device)
     }
 
-    fn spawn_command_delivery(
-        &self,
-        chat_id: &str,
-        entry: SessionCommandEntry,
-        transfers: Vec<crate::uploads::AttachmentTransfer>,
-    ) {
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        let host = self.clone();
-        let chat = chat_id.to_string();
-        self.spawn_worker_on(&runtime, async move {
-            let Some(target) = host.remote_host_for(&chat) else {
-                return;
-            };
-            if !transfers.is_empty() && !host.deliver_attachments(&chat, &transfers).await {
-                return;
-            }
-            let mut wake = zeron_sync::wake::subscribe();
-            let mut online = zeron_sync::wake::subscribe_online();
-            let give_up = tokio::time::Instant::now() + RELAY_GIVE_UP;
-            let grace_end = tokio::time::Instant::now() + ROWS_GRACE;
-            while tokio::time::Instant::now() < grace_end {
-                if host.rows_flushed(&chat) {
-                    return;
-                }
-                tokio::time::sleep(ROWS_POLL).await;
-            }
-            let mut backoff = RELAY_BACKOFF_BASE;
-            loop {
-                if host.rows_flushed(&chat) {
-                    return;
-                }
-                match host.relay_command(&target, &chat, &entry).await {
-                    Ok(outcome) => {
-                        tracing::info!(chat = %chat, device = %target, command = %entry.id,
-                            outcome, "command delivered via peer relay");
-                        return;
-                    }
-                    Err(err) => {
-                        tracing::warn!(chat = %chat, device = %target, error = %err,
-                            backoff_ms = backoff.as_millis() as u64,
-                            "peer-relay delivery retrying");
-                    }
-                }
-                if tokio::time::Instant::now() >= give_up {
-                    tracing::warn!(chat = %chat, command = %entry.id,
-                        "peer-relay delivery gave up; command remains queued in the doc");
-                    return;
-                }
-                while wake.try_recv().is_ok() {}
-                while online.try_recv().is_ok() {}
-                tokio::select! {
-                    _ = tokio::time::sleep(backoff) => {}
-                    _ = wake.recv() => {}
-                    _ = online.recv() => {}
-                }
-                backoff = (backoff * 2).min(RELAY_BACKOFF_CAP);
-            }
-        });
-    }
-
-    async fn deliver_attachments(
-        &self,
-        chat: &str,
-        transfers: &[crate::uploads::AttachmentTransfer],
-    ) -> bool {
-        let mut wake = zeron_sync::wake::subscribe();
-        let mut online = zeron_sync::wake::subscribe_online();
-        let mut backoff = TRANSFER_BACKOFF_BASE;
-        let deadline = tokio::time::Instant::now() + ATTACHMENT_WAIT_MAX;
-        loop {
-            let Some(target) = self.remote_host_for(chat) else {
-                return true;
-            };
-            match self.push_attachments(&target, transfers).await {
-                Ok(()) => {
-                    tracing::info!(chat = %chat, device = %target,
-                        count = transfers.len(), "queued attachments delivered");
-                    self.nudge_remote_host(chat);
-                    return true;
-                }
-                Err(TransferError::Permanent(err)) => {
-                    tracing::warn!(chat = %chat, device = %target, error = %err,
-                        "queued attachment transfer failed permanently");
-                    return false;
-                }
-                Err(TransferError::Transient(err)) => {
-                    tracing::warn!(chat = %chat, device = %target, error = %err,
-                        backoff_ms = backoff.as_millis() as u64,
-                        "queued attachment transfer retrying");
-                }
-            }
-            if tokio::time::Instant::now() >= deadline {
-                tracing::warn!(chat = %chat, "queued attachment transfer gave up (wait cap)");
-                return false;
-            }
-            while wake.try_recv().is_ok() {}
-            while online.try_recv().is_ok() {}
-            tokio::select! {
-                _ = tokio::time::sleep(backoff) => {}
-                _ = wake.recv() => {}
-                _ = online.recv() => {}
-            }
-            backoff = (backoff * 2).min(TRANSFER_BACKOFF_CAP);
-        }
-    }
-
-    fn rows_flushed(&self, chat_id: &str) -> bool {
-        let handle = lock(&self.inner.handles).get(chat_id).cloned();
-        handle
-            .and_then(|h| lock(&h.chat2).as_ref().map(|c| c.stats()))
-            .is_some_and(|s| s.connected && s.pending_pushes == 0)
-    }
-
-    async fn relay_command(
-        &self,
-        target: &str,
-        chat_id: &str,
-        entry: &SessionCommandEntry,
-    ) -> Result<&'static str, String> {
-        let supported = self
-            .workspace()
-            .and_then(|ws| ws.read_devices().ok())
-            .into_iter()
-            .flatten()
-            .find(|d| d.id == target)
-            .and_then(|d| d.version.as_deref().and_then(zeron_proto::version_triple))
-            .is_some_and(|v| v >= RELAY_MIN_VERSION);
-        if !supported {
-            return Err("host does not support relay delivery (version gate)".into());
-        }
-        let links = self
-            .inner
-            .links
-            .get()
-            .ok_or_else(|| "peer links not wired".to_string())?;
-        let client = links
-            .client(target)
-            .await
-            .map_err(|e| format!("peer link: {e}"))?;
-        let params = serde_json::json!({ "chatId": chat_id, "entry": entry });
-        let call = client.call(zeron_rpc::methods::RELAY_COMMAND, params);
-        match tokio::time::timeout(RELAY_CALL_TIMEOUT, call).await {
-            Err(_) => {
-                links.invalidate(target);
-                Err("relay call timed out; peer link suspect".into())
-            }
-            Ok(Err(zeron_rpc::RpcError::Failed(err))) => Err(format!("host refused: {err}")),
-            Ok(Err(err)) => {
-                links.invalidate(target);
-                Err(format!("relay call failed: {err}"))
-            }
-            Ok(Ok(reply)) => Ok(match reply.get("outcome").and_then(|v| v.as_str()) {
-                Some("executed") => "executed",
-                Some("duplicate") => "duplicate",
-                Some("expired") => "expired",
-                Some("superseded") => "superseded",
-                _ => "accepted",
-            }),
-        }
-    }
-
     pub fn retry_delivery(&self, chat_id: &str) -> Result<(), EngineError> {
         let handle = self.open(chat_id)?;
         if let Some(chat2) = lock(&handle.chat2).as_ref() {
@@ -5371,29 +5183,11 @@ impl DocHost {
             self.nudge_remote_host(chat_id);
         }
         self.retry_held_sends(chat_id)?;
-        let peer_transfers = self.peer_transfers_needed(chat_id);
         let commands = handle.doc.read_commands()?;
         let now = now_ms();
         let ending = |c: &SessionCommandEntry| {
             c.status == SessionCommandStatus::Pending && c.effective_expiry() <= now
         };
-        let pending: Vec<SessionCommandEntry> = commands
-            .iter()
-            .filter(|c| {
-                c.status == SessionCommandStatus::Pending
-                    && !ending(c)
-                    && !self.inner.store.is_processed(&c.id).unwrap_or(false)
-            })
-            .cloned()
-            .collect();
-        for entry in pending {
-            let transfers = if peer_transfers {
-                command_transfers(&entry)
-            } else {
-                Vec::new()
-            };
-            self.spawn_command_delivery(chat_id, entry, transfers);
-        }
         let messages = handle.doc.read_entries_shared().unwrap_or_default();
         let message_landed = |mid: &str| messages.iter().any(|m| m.id == mid);
         let mut latest_dead: HashMap<String, &SessionCommandEntry> = HashMap::new();
@@ -5483,158 +5277,11 @@ impl DocHost {
                 continue;
             }
             handle.doc.queue_command(&reissue)?;
-            self.spawn_command_delivery(chat_id, reissue, transfers);
         }
         if tokio::runtime::Handle::try_current().is_ok() {
             let host = self.clone();
             let handle = handle.clone();
             self.spawn_worker(async move { host.drain_commands(&handle).await });
-        }
-        Ok(())
-    }
-
-    pub async fn ingest_relayed_command(
-        &self,
-        chat_id: &str,
-        entry: SessionCommandEntry,
-    ) -> Result<&'static str, EngineError> {
-        let handle = self.open(chat_id)?;
-        let missing = self.missing_attachments(&entry);
-        if !missing.is_empty() {
-            self.fetch_from_store(chat_id, &missing);
-            return Err(EngineError::Other("attachments not landed yet".into()));
-        }
-        let sessions = self
-            .sessions()
-            .ok_or_else(|| EngineError::Other("executor unavailable".into()))?;
-        let _prompt_guard = if matches!(
-            entry.payload,
-            SessionCommandPayload::Run { .. } | SessionCommandPayload::Steer { .. }
-        ) {
-            Some(handle.command_drain_lock.lock().await)
-        } else {
-            None
-        };
-        let commands = handle.doc.read_commands()?;
-        let messages = handle.doc.read_entries_shared().unwrap_or_default();
-        let current_turn_id = messages.last().map(|m| m.id.clone());
-        let turn_is_past = |turn_id: &str| messages.iter().any(|m| m.id == turn_id);
-        let is_processed = |id: &str| self.inner.store.is_processed(id).unwrap_or(false);
-        let disposition = evaluate_command(
-            &entry,
-            &EvaluationContext {
-                is_processed: &is_processed,
-                now_ms: now_ms(),
-                entries: &commands,
-                current_turn_id: current_turn_id.as_deref(),
-                turn_is_past: &turn_is_past,
-            },
-        );
-        if matches!(disposition, CommandDisposition::Skip) {
-            return Ok("duplicate");
-        }
-        if !lock(&self.inner.executing).insert(entry.id.clone()) {
-            return Ok("duplicate");
-        }
-        let marked = self.inner.store.mark_processed(&entry.id);
-        let result = match marked {
-            Err(err) => Err(err.into()),
-            Ok(false) => Ok("duplicate"),
-            Ok(true) => match disposition {
-                CommandDisposition::Skip => Ok("duplicate"),
-                CommandDisposition::Expired => Ok("expired"),
-                CommandDisposition::Superseded => Ok("superseded"),
-                CommandDisposition::Execute => match {
-                    if _prompt_guard.is_some() {
-                        self.await_earlier_controls(&handle, &entry.id).await;
-                    }
-                    self.execute(&sessions, &handle, &entry).await
-                } {
-                    Ok(_) => Ok("executed"),
-                    Err(err) => Err(err),
-                },
-            },
-        };
-        lock(&self.inner.executing).remove(&entry.id);
-        result
-    }
-
-    async fn push_attachments(
-        &self,
-        target: &str,
-        transfers: &[crate::uploads::AttachmentTransfer],
-    ) -> Result<(), TransferError> {
-        use TransferError::{Permanent, Transient};
-        let Some(links) = self.inner.links.get() else {
-            return Err(Permanent("peer links not wired".into()));
-        };
-        let Some(uploads) = self.inner.uploads.get() else {
-            return Err(Permanent("uploads not wired".into()));
-        };
-        let client = links
-            .client(target)
-            .await
-            .map_err(|e| Transient(format!("peer link: {e}")))?;
-        for transfer in transfers {
-            let source = uploads.pending_target(&transfer.upload_id, &transfer.file_name);
-            let bytes = tokio::fs::read(&source)
-                .await
-                .map_err(|e| Permanent(format!("staged attachment missing: {e}")))?;
-            let total = bytes.len() as u64;
-            self.transfer_progress_set(&transfer.upload_id, &transfer.file_name, 0, total);
-            let _progress = TransferProgressGuard {
-                host: self,
-                upload_id: &transfer.upload_id,
-            };
-            let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-            let mut start = 0usize;
-            let mut seq = 0u64;
-            loop {
-                let end = (start + TRANSFER_CHUNK_B64).min(b64.len());
-                let params = serde_json::json!({
-                    "uploadId": transfer.upload_id, "seq": seq, "data": &b64[start..end],
-                });
-                let call = client.call(zeron_rpc::methods::UPLOAD_CHUNK, params);
-                match tokio::time::timeout(TRANSFER_CHUNK_TIMEOUT, call).await {
-                    Err(_) => {
-                        links.invalidate(target);
-                        return Err(Transient("chunk push timed out; peer link suspect".into()));
-                    }
-                    Ok(Err(zeron_rpc::RpcError::Failed(err))) => {
-                        return Err(Permanent(format!("host refused chunk: {err}")));
-                    }
-                    Ok(Err(err)) => {
-                        links.invalidate(target);
-                        return Err(Transient(format!("chunk push failed: {err}")));
-                    }
-                    Ok(Ok(_)) => {}
-                }
-                start = end;
-                seq += 1;
-                let done = ((start as u64) * 3 / 4).min(total);
-                self.transfer_progress_set(&transfer.upload_id, &transfer.file_name, done, total);
-                if start >= b64.len() {
-                    break;
-                }
-            }
-            let params = serde_json::json!({
-                "uploadId": transfer.upload_id, "fileName": transfer.file_name,
-            });
-            let call = client.call(zeron_rpc::methods::UPLOAD_COMMIT, params);
-            match tokio::time::timeout(TRANSFER_COMMIT_TIMEOUT, call).await {
-                Err(_) => {
-                    links.invalidate(target);
-                    return Err(Transient("commit timed out; peer link suspect".into()));
-                }
-                Ok(Err(zeron_rpc::RpcError::Failed(err))) => {
-                    return Err(Permanent(format!("host refused commit: {err}")));
-                }
-                Ok(Err(err)) => {
-                    links.invalidate(target);
-                    return Err(Transient(format!("commit failed: {err}")));
-                }
-                Ok(Ok(_)) => {}
-            }
         }
         Ok(())
     }

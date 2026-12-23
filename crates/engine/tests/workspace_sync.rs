@@ -946,7 +946,7 @@ async fn remove_device_retires_an_away_device_everywhere_and_refuses_the_rest() 
     };
     assert!(remove("dev-b").await.unwrap_err().contains("this_device"));
     wait_for(
-        || b.workspace.peer_liveness("dev-a") == zeron_rpc::PeerLiveness::Live,
+        || b.workspace.peer_liveness("dev-a") == zeron_engine::workspace_host::PeerLiveness::Live,
         "A's presence on B",
     )
     .await;
@@ -964,7 +964,7 @@ async fn remove_device_retires_an_away_device_everywhere_and_refuses_the_rest() 
     wait_for(|| !ids(&a).contains(&"dev-old".to_string()), "the old computer gone on A").await;
     assert!(!ids(&b).contains(&"dev-old".to_string()));
     for core in [&a, &b] {
-        assert_eq!(core.workspace.peer_liveness("dev-old"), zeron_rpc::PeerLiveness::Dark);
+        assert_eq!(core.workspace.peer_liveness("dev-old"), zeron_engine::workspace_host::PeerLiveness::Dark);
         assert!(core.workspace.chat("old-chat").ok().flatten().is_some());
     }
     remove("dev-old").await.expect("removing it again is a no-op");

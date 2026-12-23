@@ -19,7 +19,7 @@ zgx UI (Rust + Luau) ─ localhost IPC ─ engine A ══ DeviceRoom DO relay �
 
 - **Engine (`crates/engine`, binary `helm-ade-engine`):** pure Rust daemon that runs coding agents, owns auth, terminals, repos/worktrees, checkout-diff sync, local previews, plugin verification/services, MCP tools, and Loro doc hosting. Fully functional headless.
 - **Desktop UI (`apps/zgx`, packaged as `zeron`):** zgx viewport rendering engine state over local WebSocket IPC (`127.0.0.1`). Does not link the engine. Organized around **spaces** (device + folder pairs, grouped by git repository identity in the sidebar) with multi-pane split chats (up to 6 side-by-side in the default **Helm v3** template, or single-page in **Helm v2**), a session companion panel (files, git changes, terminals, browser, previews), customizable templates, signed plugins, and data-only themes.
-- **Edge (Zeron's service, not in this repository):** TypeScript Cloudflare Worker + `ChatRoom` DO (per chat, `chat2` row protocol; legacy `SessionRoom` DO remains deployed only for pre-cutover clients) + `DeviceRoom` DO (per device) + per-user `RegistryRoom` DO + `PreviewRoom` DO + R2 attachments + WorkOS JWKS/OAuth auth (`/auth/*`). No Postgres, Hono server, or WebRTC signaling stack.
+- **Edge (Zeron's service, not in this repository):** TypeScript Cloudflare Worker + `ChatRoom` DO (per chat, `chat2` row protocol; legacy `SessionRoom` DO remains deployed only for pre-cutover clients) + per-user `RegistryRoom` DO + R2 attachments + WorkOS JWKS/OAuth auth (`/auth/*`). No Postgres, Hono server, or WebRTC signaling stack.
 
 ### Headed / headless
 Packaged releases ship the ZGX app binary (`helm-ade`) alongside the engine helper (`helm-ade-engine`, built from `apps/zeron`):
@@ -44,13 +44,9 @@ Device identity and machine resources remain device-scoped under the common data
 
 Local sessions are never uploaded. Attachments stay jailed under the profile's upload root.
 
-##### Remote workspace file trust boundary
+##### Calls for another device
 
-Devices authenticated to the same synced account are trusted peers for remote workspace control. A peer may send relay-forwarded workspace file requests to the device that owns a checkout; the owning engine resolves the target and enforces workspace-relative path, containment, symlink, and write-conflict checks before touching its filesystem.
-
-Ignored-file visibility is not an authorization boundary. A remote peer may request ignored entries and then read or write them, including potentially sensitive files such as `.env`, when `includeIgnored` is enabled. `.git` remains unavailable regardless of that option. Helm intentionally does not maintain a filename denylist because it would be incomplete and could imply a security guarantee it cannot provide.
-
-If authenticated devices must no longer trust one another with the full workspace, that policy must be enforced by the owning engine for remote requests. Hiding entries only in the UI is not a security control.
+Engines don't connect to each other. The engine refuses any call whose `targetDeviceId` names another device, instead of running it here by mistake.
 
 Deferred product work in this area:
 
@@ -109,7 +105,6 @@ zeron/
     preview/        zeron-preview  # local dev-server discovery and preview proxying
     preview-label/  zeron-preview-label # preview process labeling & command redaction
     term/           zeron-term     # renderer-free alacritty_terminal state machine + echo predictor
-    term-link/      zeron-term-link # direct P2P WebRTC terminal transport + relay fallback
     zatex/          zatex          # OpenType MATH-table LaTeX layout engine
     visual/         zeron-visual   # sandboxed Luau runtime for agent `show_visual` scripts
     visual-gpu/     zeron-visual-gpu # offscreen wgpu renderer for agent visual shaders & 3D scenes
@@ -135,7 +130,7 @@ Detailed developer guide: [`apps/zgx/README.md`](apps/zgx/README.md).
 - **Transcript & rich content (`apps/zgx/src/chat.rs`, `ui/ds/transcript.luau`):** virtualized transcript with block-level incremental markdown streaming (`append` frames write only to `chat.draft`, while completed/structural changes reconcile `chat.messages` in place), syntax highlighting, LaTeX math (`zatex` with bundled OpenType math fonts), Mermaid diagrams (`mermaid-rs-renderer` + `usvg`/`resvg`), sandboxed Luau agent visuals and 3D scenes (`zeron-visual`, `zeron-visual-gpu`, `zgx-script`'s `scene3d`), and owner-targeted image attachments with lightbox.
 - **Composer (`apps/zgx/docs/composer.md`):** send/queue/steer/stop flow, per-chat drafts and image attachments, `@` file/workspace mentions, interactive question/approval panel, harness/model/effort/access pickers, optional on-device dictation (`zeron-voice` Parakeet v3), and macOS Appshots capture (`src/appshots/`).
 - **Terminals & embedded browser:**
-  - **Terminals (`apps/zgx/src/terminal.rs`):** `ui.terminal` backed by `zeron-zgx terminal-bridge`, which bridges zgx's local PTY to the engine's session-scoped PTY (local or remote over direct P2P `zeron-term-link` / device-room relay). On macOS, `zgx-desktop`'s `ghostty` feature renders terminals with Ghostty (built via Zig 0.16); Linux and Windows use zgx's built-in terminal renderer.
+  - **Terminals (`apps/zgx/src/terminal.rs`):** `ui.terminal` backed by `zeron-zgx terminal-bridge`, which bridges zgx's local PTY to the engine's session-scoped PTY. On macOS, `zgx-desktop`'s `ghostty` feature renders terminals with Ghostty (built via Zig 0.16); Linux and Windows use zgx's built-in terminal renderer.
   - **Browser (`ui.webview`):** native webviews in the companion panel — WKWebView on macOS, WebView2 on Windows (`zgx-desktop` `webview2` feature), and WebKitGTK 4.1 on Linux (`zgx-desktop` `webkitgtk` feature, loaded at runtime with `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`).
 - **Localization (`apps/zgx/docs/i18n.md`):** ICU MessageFormat via `zgx-script`'s `i18n` feature (`ui/locales/en.json`, `zh-Hans.json`).
 
@@ -150,15 +145,14 @@ Engine async runtime is **tokio** throughout:
   - **Shared ACP driver (`AcpHarness`):** Devin (`devin acp`), Grok (`grok agent stdio`), Hermes (`hermes acp`), fx (`fx acp`), Antigravity (`agy_acp_server`).
   - Explicit user-triggered CLI installation (`crates/harness/README.md`).
 - **Repos, worktrees & diffs:** `git` subprocess operations, managed worktrees under `~/.helm-ade/worktrees`, filesystem watchers (`notify`) + periodic repair, bounded checkout diffs (3 MiB cap, sha256) published to workspace registry summaries and diff sidecars, workspace search via `fff-search`.
-- **Terminals (`crates/engine/src/terminals/`):** `portable-pty` sessions (1 MB replay buffer, detach ≠ close, Job Objects on Windows), plus direct WebRTC peer-to-peer links (`zeron-term-link`) for remote terminals with seamless relay fallback and numbered/acknowledged input.
+- **Terminals (`crates/engine/src/terminals/`):** `portable-pty` sessions (1 MB replay buffer, detach ≠ close, Job Objects on Windows).
 - **Plugin host & MCP server:** Ed25519 signature verification, snapshot staging, headless plugin services (`service.luau`), guardrails (`zeron-plugin-guard`), and Helm's MCP server (`crates/mcp`) exposing chat, device, plugin, template, theme, visual, and command tools to agents.
 - **Agent accounts & auth:** multi-account credential-slot management, usage/rate-limit probes, OAuth flows.
-- **Local previews (`crates/preview`):** automatic discovery of local dev servers and tunnelled preview sharing via `PreviewRoom` DO.
+- **Local previews (`crates/preview`):** automatic discovery of local dev servers, served on readable local addresses.
 
 ## 6. Deliberate design decisions
 
 - **No CRDT-synced token-usage display:** profile heatmaps, lifetime stats, and per-message token columns are excluded (poor fit for CRDTs). Rate-limit meters on agent accounts and live context-window usage are kept separately.
-- **Direct P2P only where latency demands it:** general multi-device RPC and sync ride the edge Durable Objects (no Postgres, Hono server, or general WebRTC mesh), while remote interactive terminals opportunistically establish direct P2P links (`zeron-term-link`) with transparent fallback to `DeviceRoom`.
 - **Two Cargo workspaces:** `apps/zgx` stays outside the root Cargo workspace so zgx's upstream crate patches (`winit`, `wgpu-hal`, `accesskit_*`) stay isolated from the engine, while still depending on shared UI-free root crates by path.
 - **Compatibility across versions:** devices update independently, so wire/document fields (`zeron-proto`, `zeron-doc`) stay additive (`#[serde(default)]`) and cross-device features gate on `zeron_proto::capabilities`.
 

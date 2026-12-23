@@ -20,14 +20,6 @@ use crate::repos::home_dir;
 use crate::sign_in_catalog::CatalogPublisher;
 use crate::{EngineError, new_id, now_ms};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RelayedCallback {
-    pub status: u16,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub location: Option<String>,
-}
-
 mod api_keys;
 mod muse;
 mod pins;
@@ -35,7 +27,6 @@ mod oauth;
 mod registry_login;
 #[cfg(test)]
 mod provider_tests;
-pub(crate) use api_keys::{HERMES_KEY_TIMEOUT, key_name, name_holds_key};
 pub use muse::MuseRunEnvironment;
 pub use pins::{ChatPin, PinHook, PinRunEnvironment};
 mod stores;
@@ -323,7 +314,6 @@ enum LoginFlow {
         output: Arc<Mutex<String>>,
         exit: Arc<Mutex<Option<Option<i32>>>>,
         scan_url: fn(&str) -> Option<String>,
-        requester: Option<String>,
     },
     Task {
         harness: HarnessId,
@@ -370,7 +360,6 @@ struct TaskLoginState {
     message: Option<String>,
     code: Option<String>,
     outcome: Option<Result<(), String>>,
-    requester: Option<String>,
 }
 
 #[derive(Clone)]
@@ -628,7 +617,6 @@ struct Inner {
     inflight_probes: Mutex<std::collections::HashSet<String>>,
     inflight_refreshes: Mutex<std::collections::HashSet<String>>,
     claude_credentials: Mutex<Option<CachedClaudeCredentials>>,
-    callback_routes: zeron_preview::login::CallbackRoutes,
     identities: Mutex<HashMap<String, IdentityLookup>>,
     cli_overrides: Mutex<HashMap<HarnessId, PathBuf>>,
     installer: Mutex<Option<SignInInstaller>>,
@@ -669,20 +657,12 @@ pub struct AgentAccounts {
 
 impl AgentAccounts {
     pub fn new(config: AgentAccountsConfig) -> Self {
-        Self::with_endpoints(config, ProbeEndpoints::default(), Default::default())
-    }
-
-    pub fn with_callback_routes(
-        config: AgentAccountsConfig,
-        routes: zeron_preview::login::CallbackRoutes,
-    ) -> Self {
-        Self::with_endpoints(config, ProbeEndpoints::default(), routes)
+        Self::with_endpoints(config, ProbeEndpoints::default())
     }
 
     fn with_endpoints(
         config: AgentAccountsConfig,
         endpoints: ProbeEndpoints,
-        callback_routes: zeron_preview::login::CallbackRoutes,
     ) -> Self {
         let root = config.root_dir();
         if root.is_dir()
@@ -719,7 +699,6 @@ impl AgentAccounts {
                 inflight_probes: Mutex::new(std::collections::HashSet::new()),
                 inflight_refreshes: Mutex::new(std::collections::HashSet::new()),
                 claude_credentials: Mutex::new(None),
-                callback_routes,
                 identities: Mutex::new(HashMap::new()),
                 cli_overrides: Mutex::new(HashMap::new()),
                 installer: Mutex::new(None),
@@ -1639,22 +1618,13 @@ impl AgentAccounts {
     }
 
     pub async fn start_login(&self, harness: HarnessId) -> Result<AgentLoginStart, EngineError> {
-        self.start_login_for(harness, None).await
-    }
-
-    pub async fn start_login_for(
-        &self,
-        harness: HarnessId,
-        requester: Option<&str>,
-    ) -> Result<AgentLoginStart, EngineError> {
-        self.start_login_with(harness, None, requester).await
+        self.start_login_with(harness, None).await
     }
 
     pub async fn start_login_with(
         &self,
         harness: HarnessId,
         provider: Option<&str>,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
         self.sweep_flows();
         self.reap_installing_flows(harness);
@@ -1668,10 +1638,10 @@ impl AgentAccounts {
                     )));
                 }
             } else {
-                return Ok(self.start_installing_login(harness, provider, requester));
+                return Ok(self.start_installing_login(harness, provider));
             }
         }
-        self.start_installed_login(harness, provider, requester)
+        self.start_installed_login(harness, provider)
             .await
     }
 
@@ -1679,7 +1649,6 @@ impl AgentAccounts {
         &self,
         harness: HarnessId,
         provider: Option<&str>,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
         let provider = provider.filter(|p| !p.is_empty());
         let mut start = match harness {
@@ -1687,12 +1656,12 @@ impl AgentAccounts {
                 self.reap_spawned_flows(HarnessId::ClaudeCode);
                 self.start_claude_login().await
             }
-            HarnessId::Codex => self.start_codex_login(requester).await?,
+            HarnessId::Codex => self.start_codex_login().await?,
             HarnessId::Cursor => self.start_cursor_login().await?,
-            HarnessId::Antigravity => self.start_antigravity_login(requester).await?,
-            HarnessId::Grok => self.start_grok_login(requester).await?,
-            HarnessId::Devin => self.start_devin_login(requester)?,
-            HarnessId::Registry(agent) => self.start_registry_login(agent, provider, requester)?,
+            HarnessId::Antigravity => self.start_antigravity_login().await?,
+            HarnessId::Grok => self.start_grok_login().await?,
+            HarnessId::Devin => self.start_devin_login()?,
+            HarnessId::Registry(agent) => self.start_registry_login(agent, provider)?,
             HarnessId::Muse => self.start_muse_login().await?,
             HarnessId::Opencode => match provider.unwrap_or("openai") {
                 "openai" => {
@@ -1726,11 +1695,6 @@ impl AgentAccounts {
         };
         if start.callback_port.is_none() {
             start.callback_port = loopback_port(&start.url);
-        }
-        if let (Some(requester), Some(port)) = (requester, start.callback_port) {
-            self.inner
-                .callback_routes
-                .register(&start.login_id, port, requester, FLOW_TTL);
         }
         Ok(start)
     }
@@ -1893,17 +1857,15 @@ impl AgentAccounts {
         &self,
         harness: HarnessId,
         provider: Option<&str>,
-        requester: Option<&str>,
     ) -> AgentLoginStart {
         let login_id = new_id();
         let name = zeron_proto::providers::provider_name(harness);
         let state = Arc::new(Mutex::new(TaskLoginState {
             message: Some(format!("Installing {name} on this computer…")),
-            requester: requester.map(str::to_string),
             ..Default::default()
         }));
         let inner: Arc<Mutex<Option<String>>> = Arc::default();
-        let (provider, requester) = (provider.map(str::to_string), requester.map(str::to_string));
+        let provider = provider.map(str::to_string);
         let (this, task_state, task_inner) = (self.clone(), state.clone(), inner.clone());
         let handle = tokio::spawn(async move {
             let outcome = async {
@@ -1916,7 +1878,7 @@ impl AgentAccounts {
                 }
                 lock(&task_state).message = None;
                 let start = this
-                    .start_installed_login(harness, provider.as_deref(), requester.as_deref())
+                    .start_installed_login(harness, provider.as_deref())
                     .await
                     .map_err(|error| error.to_string())?;
                 *lock(&task_inner) = Some(start.login_id.clone());
@@ -2031,7 +1993,6 @@ impl AgentAccounts {
         home: PathBuf,
         completion: SpawnedCompletion,
         scan_url: fn(&str) -> Option<String>,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
         command
             .stdin(zeron_harness::process::Stdio::null())
@@ -2063,7 +2024,6 @@ impl AgentAccounts {
                 output: output.clone(),
                 exit: exit.clone(),
                 scan_url,
-                requester: requester.map(str::to_string),
             },
         );
         let url = await_login_url(&output, &exit, scan_url).await;
@@ -2077,7 +2037,6 @@ impl AgentAccounts {
 
     async fn start_codex_login(
         &self,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
         self.reap_spawned_flows(HarnessId::Codex);
         self.reap_port_flows(oauth::OPENAI_LOOPBACK_PORT);
@@ -2112,7 +2071,6 @@ impl AgentAccounts {
             home,
             SpawnedCompletion::CredentialFile,
             scan_openai_url,
-            requester,
         )
         .await
     }
@@ -2157,7 +2115,7 @@ impl AgentAccounts {
             (HarnessId::Cursor, _) => self.start_cursor_capture(capture, catalog).await?,
             (HarnessId::Grok, _) => self.start_grok_capture(capture, catalog).await?,
             (HarnessId::Devin, _) => {
-                self.start_devin_login_with(None, Some(capture), catalog)?
+                self.start_devin_login_with(Some(capture), catalog)?
             }
             (HarnessId::Antigravity, _) => self.start_antigravity_capture(capture, catalog).await?,
             (HarnessId::Muse, _) => self.start_muse_capture(capture, catalog).await?,
@@ -2646,13 +2604,12 @@ impl AgentAccounts {
 
     async fn start_antigravity_login(
         &self,
-        requester: Option<&str>,
     ) -> Result<AgentLoginStart, EngineError> {
         if let Some(home) = &self.inner.config.antigravity_home
             && zeron_harness::acp::antigravity_saved_auth_method(home)
                 .is_some_and(|method| method != "oauth-personal")
         {
-            return Ok(self.start_antigravity_method_login(requester));
+            return Ok(self.start_antigravity_method_login());
         }
         self.reap_spawned_flows(HarnessId::Antigravity);
         let acp = self
@@ -2706,10 +2663,7 @@ impl AgentAccounts {
             ],
             url_filter: None,
         };
-        let state = Arc::new(Mutex::new(TaskLoginState {
-            requester: requester.map(str::to_string),
-            ..Default::default()
-        }));
+        let state = Arc::new(Mutex::new(TaskLoginState::default()));
         let task_state = state.clone();
         let this = self.clone();
         let task_home = home.clone();
@@ -2766,13 +2720,10 @@ impl AgentAccounts {
         })
     }
 
-    fn start_antigravity_method_login(&self, requester: Option<&str>) -> AgentLoginStart {
+    fn start_antigravity_method_login(&self) -> AgentLoginStart {
         self.reap_spawned_flows(HarnessId::Antigravity);
         let login_id = new_id();
-        let state = Arc::new(Mutex::new(TaskLoginState {
-            requester: requester.map(str::to_string),
-            ..Default::default()
-        }));
+        let state = Arc::new(Mutex::new(TaskLoginState::default()));
         #[cfg(unix)]
         let browser = {
             self.inner
@@ -2846,7 +2797,6 @@ impl AgentAccounts {
             home,
             SpawnedCompletion::CredentialFile,
             scan_cursor_url,
-            None,
         )
         .await
     }
@@ -3309,7 +3259,7 @@ impl AgentAccounts {
         if let Some(poll) = self.poll_task_login(login_id) {
             return Ok(poll);
         }
-        let (harness, home, completion, exit, output, scan_url, requester) =
+        let (harness, home, completion, exit, output, scan_url) =
             match lock(&self.inner.flows).get(login_id) {
                 None => {
                     return Err(EngineError::Other(
@@ -3335,7 +3285,6 @@ impl AgentAccounts {
                     exit,
                     output,
                     scan_url,
-                    requester,
                     ..
                 }) => (
                     *harness,
@@ -3344,7 +3293,6 @@ impl AgentAccounts {
                     exit.clone(),
                     output.clone(),
                     *scan_url,
-                    requester.clone(),
                 ),
             };
         let exited = *lock(&exit);
@@ -3423,13 +3371,6 @@ impl AgentAccounts {
             (scan_url(&output), code)
         };
         let callback_port = url.as_deref().and_then(loopback_port);
-        if let (Some(requester), Some(port)) = (&requester, callback_port)
-            && !self.inner.callback_routes.is_registered(login_id)
-        {
-            self.inner
-                .callback_routes
-                .register(login_id, port, requester, FLOW_TTL);
-        }
         Ok(AgentLoginPoll {
                 code: None,
             status: AgentLoginStatus::Pending,
@@ -3451,13 +3392,6 @@ impl AgentAccounts {
             match &state.outcome {
                 None => {
                     let callback_port = state.url.as_deref().and_then(loopback_port);
-                    if let (Some(requester), Some(port)) = (&state.requester, callback_port)
-                        && !self.inner.callback_routes.is_registered(login_id)
-                    {
-                        self.inner
-                            .callback_routes
-                            .register(login_id, port, requester, FLOW_TTL);
-                    }
                     return Some(AgentLoginPoll {
                         code: state.code.clone(),
                         status: AgentLoginStatus::Pending,
@@ -3486,79 +3420,11 @@ impl AgentAccounts {
         Some(poll)
     }
 
-    pub async fn relay_callback(
-        &self,
-        login_id: &str,
-        requester: &str,
-        path: &str,
-    ) -> Result<RelayedCallback, EngineError> {
-        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-        let port = self
-            .inner
-            .callback_routes
-            .port_for(login_id, requester)
-            .map_err(|e| EngineError::Other(e.to_string()))?;
-        if !path.starts_with('/')
-            || path.len() > 8 * 1024
-            || path.chars().any(|c| c.is_whitespace() || c.is_control())
-        {
-            return Err(EngineError::Other("not a sign-in callback path".into()));
-        }
-        let connect = async {
-            match tokio::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port)).await {
-                Ok(socket) => Ok(socket),
-                Err(v4) => tokio::net::TcpStream::connect((std::net::Ipv6Addr::LOCALHOST, port))
-                    .await
-                    .map_err(|_| v4),
-            }
-        };
-        let exchange = async {
-            let mut socket = connect.await?;
-            let request = format!(
-                "GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n"
-            );
-            socket.write_all(request.as_bytes()).await?;
-            let mut response = Vec::new();
-            let mut buf = [0u8; 4096];
-            while response.len() < 64 * 1024 {
-                let read = socket.read(&mut buf).await?;
-                if read == 0 {
-                    break;
-                }
-                response.extend_from_slice(&buf[..read]);
-                if response.windows(4).any(|w| w == b"\r\n\r\n") {
-                    break;
-                }
-            }
-            Ok::<_, std::io::Error>(response)
-        };
-        let response = tokio::time::timeout(Duration::from_secs(20), exchange)
-            .await
-            .map_err(|_| EngineError::Other("the sign-in didn't answer its callback".into()))?
-            .map_err(|e| EngineError::Other(format!("couldn't reach the sign-in: {e}")))?;
-        let head = String::from_utf8_lossy(&response);
-        let status = head
-            .lines()
-            .next()
-            .and_then(|line| line.split_whitespace().nth(1))
-            .and_then(|code| code.parse::<u16>().ok())
-            .unwrap_or(0);
-        let location = head.lines().find_map(|line| {
-            let (name, value) = line.split_once(':')?;
-            name.trim()
-                .eq_ignore_ascii_case("location")
-                .then(|| value.trim().to_owned())
-        });
-        Ok(RelayedCallback { status, location })
-    }
-
     fn remove_flow(&self, login_id: &str) -> Option<LoginFlow> {
-        self.inner.callback_routes.remove(login_id);
         lock(&self.inner.flows).remove(login_id)
     }
 
     pub fn cancel_login(&self, login_id: &str) {
-        self.inner.callback_routes.remove(login_id);
         // Remove the flow and mark any committing paste flow cancelled atomically under
         // the `flows` mutex so `complete_login` can never observe a removed flow with
         // `cancelled == false`.
@@ -7540,13 +7406,6 @@ fn pkce_pair() -> (String, String) {
     (verifier, challenge)
 }
 
-pub(crate) fn tunnel_port_allowed(port: u16, url: Option<&str>) -> bool {
-    port >= 1024
-        && url
-            .and_then(loopback_port)
-            .is_some_and(|redirect| redirect == port)
-}
-
 pub(crate) fn loopback_port(url: &str) -> Option<u16> {
     let url = reqwest::Url::parse(url).ok()?;
     let redirect = url
@@ -7838,7 +7697,7 @@ mod tests {
             allow_slot_refresh: false,
             ..ProbeEndpoints::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config, endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config, endpoints);
 
         let paste_home = dir.path().join("paste-home");
         let oauth_file = zeron_harness::acp::antigravity_oauth_token_file(&paste_home);
@@ -8860,7 +8719,7 @@ mod tests {
             google_userinfo: format!("http://{addr}/userinfo"),
             ..Default::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config, endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config, endpoints);
 
         let paste_home = dir.path().join("paste-cloud-cancel-before-upload");
         let oauth_file = zeron_harness::acp::antigravity_oauth_token_file(&paste_home);
@@ -9543,7 +9402,7 @@ sys.exit(run(sys.argv[1:]))
             allow_slot_refresh: false,
             ..ProbeEndpoints::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config, endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config, endpoints);
 
         // 1. Login presence and credential detection read unified Keychain item for Account A.
         let login = detect_antigravity_login(&gemini_home, true).await;
@@ -9738,7 +9597,7 @@ sys.exit(44)
             allow_slot_refresh: false,
             ..ProbeEndpoints::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config, endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config, endpoints);
 
         // Part A: File switches from A -> B during Keychain verification.
         // sign_out_antigravity MUST revalidate under the token lock and refuse to delete B.
@@ -9888,7 +9747,7 @@ sys.exit(0)
             allow_slot_refresh: false,
             ..ProbeEndpoints::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config, endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config, endpoints);
         accounts.write_antigravity_token(&account_a).await.unwrap();
         let snap = accounts.list_locked(false).await.unwrap();
         assert!(
@@ -9944,7 +9803,7 @@ sys.exit(0)
         let mut config = AgentAccountsConfig::isolated(&dir.path().join("root"));
         config.antigravity_home = Some(gemini_home.clone());
         let accounts =
-            AgentAccounts::with_endpoints(config, ProbeEndpoints::default(), Default::default());
+            AgentAccounts::with_endpoints(config, ProbeEndpoints::default());
 
         let token = serde_json::json!({
             "token": {
@@ -10010,7 +9869,7 @@ sys.exit(0)
             allow_slot_refresh: false,
             ..ProbeEndpoints::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config, endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config, endpoints);
 
         let account_a = serde_json::json!({
             "token": "ya29.cancel-a",
@@ -10167,7 +10026,7 @@ sys.exit(0)
             allow_slot_refresh: false,
             ..ProbeEndpoints::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config, endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config, endpoints);
         let fresh = serde_json::json!({
             "token": {
                 "access_token": "ya29.fresh",
@@ -10788,18 +10647,6 @@ mod probe_tests {
         }
     }
 
-    #[test]
-    fn remote_login_tunnels_only_forward_the_redirect_port() {
-        let url = "https://auth.openai.com/oauth/authorize?client_id=x\
-                   &redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback";
-        assert!(tunnel_port_allowed(1455, Some(url)));
-        assert!(!tunnel_port_allowed(22, Some(url)));
-        assert!(!tunnel_port_allowed(8080, Some(url)));
-        assert!(!tunnel_port_allowed(1455, None));
-        let privileged = "https://x/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A80%2Fcb";
-        assert!(!tunnel_port_allowed(80, Some(privileged)));
-    }
-
     #[tokio::test]
     async fn a_pasted_code_with_another_logins_state_is_refused() {
         let dir = tempfile::tempdir().unwrap();
@@ -11195,7 +11042,7 @@ mod login_tests {
             ..Default::default()
         };
         let accounts =
-            AgentAccounts::with_endpoints(config(tmp.path()), endpoints, Default::default());
+            AgentAccounts::with_endpoints(config(tmp.path()), endpoints);
         let start = accounts.start_login(HarnessId::ClaudeCode).await.unwrap();
         assert_eq!(start.mode, AgentLoginMode::Browser);
         let port = start.callback_port.unwrap();
@@ -11282,7 +11129,7 @@ mod login_tests {
             claude_profile: "http://127.0.0.1:9/profile".into(),
             ..Default::default()
         };
-        AgentAccounts::with_endpoints(config(root), endpoints, Default::default())
+        AgentAccounts::with_endpoints(config(root), endpoints)
     }
 
     async fn fixed_server(
@@ -11395,7 +11242,7 @@ mod login_tests {
             ..Default::default()
         };
         let accounts =
-            AgentAccounts::with_endpoints(config(tmp.path()), endpoints, Default::default());
+            AgentAccounts::with_endpoints(config(tmp.path()), endpoints);
         write_live_claude(tmp.path(), "acct-a", "a@example.com", "live");
         let dead = claude_slot("acct-b", "b@example.com", "spent", now_ms() - 60_000);
         accounts.write_slot(&dead).unwrap();
@@ -11462,7 +11309,7 @@ mod login_tests {
             ..Default::default()
         };
         let accounts =
-            AgentAccounts::with_endpoints(config(tmp.path()), endpoints, Default::default());
+            AgentAccounts::with_endpoints(config(tmp.path()), endpoints);
         write_live_claude(tmp.path(), "acct-a", "a@example.com", "live");
         accounts.list(false).await.unwrap();
         write(&config(tmp.path()).claude_config_file, "{\"oauthAcc");
@@ -11491,7 +11338,7 @@ mod login_tests {
             ..Default::default()
         };
         let accounts =
-            AgentAccounts::with_endpoints(config(tmp.path()), endpoints, Default::default());
+            AgentAccounts::with_endpoints(config(tmp.path()), endpoints);
         let mut slot = claude_slot("acct-b", "b@example.com", "rt1", now_ms() - 60_000);
         slot.credentials["claudeAiOauth"]["refreshTokenExpiresAt"] = 1.into();
         accounts.write_slot(&slot).unwrap();
@@ -11569,7 +11416,7 @@ mod login_tests {
             ..Default::default()
         };
         let accounts =
-            AgentAccounts::with_endpoints(config(tmp.path()), endpoints, Default::default());
+            AgentAccounts::with_endpoints(config(tmp.path()), endpoints);
         let start = accounts.start_login(HarnessId::ClaudeCode).await.unwrap();
         let port = start.callback_port.unwrap();
         let state = reqwest::Url::parse(&start.url)
@@ -11620,66 +11467,6 @@ mod login_tests {
         let poll = poll_until_settled(&accounts, &start.login_id).await;
         assert_eq!(poll.status, AgentLoginStatus::Error);
         assert!(poll.message.unwrap().contains("User declined"));
-    }
-
-    #[tokio::test]
-    async fn a_relayed_callback_reaches_only_the_requesters_login_port() {
-        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-        let tmp = tempfile::tempdir().unwrap();
-        let routes = zeron_preview::login::CallbackRoutes::default();
-        let accounts = AgentAccounts::with_callback_routes(config(tmp.path()), routes.clone());
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let cli = tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let mut buf = vec![0u8; 4096];
-            let n = socket.read(&mut buf).await.unwrap();
-            let request = String::from_utf8_lossy(&buf[..n]).into_owned();
-            socket
-                .write_all(b"HTTP/1.1 302 Found\r\nLocation: https://example.com/done\r\n\r\n")
-                .await
-                .unwrap();
-            request
-        });
-        routes.register("login-1", port, "phone", Duration::from_secs(60));
-        for (login, requester, path) in [
-            ("login-1", "laptop", "/callback"),
-            ("login-2", "phone", "/callback"),
-            ("login-1", "phone", "/callback HTTP/1.1\r\nX: y"),
-            ("login-1", "phone", "http://evil/"),
-        ] {
-            let refused = accounts.relay_callback(login, requester, path).await;
-            assert!(refused.is_err(), "{login} {requester} {path:?}");
-        }
-        let relayed = accounts
-            .relay_callback("login-1", "phone", "/callback?code=abc&state=xyz")
-            .await
-            .unwrap();
-        assert_eq!(relayed.status, 302);
-        assert_eq!(
-            relayed.location.as_deref(),
-            Some("https://example.com/done")
-        );
-        let request = cli.await.unwrap();
-        assert!(request.starts_with("GET /callback?code=abc&state=xyz HTTP/1.1\r\n"));
-    }
-
-    #[tokio::test]
-    async fn a_login_for_another_device_publishes_its_callback_until_it_ends() {
-        let tmp = tempfile::tempdir().unwrap();
-        let routes = zeron_preview::login::CallbackRoutes::default();
-        let accounts = AgentAccounts::with_callback_routes(config(tmp.path()), routes.clone());
-        let local = accounts.start_login(HarnessId::ClaudeCode).await.unwrap();
-        assert!(!routes.is_registered(&local.login_id));
-        accounts.cancel_login(&local.login_id);
-        let remote = accounts
-            .start_login_for(HarnessId::ClaudeCode, Some("device-a"))
-            .await
-            .unwrap();
-        assert!(remote.callback_port.is_some());
-        assert!(routes.is_registered(&remote.login_id));
-        accounts.cancel_login(&remote.login_id);
-        assert!(!routes.is_registered(&remote.login_id));
     }
 
     fn recording_sink(
@@ -12378,7 +12165,7 @@ mod snapshot_watch_tests {
             claude_profile: profile_url.clone(),
             ..Default::default()
         };
-        let accounts = AgentAccounts::with_endpoints(config.clone(), endpoints, Default::default());
+        let accounts = AgentAccounts::with_endpoints(config.clone(), endpoints);
 
         write(
             &config.claude_config_file,
@@ -12483,7 +12270,6 @@ mod snapshot_watch_tests {
                 claude_profile: "http://127.0.0.1:9/profile".into(),
                 ..Default::default()
             },
-            Default::default(),
         );
         let offline_listed = offline.list(false).await.unwrap();
         assert_eq!(offline_listed.accounts.len(), 1);
@@ -12615,7 +12401,6 @@ mod snapshot_watch_tests {
                 claude_profile: "http://127.0.0.1:9/profile".into(),
                 ..Default::default()
             },
-            Default::default(),
         );
         let race_creds_only_path = adopt_creds_only_cfg.claude_creds_file();
         let competing_opaque = serde_json::json!({
@@ -12642,7 +12427,6 @@ mod snapshot_watch_tests {
                 claude_profile: "http://127.0.0.1:9/profile".into(),
                 ..Default::default()
             },
-            Default::default(),
         );
         let switch_race_path = switch_cfg.claude_creds_file();
         let switch_competing = serde_json::json!({
@@ -12858,7 +12642,6 @@ mod snapshot_watch_tests {
                 claude_profile: profile_url,
                 ..Default::default()
             },
-            Default::default(),
         );
         let listed = accounts.list(false).await.unwrap();
         assert_eq!(listed.accounts.len(), 1);
@@ -12939,7 +12722,6 @@ mod snapshot_watch_tests {
                 claude_profile: "http://127.0.0.1:9/profile".into(),
                 ..Default::default()
             },
-            Default::default(),
         );
         let slot_b_id = slot_id_for(HarnessId::ClaudeCode, "u-b");
         accounts

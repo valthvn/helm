@@ -50,6 +50,13 @@ pub(crate) async fn token_changed(changes: &mut Option<tokio::sync::watch::Recei
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PeerLiveness {
+    Live,
+    Dark,
+    Unknown,
+}
+
 async fn token_revoked(token: &Option<Arc<dyn zeron_rpc::TokenSource>>) -> bool {
     match token {
         Some(token) => matches!(token.token().await, Err(zeron_rpc::TokenError::SignedOut)),
@@ -453,8 +460,8 @@ impl WorkspaceHost {
         }
     }
 
-    pub fn peer_liveness(&self, device_id: &str) -> zeron_rpc::PeerLiveness {
-        use zeron_rpc::PeerLiveness::{Dark, Live, Unknown};
+    pub fn peer_liveness(&self, device_id: &str) -> PeerLiveness {
+        use PeerLiveness::{Dark, Live, Unknown};
         if device_id == self.inner.config.device_id {
             return Live;
         }
@@ -2109,7 +2116,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             host.peer_liveness("cloud-1"),
-            zeron_rpc::PeerLiveness::Unknown
+            PeerLiveness::Unknown
         );
         let _ = lock(&host.inner.reg).apply_rows(
             1,
@@ -2123,8 +2130,8 @@ mod tests {
                 clocks: Default::default(),
             }],
         );
-        assert_eq!(host.peer_liveness("cloud-1"), zeron_rpc::PeerLiveness::Dark);
-        assert_eq!(host.peer_liveness("laptop"), zeron_rpc::PeerLiveness::Live);
+        assert_eq!(host.peer_liveness("cloud-1"), PeerLiveness::Dark);
+        assert_eq!(host.peer_liveness("laptop"), PeerLiveness::Live);
     }
 
     #[tokio::test]

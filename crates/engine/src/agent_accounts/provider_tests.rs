@@ -115,7 +115,7 @@ impl MockServer {
 fn accounts_with(root: &Path, endpoints: ProbeEndpoints) -> (AgentAccounts, AgentAccountsConfig) {
     let config = AgentAccountsConfig::isolated(root);
     (
-        AgentAccounts::with_endpoints(config.clone(), endpoints, Default::default()),
+        AgentAccounts::with_endpoints(config.clone(), endpoints),
         config,
     )
 }
@@ -737,9 +737,8 @@ done
 "#,
     );
     accounts.override_cli(HarnessId::Devin, agent);
-    let routes = accounts.inner.callback_routes.clone();
     let start = accounts
-        .start_login_for(HarnessId::Devin, Some("device-b"))
+        .start_login(HarnessId::Devin)
         .await
         .unwrap();
     let polls = settle(&accounts, &start.login_id).await;
@@ -754,10 +753,6 @@ done
         .expect("url reported");
     assert!(page.contains("/auth/cli/continue"), "{page}");
     assert!(polls.iter().any(|p| p.callback_port == Some(45678)));
-    assert!(
-        !routes.is_registered(&start.login_id),
-        "route dropped once done"
-    );
     let text = std::fs::read_to_string(&config.devin_credentials_file).unwrap();
     assert!(text.contains("fresh-devin-key-9999"));
     let devin = rows(&accounts.list(false).await.unwrap(), HarnessId::Devin);
@@ -845,7 +840,7 @@ async fn a_sign_in_whose_agent_wont_install_says_why() {
         Box::pin(async { Err("curl is missing".to_string()) })
     }));
     let start = accounts
-        .start_login_with(HarnessId::Hermes, Some("nous"), None)
+        .start_login_with(HarnessId::Hermes, Some("nous"))
         .await
         .unwrap();
     let polls = settle(&accounts, &start.login_id).await;
@@ -1559,7 +1554,7 @@ async fn chatgpt_sign_in_for_pi_lands_on_the_loopback_and_connects_the_first_log
             .all(|a| a.plan_label.as_deref() == Some("ChatGPT Pro"))
     );
     let refused = accounts
-        .start_login_with(HarnessId::Opencode, Some("anthropic"), None)
+        .start_login_with(HarnessId::Opencode, Some("anthropic"))
         .await
         .unwrap_err();
     assert!(refused.to_string().contains("API key"), "{refused}");
@@ -1644,7 +1639,7 @@ async fn a_new_login_never_replaces_an_unidentified_live_one() {
     assert!(before[0].active && !before[0].switchable);
 
     let start = accounts
-        .start_login_with(HarnessId::Opencode, Some("github-copilot"), None)
+        .start_login_with(HarnessId::Opencode, Some("github-copilot"))
         .await
         .unwrap();
     let polls = settle(&accounts, &start.login_id).await;
@@ -1711,7 +1706,7 @@ async fn copilot_device_sign_in_for_opencode_shows_the_code_and_connects() {
     let tmp = tempfile::tempdir().unwrap();
     let (accounts, config) = accounts_with(tmp.path(), mocked(&server.base));
     let start = accounts
-        .start_login_with(HarnessId::Opencode, Some("github-copilot"), None)
+        .start_login_with(HarnessId::Opencode, Some("github-copilot"))
         .await
         .unwrap();
     assert_eq!(start.url, "https://github.com/login/device");
@@ -1948,7 +1943,7 @@ echo 'Added openai-codex OAuth credential #1: "new@example.com"'
     assert!(config.hermes_home.join("auth.json").exists());
     assert!(
         accounts
-            .start_login_with(HarnessId::Hermes, Some("anthropic"), None)
+            .start_login_with(HarnessId::Hermes, Some("anthropic"))
             .await
             .is_err()
     );
@@ -2692,7 +2687,7 @@ async fn copilot_device_sign_in_for_pi_exchanges_the_session_and_keeps_chatgpt()
         .to_string(),
     );
     let start = accounts
-        .start_login_with(HarnessId::Pi, Some("github-copilot"), None)
+        .start_login_with(HarnessId::Pi, Some("github-copilot"))
         .await
         .unwrap();
     assert_eq!(start.url, "https://github.com/login/device");
@@ -2750,7 +2745,7 @@ async fn a_copilot_sign_in_without_copilot_says_so_and_writes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let (accounts, config) = accounts_with(tmp.path(), mocked(&server.base));
     let start = accounts
-        .start_login_with(HarnessId::Pi, Some("github-copilot"), None)
+        .start_login_with(HarnessId::Pi, Some("github-copilot"))
         .await
         .unwrap();
     let polls = settle(&accounts, &start.login_id).await;
@@ -2829,7 +2824,7 @@ printf '{"active_provider":"openai-codex","credential_pool":{"xai-oauth":[{"id":
     );
     accounts.override_cli(HarnessId::Hermes, cli);
     let start = accounts
-        .start_login_with(HarnessId::Hermes, Some("xai-oauth"), None)
+        .start_login_with(HarnessId::Hermes, Some("xai-oauth"))
         .await
         .unwrap();
     assert_eq!(start.url, "https://accounts.x.ai/device?user_code=XAI-1234");
@@ -3178,8 +3173,17 @@ async fn a_refresh_the_agent_made_since_the_last_list_is_kept_when_switching_awa
     assert_eq!(b_slot.credentials["refresh"], "refresh-acct-b-ROTATED");
 }
 
+async fn browser_callback(start: &AgentLoginStart, state: &str) -> u16 {
+    let port = start.callback_port.expect("a loopback port");
+    reqwest::get(format!("http://127.0.0.1:{port}/callback?code=c-1&state={state}"))
+        .await
+        .unwrap()
+        .status()
+        .as_u16()
+}
+
 #[tokio::test]
-async fn claude_for_pi_signs_in_as_pis_own_login_on_this_device_or_for_another() {
+async fn claude_for_pi_signs_in_as_pis_own_login() {
     let server = MockServer::start(|method, path, body| match (method, path) {
         ("POST", "/v1/oauth/token") => {
             assert!(body.contains(r#""grant_type":"authorization_code""#), "{body}");
@@ -3198,26 +3202,21 @@ async fn claude_for_pi_signs_in_as_pis_own_login_on_this_device_or_for_another()
     })
     .await;
     let tmp = tempfile::tempdir().unwrap();
-    let routes = zeron_preview::login::CallbackRoutes::default();
     let config = AgentAccountsConfig::isolated(tmp.path());
-    let accounts = AgentAccounts::with_endpoints(config.clone(), mocked(&server.base), routes.clone());
+    let accounts = AgentAccounts::with_endpoints(config.clone(), mocked(&server.base));
     let file = config.pi_agent_dir.join("auth.json");
     let chatgpt = openai_entry("a@example.com", "acct-a");
     write(&file, &serde_json::json!({ "openai-codex": chatgpt }).to_string());
     let start = accounts
-        .start_login_with(HarnessId::Pi, Some("anthropic"), Some("device-a"))
+        .start_login_with(HarnessId::Pi, Some("anthropic"))
         .await
         .unwrap();
     assert!(start.url.starts_with("https://claude.ai/oauth/authorize?"), "{}", start.url);
     let port = start.callback_port.expect("a loopback port");
     assert_eq!(loopback_port(&start.url), Some(port));
-    assert!(routes.is_registered(&start.login_id));
     let state = query_param(&start.url, "state");
-    let relayed = accounts
-        .relay_callback(&start.login_id, "device-a", &format!("/callback?code=c-1&state={state}"))
-        .await
-        .unwrap();
-    assert_eq!(relayed.status, 200);
+    let relayed = browser_callback(&start, &state).await;
+    assert_eq!(relayed, 200);
     let polls = settle(&accounts, &start.login_id).await;
     assert_eq!(polls.last().unwrap().status, AgentLoginStatus::Done, "{polls:?}");
     let live: serde_json::Value =
@@ -3231,7 +3230,6 @@ async fn claude_for_pi_signs_in_as_pis_own_login_on_this_device_or_for_another()
     let claude = pi.iter().find(|a| a.provider.as_deref() == Some("anthropic")).unwrap();
     assert_eq!(claude.email.as_deref(), Some("ada@claude.test"));
     assert!(claude.active);
-    assert!(!routes.is_registered(&start.login_id) || accounts.relay_callback(&start.login_id, "device-b", "/callback").await.is_err());
 }
 
 #[tokio::test]
@@ -3246,18 +3244,14 @@ async fn claude_for_pi_signs_in_when_the_profile_is_rate_limited() {
     })
     .await;
     let tmp = tempfile::tempdir().unwrap();
-    let routes = zeron_preview::login::CallbackRoutes::default();
     let config = AgentAccountsConfig::isolated(tmp.path());
-    let accounts = AgentAccounts::with_endpoints(config.clone(), mocked(&server.base), routes.clone());
+    let accounts = AgentAccounts::with_endpoints(config.clone(), mocked(&server.base));
     let start = accounts
-        .start_login_with(HarnessId::Pi, Some("anthropic"), Some("device-a"))
+        .start_login_with(HarnessId::Pi, Some("anthropic"))
         .await
         .unwrap();
     let state = query_param(&start.url, "state");
-    accounts
-        .relay_callback(&start.login_id, "device-a", &format!("/callback?code=c-1&state={state}"))
-        .await
-        .unwrap();
+    browser_callback(&start, &state).await;
     let polls = settle(&accounts, &start.login_id).await;
     assert_eq!(polls.last().unwrap().status, AgentLoginStatus::Done, "{polls:?}");
     let live: serde_json::Value = serde_json::from_str(

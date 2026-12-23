@@ -482,8 +482,3 @@ project, an origin coordinator and a scripted `codex` adapter (`smoke-1`) return
 and `wait: true`, then check `read_chat`, `send_message` and a mixed batch. The
 profile is removed on exit. This checks MCP dispatch and engine execution without
 changing your running app's sessions or requiring provider credentials.
-
-The `mcp_standalone_session_executes_on_the_selected_device` test in
-`device_routing` additionally runs two engines with a shared registry and device
-relay, verifies execution on the selected host (and absence of execution on the
-caller), and retrieves responses through MCP.

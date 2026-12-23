@@ -1,10 +1,8 @@
 use crate::{
     catalog::Catalog,
     discovery,
-    login::{self, CallbackForwarder, CallbackRoutes, CallbackTunnels},
     mux::{self, BoxIo, Connector},
-    peer::Peers,
-    proxy, signaling,
+    proxy,
 };
 use futures::{StreamExt, stream};
 use std::{
@@ -142,14 +140,8 @@ struct Inner {
     catalog: Catalog,
     stop: CancellationToken,
     tasks: Mutex<TaskRegistry>,
-    callback_routes: CallbackRoutes,
-    callback_tunnels: CallbackTunnels,
-    signaling_wake: Arc<tokio::sync::Notify>,
-    peers: std::sync::OnceLock<Peers>,
-    streams: StreamServices,
     scan_wake: Arc<tokio::sync::Notify>,
 }
-type StreamServices = Arc<Mutex<Vec<(String, Arc<dyn Connector>)>>>;
 
 #[derive(Clone, Default)]
 pub struct Scope {
@@ -244,7 +236,6 @@ fn candidates(
 }
 impl PreviewService {
     pub fn new(file: PathBuf, device_id: String, device_name: String) -> anyhow::Result<Self> {
-        let signaling_wake = Arc::new(tokio::sync::Notify::new());
         Ok(Self(Arc::new(Inner {
             scan_wake: Arc::new(tokio::sync::Notify::new()),
             catalog: Catalog::open(file, device_id, device_name)?,
@@ -254,44 +245,7 @@ impl PreviewService {
                 closed: false,
                 handles: Vec::new(),
             }),
-            callback_routes: CallbackRoutes::notifying(signaling_wake.clone()),
-            callback_tunnels: CallbackTunnels::default(),
-            signaling_wake,
-            peers: std::sync::OnceLock::new(),
-            streams: StreamServices::default(),
         })))
-    }
-    pub fn serve_streams(&self, prefix: &str, handler: Arc<dyn Connector>) {
-        let mut streams = self.0.streams.lock().unwrap();
-        streams.retain(|(existing, _)| existing != prefix);
-        streams.push((prefix.to_owned(), handler));
-    }
-    pub async fn peer_ready(&self, device: &str) -> bool {
-        match self.0.peers.get() {
-            Some(peers) => peers.ready(device).await.is_some(),
-            None => false,
-        }
-    }
-    pub fn warm_peer(&self, device: &str) {
-        let Some(peers) = self.0.peers.get().cloned() else {
-            return;
-        };
-        let device = device.to_owned();
-        tokio::spawn(async move {
-            if let Err(error) = peers.connect(&device).await {
-                tracing::debug!(%error, "direct connection warm-up failed");
-            }
-        });
-    }
-    pub async fn open_peer_stream(
-        &self,
-        device: &str,
-        service: &str,
-    ) -> anyhow::Result<mux::Stream> {
-        let peers = self.0.peers.get().cloned().ok_or_else(|| {
-            anyhow::anyhow!("Direct connections to other devices aren't available")
-        })?;
-        peers.open(device, service, false).await
     }
     pub fn catalog(&self) -> &Catalog {
         &self.0.catalog
@@ -299,63 +253,19 @@ impl PreviewService {
     pub fn rescan(&self) {
         self.0.scan_wake.notify_one();
     }
-    pub fn callback_routes(&self) -> CallbackRoutes {
-        self.0.callback_routes.clone()
-    }
-    pub async fn open_login_tunnel(
-        &self,
-        login_id: &str,
-        device: &str,
-        port: u16,
-        lifetime: Duration,
-    ) -> anyhow::Result<()> {
-        if self.0.callback_tunnels.contains(login_id) {
-            return Ok(());
-        }
-        let peers = self.0.peers.get().cloned().ok_or_else(|| {
-            anyhow::anyhow!(
-                "Direct connections to other devices aren't available yet — try again in a moment."
-            )
-        })?;
-        let device = device.to_owned();
-        let service = login::service_id(login_id);
-        let open: login::Opener = Arc::new(move || {
-            let (peers, device, service) = (peers.clone(), device.clone(), service.clone());
-            Box::pin(
-                async move { Ok(Box::new(peers.open(&device, &service, false).await?) as BoxIo) },
-            )
-        });
-        let forwarder = CallbackForwarder::bind(port, lifetime, open).await?;
-        self.0.callback_tunnels.insert(login_id, forwarder);
-        self.0.signaling_wake.notify_one();
-        Ok(())
-    }
-    pub fn close_login_tunnel(&self, login_id: &str) {
-        self.0.callback_tunnels.close(login_id);
-    }
-    fn signing_in(&self) -> signaling::SigningIn {
-        let (routes, tunnels) = (
-            self.0.callback_routes.clone(),
-            self.0.callback_tunnels.clone(),
-        );
-        Arc::new(move || routes.any_live() || tunnels.any_live())
-    }
     pub async fn start(
         &self,
         projects: Projects,
-        signaling: Option<signaling::Config>,
     ) -> std::io::Result<()> {
         let connector = Arc::new(LocalConnector(
             self.0.catalog.clone(),
-            self.0.callback_routes.clone(),
-            self.0.streams.clone(),
             self.0.scan_wake.clone(),
         ));
         let mut tasks = self.0.tasks.lock().unwrap();
         if tasks.started || tasks.closed || self.0.stop.is_cancelled() {
             return Ok(());
         }
-        let local = match mux::local(connector.clone(), self.0.stop.child_token()) {
+        let local = match mux::local(connector, self.0.stop.child_token()) {
             Ok(local) => local,
             Err(error) => {
                 if tasks.closed || self.0.stop.is_cancelled() {
@@ -364,16 +274,9 @@ impl PreviewService {
                 return Err(error);
             }
         };
-        let (peers, output) = Peers::new(
-            self.0.catalog.device_id().into(),
-            connector,
-            self.0.stop.child_token(),
-        );
-        let _ = self.0.peers.set(peers.clone());
         let router = proxy::Router {
             catalog: self.0.catalog.clone(),
             local,
-            peers: peers.clone(),
         };
         let proxy_catalog = self.0.catalog.clone();
         let proxy_stop = self.0.stop.clone();
@@ -489,23 +392,11 @@ impl PreviewService {
             }
         });
         tasks.handles.push(scanner);
-        if let Some(config) = signaling {
-            tasks.handles.push(tokio::spawn(signaling::run_signing_in(
-                config,
-                self.0.catalog.clone(),
-                peers,
-                output,
-                self.0.stop.child_token(),
-                self.0.signaling_wake.clone(),
-                self.signing_in(),
-            )));
-        }
         tasks.started = true;
         Ok(())
     }
     pub fn stop(&self) {
         self.0.stop.cancel();
-        self.0.catalog.clear_remote();
     }
     pub async fn shutdown(&self) {
         self.stop();
@@ -519,26 +410,10 @@ impl PreviewService {
         }
     }
 }
-struct LocalConnector(Catalog, CallbackRoutes, StreamServices, Arc<tokio::sync::Notify>);
+struct LocalConnector(Catalog, Arc<tokio::sync::Notify>);
 #[async_trait::async_trait]
 impl Connector for LocalConnector {
     async fn connect(&self, id: &str) -> anyhow::Result<BoxIo> {
-        self.connect_from(None, id).await
-    }
-    async fn connect_from(&self, peer: Option<&str>, id: &str) -> anyhow::Result<BoxIo> {
-        let handler = self
-            .2
-            .lock()
-            .unwrap()
-            .iter()
-            .find(|(prefix, _)| id.starts_with(prefix.as_str()))
-            .map(|(_, handler)| handler.clone());
-        if let Some(handler) = handler {
-            return handler.connect_from(peer, id).await;
-        }
-        if let Some(port) = self.1.target(peer, id) {
-            return CallbackRoutes::connect(port?).await;
-        }
         let route = self
             .0
             .local_route(id)
@@ -547,7 +422,7 @@ impl Connector for LocalConnector {
         let valid =
             tokio::task::spawn_blocking(move || discovery::same_process(pid, started_at)).await?;
         if !valid {
-            self.3.notify_one();
+            self.1.notify_one();
         }
         anyhow::ensure!(valid, "preview process changed; waiting for rediscovery");
         Ok(Box::new(
@@ -817,7 +692,7 @@ mod tests {
         .unwrap();
         service.stop();
         service
-            .start(Arc::new(Scope::default), None)
+            .start(Arc::new(Scope::default))
             .await
             .unwrap();
         assert!(service.0.tasks.lock().unwrap().handles.is_empty());
@@ -835,7 +710,7 @@ mod tests {
             let starter = service.clone();
             let stopper = service.clone();
             let start_task = tokio::spawn(async move {
-                let _ = starter.start(Arc::new(Scope::default), None).await;
+                let _ = starter.start(Arc::new(Scope::default)).await;
             });
             let stop_task = tokio::spawn(async move {
                 stopper.shutdown().await;
@@ -865,7 +740,7 @@ mod tests {
         let handle = rt.handle().clone();
         drop(rt);
         let _guard = handle.enter();
-        let result = futures::executor::block_on(service.start(Arc::new(Scope::default), None));
+        let result = futures::executor::block_on(service.start(Arc::new(Scope::default)));
         assert!(result.is_err());
         assert!(!service.0.tasks.lock().unwrap().started);
         let barrier = std::sync::Barrier::new(2);
@@ -873,12 +748,12 @@ mod tests {
             let t1 = scope.spawn(|| {
                 let _guard = handle.enter();
                 barrier.wait();
-                futures::executor::block_on(service.start(Arc::new(Scope::default), None))
+                futures::executor::block_on(service.start(Arc::new(Scope::default)))
             });
             let t2 = scope.spawn(|| {
                 let _guard = handle.enter();
                 barrier.wait();
-                futures::executor::block_on(service.start(Arc::new(Scope::default), None))
+                futures::executor::block_on(service.start(Arc::new(Scope::default)))
             });
             (t1.join().unwrap(), t2.join().unwrap())
         });
