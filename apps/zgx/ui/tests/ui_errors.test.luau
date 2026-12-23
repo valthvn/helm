@@ -43,7 +43,7 @@ test("desktop UI error regressions stay error-free across tool_detail, session_t
 	app:frames(10)
 	expect(app:error()).to_be_nil()
 
-	app:click('role:button "Ran 8 commands · edited 1 file · 1 failed"')
+	app:click('role:button "Ran 6 commands · edited 1 file · 1 failed"')
 	app:frames(25)
 	expect(app:error()).to_be_nil()
 
@@ -128,18 +128,6 @@ test("desktop UI error regressions stay error-free across tool_detail, session_t
 	expect(app:error()).to_be_nil()
 	expect(app:has('.tool-exit-code >> ~"Exit code 1"')).to_be(true)
 	expect(app:has('.tool-output-text >> ~"exec-full-tail"')).to_be(true)
-
-	app:click('role:button "Ran sparse blob"')
-	app:frames(20)
-	expect(app:error()).to_be_nil()
-	expect(app:has('.tool-output-text >> ~"sparse-first"')).to_be(true)
-	expect(app:has('.tool-output-text >> ~"sparse-third"')).to_be(true)
-
-	app:click('role:button "Ran collision blob"')
-	app:frames(20)
-	expect(app:error()).to_be_nil()
-	expect(app:has('.tool-output-text >> ~"blob-cache-isolated"')).to_be(true)
-	expect(app:has('.tool-output-text >> ~"full-line-5"')).to_be(true)
 
 	app:click('role:button "Edited malformed.rs"')
 	app:frames(20)

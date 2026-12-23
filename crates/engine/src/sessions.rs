@@ -1074,6 +1074,47 @@ impl SessionsEngine {
         })?
     }
 
+    /// What an edit in the conversation changed. An edit withheld for privacy has nothing to show.
+    pub async fn read_tool_diff(
+        &self,
+        doc_id: &str,
+        tool_id: &str,
+        requested_execution_key: Option<&str>,
+    ) -> Result<zeron_proto::ToolDiff, crate::tool_output::ToolOutputError> {
+        use crate::tool_output::ToolOutputError::DiffNotKept;
+        let entries = self
+            .doc_handle(doc_id)
+            .map_err(|_| DiffNotKept)?
+            .doc()
+            .read_entries()
+            .map_err(|_| DiffNotKept)?;
+        let execution_key = entries
+            .iter()
+            .rev()
+            .flat_map(|entry| entry.parts.iter().rev())
+            .find_map(|part| match part {
+                MessagePart::Tool {
+                    id,
+                    resolved: true,
+                    privacy_suppressed: false,
+                    diff_stats: Some(_),
+                    execution_key: Some(key),
+                    ..
+                } if id == tool_id && requested_execution_key.is_none_or(|asked| asked == key) => {
+                    Some(key.clone())
+                }
+                _ => None,
+            })
+            .ok_or(DiffNotKept)?;
+        let journal = self.inner.journal.clone();
+        let (doc_id, tool_id) = (doc_id.to_owned(), tool_id.to_owned());
+        tokio::task::spawn_blocking(move || {
+            crate::tool_output::read_diff(&journal, &doc_id, &tool_id, &execution_key)
+        })
+        .await
+        .map_err(|_| DiffNotKept)?
+    }
+
     pub fn background_count(&self) -> usize {
         let parked: Vec<String> = lock(&self.inner.runs)
             .iter()

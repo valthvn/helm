@@ -1,4 +1,4 @@
-use zeron_proto::{TOOL_OUTPUT_CHUNK_BYTES, TOOL_OUTPUT_MAX_BYTES, ToolCall, ToolOutputChunk};
+use zeron_proto::{TOOL_OUTPUT_CHUNK_BYTES, TOOL_OUTPUT_MAX_BYTES, ToolCall, ToolDiff, ToolOutputChunk};
 
 use crate::run_journal::{JournalError, RunJournal, ToolOutputDecision};
 
@@ -12,6 +12,8 @@ pub enum ToolOutputError {
     NotAvailable,
     #[error("That offset isn't inside the output.")]
     BadOffset,
+    #[error("This edit's changes aren't kept on this computer.")]
+    DiffNotKept,
     #[error(transparent)]
     Journal(#[from] JournalError),
 }
@@ -72,6 +74,19 @@ pub fn read(
         trimmed,
         exit_code: result.exit_code,
     })
+}
+
+/// The change one finished edit made, as the agent reported it.
+pub fn read_diff(
+    journal: &RunJournal,
+    doc_id: &str,
+    tool_id: &str,
+    execution_key: &str,
+) -> Result<ToolDiff, ToolOutputError> {
+    journal
+        .tool_exchange_for_key(journal_chat(doc_id), tool_id, execution_key)?
+        .and_then(|exchange| exchange.result?.diff)
+        .ok_or(ToolOutputError::DiffNotKept)
 }
 
 #[cfg(test)]
@@ -216,6 +231,57 @@ mod tests {
         let chunk = read(&journal, "chat-1--sub--spawn", "s1", &key_for("s1"), 0).unwrap();
         assert_eq!(chunk.text, "a.rs\nb.rs");
         assert_eq!(journal_chat("chat-1--sub--spawn--sub--x"), "chat-1");
+    }
+
+    #[test]
+    fn an_edits_diff_round_trips_from_the_journal_a_subagents_too() {
+        let edit = |id: &str| {
+            call(
+                id,
+                ToolCall::EditFile {
+                    path: "/w/a.rs".into(),
+                    old_string: None,
+                    new_string: None,
+                },
+            )
+        };
+        let diff = |new: &str| ToolDiff {
+            path: "/w/a.rs".into(),
+            old_text: Some("old\n".into()),
+            new_text: new.into(),
+            start_line: Some(7),
+            truncated: false,
+            total_additions: None,
+            total_deletions: None,
+        };
+        let edited = |id: &str, new: &str| AgentEvent::ToolResult {
+            id: id.into(),
+            is_error: false,
+            output: None,
+            diff: Some(diff(new)),
+            preview_paths: Vec::new(),
+            image_payloads: Vec::new(),
+            exit_code: None,
+        };
+        let subagent = |event| AgentEvent::Subagent {
+            parent_tool_use_id: "spawn".into(),
+            event: Box::new(event),
+        };
+        let (_dir, journal) = journal_raw(&[
+            edit("t1"),
+            edited("t1", "new\n"),
+            subagent(edit("s1")),
+            subagent(edited("s1", "theirs\n")),
+            edit("running"),
+            edit("bare"),
+            result("bare", "ok", None),
+        ]);
+        let read = |doc: &str, id: &str| read_diff(&journal, doc, id, &key_for(id));
+        assert_eq!(read("chat-1", "t1").unwrap(), diff("new\n"));
+        assert_eq!(read("chat-1--sub--spawn", "s1").unwrap(), diff("theirs\n"));
+        for (doc, id) in [("chat-1", "running"), ("chat-1", "bare"), ("chat-1", "nope"), ("gone", "t1")] {
+            assert!(matches!(read(doc, id), Err(ToolOutputError::DiffNotKept)), "{doc}/{id}");
+        }
     }
 
     #[test]

@@ -632,7 +632,6 @@ struct View {
     open: RefCell<Option<Open>>,
     pending: RefCell<HashMap<String, Vec<Pending>>>,
     generation: Cell<u64>,
-    snapshot: Cell<bool>,
 }
 
 struct Pending {
@@ -908,7 +907,6 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
         open: RefCell::default(),
         pending: RefCell::default(),
         generation: Cell::new(0),
-        snapshot: Cell::new(false),
     });
     chats.views.borrow_mut().push(Rc::downgrade(&view));
     if chats.views.borrow().len() == 1 {
@@ -954,10 +952,7 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
             }
             let id = args.field("id").map(text).filter(|s| !s.is_empty());
             let view = lanes.borrow_mut().entry(slot.clone()).or_insert_with(|| lane_view(&host, &slot)).clone();
-            match (id, args.field("frozen").is_some_and(Value::truthy)) {
-                (Some(id), true) => view.open_frozen(id, args.field("chat").map(text).filter(|s| !s.is_empty())),
-                (id, _) => view.open_chat(id),
-            }
+            view.open_chat(id);
         });
     }
     let which = {
@@ -1052,16 +1047,6 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
     host.async_action("chat.refs", move |args| async move { refs(args).await.map_err(String::from) });
 }
 
-fn blob_ref(chat: Option<&str>, doc: &str) -> String {
-    let source = doc.split_once("--sub--").map(|(source, _)| source).or(chat).unwrap_or(doc);
-    format!("{source}/{doc}")
-}
-
-fn snapshot_frame(reply: &Json) -> Option<Json> {
-    let entries: Json = serde_json::from_str(reply.get("text")?.as_str()?).ok()?;
-    entries.is_array().then(|| json!({ "reset": entries }))
-}
-
 fn lane_view(host: &ScriptHost, slot: &str) -> Rc<View> {
     let chats = CHATS.with(Rc::clone);
     let view = Rc::new(View {
@@ -1073,7 +1058,6 @@ fn lane_view(host: &ScriptHost, slot: &str) -> Rc<View> {
         open: RefCell::default(),
         pending: RefCell::default(),
         generation: Cell::new(0),
-        snapshot: Cell::new(false),
     });
     chats.views.borrow_mut().push(Rc::downgrade(&view));
     let weak = Rc::downgrade(&view);
@@ -3122,16 +3106,13 @@ impl View {
             return;
         }
         let chats = CHATS.with(Rc::clone);
-        let was_snapshot = self.snapshot.replace(false);
         self.generation.set(self.generation.get() + 1);
         let next = id.map(|id| {
             chats.take_let_go(&id).unwrap_or(Open { id, ..Open::default() })
         });
         let has_rows = next.as_ref().is_some_and(|o| o.heard);
         let old = self.open.replace(next);
-        if !was_snapshot {
-            chats.keep_let_go(old);
-        }
+        chats.keep_let_go(old);
         if has_rows {
             self.publish_messages();
         } else {
@@ -3149,44 +3130,11 @@ impl View {
         }
     }
 
-    fn open_frozen(self: &Rc<Self>, id: String, chat: Option<String>) {
-        if self.open_id().as_deref() == Some(id.as_str()) {
-            return;
-        }
-        self.generation.set(self.generation.get() + 1);
-        self.snapshot.set(true);
-        *self.open.borrow_mut() = Some(Open { id: id.clone(), ..Open::default() });
-        self.messages.set(Value::List(zgx_script::List::from([])));
-        self.subagents.set(Value::List(zgx_script::List::from([])));
-        self.draft.set(draft_value("", ""));
-        self.publish_session();
-        let generation = self.generation.get();
-        let weak = Rc::downgrade(self);
-        let blob = blob_ref(chat.as_deref(), &id);
-        engine::get().spawn(async move {
-            let reply = engine::get().call("FetchToolBlob", json!({ "blobRef": blob })).await;
-            let Some(view) = weak.upgrade() else { return };
-            if view.generation.get() != generation {
-                return;
-            }
-            match reply.ok().as_ref().and_then(snapshot_frame) {
-                Some(frame) => view.heard_frame(frame),
-                None => {
-                    view.snapshot.set(false);
-                    view.subscribe();
-                }
-            }
-        });
-    }
-
     fn open_id(&self) -> Option<String> {
         self.open.borrow().as_ref().map(|o| o.id.clone())
     }
 
     fn subscribe(self: &Rc<Self>) {
-        if self.snapshot.get() {
-            return;
-        }
         let Some(rpc) = self.rpc.borrow().clone().filter(|r| !r.is_closed()) else {
             return;
         };
@@ -3593,13 +3541,13 @@ impl View {
         let Some(me) = CHATS.with(Rc::clone).views().into_iter().find(|v| std::ptr::eq(&**v, self)) else { return };
         let moved = me.open.borrow_mut().as_mut().is_some_and(|open| {
             let moved = std::mem::take(&mut open.model_moved);
-            if moved && !me.snapshot.get() {
+            if moved {
                 open.has_whole = true;
                 open.rebuild = true;
             }
             moved
         });
-        if moved && !me.snapshot.get() {
+        if moved {
             me.resubscribe();
         }
     }
@@ -7601,16 +7549,6 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_subagent_s_upload_is_its_transcript() {
-        assert_eq!(super::blob_ref(Some("c2"), "c1--sub--3"), "c1/c1--sub--3", "a copied chip keeps its first chat");
-        assert_eq!(super::blob_ref(Some("c2"), "odd-doc"), "c2/odd-doc");
-        let reply = serde_json::json!({ "text": "[{\"id\":\"e1\",\"role\":\"assistant\"}]" });
-        assert_eq!(super::snapshot_frame(&reply).unwrap()["reset"][0]["id"], "e1");
-        assert!(super::snapshot_frame(&serde_json::json!({ "text": "not json" })).is_none());
-        assert!(super::snapshot_frame(&serde_json::json!({})).is_none());
-    }
-
-    #[test]
     fn a_thought_s_row_gets_all_its_words_and_folds_them_itself() {
         let part = json!({ "id": "r", "kind": "reasoning", "text": "Look at the parser.\nThen the host." });
         let row = super::tool(&part).unwrap();
@@ -9570,7 +9508,6 @@ mod tests {
                 open: RefCell::new(Some(open)),
                 pending: RefCell::default(),
                 generation: Cell::new(0),
-                snapshot: Cell::new(false),
             })
         };
         let time = |label: &str, view: &Rc<View>, frame: serde_json::Value| {
@@ -9616,7 +9553,6 @@ mod tests {
             open: RefCell::new(Some(Open { id: "c".into(), ..Open::default() })),
             pending: RefCell::default(),
             generation: Cell::new(0),
-            snapshot: Cell::new(false),
         });
         for (n, step) in fixture["steps"].as_array().unwrap().iter().enumerate() {
             view.heard_frame(step["frame"].clone());
@@ -9654,7 +9590,6 @@ mod tests {
             open: RefCell::new(Some(Open { id: "c".into(), entries: held, heard: true, has_whole: true, ..Open::default() })),
             pending: RefCell::default(),
             generation: Cell::new(0),
-            snapshot: Cell::new(false),
         });
         let rows = || format!("{:?}", view.messages.signal().with_untracked(Clone::clone));
         let known: Vec<(String, u64)> = view.open.borrow().as_ref().unwrap().entries.iter().map(|e| (e.id.to_string(), e.sum())).collect();
@@ -9733,7 +9668,6 @@ mod tests {
             open: RefCell::new(Some(Open { id: "c".into(), entries: held, heard: true, has_whole: true, ..Open::default() })),
             pending: RefCell::default(),
             generation: Cell::new(0),
-            snapshot: Cell::new(false),
         });
         let draft = || format!("{:?}", view.draft.signal().with_untracked(Clone::clone));
         let rows = || format!("{:?}", view.messages.signal().with_untracked(Clone::clone));
@@ -9773,7 +9707,6 @@ mod tests {
             open: RefCell::new(Some(Open { id: "c".into(), entries: held, heard: true, has_whole: true, ..Open::default() })),
             pending: RefCell::default(),
             generation: Cell::new(0),
-            snapshot: Cell::new(false),
         });
         let ids = || view.open.borrow().as_ref().unwrap().entries.iter().map(|e| e.id.to_string()).collect::<Vec<_>>();
         let rows = || format!("{:?}", view.messages.signal().with_untracked(Clone::clone));
@@ -9821,7 +9754,6 @@ mod tests {
             open: RefCell::new(Some(Open { id: "c".into(), entries: held, heard: true, has_whole: true, ..Open::default() })),
             pending: RefCell::default(),
             generation: Cell::new(0),
-            snapshot: Cell::new(false),
         });
         view.pending.borrow_mut().insert(
             "c".into(),

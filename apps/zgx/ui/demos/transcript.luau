@@ -54,7 +54,7 @@ local function with_tools(list: { Message }): { Message }
 					},
 				},
 			},
-			{ id = "tools-t3", kind = "exec", verb = "Ran", target = "cargo test -p zeron-ui transcript", output = table.concat(LOG, "\n"), output_ref = "gallery/tools-t3", output_bytes = 18432 },
+			{ id = "tools-t3", kind = "exec", verb = "Ran", target = "cargo test -p zeron-ui transcript", output = table.concat(LOG, "\n") },
 			{ id = "tools-t4", kind = "exec", verb = "Ran", target = "cargo clippy -p zeron-ui", failed = true, output = "error: could not compile `zeron-ui` (lib) due to 1 previous error\nerror[E0425]: cannot find value `row_ix` in this scope\n  --> crates/ui/src/transcript.rs:7001:31" },
 		},
 	})
