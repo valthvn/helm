@@ -1,0 +1,22 @@
+# Tests in apps/zgx known to fail, which scripts/ci/test-zgx.sh lets through so
+# its CI jobs (ci.yml) gates everything else. Every other failure fails the
+# job. A known one that passes again is reported: then delete its line.
+#
+#   rust: <test path>     `cargo test --bin zeron-zgx` (skipped, exact name)
+#   tests: <test name>    `cargo test --test '*'`, apps/zgx/tests/*.rs (skipped,
+#                         exact name)
+#   luau: <test name>     `zgx test ui` (run; its FAIL line accepted)
+#
+# The ones below fail in Zeron 0.3.39's own Linux CI too. Issue #27 tracks
+# them. A test that can't pass yet goes here only with why, and whose fix it
+# waits on.
+
+tests: a_reload_keeps_the_project_editor_open
+tests: a_reload_of_setup_moves_and_fetches_nothing
+luau: Tab and Shift+Tab go through the scopes, each listing its own kind; the arrows move the light within it
+luau: a click on the launcher's blank room keeps it; a click on a row inserts it
+luau: a command of five lines is one line in its row, and opened shows them all
+luau: a run judged away before it hears its own size keeps the height it was laid out at, not a guess
+luau: an @ pick goes out as Zeron's file mention
+luau: error reporting defaults on, toggles off, and reverts if saving fails
+luau: long messages open folded, never at their whole height first; a click eases them

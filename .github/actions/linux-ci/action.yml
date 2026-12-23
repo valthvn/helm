@@ -1,0 +1,41 @@
+name: Linux Rust CI setup
+description: System packages, Rust toolchain, fast linker, build cache and cargo-nextest. Run actions/checkout first.
+inputs:
+  cache:
+    description: Build cache name. Jobs that share one must build the same workspace.
+    required: true
+  workspace:
+    description: Cargo workspace to cache, in rust-cache's "path -> target" form.
+    default: ". -> target"
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/apt-debs/*.deb
+        key: apt-debs-v1-${{ hashFiles('scripts/ci/apt-install.sh', '.github/actions/linux-ci/action.yml') }}
+    - name: System packages
+      shell: bash
+      run: >-
+        bash scripts/ci/apt-install.sh
+        libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev
+        libx11-xcb-dev libfontconfig1-dev libfreetype-dev libasound2-dev libvulkan-dev
+        pkg-config cmake libwebkit2gtk-4.1-dev libjson-glib-dev mesa-vulkan-drivers mold
+    - name: Rust toolchain and build settings
+      shell: bash
+      run: |
+        rustup show active-toolchain || rustup toolchain install
+        {
+          echo "CARGO_PROFILE_DEV_DEBUG=0"
+          echo "CARGO_INCREMENTAL=0"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=-C link-arg=-fuse-ld=mold"
+        } >> "$GITHUB_ENV"
+    - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      with:
+        shared-key: ${{ inputs.cache }}
+        add-job-id-key: false
+        workspaces: ${{ inputs.workspace }}
+        cache-on-failure: true
+    - name: cargo-nextest
+      shell: bash
+      run: bash scripts/ci/install-nextest.sh
