@@ -428,7 +428,7 @@ test("a new chat's picture: chosen, kept, named, removed; its effect said, and g
 	app:click(`{PAGE} >> role:button "Choose Image"`)
 	app:frames(10)
 	expect(asked(app, "wallpaper.keep:assets/favicons/zeron.png")).to_be(true)
-	expect(shows(app, PAGE, "helm-ade.png")).to_be(true)
+	expect(shows(app, PAGE, "zeron.png")).to_be(true)
 	expect(shows(app, PAGE, "colored print dots")).to_be(true)
 	expect(app:has(`{PAGE} >> role:button "Adjust"`)).to_be(true)
 	expect(app:has(`{PAGE} >> role:button "Replace"`)).to_be(true)
@@ -1039,12 +1039,12 @@ test("the wallpaper's rows stand inline in one card, a hairline only between the
 	inline(app, "Wallpaper", `button "Wallpaper"`)
 	inline(app, "No image chosen", `button "Choose Image"`)
 	for _, effect in { "none", "dither" } do
-		app:set_state("shell_wallpaper_image", { path = "assets/favicons/zeron.png", name = "helm-ade.png", w = 512, h = 512, x = 0.5, y = 0.5, zoom = 1 })
+		app:set_state("shell_wallpaper_image", { path = "assets/favicons/zeron.png", name = "zeron.png", w = 512, h = 512, x = 0.5, y = 0.5, zoom = 1 })
 		app:set_state("shell_wallpaper_effect", effect)
 		app:frames(10)
 		expect(app:count(`{NEW_CHAT} >> .settings-rule`)).to_be(2)
 		inline(app, "Wallpaper", `button "Wallpaper"`)
-		inline(app, "helm-ade.png", `button "Replace"`)
+		inline(app, "zeron.png", `button "Replace"`)
 		inline(app, "Effect", `button "Effect"`)
 	end
 	expect(shows(app, NEW_CHAT, "Rebuilds the artwork with a dithered")).to_be(true)
