@@ -39,7 +39,7 @@ async fn preview_watch_follows_the_session_checkout() {
     )
     .unwrap();
     core.workspace
-        .create_chat("chat", None, None, None, Some(a.to_string_lossy().into_owned()))
+        .create_chat("chat", None, Some(&core.device_id), None, Some(a.to_string_lossy().into_owned()))
         .unwrap();
     let catalog = core.previews.catalog();
     catalog
