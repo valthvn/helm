@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: where does Nemo live in a real ADE?
+     Three variants of Helm's main screen, switchable with the bottom bar (#a, #b, #c). Everything is scripted; nothing runs. -->
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette de Helm</title>
+<meta name="claude:search" content="Maquette cliquable de l'écran principal de Helm, un environnement de développement piloté à la voix. On passe entre trois dispositions, on lance un faux appel avec Nemo, un capitaine tramé noir et blanc, et on garde ou jette le travail des agents. Prototype d'interface, ADE.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9ebea,#0d1012);--pane:light-dark(#fff,#15191c);--up:light-dark(#f1f3f2,#1e2428);--line:light-dark(#d5dad8,#2a3136);--ink:light-dark(#14181a,#eef1f0);--dim:light-dark(#566065,#98a3a8);--red:light-dark(#d3321c,#ff5d43);--onred:light-dark(#fff,#1c0703);--flag:light-dark(#8a6100,#f4cd4b);--add:light-dark(#dff3e4,#16301f);--del:light-dark(#fbe1dd,#3a1a16);--mono:"JetBrains Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:start;padding:0}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+p,h1,h2,h3{margin:0;font-size:inherit}
+#app{height:100dvh;display:grid;gap:8px;padding:8px 8px 60px;position:relative;overflow:hidden}
+.pane{background:var(--pane);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.grow{flex:1;overflow:auto;min-height:0}
+.dim{color:var(--dim)}.sm{font-size:13px}.row{display:flex;align-items:center;gap:8px}.sp{flex:1}
+.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-weight:600;white-space:nowrap;min-height:36px}
+.btn:hover{background:var(--up)}.btn.go{background:var(--red);border-color:var(--red);color:var(--onred)}.btn.ink{background:var(--ink);border-color:var(--ink);color:var(--pane)}
+/* Nemo */
+.port{background:#0a0d0f;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 3px var(--line);transition:box-shadow .2s;display:block}
+.port canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.port[data-s=listen]{box-shadow:0 0 0 3px var(--ink)}.port[data-s=speak]{box-shadow:0 0 0 4px var(--red)}.port[data-s=think]{box-shadow:0 0 0 3px var(--flag)}
+.nemo{display:flex;gap:12px;align-items:center;padding:12px;width:100%;border-radius:10px}
+.nemo:hover,.nemo[aria-current=true]{background:var(--up)}
+/* tasks */
+.proj{padding:14px 12px 4px;font-weight:600;font-size:13px;color:var(--dim)}
+.task{display:grid;grid-template-columns:14px 1fr;gap:0 10px;width:100%;padding:8px 12px;border-radius:8px;min-height:44px}
+.task:hover,.task[aria-current=true]{background:var(--up)}
+.task b{font-weight:500}.task .dim{grid-column:2}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:6px;border:2px solid var(--dim);flex:none}
+.dot.work{border-color:var(--ink);border-top-color:transparent;animation:r 1s linear infinite}
+.dot.ask{background:var(--flag);border-color:var(--flag);border-radius:2px}.dot.done{background:var(--ink);border-color:var(--ink)}.dot.kept{background:var(--dim)}
+@keyframes r{to{transform:rotate(1turn)}}
+.quota{padding:12px;border-top:1px solid var(--line);display:grid;gap:6px}
+.quota div{display:grid;grid-template-columns:52px 1fr 78px;gap:8px;align-items:center;font-size:13px}
+.bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
+/* conversation */
+.head{padding:10px 14px;border-bottom:1px solid var(--line);min-height:53px}
+.log{padding:20px clamp(14px,4vw,40px);display:flex;flex-direction:column;gap:14px;max-width:820px;margin:0 auto;width:100%}
+.me{align-self:flex-end;background:var(--up);border-radius:12px 12px 2px 12px;padding:9px 13px;max-width:85%}
+.me.wait{background:none;outline:1.5px dashed var(--dim)}
+.me .btn{margin-top:6px;min-height:32px;padding:3px 10px}
+.it{max-width:92%}.tool{font:13px/1.5 var(--mono);color:var(--dim)}
+.sys{font-size:13px;color:var(--dim);display:flex;gap:8px;align-items:center}
+.stage{display:grid;justify-items:center;gap:12px;padding:22px 14px 14px;text-align:center;border-bottom:1px solid var(--line)}
+.comp{margin:10px 14px 14px;border:1px solid var(--line);border-radius:10px;padding:5px 5px 5px 12px;display:flex;gap:6px;align-items:center}
+.comp:focus-within{border-color:var(--dim)}
+.comp input{flex:1;background:none;border:0;outline:0;font-size:16px;height:38px}
+.ruling{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);background:var(--up)}
+.ruling p{flex:1 1 200px}
+/* tools panel */
+.tabs{display:flex;gap:2px;padding:8px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{padding:6px 10px;border-radius:7px;font-weight:500;color:var(--dim);white-space:nowrap;min-height:36px}
+.tabs button[aria-selected=true]{background:var(--up);color:var(--ink)}
+.code{font:13px/1.65 var(--mono);padding:12px 0;overflow:auto;white-space:pre}
+.code div{padding:0 14px;min-width:max-content}.code .a{background:var(--add)}.code .d{background:var(--del)}
+/* fake previews */
+.site{background:#f7efe2;color:#3a2115;min-height:100%;padding:26px 24px 90px}
+.site h3{font:700 30px/1.05 Georgia,serif;margin:14px 0 8px}.site .f{background:#fff;border-radius:6px;padding:9px 12px;margin-top:8px}
+.site .days{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}.site .days span{background:#fff;border-radius:6px;padding:8px 4px;text-align:center}.site .days .on{background:#a3341b;color:#fff}
+.site .ok{background:#3a2115;color:#fff;border-radius:6px;padding:11px;text-align:center;margin-top:14px;font-weight:600}
+.game{height:100%;min-height:320px;width:100%;display:block}
+/* variants */
+.a{grid-template-columns:264px minmax(0,1fr) minmax(300px,36%)}
+.b{grid-template-columns:232px minmax(0,1fr) minmax(300px,38%);grid-template-rows:minmax(0,1fr) auto}
+.b .deck{grid-column:1/-1;flex-direction:row;align-items:center;gap:18px;padding:12px 18px;overflow:visible}
+.b .say{flex:1;font-size:18px;line-height:1.35;max-height:78px;overflow:auto}
+.c{grid-template-columns:minmax(0,1fr) 340px}
+.fleet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px;align-content:start}
+.fleet section{display:grid;gap:10px;align-content:start}.fleet h2{font-size:17px;font-weight:600}
+.card{background:var(--up);border-radius:10px;padding:12px;display:grid;gap:4px;align-content:start;width:100%}
+.card:hover{outline:1.5px solid var(--dim)}.card .shot{height:150px;border-radius:6px;overflow:hidden;margin-top:6px;pointer-events:none}
+.card .shot .site{padding:14px 16px}.card .shot h3{font-size:22px;margin:4px 0}.card .shot .game{min-height:0}
+.over{position:absolute;inset:8px 356px 60px 8px;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,46%);background:var(--pane);border-radius:12px;overflow:hidden}
+.over>.pane{border-radius:0}.over>.pane+.pane{border-left:1px solid var(--line)}
+.only{display:none}
+/* prototype bar */
+#sw{position:absolute;z-index:9;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:#fff;color:#111;border-radius:99px;box-shadow:0 4px 22px #0007;padding:4px;font-size:14px;font-weight:600;white-space:nowrap;max-width:calc(100% - 16px)}
+#sw button{height:36px;min-width:36px;padding:0 10px;border-radius:99px;text-align:center}#sw button:hover{background:#e6e6e6}
+#sw span{padding:0 4px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1040px){
+ .a,.b{grid-template-columns:220px minmax(0,1fr)}
+ .tools{display:none}.tools.open{display:flex;position:absolute;z-index:4;inset:8px 8px 64px 236px}
+ .only{display:inline-flex;align-items:center}
+ .c{grid-template-columns:minmax(0,1fr) 260px}.fleet{grid-template-columns:1fr}.over{inset:8px 276px 60px 8px;grid-template-columns:1fr}.over .tools.open{inset:0}
+}
+@media(max-width:620px){
+ .a,.b,.c{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,34%) minmax(0,1fr)}
+ .b{grid-template-rows:minmax(0,26%) minmax(0,1fr) auto}.b .deck{flex-wrap:wrap;gap:10px}.b .say{flex:1 1 60%;font-size:16px}
+ .c{grid-template-rows:minmax(0,1fr) minmax(0,48%)}.c .stage .port{width:84px!important;height:84px!important}
+ .tools.open{inset:8px 8px 64px}.over{inset:8px 8px 64px}.quota{display:none}
+}
+@media(prefers-reduced-motion:reduce){.dot.work{animation:none}}
+</style></head><body>
+<div id="app"></div>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const app=$('#app'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const NAMES={a:'A · Nemo dans la liste',b:'B · Nemo sur le pont',c:'C · Vue de la flotte'};
+const T=(id,p,title,agent,st,note,prev,msgs)=>({id,p,title,agent,st,note,prev,msgs});
+const PROJ=['Site de la boulangerie','Jeu de course','API de factures'];
+const fresh=()=>({v:'a',sel:'nemo',tab:'Aperçu',open:false,call:false,mute:false,mood:'idle',pend:null,bin:null,draft:'',
+ log:[['it','Trois tâches en route. Le jeu attend ta réponse, le reste avance.']],
+ tasks:[
+  T('menu',0,'Refaire la page du menu','Claude','work','Met les prix à jour','site',[['me','Refais la page du menu avec les nouveaux prix.'],['tool','Lecture de menu.html, prix.json'],['it','Je reprends la mise en page, puis je vérifie sur mobile.'],['tool','Modification de menu.html']]),
+  T('piste',1,'Ajouter une piste sous la pluie','Codex','ask','Choisir la difficulté','game',[['me','Ajoute une piste sous la pluie.'],['tool','Création de tracks/rain.js'],['it','La piste roule. Quelle adhérence veux-tu sous la pluie ?']]),
+  T('pdf',2,'Exporter les factures en PDF','Claude','done','Prête à essayer','bill',[['me','Ajoute un export PDF.'],['tool','12 tests passés'],['it','Le bouton Exporter crée un PDF par facture. J’ai testé avec 40 factures.']])]});
+let S=fresh(),timers=[];
+const task=id=>S.tasks.find(t=>t.id===id),cur=()=>task(S.sel);
+const later=(ms,f)=>timers.push(setTimeout(()=>{f();draw()},ms));
+const stop=()=>{timers.forEach(clearTimeout);timers=[]};
+const ST={work:'En cours',ask:'Attend ta réponse',done:'Terminée',kept:'Gardée'};
+const MOOD={idle:'Hors appel',listen:'Écoute',think:'Réfléchit',speak:'Parle'};
+
+/* ---- pieces ---- */
+const port=n=>`<span class="port" data-s="${S.mood}" style="width:${n}px;height:${n}px"><canvas width="${n>150?n/2:n}" height="${n>150?n/2:n}" role="img" aria-label="Nemo, capitaine : ${MOOD[S.mood]}"></canvas></span>`;
+const taskBtn=t=>`<button class="task" data-sel="${t.id}" aria-current="${S.sel===t.id}"><i class="dot ${t.st}"></i><b class="cut">${esc(t.title)}</b><span class="dim sm cut">${t.agent} · ${t.st==='work'||t.st==='ask'?t.note:ST[t.st]}</span></button>`;
+const tree=()=>PROJ.map((p,i)=>`<h2 class="proj">${p}</h2>`+S.tasks.filter(t=>t.p===i).map(taskBtn).join('')).join('');
+const quota=()=>`<div class="quota"><div>Claude<span class="bar"><i style="width:38%"></i></span><span class="dim">38 % reste</span></div><div>Codex<span class="bar"><i style="width:81%"></i></span><span class="dim">81 % reste</span></div></div>`;
+const ctl=()=>S.call?`<button class="btn" data-do="mute">${S.mute?'Réactiver le micro':'Couper le micro'}</button><button class="btn" data-do="end">Raccrocher</button>`:`<button class="btn go" data-do="call">Appeler Nemo</button>`;
+const line=m=>m[0]==='me'?`<div class="me">${esc(m[1])}</div>`:m[0]==='tool'?`<p class="tool">${esc(m[1])}</p>`:m[0]==='sys'?`<p class="sys"><i class="dot done" style="margin:0"></i>${esc(m[1])}</p>`:`<p class="it">${esc(m[1])}</p>`;
+const pend=()=>S.pend?`<div class="me wait">${esc(S.pend)}<br><button class="btn" data-do="cancel">Annuler, ce n’était pas pour toi</button></div>`:'';
+const log=()=>`<div class="grow scr"><div class="log">${S.log.map(line).join('')}${pend()}${S.mood==='think'?'<p class="dim">Nemo réfléchit…</p>':''}</div></div>`;
+const comp=(who)=>`<form class="comp"><input id="draft" autocomplete="off" aria-label="Écrire à ${who}" placeholder="Écrire à ${who}" value="${esc(S.draft)}"><button class="btn">Envoyer</button></form>`;
+const ruling=t=>S.bin===t.id?`<div class="ruling"><p>Jeter cette tâche ? Ses changements seront perdus.</p><button class="btn" data-do="nobin">Revenir</button><button class="btn go" data-do="bin">Jeter</button></div>`
+ :t.st==='done'?`<div class="ruling"><p>Essaie le résultat, puis décide.</p><button class="btn ink" data-do="keep">Garder</button><button class="btn" data-do="change">Changer</button><button class="btn" data-do="askbin">Jeter</button></div>`
+ :t.st==='ask'?`<div class="ruling"><p>Quelle adhérence sous la pluie ?</p><button class="btn ink" data-do="ans">Réaliste</button><button class="btn" data-do="ans">Facile</button></div>`:'';
+const taskView=(t,x='')=>`<div class="head row"><div class="sp"><h1 class="cut" style="font-weight:600">${esc(t.title)}</h1><p class="dim sm cut">${PROJ[t.p]} · ${t.agent} · ${ST[t.st]}</p></div><button class="btn only" data-do="tools">Outils</button>${x}</div><div class="grow scr"><div class="log">${t.msgs.map(line).join('')}${t.st==='work'?`<p class="sys"><i class="dot work" style="margin:0"></i>${t.note}</p>`:''}</div></div>${ruling(t)}${comp(t.agent)}`;
+const PREV={
+ site:()=>`<div class="site"><b>Maison Levain</b><h3>Le menu du jour</h3><p>Pain au levain, 4,20 €</p><p>Croissant, 1,40 €</p><p>Tarte aux poires, 3,90 €</p><div class="ok">Commander</div></div>`,
+ book:()=>`<div class="site"><b>Maison Levain</b><h3>Réserver une table</h3><p>Choisis un jour, on garde la table 15 minutes.</p><div class="days">${['Jeu 24','Sam 26','Dim 27','Mar 29'].map((d,i)=>`<span class="${i===1?'on':''}">${d}</span>`).join('')}</div><div class="f">2 personnes</div><div class="f">10 h 30</div><div class="ok">Réserver</div></div>`,
+ game:()=>`<svg class="game" viewBox="0 0 400 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Jeu de course sous la pluie"><path fill="#6f8796" d="M0 0h400v360H0z"/><path fill="#4c6170" d="M0 150l70-50 60 34 90-64 80 60 100-44v90H0z"/><path fill="#3d5a45" d="M0 170h400v190H0z"/><path fill="#2f3539" d="M185 170h32l150 190H20z"/><path stroke="#e8e8e8" stroke-width="5" stroke-dasharray="22 20" d="M201 178L196 360"/><path fill="#c9341d" d="M150 290q6-34 24-36h52q18 2 24 36l6 6v32H144v-32z"/><path fill="#1b2226" d="M166 286q4-22 14-23h40q10 1 14 23z"/><path fill="#111" d="M150 322h24v18h-24zM226 322h24v18h-24z"/><path fill="#ffd9a0" d="M150 300h18v9h-18zM232 300h18v9h-18z"/><g stroke="#dfe9ee" stroke-width="1.5" opacity=".55">${Array.from({length:46},(_,i)=>`<path d="M${i*61%400} ${i*97%350}l-6 18"/>`).join('')}</g><text x="16" y="34" fill="#fff" font-size="20" font-weight="700">Tour 2 sur 3</text><text x="384" y="34" fill="#fff" font-size="20" font-weight="700" text-anchor="end">142 km/h</text></svg>`,
+ bill:()=>`<div style="background:#fff;color:#16202a;min-height:100%;padding:26px 24px"><b>Facture 2026-118</b><p>Atelier Morel, 12 décembre</p><br><div class="row"><span class="sp">Maquette</span>640,00 €</div><div class="row"><span class="sp">Intégration</span>980,00 €</div><hr><div class="row"><b class="sp">Total</b><b>1 620,00 €</b></div><br><b style="background:#16202a;color:#fff;padding:9px 14px;border-radius:6px;display:inline-block">Exporter en PDF</b></div>`};
+const tools=t=>{const tabs=['Aperçu','Changements','Fichiers','Terminal'],f={site:'menu.html',book:'reserver.html',game:'tracks/rain.js',bill:'export.js'}[t.prev];
+ const body={Aperçu:()=>PREV[t.prev](),Changements:()=>`<div class="code"><div class="dim">${f}</div><div>  const jours = ouverts(semaine)</div><div class="d">- afficher(jours)</div><div class="a">+ const libres = jours.filter(aDesPlaces)</div><div class="a">+ afficher(libres)</div><div>  }</div></div>`,
+ Fichiers:()=>`<div class="code"><div>src/</div><div>  ${f}   modifié</div><div>  main.js</div><div>  styles.css</div><div>package.json</div></div>`,Terminal:()=>`<div class="code"><div class="dim">$ ${t.agent==='Claude'?'claude':'codex'}</div><div>Lecture de ${f}</div><div>Modification de ${f}, +2 -1</div><div>$ npm test</div><div>12 tests passés</div></div>`}[S.tab]();
+ return `<section class="pane tools ${S.open?'open':''}"><div class="tabs" role="tablist">${tabs.map(x=>`<button role="tab" aria-selected="${S.tab===x}" data-tab="${x}">${x}</button>`).join('')}<span class="sp"></span><button class="only" data-do="tools">Fermer</button></div>${S.v==='a'&&!cur()?`<p class="dim sm cut" style="padding:7px 14px;border-bottom:1px solid var(--line)">${esc(t.title)}</p>`:''}<div class="grow">${body}</div></section>`};
+const shown=()=>cur()||S.tasks.find(t=>t.st==='done')||S.tasks[0];
+
+/* ---- three structures ---- */
+const V={
+ a:()=>`<nav class="pane"><div style="padding:8px 8px 0"><button class="nemo" data-sel="nemo" aria-current="${S.sel==='nemo'}">${port(52)}<span><b style="font-size:17px">Nemo</b><br><span class="dim sm">${MOOD[S.mood]}</span></span></button></div><div class="grow" style="padding:0 8px">${tree()}</div>${quota()}</nav>
+  <main class="pane main">${cur()?taskView(cur()):`<div class="stage">${port(200)}<div class="row">${ctl()}<button class="btn only" data-do="tools">Outils</button></div></div>${log()}${comp('Nemo')}`}</main>${tools(shown())}`,
+ b:()=>{const t=shown(),last=[...S.log].reverse().find(m=>m[0]==='it');return `<nav class="pane"><div class="grow" style="padding:0 8px">${tree()}</div>${quota()}</nav><main class="pane main">${taskView(t)}</main>${tools(t)}
+  <section class="pane deck">${port(84)}<div class="say">${S.pend?pend():S.mood==='think'?'<span class="dim">Ok, je regarde…</span>':esc(last?last[1]:'')}</div><div class="row" style="flex-wrap:wrap">${ctl()}</div></section>`},
+ c:()=>`<main class="pane"><div class="grow fleet">${[['À toi de jouer',['ask','done']],['En cours',['work']],['Gardées',['kept']]].map(([h,k])=>`<section><h2>${h}</h2>${S.tasks.filter(t=>k.includes(t.st)).map(t=>`<button class="card" data-sel="${t.id}"><span class="dim sm">${PROJ[t.p]}</span><span class="row"><i class="dot ${t.st}" style="margin:0"></i><b class="cut">${esc(t.title)}</b></span><span class="dim sm">${t.agent} · ${t.st==='work'?t.note:ST[t.st]}</span><span class="shot">${PREV[t.prev]()}</span></button>`).join('')||'<p class="dim sm">Rien ici pour l’instant.</p>'}</section>`).join('')}</div>${quota()}</main>
+  <aside class="pane side"><div class="stage">${port(132)}<div class="row" style="flex-wrap:wrap;justify-content:center">${ctl()}</div></div>${log()}${comp('Nemo')}</aside>
+  ${cur()?`<div class="over"><section class="pane">${taskView(cur(),'<button class="btn" data-do="close">Fermer</button>')}</section>${tools(cur())}</div>`:''}`};
+function draw(){
+ const i=$('#draft'),foc=i&&document.activeElement===i,at=foc?i.selectionStart:0;
+ app.className=S.v;
+ app.innerHTML=V[S.v]()+`<div id="sw"><button data-do="prev" aria-label="Version précédente">←</button><span>${NAMES[S.v]}</span><button data-do="next" aria-label="Version suivante">→</button><button data-do="reset">Recommencer</button></div>`;
+ app.querySelectorAll('.scr').forEach(e=>e.scrollTop=e.scrollHeight);
+ if(foc&&$('#draft')){$('#draft').focus();$('#draft').setSelectionRange(at,at)}
+ paint();
+}
+
+/* ---- scripted call ---- */
+const say=x=>{S.log.push(['it',x]);S.mood='speak';if(S.call)later(2600,()=>{if(S.mood==='speak')S.mood=S.call?'listen':'idle'})};
+function call(){stop();S.call=true;S.mute=false;if(S.v!=='b')S.sel='nemo';say('Nemo à la barre. Je t’écoute.');
+ if(task('resa'))return;
+ later(3000,()=>{S.mood='listen';S.pend='Ajoute une page de réservation au site, et corrige les virages du jeu.'});
+ later(6500,()=>{S.log.push(['me',S.pend]);S.pend=null;S.mood='think'});
+ later(8300,()=>{S.tasks.push(T('resa',0,'Créer la page de réservation','Claude','work','Construit le calendrier','book',[['me','Crée une page de réservation : jour, heure, nombre de personnes.'],['tool','Création de reserver.html']]),T('virage',1,'Corriger les virages','Codex','work','Mesure la vitesse en courbe','game',[['me','La voiture dérape trop dans les virages. Corrige.'],['tool','Lecture de car.js']]));
+  say('C’est parti. Claude prend la réservation, Codex les virages : il lui reste le plus de quota.')});
+ later(14500,()=>{const t=task('resa');if(!t)return;t.st='done';t.msgs.push(['tool','8 tests passés'],['it','La page de réservation est prête, avec les jours complets masqués.']);S.log.push(['sys','Créer la page de réservation : terminée']);S.sel='resa';S.tab='Aperçu';say('La réservation est prête, je te l’affiche. Tu gardes, tu changes ou tu jettes ?')})}
+const DO={
+ call,end(){stop();S.call=false;S.pend=null;S.mood='idle';S.log.push(['it','À plus tard. Les tâches continuent.'])},
+ mute(){S.mute=!S.mute;S.mood=S.mute?'idle':'listen'},
+ cancel(){stop();S.pend=null;say('Oublié.')},
+ tools(){S.open=!S.open},close(){S.sel='nemo';S.open=false},
+ keep(){const t=shown();t.st='kept';t.msgs.push(['sys','Fusionnée dans le projet']);say(`« ${t.title} » est dans le projet.`);S.sel=t.id},
+ change(){setTimeout(()=>$('#draft')?.focus())},askbin(){S.bin=shown().id},nobin(){S.bin=null},
+ bin(){const t=task(S.bin);S.tasks=S.tasks.filter(x=>x!==t);S.bin=null;S.sel='nemo';say(`« ${t.title} » est jetée.`)},
+ ans(e){const t=shown();t.msgs.push(['me',e.textContent]);t.st='work';t.note='Règle l’adhérence'},
+ prev(){go(-1)},next(){go(1)},reset(){stop();const v=S.v;S=fresh();S.v=v}};
+function go(d){const k=Object.keys(V);S.v=k[(k.indexOf(S.v)+d+k.length)%k.length];S.open=false;try{history.replaceState(null,'','#'+S.v)}catch{}}
+app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.closest('form'))return;const d=b.dataset;
+ if(d.sel){S.sel=d.sel;S.bin=null}else if(d.tab)S.tab=d.tab;else if(d.do)DO[d.do](b);else return;draw()});
+app.addEventListener('input',e=>{S.draft=e.target.value});
+app.addEventListener('submit',e=>{e.preventDefault();const x=S.draft.trim();if(!x)return;S.draft='';const t=S.v==='b'?shown():cur();
+ if(t){t.msgs.push(['me',x]);t.st='work';t.note='Reprend le travail'}else{S.log.push(['me',x]);S.log.push(['it','Bien reçu. Dans cette maquette, mes réponses sont écrites d’avance : appelle-moi pour voir la scène.'])}
+ draw();$('#draft')?.focus()});
+addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){go(e.key==='ArrowLeft'?-1:1);draw()}});
+const hash=()=>{const h=location.hash.slice(1);if(V[h]&&h!==S.v){S.v=h;draw()}};addEventListener('hashchange',hash);
+
+/* ---- Nemo: WHITE BEARD, grey drawing then ordered dither at each canvas's own size ---- */
+const g=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const G=v=>`rgb(${v},${v},${v})`,lr=(a,b,x0=26,x1=72)=>{const q=g.createLinearGradient(x0,0,x1,0);q.addColorStop(0,G(a));q.addColorStop(1,G(b));return q};
+const P=(f,d)=>{g.fillStyle=f;g.fill(new Path2D(d))};
+const L=(c,w,d)=>{g.strokeStyle=G(c);g.lineWidth=w;g.stroke(new Path2D(d))};
+function nemo(s,t,n){
+ g.canvas.width=g.canvas.height=n;g.scale(n/96,n/96);g.fillStyle=G(0);g.fillRect(0,0,96,96);
+ const m=s==='speak'?Math.abs(Math.sin(t*9)*Math.sin(t*3.7+1))*4.5:0,bl=t%4.2<.13,ex=s==='think'?1.5:0,ey=s==='think'?-1.2:0;
+ g.translate(0,Math.sin(t*1.3)*.7);
+ /* coat */P(lr(105,40,6,90),'M2 100Q6 82 30 76H66Q90 82 94 100Z');L(0,2,'M36 76L46 100M60 76L50 100');P(G(230),'M20 88h4v4h-4zM72 88h4v4h-4z');
+ /* ears, face */P(lr(200,110),'M25 42q-6-1-4 7t7 7zM71 42q6-1 4 7t-7 7z');P(lr(215,125),'M27 34H69V56Q66 72 48 74 30 72 27 56Z');
+ /* beard */P(lr(255,185),`M25 46Q29 57 37 58H59Q67 57 71 46 75 66 65 ${80+m} 57 ${90+m} 48 ${91+m} 39 ${90+m} 31 ${80+m} 21 66 25 46Z`);
+ L(60,1.1,`M31 66Q33 75 38 ${81+m}M39 71Q40 79 44 ${86+m}M57 71Q56 79 52 ${86+m}M65 66Q63 75 58 ${81+m}`);
+ /* mouth */P(G(0),`M41 64.5Q48 63 55 64.5 53 ${68+m} 48 ${68.5+m} 43 ${68+m} 41 64.5Z`);
+ /* moustache */P(G(255),'M48 57Q40 55 33 63 41 67 48 62.5 55 67 63 63 56 55 48 57Z');L(70,.9,'M48 58V62');
+ /* nose */P(G(245),'M46 43H49.5L52.5 54Q48 57.5 43.5 54Z');P(G(50),'M49.5 43L53.5 54.5 49 56.5 51 53Z');
+ /* brows and eyes */P(G(255),'M30 40.5Q37 36.5 44.5 40.5V43.5Q37 40.5 30 43.5ZM51.5 40.5Q59 36.5 66 40.5V43.5Q59 40.5 51.5 43.5Z');
+ if(bl)L(0,1.6,'M32 47.5H43M53 47.5H64');else{P(G(0),'M31 47.5Q37.5 42.5 44 47.5 37.5 52 31 47.5ZM52 47.5Q58.5 42.5 65 47.5 58.5 52 52 47.5Z');P(G(255),`M${36+ex} ${45.6+ey}h3.2v3.2h-3.2zM${57+ex} ${45.6+ey}h3.2v3.2h-3.2z`)}
+ /* cap */P(lr(255,205,14,82),'M20 25Q10 11 30 8 48 3 66 8 86 11 76 25Z');L(90,1,'M22 21Q48 14 74 21');P(G(0),'M23 24Q48 20 73 24V35Q48 31 23 35Z');P(lr(90,25),'M22 34Q48 28 74 34 76 41 69 41 48 33 27 41 20 41 22 34Z');L(235,1.2,'M23 39.5Q48 29.5 73 39.5');
+ /* anchor */L(255,1.7,'M48 13V27M44.5 17H51.5M42 22Q43 28 48 28 53 28 54 22');
+}
+function paint(){
+ const t=calm?1:performance.now()/1000;
+ app.querySelectorAll('.port canvas').forEach(c=>{const n=c.width;nemo(S.mood,t,n);const d=g.getImageData(0,0,n,n),a=d.data;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,on=a[i]>(B[(y&3)*4+(x&3)]+.5)*16;a[i]=on?240:10;a[i+1]=on?243:13;a[i+2]=on?242:15;a[i+3]=255}
+  c.getContext('2d').putImageData(d,0,0)});
+}
+draw();hash();if(!calm)setInterval(paint,90);
+const hot=self.claude?.hot;hot?.snapshot?.(()=>({...S,pend:null,call:false,mood:'idle'}));hot?.ready?.(d=>{if(d?.tasks){S={...S,...d};draw()}});
+}
+</script></body></html>
