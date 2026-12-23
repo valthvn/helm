@@ -814,7 +814,7 @@ fn list_text(snapshot: &McpServersSnapshot) -> String {
         }
     }
     if !snapshot.vault_available {
-        out.push_str("\nZeron Vault isn't available here (sign in to Helm for it): servers are kept on this device.\n");
+        out.push_str("\nHelm Vault isn't available here (sign in to Helm for it): servers are kept on this device.\n");
     }
     out
 }
@@ -1018,7 +1018,7 @@ mod tests {
             list_text(&snapshot),
             "\
 SERVICE   ACCOUNT   AGENT NAME       STATUS         KEPT         ID
-Linear    Work      linear_work      connected      Helm Vault  linear
+Linear    Work      linear_work      connected      Helm Vault   linear
           Personal  linear_personal  error          this device  linear-2
           token expired
 Context7  -         context7         off            this device  context7
@@ -1032,7 +1032,7 @@ Add with `helm-ade mcp add <id>`:
         let empty = McpServersSnapshot::default();
         assert_eq!(
             list_text(&empty),
-            "No MCP servers yet.\n\nZeron Vault isn't available here (sign in to Helm for it): servers are kept on this device.\n"
+            "No MCP servers yet.\n\nHelm Vault isn't available here (sign in to Helm for it): servers are kept on this device.\n"
         );
     }
 

@@ -19,17 +19,17 @@ if (process.argv[2] === 'server') {
           content: [{
             type: 'text',
             text: JSON.stringify({
-              own: process.env.ZERON_CHAT_ID ?? null,
+              own: process.env.HELM_ADE_CHAT_ID ?? null,
               leakedSibling: process.env.SIBLING_GATEWAY_TOKEN ?? null,
               leakedApiKey: process.env.ANTHROPIC_API_KEY ?? null,
-              leakedRunFile: process.env.ZERON_MCP_RUN_FILE ?? null,
+              leakedRunFile: process.env.HELM_ADE_MCP_RUN_FILE ?? null,
               hasPath: Boolean(process.env.PATH || process.env.Path),
             }),
           }],
           isError: false,
         };
       } else {
-        result = {content:[{type:'text',text:process.env.ZERON_CHAT_ID}], isError:msg.params.arguments.mode === 'error'};
+        result = {content:[{type:'text',text:process.env.HELM_ADE_CHAT_ID}], isError:msg.params.arguments.mode === 'error'};
       }
     } else return;
     process.stdout.write(JSON.stringify({jsonrpc:'2.0', id:msg.id, result})+'\n');
@@ -37,7 +37,7 @@ if (process.argv[2] === 'server') {
 } else {
   process.env.SIBLING_GATEWAY_TOKEN = 'secret-sibling-token';
   process.env.ANTHROPIC_API_KEY = 'sk-ant-secret';
-  process.env.ZERON_MCP_RUN_FILE = '/tmp/should-not-leak';
+  process.env.HELM_ADE_MCP_RUN_FILE = '/tmp/should-not-leak';
 
   const template = readFileSync(process.argv[2], 'utf8');
   const dir = mkdtempSync(join(tmpdir(), 'zeron-pi-mcp-test-'));
@@ -53,7 +53,7 @@ if (process.argv[2] === 'server') {
           name: 'zeron',
           command: process.execPath,
           args: [process.argv[1], 'server'],
-          env: { ZERON_CHAT_ID: chat },
+          env: { HELM_ADE_CHAT_ID: chat },
         }),
         { mode: 0o600 },
       );

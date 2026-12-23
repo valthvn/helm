@@ -2888,7 +2888,7 @@ mod tests {
     #[test]
     fn agent_names_are_never_zeron_alike_or_long() {
         let mut servers = [
-            view("zeron-1", "Helm", None, None),
+            view("zeron-1", "Zeron", None, None),
             view("a", "Sentry", Some("sentry"), Some("Work")),
             view("b", "Sentry", Some("sentry"), Some("work")),
             view("c", "Sentry", Some("sentry"), Some("an account name far longer than any tool name allows")),

@@ -1697,7 +1697,7 @@ mod tests {
     fn procargs_environment_skips_the_exec_path_and_arguments() {
         let mut buffer = 2i32.to_ne_bytes().to_vec();
         buffer.extend_from_slice(
-            b"/usr/bin/node\0\0\0\0node\0ZERON_ORIGIN=argv\0A=1\0ZERON_ORIGIN=env\0\0junk",
+            b"/usr/bin/node\0\0\0\0node\0HELM_ADE_ORIGIN=argv\0A=1\0HELM_ADE_ORIGIN=env\0\0junk",
         );
         let environment = procargs_environment(&buffer).unwrap();
         assert_eq!(origin_marker(&environment), Some("env".into()));
