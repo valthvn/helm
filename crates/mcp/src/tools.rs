@@ -3183,8 +3183,8 @@ mod tests {
         assert_eq!(writes[2].1["command"]["request"]["prompt"], "go");
     }
 
-    #[test]
-    fn nemo_is_offered_its_own_tools_only() {
+    #[tokio::test]
+    async fn nemo_is_offered_its_own_tools_only() {
         let world = Arc::new(World::default());
         let nemo = tools(world, Origin { chat_id: Some("nemo-1".into()), ..Default::default() });
         let names: Vec<&str> = nemo.list().iter().map(|t| t.name).collect();
