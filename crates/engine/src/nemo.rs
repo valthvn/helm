@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
-use zeron_proto::nemo::{Approval, Brain, can_be_brain};
-use zeron_proto::{AgentAccountsSnapshot, HarnessId, Model, ReasoningLevel};
+use zeron_proto::nemo::{Approval, Brain, can_be_brain, is_nemo_chat};
+use zeron_proto::{AgentAccountsSnapshot, Chat, HarnessId, Model, ReasoningLevel};
 
 use crate::EngineError;
 
@@ -32,6 +32,10 @@ say to just go, ask nothing and choose sensibly.\n\
 - When they change their mind about a task, start the new one with `replaces`, so the old one stops. If a correction \
 is enough, use message_task.\n\
 - Tasks you didn't start belong to the person: tell them about those, but leave them alone unless they name one.\n\
+\n\
+When a subscription runs out:\n\
+- The task pauses and loses nothing. Offer the person another agent that has quota left, or a wait, and say when the \
+subscription comes back if list_agents knows. Then do what they choose with continue_task, never before.\n\
 \n\
 What the person decides:\n\
 - Keeping a task's work, discarding it, pushing a project, a sixth agent at once, and touching a task of theirs they \
@@ -190,6 +194,15 @@ impl Nemo {
         }
         self.update(|state| state.brain = brain)
     }
+}
+
+/// Nemo's conversation on this computer, if one was ever opened.
+pub(crate) fn conversation(workspace: &crate::WorkspaceHost, device: &str) -> Result<Option<Chat>, EngineError> {
+    Ok(workspace
+        .read_chats()?
+        .into_iter()
+        .filter(|c| is_nemo_chat(&c.id) && c.device_id == device && !c.archived)
+        .max_by_key(|c| c.created_at))
 }
 
 fn words(text: &str) -> Vec<String> {

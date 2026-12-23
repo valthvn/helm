@@ -342,6 +342,7 @@ fn program_activity_and_native_outcome_survive_replication_and_restart() {
         status: DoneStatus::Interrupted,
         finished_at: now,
         resumes: false,
+        out_of_quota: false,
     });
     row.terminal_activity = Some(TerminalActivity {
         terminal_id: "pty".into(),
@@ -368,6 +369,7 @@ fn program_activity_and_native_outcome_survive_replication_and_restart() {
         status: DoneStatus::Completed,
         finished_at: now,
         resumes: false,
+        out_of_quota: false,
     });
     host.upsert_session(&row).unwrap();
     server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);

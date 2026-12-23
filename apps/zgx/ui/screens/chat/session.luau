@@ -11,6 +11,7 @@ local prefs = require("@app/screens/settings/prefs")
 local ReplyImages = require("@app/screens/chat/reply_images")
 local FileLinks = require("@app/screens/chat/file_links")
 local Outcome = require("@app/screens/chat/outcome")
+local Quota = require("@app/screens/chat/quota")
 local LinkChips = require("@app/screens/chat/link_chips")
 local LinkMenu = require("@app/screens/chat/link_menu")
 local Find = require("@app/screens/chat/find")
@@ -177,6 +178,9 @@ local function Session(id: Id?): Node
 			end
 			return false
 		end,
+		ui.show(function(): boolean
+			return kind:get() == "ready"
+		end, Quota.Bar(which)),
 		ui.show(function(): boolean
 			return kind:get() == "ready"
 		end, Outcome.Bar(which)),

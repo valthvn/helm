@@ -22,6 +22,7 @@ const START_TASK: &str = "start_task";
 const MESSAGE_TASK: &str = "message_task";
 const ANSWER_TASK: &str = "answer_task";
 const STOP_TASK: &str = "stop_task";
+const CONTINUE_TASK: &str = "continue_task";
 const KEEP_TASK: &str = "keep_task";
 const DISCARD_TASK: &str = "discard_task";
 const PUSH_PROJECT: &str = "push_project";
@@ -94,6 +95,17 @@ pub(super) fn catalog() -> Vec<ToolDef> {
             input_schema: json!({ "type": "object", "properties": { "task": task }, "required": ["task"] }),
         },
         ToolDef {
+            name: CONTINUE_TASK,
+            description: "Go on with a task that is paused because its subscription ran out, the way the person chose: now, with another agent that takes over its work and conversation, or once the quota is back. Only after they chose.",
+            input_schema: json!({ "type": "object", "properties": {
+                "task": task,
+                "when": { "type": "string", "enum": ["now", "later", "never"], "description": "later waits for the quota to come back, then goes on by itself; never gives up such a wait." },
+                "agent": { "type": "string", "description": "With now: the agent that takes over (list_agents). Omit it to try the same one again." },
+                "model": { "type": "string", "description": "Only when the person asked for one." },
+                "at": { "type": "string", "description": "With later: when to go on (RFC 3339), only when the person said or Helm doesn't know when the quota comes back." }
+            }, "required": ["task", "when"] }),
+        },
+        ToolDef {
             name: KEEP_TASK,
             description: "Bring a finished task's work into its project, on the branch the person is on. Helm asks the person first.",
             input_schema: json!({ "type": "object", "properties": { "task": task }, "required": ["task"] }),
@@ -154,6 +166,16 @@ struct AnswerTaskArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ContinueArgs {
+    task: String,
+    when: String,
+    agent: Option<String>,
+    model: Option<String>,
+    at: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct OneTaskArgs {
     task: String,
 }
@@ -189,6 +211,7 @@ impl Tools {
             MESSAGE_TASK => Box::pin(self.nemo_message(parse(args)?)).await,
             ANSWER_TASK => self.nemo_answer(parse(args)?).await,
             STOP_TASK => self.nemo_stop(parse(args)?).await,
+            CONTINUE_TASK => self.nemo_continue(parse(args)?).await,
             KEEP_TASK => self.nemo_settle(methods::KEEP_TASK, parse(args)?).await,
             DISCARD_TASK => self.nemo_settle(methods::DISCARD_TASK, parse(args)?).await,
             PUSH_PROJECT => self.nemo_push(parse(args)?).await,
@@ -238,6 +261,7 @@ impl Tools {
                         .map(|s| s.display_name()),
                     "agent": c.config.as_ref().map(|config| config.harness),
                     "state": zeron_proto::view::display_status(c, session.as_ref(), now),
+                    "pausedForQuota": session.as_ref().is_some_and(zeron_proto::Session::paused_for_quota),
                     "lastTurn": session.as_ref().and_then(|s| s.last_turn_outcome).map(|o| o.status),
                     "lastMessageAt": c.last_message_at,
                 })
@@ -359,6 +383,30 @@ impl Tools {
         let task = self.task(&args.task).await?;
         self.stop_and_wait(&task).await?;
         Ok(json!({ "task": task.id, "title": task.title, "stopped": true }))
+    }
+
+    async fn nemo_continue(&self, args: ContinueArgs) -> anyhow::Result<Value> {
+        let task = self.task(&args.task).await?;
+        let said = self
+            .zeron
+            .call(
+                methods::CONTINUE_TASK,
+                json!({ "chatId": task.id, "when": args.when, "harness": args.agent, "model": args.model, "at": args.at }),
+            )
+            .await?;
+        if asked(&said["commandId"]) {
+            return Ok(json!({ "task": task.id, "title": task.title, "done": false, "note": ASKED }));
+        }
+        Ok(json!({
+            "task": task.id,
+            "title": task.title,
+            "state": match args.when.as_str() {
+                "now" => "working",
+                "later" => "waits for its quota",
+                _ => "paused",
+            },
+            "goesOnAt": said["waitsUntil"],
+        }))
     }
 
     async fn nemo_settle(&self, method: &str, args: OneTaskArgs) -> anyhow::Result<Value> {

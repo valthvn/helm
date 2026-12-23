@@ -53,6 +53,7 @@ pub mod mcp_servers;
 mod hosted_models;
 mod model_catalogs;
 pub mod nemo;
+pub mod quota;
 mod plugin_agents;
 mod private_file;
 pub mod plugins;
@@ -181,6 +182,7 @@ pub struct EngineCore {
     pub plugins: plugins::Plugins,
     pub mcp_servers: Arc<mcp_servers::McpServers>,
     pub nemo: nemo::Nemo,
+    pub quota: quota::Quota,
     workspace_scope: WorkspaceScope,
     updater: std::sync::Mutex<Option<zeron_update::Updater>>,
     _agent_ledger: zeron_harness::process::registry::Attachment,
@@ -366,6 +368,19 @@ impl EngineCore {
         }));
         let spaces_sync = SpacesSync::start(repos.clone(), workspace.clone(), &device_id);
         plugins.start();
+        let nemo = nemo::Nemo::open(profile.store_root());
+        let quota = quota::Quota::open(
+            profile.store_root(),
+            quota::Parts {
+                sessions: sessions.clone(),
+                doc_host: doc_host.clone(),
+                workspace: workspace.clone(),
+                registry: registry.clone(),
+                accounts: agent_accounts.clone(),
+                nemo: nemo.clone(),
+            },
+        );
+        quota.spawn();
         Ok(Self {
             sessions,
             doc_host,
@@ -386,7 +401,8 @@ impl EngineCore {
             device_id,
             plugins,
             mcp_servers,
-            nemo: nemo::Nemo::open(profile.store_root()),
+            nemo,
+            quota,
             workspace_scope: profile.scope(),
             updater: std::sync::Mutex::new(None),
             viewport_focus,
@@ -446,7 +462,8 @@ impl EngineCore {
         .with_viewport_focus(self.viewport_focus.clone())
         .with_plugins(self.plugins.clone())
         .with_mcp_servers(self.mcp_servers.clone())
-        .with_nemo(self.nemo.clone());
+        .with_nemo(self.nemo.clone())
+        .with_quota(self.quota.clone());
         if let Some(updater) = self.updater() {
             rpc = rpc.with_updater(updater);
         }

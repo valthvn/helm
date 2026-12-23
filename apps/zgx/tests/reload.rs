@@ -55,6 +55,7 @@ const CALLS: &[&str] = &[
     "sessions.rename",
     "sessions.rename_project",
     "sessions.unarchive",
+    "tasks.paused",
     "tasks.work",
     "templates.make_editable",
     "templates.reset",

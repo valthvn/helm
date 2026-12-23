@@ -778,7 +778,15 @@ impl Supervisor {
             open: open.len(),
         };
         let body = match kind {
-            WakeKind::Results => results_body(&tasks, &open, zeron_proto::nemo::is_nemo_chat(parent)),
+            WakeKind::Results => {
+                let rows = self.workspace.merged_sessions(&self.sessions.watch_sessions());
+                let paused: HashSet<&str> = tasks
+                    .iter()
+                    .filter(|t| t.status == DelegatedStatus::Failed && row_of(&rows, t).is_some_and(Session::paused_for_quota))
+                    .map(|t| t.task_id.as_str())
+                    .collect();
+                results_body(&tasks, &open, &paused, zeron_proto::nemo::is_nemo_chat(parent))
+            }
             WakeKind::Question => {
                 questions_body(&self.doc_host, &tasks, zeron_proto::nemo::is_nemo_chat(parent))
             }
@@ -864,7 +872,7 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask], nemo: bool) -> String {
+fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask], paused: &HashSet<&str>, nemo: bool) -> String {
     let read = if nemo { "read_task" } else { "read_chat" };
     let mut body = format!(
         "{} you delegated settled. This is Helm, not the person: nobody wrote this message. \
@@ -873,6 +881,7 @@ fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask], nemo: bool) ->
     );
     for task in tasks {
         let status = match task.status {
+            _ if paused.contains(task.task_id.as_str()) => "paused: its subscription ran out",
             DelegatedStatus::Failed => "failed",
             DelegatedStatus::Cancelled => "stopped before it finished",
             _ => "completed",
@@ -891,6 +900,13 @@ fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask], nemo: bool) ->
     }
     if nemo {
         body.push_str("\nTell the person what came of this, all of it in one message of one or two sentences.");
+        if !paused.is_empty() {
+            body.push_str(
+                " A paused task has lost nothing: its work and its conversation are kept. See with list_agents who else has \
+                 quota left and when this subscription comes back, then offer the person both: go on with the other \
+                 agent, or wait. Do neither before they choose (continue_task).",
+            );
+        }
         if !open.is_empty() {
             body.push_str(&format!(" Still running: {}.", plural(open.len(), "task", "tasks")));
         }
@@ -1158,6 +1174,7 @@ mod tests {
             status: DoneStatus::Interrupted,
             finished_at: now,
             resumes: false,
+            out_of_quota: false,
         });
         assert_eq!(evidence(&task, Some(&idle), now), Some(DelegatedStatus::Cancelled));
         idle.last_turn_outcome.as_mut().unwrap().resumes = true;
@@ -1170,6 +1187,7 @@ mod tests {
             status: DoneStatus::Errored,
             finished_at: now + chrono::Duration::seconds(1),
             resumes: false,
+            out_of_quota: false,
         });
         assert_eq!(evidence(&task, Some(&errored), now), Some(DelegatedStatus::Failed));
     }

@@ -807,6 +807,7 @@ pub struct EngineRpc {
     plugins: Option<crate::plugins::Plugins>,
     mcp_servers: Option<std::sync::Arc<crate::mcp_servers::McpServers>>,
     nemo: Option<crate::nemo::Nemo>,
+    quota: Option<crate::quota::Quota>,
     engine_info: EngineInfo,
 }
 
@@ -866,6 +867,7 @@ impl EngineRpc {
             plugins: None,
             mcp_servers: None,
             nemo: None,
+            quota: None,
             engine_info,
         }
     }
@@ -886,6 +888,15 @@ impl EngineRpc {
     pub fn with_nemo(mut self, nemo: crate::nemo::Nemo) -> Self {
         self.nemo = Some(nemo);
         self
+    }
+
+    pub fn with_quota(mut self, quota: crate::quota::Quota) -> Self {
+        self.quota = Some(quota);
+        self
+    }
+
+    fn quota(&self) -> Result<&crate::quota::Quota, RpcError> {
+        self.quota.as_ref().ok_or_else(|| RpcError::Failed("Paused tasks are unavailable".into()))
     }
 
     pub fn with_previews(mut self, previews: zeron_preview::PreviewService) -> Self {
@@ -3989,6 +4000,16 @@ impl RpcService for EngineRpc {
                 self.nemo(method, params).await
             }
             methods::WATCH_NEMO_APPROVALS => Ok(RpcReply::Stream(watch_stream(self.nemo_settings()?.watch_approvals()))),
+            methods::PAUSED_TASK => {
+                let p: TaskParams = parse_params(params)?;
+                let paused = self.quota()?.paused(&p.chat_id).await.map_err(|e| RpcError::Failed(e.to_string()))?;
+                RpcReply::value(&paused)
+            }
+            methods::CONTINUE_TASK => {
+                let p: crate::quota::Continue = parse_params(params)?;
+                let paused = Box::pin(self.quota()?.go_on(p)).await.map_err(|e| RpcError::Failed(e.to_string()))?;
+                RpcReply::value(&paused)
+            }
             methods::ANSWER_NEMO => Box::pin(self.answer_nemo(params)).await,
             methods::PUSH_PROJECT => {
                 let p: nemo_approvals::PushParams = parse_params(params)?;

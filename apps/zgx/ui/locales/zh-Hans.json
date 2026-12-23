@@ -2849,7 +2849,8 @@
       },
       "failed": {
         "title": "未能完成。没有丢失任何内容。"
-      }
+      },
+      "title_paused": "尚未完成，但你现在就可以决定。"
     },
     "nemo": {
       "brain": "Nemo 的大脑",
@@ -2880,6 +2881,19 @@
         "stop": "停止你的任务“{title}”？",
         "rename": "重命名你的任务“{title}”？"
       }
+    },
+    "quota": {
+      "label": "此任务的额度已用完",
+      "title": "{name} 的额度已用完",
+      "back_at": "没有丢失任何内容。额度将于 {at} 恢复。",
+      "back_unknown": "没有丢失任何内容。Helm 不知道额度何时恢复。",
+      "waits": "将于 {at} 自动继续。",
+      "elsewhere": "改用 {name} 继续（剩余 {percent}%）",
+      "elsewhere_unknown": "改用 {name} 继续（额度未知）",
+      "wait": "等待恢复",
+      "no_wait": "不再等待",
+      "again": "重试",
+      "failed": "任务无法继续"
     }
   },
   "panel": {
