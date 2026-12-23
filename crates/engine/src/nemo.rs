@@ -1,10 +1,13 @@
 //! Nemo: the one conversation that starts and follows tasks in every project, and the agent it runs on.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use zeron_proto::nemo::{Brain, can_be_brain};
+use tokio::sync::watch;
+use zeron_proto::nemo::{Approval, Brain, can_be_brain};
 use zeron_proto::{AgentAccountsSnapshot, HarnessId, Model, ReasoningLevel};
 
 use crate::EngineError;
@@ -28,7 +31,14 @@ say to just go, ask nothing and choose sensibly.\n\
 - Say in one sentence what you started and with which agent.\n\
 - When they change their mind about a task, start the new one with `replaces`, so the old one stops. If a correction \
 is enough, use message_task.\n\
-- Tasks you didn't start belong to the person: tell them about those, but leave them alone unless they ask.\n\
+- Tasks you didn't start belong to the person: tell them about those, but leave them alone unless they name one.\n\
+\n\
+What the person decides:\n\
+- Keeping a task's work, discarding it, pushing a project, a sixth agent at once, and touching a task of theirs they \
+didn't name: use the tool, and Helm asks them. Don't ask first yourself.\n\
+- When a tool answers that it waits for the person, say in one sentence what is waiting, and end your turn: Helm tells \
+you what they decided. Until then it isn't done, so never say it is.\n\
+- If they refuse, leave it there. Don't ask again or look for another way.\n\
 \n\
 Following work:\n\
 - Never wait or poll. End your turn: Helm tells you when tasks end or ask something.\n\
@@ -43,21 +53,48 @@ question on in plain words and answer once they have.\n\
 #[serde(default, rename_all = "camelCase")]
 struct State {
     brain: Option<Brain>,
+    /// The tasks Nemo started: those it may act on.
+    tasks: Vec<String>,
+    asked: Vec<Asked>,
 }
 
-/// The person's choice of brain, kept in the profile.
+/// Something Nemo wants done, exactly as the engine will do it if the person agrees.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Asked {
+    pub approval: Approval,
+    pub method: String,
+    pub params: serde_json::Value,
+}
+
+/// How many agents Nemo has at work before it takes the person's word to start another.
+pub const MOST_AT_WORK: usize = 5;
+/// How long a task that was just sent its work counts as working before its agent shows it.
+const STARTING: Duration = Duration::from_secs(20);
+const TASKS_KEPT: usize = 1000;
+
+/// The person's choice of brain, the tasks Nemo started and what waits for the person, kept in the profile.
 #[derive(Clone)]
 pub struct Nemo {
     path: Arc<PathBuf>,
     state: Arc<Mutex<State>>,
     /// Held while a conversation is opened, so two windows don't each make one.
     pub(crate) opening: Arc<tokio::sync::Mutex<()>>,
+    starting: Arc<Mutex<HashMap<String, Instant>>>,
+    approvals: watch::Sender<Vec<Approval>>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn approvals(state: &State) -> Vec<Approval> {
+    state.asked.iter().map(|a| a.approval.clone()).collect()
 }
 
 impl Nemo {
     pub fn open(store_root: &Path) -> Self {
         let path = store_root.join("nemo.json");
-        let state = match std::fs::read(&path) {
+        let state: State = match std::fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|error| {
                 tracing::error!(%error, "Nemo's settings couldn't be read; starting over");
                 State::default()
@@ -66,13 +103,83 @@ impl Nemo {
         };
         Self {
             path: Arc::new(path),
+            approvals: watch::channel(approvals(&state)).0,
             state: Arc::new(Mutex::new(state)),
             opening: Arc::default(),
+            starting: Arc::default(),
         }
     }
 
     pub fn chosen(&self) -> Option<Brain> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner).brain.clone()
+        lock(&self.state).brain.clone()
+    }
+
+    /// Nothing changes unless it was written: what Nemo may do never depends on something a restart forgets.
+    fn update<T>(&self, change: impl FnOnce(&mut State) -> T) -> Result<T, EngineError> {
+        let mut state = lock(&self.state);
+        let mut next = state.clone();
+        let out = change(&mut next);
+        let bytes = serde_json::to_vec_pretty(&next).map_err(|e| EngineError::Other(e.to_string()))?;
+        crate::private_file::write_private_atomic(&self.path, &bytes)?;
+        *state = next;
+        let now = approvals(&state);
+        self.approvals.send_if_modified(|was| {
+            let changed = *was != now;
+            *was = now;
+            changed
+        });
+        Ok(out)
+    }
+
+    pub(crate) fn note_started(&self, task: &str) -> Result<(), EngineError> {
+        self.update(|state| {
+            state.tasks.push(task.to_owned());
+            let over = state.tasks.len().saturating_sub(TASKS_KEPT);
+            state.tasks.drain(..over);
+        })
+    }
+
+    pub(crate) fn started(&self, task: &str) -> bool {
+        lock(&self.state).tasks.iter().any(|t| t == task)
+    }
+
+    /// Counts `task` among those at work, unless Nemo already has as many as it may. One already at work adds nobody.
+    pub(crate) fn takes_on(&self, task: &str, working: impl Fn(&str) -> bool) -> bool {
+        let tasks = lock(&self.state).tasks.clone();
+        let mut starting = lock(&self.starting);
+        starting.retain(|_, at| at.elapsed() < STARTING);
+        if starting.contains_key(task) || working(task) {
+            return true;
+        }
+        let others = tasks.iter().filter(|t| *t != task && (starting.contains_key(*t) || working(t))).count();
+        if others >= MOST_AT_WORK {
+            return false;
+        }
+        starting.insert(task.to_owned(), Instant::now());
+        true
+    }
+
+    /// Puts something to the person. Asking for the same thing again takes the place of the first, under a new id, so
+    /// that an answer is always to what the person was shown.
+    pub(crate) fn ask(&self, asked: Asked) -> Result<(), EngineError> {
+        self.update(|state| {
+            state
+                .asked
+                .retain(|a| (a.approval.what, &a.approval.target) != (asked.approval.what, &asked.approval.target));
+            state.asked.push(asked);
+        })
+    }
+
+    /// Takes what was asked under `id`: it is answered once.
+    pub(crate) fn answered(&self, id: &str) -> Result<Option<Asked>, EngineError> {
+        self.update(|state| {
+            let at = state.asked.iter().position(|a| a.approval.id == id)?;
+            Some(state.asked.remove(at))
+        })
+    }
+
+    pub fn watch_approvals(&self) -> watch::Receiver<Vec<Approval>> {
+        self.approvals.subscribe()
     }
 
     pub fn choose(&self, brain: Option<Brain>) -> Result<(), EngineError> {
@@ -81,13 +188,25 @@ impl Nemo {
         {
             return Err(EngineError::Other("Nemo runs on Claude Code or Codex".into()));
         }
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let next = State { brain };
-        let bytes = serde_json::to_vec_pretty(&next).map_err(|e| EngineError::Other(e.to_string()))?;
-        crate::private_file::write_private_atomic(&self.path, &bytes)?;
-        *state = next;
-        Ok(())
+        self.update(|state| state.brain = brain)
     }
+}
+
+fn words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// Whether the person's words name this task: its id, or its whole title. A title of one word is too easily said by
+/// chance to count.
+pub(crate) fn names(request: &str, task: &str, title: Option<&str>) -> bool {
+    if request.contains(task) {
+        return true;
+    }
+    let (said, title) = (words(request), words(title.unwrap_or_default()));
+    title.len() >= 2 && said.windows(title.len()).any(|w| w == title)
 }
 
 /// A subscription whose quota Helm can't read ranks like one that is nearly used up, never like a full one.
@@ -157,6 +276,59 @@ mod tests {
         assert_eq!(pick(&[]), Some(ClaudeCode));
         assert_eq!(most_quota_left(&[Codex], &accounts(&[])), Some(Codex));
         assert_eq!(most_quota_left(&[], &accounts(&[])), None);
+    }
+
+    #[test]
+    fn a_task_is_named_by_its_id_or_its_whole_title() {
+        assert!(names("stop « Fix the build », please", "t1", Some("Fix the build")));
+        assert!(names("Arrête fix  THE build.", "t1", Some("Fix the build")));
+        assert!(names("stop 9f1c2a3b-1", "9f1c2a3b-1", None));
+        assert!(!names("build me a site", "t1", Some("Fix the build")));
+        assert!(!names("test everything", "t1", Some("Test")));
+        assert!(!names("anything", "t1", None));
+        assert!(!names("prefix the building", "t1", Some("Fix the build")));
+    }
+
+    #[test]
+    fn a_sixth_agent_isnt_taken_on_even_when_all_start_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let nemo = Nemo::open(dir.path());
+        for i in 0..6 {
+            nemo.note_started(&format!("t{i}")).unwrap();
+        }
+        for i in 0..5 {
+            assert!(nemo.takes_on(&format!("t{i}"), |_| false), "t{i}");
+        }
+        assert!(!nemo.takes_on("t5", |_| false));
+        assert!(nemo.takes_on("t0", |_| true), "one already at work adds nobody");
+    }
+
+    #[test]
+    fn what_waits_for_the_person_outlives_a_restart_and_is_answered_once() {
+        use zeron_proto::nemo::Asking;
+        let dir = tempfile::tempdir().unwrap();
+        let nemo = Nemo::open(dir.path());
+        let ask = |id: &str| Asked {
+            approval: Approval {
+                id: id.into(),
+                what: Asking::Keep,
+                target: "t".into(),
+                title: "T".into(),
+                detail: None,
+                asked_at: chrono::Utc::now(),
+            },
+            method: "KeepTask".into(),
+            params: json!({ "chatId": "t" }),
+        };
+        nemo.ask(ask("a")).unwrap();
+        nemo.ask(ask("b")).unwrap();
+        nemo.note_started("t").unwrap();
+        let again = Nemo::open(dir.path());
+        assert!(again.started("t"));
+        assert_eq!(again.watch_approvals().borrow().iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["b"]);
+        assert!(again.answered("a").unwrap().is_none(), "the first was replaced");
+        assert_eq!(again.answered("b").unwrap().unwrap().method, "KeepTask");
+        assert!(again.answered("b").unwrap().is_none());
     }
 
     #[test]

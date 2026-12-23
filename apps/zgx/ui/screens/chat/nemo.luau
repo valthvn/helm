@@ -5,6 +5,7 @@ local locale = require("@ds/locale")
 local api = require("@account/nemo")
 local route = require("@app/screens/shell/route")
 local store = require("@app/screens/chat/store")
+local prefs = require("@app/screens/settings/prefs")
 
 local M = {}
 
@@ -222,6 +223,132 @@ function M.Bar(shown: () -> boolean): Node
 			on_click = M.start_over,
 		}),
 	}
+end
+
+local answering = ui.state("nemo_answering", {} :: { [string]: boolean })
+
+local function answer(ask: api.Ask, allow: boolean)
+	if answering:peek()[ask.id] then
+		return
+	end
+	answering:set_key(ask.id, true)
+	api.answer(ask.id, allow):after(function(said: any)
+		answering:set_key(ask.id, nil)
+		local result = if type(said) == "table" then said.result else nil
+		-- Keep met the project's own changes: nothing was merged.
+		if allow and ask.what == "keep" and type(result) == "table" and result.status ~= "kept" then
+			local files = table.concat(result.files or {}, ", ")
+			ds.toast.show {
+				tone = "warning",
+				title = locale.s(`chat.outcome.{result.status}.title`, { branch = result.into or "" }),
+				body = locale.s(`chat.outcome.{result.status}.body`, { files = files }),
+			}
+		end
+	end, function(err: any)
+		answering:set_key(ask.id, nil)
+		ds.toast.show { tone = "danger", title = locale.s("chat.nemo.ask.failed"), body = said(err) }
+	end)
+end
+
+local function ask_row(ask: api.Ask): Node
+	local function busy(): boolean
+		return answering:get()[ask.id] == true
+	end
+	return ui.row {
+		id = `nemo-ask-{ask.what}`,
+		role = "group",
+		w_full = true,
+		flex_wrap = true,
+		gap = "$space.3",
+		px = "$space.4",
+		py = "$space.3",
+		items = "center",
+		rounded = "$radius.xl",
+		border = 1,
+		border_color = "$border",
+		bg = "$zeron.inset.bg",
+		ui.column {
+			grow = 1,
+			basis = 220,
+			min_w = 0,
+			gap = "$zeron.space.hair",
+			ui.text {
+				function(): string
+					return locale.s(`chat.nemo.ask.{ask.what}`, { title = ask.title })
+				end,
+				literal = true,
+				wrap = true,
+				text_size = "$font.size.md",
+				weight = "$font.weight.medium",
+				color = "$text.primary",
+			},
+			if ask.detail and ask.detail ~= ""
+				then ui.text { ask.detail, literal = true, wrap = true, line_clamp = 3, text_size = "$font.size.sm", color = "$text.secondary" }
+				else nil,
+		},
+		ui.row {
+			shrink = 0,
+			gap = "$space.2",
+			items = "center",
+			ds.Button {
+				ui.t("chat.nemo.ask.refuse"),
+				tone = "ghost",
+				size = "sm",
+				disabled = busy,
+				on_click = function()
+					answer(ask, false)
+				end,
+			},
+			ds.Button {
+				ui.t("chat.nemo.ask.allow"),
+				tone = if ask.what == "discard" then "danger" else "primary",
+				size = "sm",
+				disabled = busy,
+				on_click = function()
+					answer(ask, true)
+				end,
+			},
+		},
+	}
+end
+
+-- What Nemo waits for the person to allow, over their conversation.
+function M.Asks(which: () -> string?): Node
+	local ids = ui.computed(function(): { string }
+		local out: { string } = {}
+		for _, ask in api.asks:get() do
+			table.insert(out, ask.id)
+		end
+		return out
+	end)
+	return ui.show(function(): boolean
+		return route.is_nemo(which()) and #api.asks:get() > 0
+	end, ui.column {
+		id = "nemo-asks",
+		role = "group",
+		label = ui.t("chat.nemo.ask.label"),
+		live = "polite",
+		w_full = true,
+		shrink = 0,
+		items = "center",
+		px = "$space.5",
+		pt = "$space.3",
+		ui.column {
+			w_full = true,
+			max_w = function(): number
+				return prefs.conversation_width:get()
+			end,
+			gap = "$space.2",
+			ui.each(ids, function(id: string): Node
+				for _, ask in api.asks:peek() do
+					if ask.id == id then
+						return ask_row(ask)
+					end
+				end
+				return ui.div {}
+			end),
+		},
+	})
 end
 
 local LARGEST, SMALLEST = 200, 96

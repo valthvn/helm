@@ -118,6 +118,9 @@ pub mod methods {
     pub const OPEN_NEMO: &str = "OpenNemo";
     pub const GET_NEMO_BRAIN: &str = "GetNemoBrain";
     pub const SET_NEMO_BRAIN: &str = "SetNemoBrain";
+    pub const WATCH_NEMO_APPROVALS: &str = "WatchNemoApprovals";
+    pub const ANSWER_NEMO: &str = "AnswerNemo";
+    pub const PUSH_PROJECT: &str = "PushProject";
     pub const TASK_WORK: &str = "TaskWork";
     pub const KEEP_TASK: &str = "KeepTask";
     pub const DISCARD_TASK: &str = "DiscardTask";
@@ -275,6 +278,10 @@ pub fn agent_allowed(method: &str) -> bool {
             | methods::UPDATE_DELEGATED_TASK
             | methods::NOTE_HANDED
             | methods::LIST_DELEGATED_TASKS
+            // Nemo's, and only to be put to the person.
+            | methods::KEEP_TASK
+            | methods::DISCARD_TASK
+            | methods::PUSH_PROJECT
             | methods::RUN_COMMAND
             | methods::READ_COMMAND_OUTPUT
             | methods::STOP_COMMAND

@@ -50,6 +50,40 @@ pub struct NemoChat {
     pub brain: Option<Brain>,
 }
 
+/// Begins the id a command gets when it wasn't carried out but put to the person.
+pub const ASKED_PREFIX: &str = "asked:";
+
+/// What Nemo can't do without the person's word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Asking {
+    /// Merge a task's work into its project.
+    Keep,
+    Discard,
+    Push,
+    /// Have one more agent at work than Nemo may on its own.
+    Start,
+    /// The rest are about a task the person started and didn't name in their request.
+    Message,
+    Answer,
+    Stop,
+    Rename,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Approval {
+    pub id: String,
+    pub what: Asking,
+    /// The task's id, or for a push the project's.
+    pub target: String,
+    pub title: String,
+    /// The words that would be sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    pub asked_at: chrono::DateTime<chrono::Utc>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

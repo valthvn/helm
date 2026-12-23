@@ -436,6 +436,24 @@ nemo.open = function(fresh: boolean?): any
 	nemo_chat = if fresh then "nemo-2" else nemo_chat
 	return settle({ chatId = nemo_chat, brain = brains.next })
 end
+local function nemo_asks()
+	nemo.asks:set({
+		{ id = "k1", what = "keep", target = "a2", title = "Write the docs" },
+		{ id = "s1", what = "stop", target = "a1", title = "Fix the build" },
+	})
+end
+ui.command { id = "fixture.nemo_asks", title = "Fixture: Nemo asks two things", run = nemo_asks }
+nemo.answer = function(id: string, allow: boolean): any
+	note(`nemo:{if allow then "allow" else "refuse"}:{id}`)
+	local left = {}
+	for _, ask in nemo.asks:peek() do
+		if ask.id ~= id then
+			table.insert(left, ask)
+		end
+	end
+	nemo.asks:set(left)
+	return settle({ done = allow, result = if allow then { status = "conflict", into = "main", files = { "README.md" } } else nil })
+end
 nemo.brain = function(): any
 	return settle(brains)
 end

@@ -22,6 +22,11 @@ const START_TASK: &str = "start_task";
 const MESSAGE_TASK: &str = "message_task";
 const ANSWER_TASK: &str = "answer_task";
 const STOP_TASK: &str = "stop_task";
+const KEEP_TASK: &str = "keep_task";
+const DISCARD_TASK: &str = "discard_task";
+const PUSH_PROJECT: &str = "push_project";
+
+const ASKED: &str = "Helm asks the person: this isn't done yet. Tell them in one sentence what waits for them, then end your turn: you're told what they decided.";
 
 pub(super) fn catalog() -> Vec<ToolDef> {
     let task = json!({ "type": "string", "description": "The task's id, or its exact title." });
@@ -88,6 +93,23 @@ pub(super) fn catalog() -> Vec<ToolDef> {
             description: "Stop a task's agent. Its work so far stays where it is.",
             input_schema: json!({ "type": "object", "properties": { "task": task }, "required": ["task"] }),
         },
+        ToolDef {
+            name: KEEP_TASK,
+            description: "Bring a finished task's work into its project, on the branch the person is on. Helm asks the person first.",
+            input_schema: json!({ "type": "object", "properties": { "task": task }, "required": ["task"] }),
+        },
+        ToolDef {
+            name: DISCARD_TASK,
+            description: "Throw a finished task's work away for good. Helm asks the person first.",
+            input_schema: json!({ "type": "object", "properties": { "task": task }, "required": ["task"] }),
+        },
+        ToolDef {
+            name: PUSH_PROJECT,
+            description: "Send a project's current branch to its remote (GitHub, for one). Helm asks the person first.",
+            input_schema: json!({ "type": "object", "properties": {
+                "project": { "type": "string", "description": "The project's id or name (list_projects)." }
+            }, "required": ["project"] }),
+        },
     ]
 }
 
@@ -132,8 +154,19 @@ struct AnswerTaskArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct StopTaskArgs {
+struct OneTaskArgs {
     task: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PushArgs {
+    project: String,
+}
+
+/// Whether what the engine answered to a command is that the person is asked first.
+fn asked(id: &Value) -> bool {
+    id.as_str().is_some_and(|id| id.starts_with(zeron_proto::nemo::ASKED_PREFIX))
 }
 
 impl Tools {
@@ -156,6 +189,9 @@ impl Tools {
             MESSAGE_TASK => Box::pin(self.nemo_message(parse(args)?)).await,
             ANSWER_TASK => self.nemo_answer(parse(args)?).await,
             STOP_TASK => self.nemo_stop(parse(args)?).await,
+            KEEP_TASK => self.nemo_settle(methods::KEEP_TASK, parse(args)?).await,
+            DISCARD_TASK => self.nemo_settle(methods::DISCARD_TASK, parse(args)?).await,
+            PUSH_PROJECT => self.nemo_push(parse(args)?).await,
             other => return Err(format!("unknown tool: {other}")),
         };
         result.map_err(|e| format!("{e:#}"))
@@ -268,15 +304,16 @@ impl Tools {
                 0,
             )
             .await?;
+        let waits = asked(&created["sent"]["id"]);
         Ok(json!({
             "task": created["chatId"],
             "title": created["title"],
             "project": created["project"]["name"],
             "agent": created["harness"],
-            "state": "working",
+            "state": if waits { "waits for the person" } else { "working" },
             "stopped": replaced,
             "warning": created["warning"],
-            "note": "Under way. Tell the person in one sentence, then end your turn: you're told when it ends.",
+            "note": if waits { ASKED } else { "Under way. Tell the person in one sentence, then end your turn: you're told when it ends." },
         }))
     }
 
@@ -296,30 +333,54 @@ impl Tools {
                 0,
             )
             .await?;
+        if asked(&sent["sent"]["id"]) {
+            return Ok(json!({ "task": task.id, "title": task.title, "delivery": "waits for the person", "note": ASKED }));
+        }
         Ok(json!({ "task": task.id, "title": task.title, "delivery": sent["sent"]["delivery"] }))
     }
 
     async fn nemo_answer(&self, args: AnswerTaskArgs) -> anyhow::Result<Value> {
         let task = self.task(&args.task).await?;
-        self.respond_to_input(RespondArgs {
-            chat: task.id.clone(),
-            request_id: None,
-            answers: args.answers,
-            peer: true,
-        })
-        .await?;
+        let sent = self
+            .respond_to_input(RespondArgs {
+                chat: task.id.clone(),
+                request_id: None,
+                answers: args.answers,
+                peer: true,
+            })
+            .await?;
+        if asked(&sent["commandId"]) {
+            return Ok(json!({ "task": task.id, "title": task.title, "answered": false, "note": ASKED }));
+        }
         Ok(json!({ "task": task.id, "title": task.title, "answered": true }))
     }
 
-    async fn nemo_stop(&self, args: StopTaskArgs) -> anyhow::Result<Value> {
+    async fn nemo_stop(&self, args: OneTaskArgs) -> anyhow::Result<Value> {
         let task = self.task(&args.task).await?;
         self.stop_and_wait(&task).await?;
         Ok(json!({ "task": task.id, "title": task.title, "stopped": true }))
     }
 
+    async fn nemo_settle(&self, method: &str, args: OneTaskArgs) -> anyhow::Result<Value> {
+        let task = self.task(&args.task).await?;
+        self.zeron.call(method, json!({ "chatId": task.id })).await?;
+        Ok(json!({ "task": task.id, "title": task.title, "done": false, "note": ASKED }))
+    }
+
+    async fn nemo_push(&self, args: PushArgs) -> anyhow::Result<Value> {
+        let project = self.zeron.resolve_space(&args.project).await?;
+        self.zeron.call(methods::PUSH_PROJECT, json!({ "projectId": project.id })).await?;
+        Ok(json!({ "project": project.display_name(), "done": false, "note": ASKED }))
+    }
+
     /// Stops a task and returns once its agent has let go, so that what takes its place never runs beside it.
     pub(super) async fn stop_and_wait(&self, task: &Chat) -> anyhow::Result<()> {
-        self.interrupt_chat(ActArgs { chat: task.id.clone(), peer: true }).await?;
+        let sent = self.interrupt_chat(ActArgs { chat: task.id.clone(), peer: true }).await?;
+        anyhow::ensure!(
+            !asked(&sent["commandId"]),
+            "the person started that task, so Helm asks them whether to stop it: tell them so and end your turn. You're \
+             told what they decided; only then start anything in its place"
+        );
         let deadline = tokio::time::Instant::now() + STOP_LIMIT;
         loop {
             let sessions = self.zeron.sessions().await?;

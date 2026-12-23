@@ -180,6 +180,7 @@ local function Session(id: Id?): Node
 		ui.show(function(): boolean
 			return kind:get() == "ready"
 		end, Outcome.Bar(which)),
+		Nemo.Asks(which),
 		ui.presence(kind, function(k: string): Node
 			if k == "waiting" then
 				return ui.div { w_full = true, h_full = true }

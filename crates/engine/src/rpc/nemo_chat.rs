@@ -60,7 +60,7 @@ impl EngineRpc {
         }
     }
 
-    fn nemo_settings(&self) -> Result<&crate::nemo::Nemo, RpcError> {
+    pub(super) fn nemo_settings(&self) -> Result<&crate::nemo::Nemo, RpcError> {
         self.nemo.as_ref().ok_or_else(|| failed("Nemo is unavailable"))
     }
 
@@ -96,7 +96,7 @@ impl EngineRpc {
         Ok(Some(crate::nemo::quick_brain(harness, &models)))
     }
 
-    fn current_nemo(&self) -> Result<Option<Chat>, RpcError> {
+    pub(super) fn current_nemo(&self) -> Result<Option<Chat>, RpcError> {
         Ok(self
             .workspace
             .read_chats()

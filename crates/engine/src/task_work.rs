@@ -45,6 +45,8 @@ fn other(message: impl Into<String>) -> EngineError {
     EngineError::Other(message.into())
 }
 
+const PUSH_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+
 async fn run(cwd: &Path, env: &[(&str, String)], args: &[&str]) -> Result<Output, EngineError> {
     let mut cmd = tokio::process::Command::new("git");
     #[cfg(windows)]
@@ -57,7 +59,8 @@ async fn run(cwd: &Path, env: &[(&str, String)], args: &[&str]) -> Result<Output
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .envs(env.iter().map(|(name, value)| (*name, value)))
-        .stdin(std::process::Stdio::null());
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
     cmd.output()
         .await
         .map_err(|e| other(format!("git {args:?} in {} failed to start: {e}", cwd.display())))
@@ -266,6 +269,31 @@ impl Repos {
             return Err(other("This task has no separate copy to discard."));
         }
         self.delete_worktree(project, worktree).await
+    }
+
+    /// Sends the project's current branch to its remote, never by force. Returns the branch.
+    pub async fn push_project(&self, project: &Path) -> Result<String, EngineError> {
+        let Ok(branch) = git(project, &[], &["symbolic-ref", "--short", "HEAD"]).await else {
+            return Err(other("The project isn't on a branch, so there is nothing to push."));
+        };
+        let push = async {
+            if ok(project, &["rev-parse", "--abbrev-ref", "@{upstream}"]).await {
+                return git(project, &[], &["push", "--quiet"]).await;
+            }
+            let remotes = git(project, &[], &["remote"]).await?;
+            let remotes: Vec<&str> = remotes.lines().collect();
+            let remote = match remotes.as_slice() {
+                [] => return Err(other("The project has no remote to push to.")),
+                [one] => *one,
+                many if many.contains(&"origin") => "origin",
+                _ => return Err(other(format!("Several remotes, and {branch} follows none of them: push it once yourself."))),
+            };
+            git(project, &[], &["push", "--quiet", "--set-upstream", remote, &branch]).await
+        };
+        match tokio::time::timeout(PUSH_LIMIT, push).await {
+            Ok(done) => done.map(|_| branch),
+            Err(_) => Err(other("The remote didn't answer in time.")),
+        }
     }
 
     /// Gives a task whose worktree is gone a new one at the same place, so its

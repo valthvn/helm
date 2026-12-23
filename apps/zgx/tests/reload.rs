@@ -42,6 +42,7 @@ const CALLS: &[&str] = &[
     "plugins.new",
     "plugins.remove",
     "plugins.set_off",
+    "nemo.answer",
     "nemo.brain",
     "nemo.open",
     "nemo.set_brain",

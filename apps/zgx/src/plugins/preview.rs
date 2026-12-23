@@ -54,6 +54,7 @@ pub const BLOCKED: &[&str] = &[
     "sessions.delete",
     "tasks.keep",
     "tasks.discard",
+    "nemo.answer",
     "nemo.open",
     "nemo.set_brain",
     "projects.clone",
@@ -1685,7 +1686,7 @@ return ui.column {{ ui.text {{ id = "out", function() return out:get() end }} }}
             assert!(!app.text("out").contains("is a preview"), "{action} without a preview: {}", app.text("out"));
             assert_eq!(app.error(), None, "{action}");
         }
-        for action in ["sessions.delete", "tasks.keep", "tasks.discard", "nemo.open", "nemo.set_brain", "plugins.set_off"] {
+        for action in ["sessions.delete", "tasks.keep", "tasks.discard", "nemo.answer", "nemo.open", "nemo.set_brain", "plugins.set_off"] {
             set(Some(sleek()));
             assert!(refuse(action).is_err(), "{action}");
             set(None);

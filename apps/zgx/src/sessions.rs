@@ -36,6 +36,9 @@ struct Places {
 #[derive(Default)]
 struct Sessions {
     shared: RefCell<Vec<(u64, Shared)>>,
+    /// What Nemo waits for the person to allow, and each window's copy of it.
+    asks: RefCell<Json>,
+    asks_shared: RefCell<Vec<(u64, Shared)>>,
     next_window: Cell<u64>,
     watching: Cell<bool>,
     heard: Cell<bool>,
@@ -610,10 +613,13 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     let window = s.next_window.get();
     s.next_window.set(window + 1);
     s.shared.borrow_mut().push((window, host.shared("sessions", s.value())));
+    let asks = crate::plugins::json_value(&list_or_empty(&s.asks.borrow()));
+    s.asks_shared.borrow_mut().push((window, host.shared("nemo.asks", asks)));
     let me = Rc::downgrade(&s);
     cx.on_closed(move || {
         if let Some(s) = me.upgrade() {
             s.shared.borrow_mut().retain(|(w, _)| *w != window);
+            s.asks_shared.borrow_mut().retain(|(w, _)| *w != window);
         }
     });
     if !s.watching.replace(true) {
@@ -634,6 +640,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             for (method, slot) in [
                 ("WatchSpaces", Slot::Spaces),
                 ("WatchSidebarPreferences", Slot::Places),
+                ("WatchNemoApprovals", Slot::Asks),
             ] {
                 let heard = Rc::downgrade(&s);
                 watches.push(rpc.watch(method, json!({}), move |item| {
@@ -691,6 +698,13 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     };
     host.async_action("nemo.brain", move |_| nemo("GetNemoBrain", json!({}), Ok(())));
     host.async_action("nemo.open", move |fresh| nemo("OpenNemo", json!({ "fresh": fresh.truthy() }), crate::plugins::preview::refuse("nemo.open")));
+    host.async_action("nemo.answer", move |args| {
+        let params = json!({
+            "id": args.field("id").map(text).unwrap_or_default(),
+            "allow": args.field("allow").is_some_and(Value::truthy),
+        });
+        nemo("AnswerNemo", params, crate::plugins::preview::refuse("nemo.answer"))
+    });
     host.async_action("nemo.set_brain", move |brain| {
         nemo("SetNemoBrain", json!({ "brain": brain_of(&brain) }), crate::plugins::preview::refuse("nemo.set_brain"))
     });
@@ -789,6 +803,11 @@ enum Slot {
     Devices,
     Live,
     Places,
+    Asks,
+}
+
+fn list_or_empty(list: &Json) -> Json {
+    if list.is_array() { list.clone() } else { json!([]) }
 }
 
 impl Sessions {
@@ -821,7 +840,7 @@ impl Sessions {
                     return;
                 }
             }
-            Slot::Spaces | Slot::Places => return self.heard(slot, frame.list.clone()),
+            Slot::Spaces | Slot::Places | Slot::Asks => return self.heard(slot, frame.list.clone()),
         }
         self.publish();
     }
@@ -868,6 +887,15 @@ impl Sessions {
                     *self.expected.borrow_mut() = places.clone();
                 }
                 *self.confirmed.borrow_mut() = places;
+            }
+            Slot::Asks => {
+                if replace_changed(&self.asks, item) {
+                    let asks = crate::plugins::json_value(&list_or_empty(&self.asks.borrow()));
+                    for (_, shared) in self.asks_shared.borrow().iter() {
+                        shared.set(asks.clone());
+                    }
+                }
+                return;
             }
         }
         self.publish();
