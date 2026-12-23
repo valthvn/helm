@@ -5818,7 +5818,7 @@ fn delegating_part(part: &Json) -> Option<(zeron_proto::delegation::DelegatingKi
     use serde::Deserialize;
     let call = &part["call"];
     let name = call["tool"].as_str().or(call["name"].as_str())?;
-    if part["kind"].as_str() != Some("tool") || !(name.contains("create_chat") || name.contains("send_message")) {
+    if part["kind"].as_str() != Some("tool") || !["create_chat", "send_message", "start_task", "message_task"].iter().any(|tool| name.contains(tool)) {
         return None;
     }
     zeron_proto::delegation::delegating(&zeron_proto::ToolCall::deserialize(call).ok()?)

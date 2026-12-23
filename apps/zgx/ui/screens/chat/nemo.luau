@@ -1,0 +1,269 @@
+-- Nemo's own conversation: opening it, the page before the first message, and the bar under its composer (Nemo's brain, and starting over).
+
+local ds = require("@ds")
+local locale = require("@ds/locale")
+local api = require("@account/nemo")
+local route = require("@app/screens/shell/route")
+local store = require("@app/screens/chat/store")
+
+local M = {}
+
+-- The agents that can be Nemo's brain, as in the engine (zeron_proto::nemo::can_be_brain).
+local BRAINS = { ["claude-code"] = true, codex = true }
+local NAMES = { ["claude-code"] = "Claude Code", codex = "Codex" }
+local AUTO = "auto"
+
+M.brains = ui.state("nemo_brains", {} :: api.Brains)
+local current = ui.state("nemo_chat", nil :: string?)
+local busy = ui.state("nemo_opening", false)
+
+local function said(err: any): string
+	return if type(err) == "table" and err.message then tostring(err.message) else tostring(err)
+end
+
+local function failed(err: any)
+	local words = said(err)
+	if string.find(words, "Claude Code or Codex", 1, true) then
+		ds.toast.show {
+			key = "nemo",
+			tone = "warning",
+			title = locale.s("chat.nemo.no_brain_title"),
+			body = locale.s("chat.nemo.no_brain_body"),
+			action = {
+				label = locale.s("chat.nemo.no_brain_action"),
+				run = function()
+					route.settings("providers")
+				end,
+			},
+		}
+		return
+	end
+	ds.toast.show { key = "nemo", tone = "danger", title = locale.s("chat.nemo.failed"), body = words }
+end
+
+function M.refresh()
+	api.brain():after(function(brains: api.Brains?)
+		M.brains:set(brains or {})
+	end, function() end)
+end
+
+local function opened(fresh: boolean)
+	if busy:peek() then
+		return
+	end
+	busy:set(true)
+	local from = route.chat:peek().session
+	api.open(fresh):after(function(chat: any)
+		busy:set(false)
+		current:set(chat.chatId)
+		M.refresh()
+		-- The person may have gone elsewhere since.
+		if route.chat:peek().session == from then
+			route.open_session(chat.chatId)
+		end
+	end, function(err: any)
+		busy:set(false)
+		failed(err)
+	end)
+end
+
+function M.open()
+	local known = current:peek()
+	if known then
+		route.open_session(known)
+	end
+	opened(false)
+end
+
+function M.start_over()
+	opened(true)
+end
+
+local function started(): boolean
+	return store.messages:len() > 0
+end
+
+function M.choose(value: string)
+	local brain: api.Brain? = nil
+	if value ~= AUTO then
+		local harness, model = string.match(value, "^([^/]+)/(.*)$")
+		if not harness then
+			return
+		end
+		local low = false
+		for _, m in store.catalog:peek().models :: { any } do
+			if m.value == value then
+				for _, e in m.efforts or {} do
+					low = low or e.value == "low"
+				end
+			end
+		end
+		brain = { harness = harness, model = model, reasoning = if low then "low" else nil }
+	end
+	api.set_brain(brain):after(function(brains: api.Brains?)
+		M.brains:set(brains or {})
+		if started() then
+			ds.toast.show {
+				key = "nemo",
+				title = locale.s("chat.nemo.brain_next"),
+				action = { label = locale.s("chat.nemo.fresh"), run = M.start_over },
+			}
+		else
+			-- Nothing said yet: this conversation takes the new brain.
+			opened(false)
+		end
+	end, failed)
+end
+
+local function value_of(brain: api.Brain?): string?
+	return if brain then `{brain.harness}/{brain.model or ""}` else nil
+end
+
+local function name_of(brain: api.Brain?): string
+	if not brain then
+		return ""
+	end
+	local value = value_of(brain)
+	for _, m in store.catalog:get().models :: { any } do
+		if m.value == value then
+			return m.label
+		end
+	end
+	return brain.model or NAMES[brain.harness] or brain.harness
+end
+
+local function items(): { any }
+	local next = M.brains:get().next
+	local out: { any } = {
+		{
+			value = AUTO,
+			label = locale.s("chat.nemo.auto"),
+			icon = "magic-stick",
+			description = locale.s("chat.nemo.auto_hint"),
+		},
+	}
+	local marks: { [string]: any } = {}
+	for _, h in store.catalog:get().harnesses :: { any } do
+		marks[h.id] = h.mark
+	end
+	for _, m in store.catalog:get().models :: { any } do
+		if BRAINS[m.harness] then
+			table.insert(out, { value = m.value, label = m.label, mark = marks[m.harness], hint = NAMES[m.harness] })
+		end
+	end
+	local chosen = value_of(M.brains:get().chosen)
+	if chosen and next then
+		local listed = false
+		for _, item in out do
+			listed = listed or item.value == chosen
+		end
+		if not listed then
+			table.insert(out, { value = chosen, label = name_of(next) })
+		end
+	end
+	return out
+end
+
+-- What this conversation runs on, not what the next one will.
+local function running_on(): string
+	local s = store.session:get()
+	if started() and s and route.is_nemo(s.id) then
+		return s.model_label or NAMES[s.harness or ""] or ""
+	end
+	return name_of(M.brains:get().next)
+end
+
+function M.Bar(shown: () -> boolean): Node
+	local value = ui.state("nemo_brain_value", AUTO :: string?)
+	ui.effect(function()
+		value:set(value_of(M.brains:get().chosen) or AUTO)
+	end)
+	ui.effect(function()
+		if shown() then
+			M.refresh()
+		end
+	end)
+	return ui.row {
+		id = "nemo-bar",
+		w_full = true,
+		items = "center",
+		justify = "between",
+		gap = "$space.2",
+		ds.Dropdown {
+			value = value,
+			items = items,
+			label = ui.t("chat.nemo.brain") :: any,
+			width = 280,
+			on_open = M.refresh,
+			on_choose = M.choose,
+			head = ui.div {
+				px = "$space.3",
+				py = "$space.2",
+				ui.text { ui.t("chat.nemo.brain_hint"), text_size = "$font.size.xs", color = "$text.tertiary" },
+			},
+			trigger = function(menu: any): Node
+				return ds.Button {
+					function(): string
+						local name = running_on()
+						return if name == "" then locale.s("chat.nemo.brain") else locale.s("chat.nemo.brain_on", { model = name })
+					end,
+					id = "nemo-brain",
+					tone = "ghost",
+					size = "sm",
+					on_click = menu.toggle,
+				}
+			end,
+		},
+		ui.show(started, ds.Button {
+			ui.t("chat.nemo.fresh"),
+			id = "nemo-fresh",
+			tone = "ghost",
+			size = "sm",
+			on_click = M.start_over,
+		}),
+	}
+end
+
+local LARGEST, SMALLEST = 200, 96
+
+-- Before the first message: the captain, and what to ask of them.
+function M.Welcome(): Node
+	local Portrait = require("@app/screens/shell/nemo").Portrait
+	local room = ui.use_state(0)
+	local function side(): number
+		local s = math.min(room:get() * 0.4, LARGEST)
+		return if s >= SMALLEST then math.floor(s) else 0
+	end
+	return ui.column {
+		id = "nemo-welcome",
+		w_full = true,
+		h_full = true,
+		min_h = 0,
+		items = "center",
+		justify = "center",
+		px = "$space.5",
+		gap = "$space.4",
+		overflow = "hidden",
+		on_resize = function(size: { w: number, h: number })
+			if math.abs(room:peek() - size.h) >= 0.5 then
+				room:set(size.h)
+			end
+		end,
+		ui.show(function(): boolean
+			return side() > 0
+		end, Portrait { id = "nemo-portrait", size = side, large = true }),
+		ui.column {
+			items = "center",
+			gap = "$space.2",
+			max_w = 440,
+			ui.text { ui.t("chat.nemo.hello"), text_size = "$font.size.lg", weight = "$font.weight.semibold", color = "$text.primary", align = "center" },
+			ui.text { ui.t("chat.nemo.what"), text_size = "$font.size.sm", color = "$text.secondary", align = "center" },
+		},
+	}
+end
+
+function M.empty(id: string?): boolean
+	return id ~= nil and route.is_nemo(id) and not started() and store.draft:get().text == ""
+end
+
+return M

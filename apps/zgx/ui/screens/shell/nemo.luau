@@ -1,4 +1,4 @@
--- Nemo, at the top of the left column: the captain's portrait, name and whether you're on a call with them. Pressing the card goes to their page.
+-- Nemo, at the top of the left column: the captain's portrait, name and whether you're on a call with them. Pressing the card opens their conversation.
 
 local control = require("@ds/control")
 local route = require("@app/screens/shell/route")
@@ -28,9 +28,15 @@ function M.Portrait(props: PortraitProps): Node
 	}
 end
 
+-- Loaded when pressed: the conversation's page needs this portrait.
+local function open()
+	local nemo: any = require("@app/screens/chat/nemo")
+	nemo.open()
+end
+
 function M.Card(): Node
 	local function here(): boolean
-		return route.chat:get().name == "home"
+		return route.is_nemo(route.chat:get().session)
 	end
 	return ui.row {
 		id = "nemo-card",
@@ -49,12 +55,10 @@ function M.Card(): Node
 			return if here() then "$zeron.selected.flat.bg" else "transparent"
 		end,
 		hover = { bg = "$hover" },
-		on_click = function()
-			route.new_chat()
-		end,
+		on_click = open,
 		on_key = function(e: any): boolean?
 			if (e.key == "Enter" or e.key == " ") and not (e.cmd or e.ctrl or e.alt) then
-				route.new_chat()
+				open()
 				return true
 			end
 			return nil

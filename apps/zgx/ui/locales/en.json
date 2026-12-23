@@ -2849,6 +2849,22 @@
       "failed": {
         "title": "That didn't work. Nothing was lost."
       }
+    },
+    "nemo": {
+      "brain": "Nemo's brain",
+      "brain_on": "Brain: {model}",
+      "brain_hint": "What Nemo thinks with. A change applies to the next conversation; your tasks keep their own agents.",
+      "auto": "Chosen by Helm",
+      "auto_hint": "A fast model, on the subscription with the most left",
+      "brain_next": "Nemo's next conversation will use it",
+      "fresh": "New conversation",
+      "placeholder": "Tell Nemo what you want done",
+      "hello": "Where are we heading?",
+      "what": "Say what you want done, in your own words. Nemo finds the project, puts agents to work and tells you when it's done.",
+      "failed": "Couldn't open Nemo's conversation",
+      "no_brain_title": "Nemo needs an agent to think with",
+      "no_brain_body": "Install Claude Code or Codex and sign in to it, then come back.",
+      "no_brain_action": "Set up"
     }
   },
   "panel": {

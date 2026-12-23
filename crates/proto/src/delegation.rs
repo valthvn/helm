@@ -1333,7 +1333,7 @@ fn parse_zeron_cli_call(
 pub fn is_delegation_tool_name(tool: &str) -> bool {
     matches!(
         tool,
-        "create_chat" | "create_chats" | "send_message" | "send_messages"
+        "create_chat" | "create_chats" | "send_message" | "send_messages" | "start_task" | "message_task"
     )
 }
 
@@ -1372,7 +1372,8 @@ pub fn delegating(call: &crate::ToolCall) -> Option<(DelegatingKind, Vec<Delegat
     let (tool, input) = zeron_tool(call)?;
     let input = input.as_deref()?;
     let requests: Vec<&serde_json::Value> = match tool.as_ref() {
-        "create_chat" | "send_message" => vec![input],
+        // Nemo's own names for them.
+        "create_chat" | "send_message" | "start_task" | "message_task" => vec![input],
         "create_chats" | "send_messages" => input.get("requests")?.as_array()?.iter().collect(),
         _ => return None,
     };
@@ -1386,12 +1387,13 @@ pub fn delegating(call: &crate::ToolCall) -> Option<(DelegatingKind, Vec<Delegat
     if requests.is_empty() {
         return None;
     }
-    let kind = if tool.starts_with("send") {
-        if requests.iter().any(|args| text(args, "chat").is_none()) {
+    let chat = |args: &serde_json::Value| text(args, "chat").or_else(|| text(args, "task"));
+    let kind = if tool.starts_with("send") || tool == "message_task" {
+        if requests.iter().any(|args| chat(args).is_none()) {
             return None;
         }
         DelegatingKind::Message
-    } else if requests
+    } else if tool != "start_task" && requests
         .iter()
         .all(|args| text(args, "kind").is_none_or(|kind| kind == "subagent"))
     {
@@ -1407,15 +1409,15 @@ pub fn delegating(call: &crate::ToolCall) -> Option<(DelegatingKind, Vec<Delegat
                 let line: String = prompt.lines().next().unwrap_or_default().chars().take(60).collect();
                 Some(line.trim().to_owned()).filter(|l| !l.is_empty())
             }),
-            harness: text(args, "harness"),
-            chat: text(args, "chat"),
+            harness: text(args, "harness").or_else(|| text(args, "agent")),
+            chat: chat(args),
         })
         .collect();
     Some((kind, started))
 }
 
 pub fn badge(call: &crate::ToolCall) -> Option<serde_json::Value> {
-    const KEPT: [&str; 4] = ["title", "harness", "kind", "chat"];
+    const KEPT: [&str; 6] = ["title", "harness", "kind", "chat", "agent", "task"];
     delegating(call)?;
     let (tool, input) = zeron_tool(call)?;
     let keep = |args: &serde_json::Value| {
@@ -1438,7 +1440,7 @@ pub fn badge(call: &crate::ToolCall) -> Option<serde_json::Value> {
 
 pub fn result_chats(output: &str) -> Vec<String> {
     fn walk(value: &serde_json::Value, depth: u8) -> Option<Vec<String>> {
-        let id = |v: &serde_json::Value| v.get("chatId").and_then(serde_json::Value::as_str).map(str::to_owned);
+        let id = |v: &serde_json::Value| v.get("chatId").or_else(|| v.get("task")).and_then(serde_json::Value::as_str).map(str::to_owned);
         if depth == 0 {
             return None;
         }
@@ -1580,6 +1582,15 @@ mod tests {
         let (kind, sent) = delegating(&mcp("send_message", serde_json::json!({ "chat": "Audit", "text": "more" }))).unwrap();
         assert_eq!((kind, sent[0].chat.as_deref()), (DelegatingKind::Message, Some("Audit")));
         assert!(delegating(&mcp("send_message", serde_json::json!({}))).is_none());
+
+        let nemos = mcp("start_task", serde_json::json!({ "project": "p", "title": "Tests", "prompt": "Write them", "agent": "codex" }));
+        let (kind, started) = delegating(&nemos).unwrap();
+        assert_eq!(kind, DelegatingKind::Chats);
+        assert_eq!((started[0].title.as_deref(), started[0].harness.as_deref()), (Some("Tests"), Some("codex")));
+        assert_eq!(badge(&nemos).unwrap(), serde_json::json!({ "title": "Tests", "agent": "codex" }));
+        let (kind, sent) = delegating(&mcp("message_task", serde_json::json!({ "task": "c1", "text": "more" }))).unwrap();
+        assert_eq!((kind, sent[0].chat.as_deref()), (DelegatingKind::Message, Some("c1")));
+        assert_eq!(result_chats(r#"{"task":"c1","title":"Tests"}"#), ["c1"]);
         assert!(delegating(&mcp("read_chat", serde_json::json!({ "chat": "x" }))).is_none());
 
         let one = serde_json::json!({ "chatId": "c1", "taskId": "t", "sent": { "id": "x" } });

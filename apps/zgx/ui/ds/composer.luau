@@ -164,6 +164,8 @@ export type Props = {
 	narrow: (() -> boolean)?,
 	focus: State<number>?,
 	toolbar_id: string?,
+	-- What stands in the toolbar instead of the pickers, while it is shown.
+	own_bar: { shown: () -> boolean, node: Node }?,
 	drop_overlay: boolean?,
 	open_model: State<number>?,
 	model_open: State<boolean>?,
@@ -2155,6 +2157,10 @@ return ui.component(function(props: Props): Node
 				}
 			)
 		end
+		local own_bar = props.own_bar
+		local function own_shown(): boolean
+			return own_bar ~= nil and own_bar.shown()
+		end
 		footer = ui.row {
 			id = props.toolbar_id,
 			on_resize = measure(footer_w, "w"),
@@ -2182,6 +2188,7 @@ return ui.component(function(props: Props): Node
 			},
 			ui.row {
 				hook = "chat.composer.toolbar.start",
+				hidden = own_shown,
 				pointer_events = "none",
 				gap = "$space.1",
 				items = "center",
@@ -2192,6 +2199,7 @@ return ui.component(function(props: Props): Node
 			},
 			ui.row {
 				hook = "chat.composer.toolbar.end",
+				hidden = own_shown,
 				pointer_events = "none",
 				on_resize = measure(right_w, "w"),
 				items = "center",
@@ -2205,6 +2213,7 @@ return ui.component(function(props: Props): Node
 					elseif props.context then ring(props.context, nil, side)
 					else nil,
 			},
+			if own_bar then ui.show(own_shown, own_bar.node) else nil,
 		}
 	end
 

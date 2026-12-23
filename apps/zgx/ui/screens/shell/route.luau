@@ -16,6 +16,10 @@ local ROUTES = {
 	settings = "/settings/:page",
 	plugin = "/plugin/:plugin/:page",
 }
+-- Nemo's conversation (zeron_proto::nemo::CHAT_PREFIX): no list of tasks holds it.
+function M.is_nemo(id: string?): boolean
+	return id ~= nil and string.sub(id, 1, 5) == "nemo-"
+end
 type Route = { name: string, params: { [string]: string }, path: string }
 local router: any = nil
 local made = ui.state("shell_route_made", 0)
@@ -336,7 +340,7 @@ ui.effect(function()
 		return
 	end
 	local r = parse(from)
-	if from ~= "" and r.name ~= "session" then
+	if from ~= "" and (r.name ~= "session" or M.is_nemo(r.params.id)) then
 		M.launched:set(true)
 		return
 	end

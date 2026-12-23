@@ -216,7 +216,11 @@ end
 store.catalog:set({
 	state = "ready",
 	harnesses = { { id = "claude-code", label = "Claude", mark = "claude" } },
-	models = { { value = "opus", label = "Opus", harness = "claude-code" } },
+	models = {
+		{ value = "opus", label = "Opus", harness = "claude-code" },
+		{ value = "claude-code/opus-next", label = "Opus Next", harness = "claude-code" },
+		{ value = "claude-code/sonnet", label = "Sonnet", harness = "claude-code" },
+	},
 } :: any)
 
 local HOUR = 3600
@@ -414,6 +418,60 @@ for name, answer in {
 		end,
 	}
 end
+-- Nemo's conversation: nemo-1 is empty until "fixture.nemo_talks", and starting over gives nemo-2.
+fixture_chats:set_key("nemo-1", { messages = {}, session = { id = "nemo-1", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/sonnet", model_label = "Sonnet" } })
+fixture_chats:set_key("nemo-2", { messages = {}, session = { id = "nemo-2", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/opus", model_label = "Opus" } })
+local nemo = require("@account/nemo") :: any
+local nemo_chat, nemo_missing = "nemo-1", false
+local brains: any = { next = { harness = "claude-code", model = "sonnet", reasoning = "low" } }
+nemo.open = function(fresh: boolean?): any
+	note(if fresh then "nemo:fresh" else "nemo:open")
+	if nemo_missing then
+		return {
+			after = function(_, _ok: any, failed: any)
+				failed("Nemo needs Claude Code or Codex: install one and sign in to it")
+			end,
+		}
+	end
+	nemo_chat = if fresh then "nemo-2" else nemo_chat
+	return settle({ chatId = nemo_chat, brain = brains.next })
+end
+nemo.brain = function(): any
+	return settle(brains)
+end
+nemo.set_brain = function(brain: any): any
+	note(`nemo:brain:{if brain then `{brain.harness}/{brain.model}` else "auto"}`)
+	brains = { chosen = brain, next = brain or { harness = "claude-code", model = "sonnet" } }
+	return settle(brains)
+end
+ui.command {
+	id = "fixture.nemo_missing",
+	title = "Fixture: no agent can be Nemo's brain",
+	run = function()
+		nemo_missing = true
+	end,
+}
+local function nemo_talks()
+	fixture_chats:set_key("nemo-1", {
+		messages = {
+			{ id = "n1", role = "user", text = "Fix the build of Atlas, and get the docs written. Just go." },
+			{
+				id = "n2",
+				role = "assistant",
+				text = "Two hands on deck: Claude has the build, Codex has the docs. I'll tell you when they're in.",
+				blocks = {
+					{ id = "d:1", kind = "delegated", what = "chats", live = false, tasks = {
+						{ title = "Fix the build", chat = "a1", agent = "claude", pending = false, failed = false },
+						{ title = "Write the docs", chat = "a2", agent = "openai", pending = false, failed = false },
+					} },
+					{ id = "t:1", kind = "text", text = "Two hands on deck: Claude has the build, Codex has the docs. I'll tell you when they're in." },
+				},
+			},
+		},
+		session = { id = "nemo-1", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/sonnet", model_label = "Sonnet" },
+	})
+end
+ui.command { id = "fixture.nemo_talks", title = "Fixture: Nemo has started two tasks", run = nemo_talks }
 stub.link = function(id: string): any
 	note(`link:{id}`)
 	return {
