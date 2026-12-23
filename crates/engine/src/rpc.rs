@@ -4860,7 +4860,7 @@ mod tests {
         use crate::doc_host::{DocHost, DocHostConfig};
         use std::sync::Arc;
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store,
             DocHostConfig { device_id: "viewer".into(), default_harness: zeron_proto::HarnessId::Mock },
@@ -4906,7 +4906,7 @@ mod tests {
         use crate::doc_host::{DocHost, DocHostConfig};
         use std::sync::Arc;
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store,
             DocHostConfig {
@@ -5332,7 +5332,7 @@ mod context_usage_tests {
     async fn replay_cutoff_travels_with_coalesced_backfill_and_live_content() {
         use crate::doc_host::{DocHost, DocHostConfig};
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store.clone(),
             DocHostConfig {
@@ -5447,7 +5447,7 @@ mod context_usage_tests {
     async fn replay_metadata_and_backfill_leave_interleaved_local_content_live() {
         use crate::doc_host::{DocHost, DocHostConfig};
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store.clone(),
             DocHostConfig {
@@ -5520,7 +5520,7 @@ mod context_usage_tests {
     async fn replay_preserves_each_watchers_opening_cutoff_without_consuming_live_text() {
         use crate::doc_host::{DocHost, DocHostConfig};
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store.clone(),
             DocHostConfig {
@@ -5603,7 +5603,7 @@ mod context_usage_tests {
     async fn reopening_rearms_history_for_previously_live_text() {
         use crate::doc_host::{DocHost, DocHostConfig};
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store.clone(),
             DocHostConfig {
@@ -5651,7 +5651,7 @@ mod context_usage_tests {
     async fn part_patches_carry_a_reply_s_changed_calls_alone_when_asked_for() {
         use crate::doc_host::{DocHost, DocHostConfig};
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store.clone(),
             DocHostConfig {
@@ -5830,7 +5830,7 @@ mod cold_open_tests {
         }
     }
 
-    fn store_synthetic_chat(store: &zeron_sync::DocsStore, chat_id: &str, entries: usize) -> usize {
+    fn store_synthetic_chat(store: &zeron_store::DocsStore, chat_id: &str, entries: usize) -> usize {
         let doc = SessionDoc::init(chat_id).unwrap();
         let mut words = Words(0x9e37_79b9_7f4a_7c15);
         for i in 0..entries {
@@ -5843,7 +5843,7 @@ mod cold_open_tests {
         bytes.len()
     }
 
-    fn new_host(store: &Arc<zeron_sync::DocsStore>) -> DocHost {
+    fn new_host(store: &Arc<zeron_store::DocsStore>) -> DocHost {
         DocHost::new(
             store.clone(),
             DocHostConfig {
@@ -5860,7 +5860,7 @@ mod cold_open_tests {
             .collect()
     }
 
-    async fn whole_transcript(store: &Arc<zeron_sync::DocsStore>, chat: &str) -> Vec<serde_json::Value> {
+    async fn whole_transcript(store: &Arc<zeron_store::DocsStore>, chat: &str) -> Vec<serde_json::Value> {
         let host = new_host(store);
         let handle = host.open(chat).unwrap();
         let rx = handle.watch_messages();
@@ -5874,7 +5874,7 @@ mod cold_open_tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_reader_holding_rows_gets_a_cold_chats_newest_changes_first() {
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let chat = "long";
         assert!(store_synthetic_chat(&store, chat, 400) > 1 << 20);
         let whole: Vec<SessionMessageEntry> = whole_transcript(&store, chat)
@@ -5977,7 +5977,7 @@ mod cold_open_tests {
             .unwrap_or_else(|| vec![4_000, 20_000]);
         for entries in sizes {
             let dir = tempfile::tempdir().unwrap();
-            let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+            let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
             let chat = "bench";
             let built = Instant::now();
             let snapshot = store_synthetic_chat(&store, chat, entries);

@@ -26,7 +26,7 @@ impl SessionsEngine {
         }
         let inner = Arc::downgrade(&self.inner);
         let task = tokio::spawn(async move {
-            let mut tick = zeron_sync::wake::beat_interval(super::HEARTBEAT_CHECK);
+            let mut tick = zeron_store::wake::beat_interval(super::HEARTBEAT_CHECK);
             let mut previous = Vec::<Session>::new();
             loop {
                 let Some(inner) = inner.upgrade() else { break };

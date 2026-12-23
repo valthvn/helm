@@ -124,7 +124,7 @@ mod main_loop {
             CAN_SYSTEM_SLEEP | SYSTEM_WILL_SLEEP => unsafe {
                 IOAllowPowerChange(ROOT_PORT.load(Ordering::Acquire), argument as isize);
             },
-            SYSTEM_HAS_POWERED_ON => zeron_sync::wake::notify_wake(),
+            SYSTEM_HAS_POWERED_ON => zeron_store::wake::notify_wake(),
             _ => {}
         }
     }
@@ -145,7 +145,7 @@ mod main_loop {
             let source = IONotificationPortGetRunLoopSource(port);
             CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
         }
-        zeron_sync::wake::use_os_wake_events();
+        zeron_store::wake::use_os_wake_events();
     }
 
     extern "C" fn stop(_info: *mut c_void) {}

@@ -2,8 +2,8 @@
 
 `zeron mcp` serves the Model Context Protocol on stdin/stdout and proxies every
 tool into the running engine's localhost IPC (`ws://127.0.0.1:$ZERON_IPC_PORT`,
-default 27654) — the same `zeron_rpc` surface the headed app and `zeron sync`
-dial. It is a subcommand of the one `zeron` binary: no Node runtime, no extra
+default 27654) — the same `zeron_rpc` surface the headed app
+dials. It is a subcommand of the one `zeron` binary: no Node runtime, no extra
 install, a few MB resident.
 
 Crate: `crates/mcp` (`zeron-mcp`). The protocol layer is hand-rolled

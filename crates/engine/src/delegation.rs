@@ -448,7 +448,7 @@ impl Supervisor {
         let mut rows = self.workspace.merged_sessions_watch(self.sessions.watch_sessions());
         let mut chats = self.workspace.watch_chats();
         let mut changed = self.tasks.inner.changed.subscribe();
-        let mut wake = zeron_sync::wake::subscribe();
+        let mut wake = zeron_store::wake::subscribe();
         let mut known: HashSet<String> = HashSet::new();
         self.redeliver().await;
         loop {

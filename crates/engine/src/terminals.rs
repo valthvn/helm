@@ -855,7 +855,7 @@ async fn reaper_task(inner: Weak<TerminalsInner>) {
     let Some(mut opened) = inner.upgrade().map(|inner| inner.opened_tx.subscribe()) else {
         return;
     };
-    let mut tick = zeron_sync::wake::beat_interval(REAPER_INTERVAL);
+    let mut tick = zeron_store::wake::beat_interval(REAPER_INTERVAL);
     loop {
         opened.borrow_and_update();
         let Some(none) = inner

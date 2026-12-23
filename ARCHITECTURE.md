@@ -82,7 +82,7 @@ zeron/
   crates/
     proto/          zeron-proto    # wire types, RPC envelopes, capabilities, pure shared view derivations
     doc/            zeron-doc      # session-doc + workspace-registry schemas, mirror layer, continuations, ledger
-    sync/           zeron-sync     # SQLite DocsStore (and the room clients, which nothing uses any more)
+    store/          zeron-store    # the SQLite store: snapshots, processed commands, recovery; plus sleep/wake signals
     harness/        zeron-harness  # Harness trait + native/ACP drivers for 11 agents + mock
     engine/         zeron-engine    # sessions engine, doc host, repos/diffs, terminals, plugin host, auth
     rpc/            zeron-rpc      # typed req/resp/stream over WS + in-memory + device-room virtual sockets

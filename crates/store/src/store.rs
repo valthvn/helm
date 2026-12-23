@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -420,7 +419,6 @@ pub struct DocsStore {
     conn: TimedMutex<Connection>,
     snap_conn: TimedMutex<Connection>,
     outbox_gate: (Mutex<OutboxGate>, Condvar),
-    failed_publications: Mutex<HashSet<String>>,
     pub snapshot_writer: std::sync::Arc<tokio::sync::Mutex<()>>,
     bases: Mutex<std::collections::HashMap<String, (u64, i64)>>,
     next_base: std::sync::atomic::AtomicU64,
@@ -430,8 +428,6 @@ pub struct DocsStore {
     path: PathBuf,
     recovery: Option<crate::store_recovery::Recovery>,
     sync_jobs_changed: tokio::sync::watch::Sender<u64>,
-    outbox_changed: tokio::sync::watch::Sender<u64>,
-    outbox_changed_docs: Mutex<HashSet<String>>,
 }
 
 impl DocsStore {
@@ -467,7 +463,7 @@ impl DocsStore {
                 salvaged_rows,
                 ?damaged_tables,
                 kept_at = %kept_at.display(),
-                "docs store: rebuilt; what wasn't readable comes back from the rooms"
+                "docs store: rebuilt; what wasn't readable is lost from the rebuilt copy"
             );
             crate::store_recovery::Recovery { reason, kept_at, salvaged_rows, damaged_tables }
         });
@@ -486,7 +482,6 @@ impl DocsStore {
                 }),
                 Condvar::new(),
             ),
-            failed_publications: Mutex::new(HashSet::new()),
             snapshot_writer: std::sync::Arc::new(tokio::sync::Mutex::new(())),
             bases: Mutex::new(std::collections::HashMap::new()),
             next_base: std::sync::atomic::AtomicU64::new(1),
@@ -496,8 +491,6 @@ impl DocsStore {
             path,
             recovery,
             sync_jobs_changed: tokio::sync::watch::Sender::new(0),
-            outbox_changed: tokio::sync::watch::Sender::new(0),
-            outbox_changed_docs: Mutex::new(HashSet::new()),
         })
     }
 
@@ -553,34 +546,8 @@ impl DocsStore {
         self.sync_jobs_changed.subscribe()
     }
 
-    pub fn watch_outbox(&self) -> tokio::sync::watch::Receiver<u64> {
-        self.outbox_changed.subscribe()
-    }
-
     pub(crate) fn note_sync_jobs_changed(&self) {
         self.sync_jobs_changed.send_modify(|v| *v = v.wrapping_add(1));
-    }
-
-    fn note_outbox_changed(&self, doc_id: &str) {
-        {
-            let mut docs = self
-                .outbox_changed_docs
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            if !docs.contains(doc_id) {
-                docs.insert(doc_id.to_string());
-            }
-        }
-        self.outbox_changed.send_modify(|v| *v = v.wrapping_add(1));
-    }
-
-    pub fn take_outbox_changes(&self) -> HashSet<String> {
-        std::mem::take(
-            &mut *self
-                .outbox_changed_docs
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        )
     }
 
     pub fn recovery(&self) -> Option<&crate::store_recovery::Recovery> {
@@ -612,36 +579,6 @@ impl DocsStore {
         bytes: &[u8],
     ) -> Result<(), StoreError> {
         store_blocking(|| self.enqueue_chat_update_blocking(doc_id, batch_id, bytes))
-    }
-
-    pub fn enqueue_chat_updates(
-        &self,
-        doc_id: &str,
-        updates: &[(String, Vec<u8>)],
-    ) -> Result<(), StoreError> {
-        store_blocking(|| {
-            let entries: Vec<(&str, &[u8], bool)> = updates
-                .iter()
-                .map(|(batch_id, bytes)| (batch_id.as_str(), bytes.as_slice(), false))
-                .collect();
-            self.enqueue_chat_outbox_entries_blocking(doc_id, &entries)
-        })
-    }
-
-    pub fn enqueue_chat_outbox_entries(
-        &self,
-        doc_id: &str,
-        entries: &[(&str, &[u8], bool)],
-    ) -> Result<(), StoreError> {
-        store_blocking(|| self.enqueue_chat_outbox_entries_blocking(doc_id, entries))
-    }
-
-    #[cfg(feature = "mock-server")]
-    pub fn exec_sql_for_test(&self, sql: &str) -> Result<(), StoreError> {
-        store_blocking(|| {
-            self.conn().execute_batch(sql)?;
-            Ok(())
-        })
     }
 
     pub(crate) fn retry_conn<T>(
@@ -699,83 +636,17 @@ impl DocsStore {
         bytes: &[u8],
     ) -> Result<(), StoreError> {
         let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-        let result = self.retry_conn(|conn| {
+        self.retry_conn(|conn| {
             conn.execute(
                 "INSERT OR IGNORE INTO chat_outbox(doc_id,batch_id,bytes) VALUES (?1,?2,?3)",
                 params![doc_id, batch_id, bytes],
             )
-        });
-        if matches!(result, Ok(n) if n > 0) {
-            self.note_outbox_changed(doc_id);
-        }
-        if result.is_err() {
-            self.failed_publications
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(doc_id.to_string());
-        }
-        result?;
+        })?;
         Ok(())
     }
 
     pub fn pending_chat_updates(&self, doc_id: &str) -> Result<Vec<(String, Vec<u8>)>, StoreError> {
         store_blocking(|| self.pending_chat_updates_blocking(doc_id))
-    }
-
-    pub fn pending_non_rejected_chat_updates(
-        &self,
-        doc_id: &str,
-    ) -> Result<Vec<(String, Vec<u8>)>, StoreError> {
-        store_blocking(|| {
-            let conn = self.conn();
-            let mut stmt = conn.prepare(
-                "SELECT batch_id,bytes FROM chat_outbox WHERE doc_id=?1 AND needs_checkpoint=0 ORDER BY ordinal",
-            )?;
-            Ok(stmt
-                .query_map(params![doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?)
-        })
-    }
-
-    pub fn pending_uploadable_chat_updates(
-        &self,
-        doc_id: &str,
-    ) -> Result<Vec<(String, Vec<u8>)>, StoreError> {
-        store_blocking(|| {
-            let conn = self.conn();
-            let mut stmt = conn.prepare(
-                "SELECT batch_id,bytes FROM chat_outbox \
-                 WHERE doc_id=?1 AND needs_checkpoint=0 \
-                 AND ordinal < COALESCE(\
-                     (SELECT MIN(ordinal) FROM chat_outbox WHERE doc_id=?1 AND needs_checkpoint=1),\
-                     9223372036854775807\
-                 ) \
-                 ORDER BY ordinal",
-            )?;
-            Ok(stmt
-                .query_map(params![doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?)
-        })
-    }
-
-    pub fn has_rejected_chat_updates(&self, doc_id: &str) -> Result<bool, StoreError> {
-        store_blocking(|| {
-            Ok(self.conn().query_row(
-                "SELECT EXISTS(SELECT 1 FROM chat_outbox WHERE doc_id=?1 AND needs_checkpoint=1)",
-                params![doc_id],
-                |row| row.get(0),
-            )?)
-        })
-    }
-
-    pub fn has_pending_chat_updates(&self, doc_id: &str) -> Result<bool, StoreError> {
-        store_blocking(|| {
-            Ok(self.conn().query_row(
-                "SELECT EXISTS(SELECT 1 FROM chat_outbox WHERE doc_id=?1)",
-                params![doc_id],
-                |row| row.get(0),
-            )?)
-        })
     }
 
     fn pending_chat_updates_blocking(
@@ -788,157 +659,6 @@ impl DocsStore {
         Ok(stmt
             .query_map(params![doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?)
-    }
-
-    fn enqueue_chat_outbox_entries_blocking(
-        &self,
-        doc_id: &str,
-        entries: &[(&str, &[u8], bool)],
-    ) -> Result<(), StoreError> {
-        if entries.is_empty() {
-            return Ok(());
-        }
-        if let [(batch_id, bytes, needs_checkpoint)] = entries {
-            return if *needs_checkpoint {
-                self.enqueue_rejected_chat_update_blocking(doc_id, batch_id, bytes)
-            } else {
-                self.enqueue_chat_update_blocking(doc_id, batch_id, bytes)
-            };
-        }
-        let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-        let result = self.retry_conn(|conn| {
-            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let mut inserted = 0usize;
-            for &(batch_id, bytes, needs_checkpoint) in entries {
-                inserted += tx.execute(
-                    "INSERT OR IGNORE INTO chat_outbox(doc_id,batch_id,bytes,needs_checkpoint) VALUES (?1,?2,?3,?4)",
-                    params![doc_id, batch_id, bytes, i64::from(needs_checkpoint)],
-                )?;
-            }
-            tx.commit()?;
-            Ok(inserted)
-        });
-        if matches!(result, Ok(n) if n > 0) {
-            self.note_outbox_changed(doc_id);
-        }
-        if result.is_err() {
-            self.failed_publications
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(doc_id.to_string());
-        }
-        result?;
-        Ok(())
-    }
-
-    pub fn enqueue_rejected_chat_update(
-        &self,
-        doc_id: &str,
-        batch_id: &str,
-        bytes: &[u8],
-    ) -> Result<(), StoreError> {
-        store_blocking(|| self.enqueue_rejected_chat_update_blocking(doc_id, batch_id, bytes))
-    }
-
-    fn enqueue_rejected_chat_update_blocking(
-        &self,
-        doc_id: &str,
-        batch_id: &str,
-        bytes: &[u8],
-    ) -> Result<(), StoreError> {
-        let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-        let result = self.retry_conn(|conn| {
-            conn.execute(
-                "INSERT OR IGNORE INTO chat_outbox(doc_id,batch_id,bytes,needs_checkpoint) VALUES (?1,?2,?3,1)",
-                params![doc_id, batch_id, bytes],
-            )
-        });
-        if matches!(result, Ok(n) if n > 0) {
-            self.note_outbox_changed(doc_id);
-        }
-        if result.is_err() {
-            self.failed_publications
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(doc_id.to_string());
-        }
-        result?;
-        Ok(())
-    }
-
-    pub fn initialize_chat_outbox_rejected(
-        &self,
-        doc_id: &str,
-        bytes: &[u8],
-    ) -> Result<(), StoreError> {
-        store_blocking(|| {
-            let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-            let inserted = self.retry_conn(|conn| {
-                let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-                let changed = tx.execute(
-                    "INSERT OR IGNORE INTO chat_outbox_initialized(doc_id) VALUES (?1)",
-                    params![doc_id],
-                )?;
-                if changed != 0 {
-                    tx.execute(
-                        "INSERT INTO chat_outbox(doc_id,batch_id,bytes,needs_checkpoint) VALUES (?1,?2,?3,1)",
-                        params![doc_id, uuid::Uuid::new_v4().to_string(), bytes],
-                    )?;
-                }
-                tx.commit()?;
-                Ok(changed != 0)
-            })?;
-            if inserted {
-                self.note_outbox_changed(doc_id);
-            }
-            Ok(())
-        })
-    }
-
-    pub fn reject_chat_update(&self, doc_id: &str, batch_id: &str) -> Result<(), StoreError> {
-        store_blocking(|| self.reject_chat_update_blocking(doc_id, batch_id))
-    }
-
-    fn reject_chat_update_blocking(&self, doc_id: &str, batch_id: &str) -> Result<(), StoreError> {
-        let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-        self.retry_conn(|conn| {
-            conn.execute(
-                "UPDATE chat_outbox SET needs_checkpoint=1 WHERE doc_id=?1 AND batch_id=?2",
-                params![doc_id, batch_id],
-            )
-        })?;
-        Ok(())
-    }
-
-    pub fn rejected_chat_updates(
-        &self,
-        doc_id: &str,
-    ) -> Result<Vec<(String, Vec<u8>)>, StoreError> {
-        store_blocking(|| self.rejected_chat_updates_blocking(doc_id))
-    }
-
-    fn rejected_chat_updates_blocking(
-        &self,
-        doc_id: &str,
-    ) -> Result<Vec<(String, Vec<u8>)>, StoreError> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare("SELECT batch_id,bytes FROM chat_outbox WHERE doc_id=?1 AND needs_checkpoint=1 ORDER BY ordinal")?;
-        Ok(stmt
-            .query_map(params![doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<Result<_, _>>()?)
-    }
-
-    pub fn journal_chat_inbox(&self, doc_id: &str, bytes: &[u8]) -> Result<i64, StoreError> {
-        store_blocking(|| {
-            let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-            self.retry_conn(|conn| {
-                conn.execute(
-                    "INSERT INTO chat_inbox(doc_id,bytes) VALUES (?1,?2)",
-                    params![doc_id, bytes],
-                )?;
-                Ok(conn.last_insert_rowid())
-            })
-        })
     }
 
     pub fn pending_chat_inbox(&self, doc_id: &str) -> Result<(Vec<Vec<u8>>, i64), StoreError> {
@@ -971,111 +691,6 @@ impl DocsStore {
             })?;
             Ok(())
         })
-    }
-
-    pub fn acknowledge_chat_update(&self, doc_id: &str, batch_id: &str) -> Result<(), StoreError> {
-        store_blocking(|| self.acknowledge_chat_update_blocking(doc_id, batch_id))
-    }
-
-    pub fn retire_non_rejected_chat_updates(
-        &self,
-        doc_id: &str,
-        batch_ids: &[String],
-    ) -> Result<(), StoreError> {
-        if batch_ids.is_empty() {
-            return Ok(());
-        }
-        store_blocking(|| {
-            let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-            self.retry_conn(|conn| {
-                let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-                {
-                    let mut delete = tx.prepare_cached(
-                        "DELETE FROM chat_outbox WHERE doc_id=?1 AND batch_id=?2 AND needs_checkpoint=0",
-                    )?;
-                    for batch_id in batch_ids {
-                        delete.execute(params![doc_id, batch_id])?;
-                    }
-                }
-                tx.commit()
-            })?;
-            Ok(())
-        })
-    }
-
-    pub fn acknowledge_chat_updates(
-        &self,
-        doc_id: &str,
-        batch_ids: &[String],
-    ) -> Result<(), StoreError> {
-        self.retire_non_rejected_chat_updates(doc_id, batch_ids)
-    }
-
-    fn acknowledge_chat_update_blocking(
-        &self,
-        doc_id: &str,
-        batch_id: &str,
-    ) -> Result<(), StoreError> {
-        let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-        self.retry_conn(|conn| {
-            conn.execute(
-                "DELETE FROM chat_outbox WHERE doc_id=?1 AND batch_id=?2",
-                params![doc_id, batch_id],
-            )
-        })?;
-        Ok(())
-    }
-
-    pub fn chat_outbox_initialized(&self, doc_id: &str) -> Result<bool, StoreError> {
-        store_blocking(|| self.chat_outbox_initialized_blocking(doc_id))
-    }
-
-    fn chat_outbox_initialized_blocking(&self, doc_id: &str) -> Result<bool, StoreError> {
-        Ok(self
-            .conn()
-            .query_row(
-                "SELECT 1 FROM chat_outbox_initialized WHERE doc_id=?1",
-                params![doc_id],
-                |_| Ok(()),
-            )
-            .optional()?
-            .is_some())
-    }
-
-    pub fn initialize_chat_outbox(
-        &self,
-        doc_id: &str,
-        updates: &[Vec<u8>],
-    ) -> Result<(), StoreError> {
-        store_blocking(|| self.initialize_chat_outbox_blocking(doc_id, updates))
-    }
-
-    fn initialize_chat_outbox_blocking(
-        &self,
-        doc_id: &str,
-        updates: &[Vec<u8>],
-    ) -> Result<(), StoreError> {
-        let _waiter = OutboxWaiterGuard::enter(&self.outbox_gate);
-        self.retry_conn(|conn| {
-            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            if tx.execute(
-                "INSERT OR IGNORE INTO chat_outbox_initialized(doc_id) VALUES (?1)",
-                params![doc_id],
-            )? != 0
-            {
-                for bytes in updates {
-                    tx.execute(
-                        "INSERT INTO chat_outbox(doc_id,batch_id,bytes) VALUES (?1,?2,?3)",
-                        params![doc_id, uuid::Uuid::new_v4().to_string(), bytes],
-                    )?;
-                }
-            }
-            tx.commit()
-        })?;
-        if !updates.is_empty() {
-            self.note_outbox_changed(doc_id);
-        }
-        Ok(())
     }
 
     pub fn load_snapshot(&self, doc_id: &str) -> Result<Option<Vec<u8>>, StoreError> {
@@ -1144,7 +759,6 @@ impl DocsStore {
                                               WHERE doc_id = ?1 AND base_saved_at = ?4))",
                     params![doc_id, bytes, cursor as i64, saved_at],
                 )?;
-                self.invalidate_failed_publication(&tx, doc_id)?;
                 tx.commit()?;
                 Ok(true)
             })
@@ -1308,7 +922,6 @@ impl DocsStore {
                 params![doc_id, bytes, saved_at],
             )?;
             self.replace_base(&tx, doc_id)?;
-            self.invalidate_failed_publication(&tx, doc_id)?;
             tx.commit()?;
             Ok(self.new_base(doc_id, saved_at))
         })
@@ -1342,7 +955,6 @@ impl DocsStore {
                 params![doc_id, bytes, saved_at, cursor as i64, epoch as i64],
             )?;
             self.replace_base(&tx, doc_id)?;
-            self.invalidate_failed_publication(&tx, doc_id)?;
             tx.commit()?;
             self.new_base(doc_id, saved_at);
             Ok(())
@@ -1380,7 +992,6 @@ impl DocsStore {
                 params![doc_id, bytes, saved_at, cursor as i64, epoch as i64],
             )?;
             self.replace_base(&tx, doc_id)?;
-            self.invalidate_failed_publication(&tx, doc_id)?;
             tx.commit()?;
             Ok(self.new_base(doc_id, saved_at))
         })
@@ -1623,46 +1234,6 @@ impl DocsStore {
         Ok(hit.is_some())
     }
 
-    pub fn processed_commands(&self) -> Result<Vec<(String, i64)>, StoreError> {
-        store_blocking(|| self.processed_commands_blocking())
-    }
-
-    fn processed_commands_blocking(&self) -> Result<Vec<(String, i64)>, StoreError> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare("SELECT command_id, processed_at FROM processed_commands")?;
-        let rows = stmt
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(rows)
-    }
-
-    pub fn import_processed_commands(&self, rows: &[(String, i64)]) -> Result<usize, StoreError> {
-        store_blocking(|| self.import_processed_commands_blocking(rows))
-    }
-
-    fn import_processed_commands_blocking(
-        &self,
-        rows: &[(String, i64)],
-    ) -> Result<usize, StoreError> {
-        if rows.is_empty() {
-            return Ok(0);
-        }
-        self.retry_conn(|conn| {
-            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let mut inserted = 0;
-            {
-                let mut stmt = tx.prepare_cached(
-                    "INSERT OR IGNORE INTO processed_commands (command_id, processed_at) VALUES (?1, ?2)",
-                )?;
-                for (command_id, processed_at) in rows {
-                    inserted += stmt.execute(params![command_id, processed_at])?;
-                }
-            }
-            tx.commit()?;
-            Ok(inserted)
-        })
-    }
-
     pub fn is_processed(&self, command_id: &str) -> Result<bool, StoreError> {
         store_blocking(|| self.is_processed_blocking(command_id))
     }
@@ -1691,25 +1262,6 @@ impl DocsStore {
             )
         })?;
         Ok(changed > 0)
-    }
-
-    fn invalidate_failed_publication(
-        &self,
-        tx: &rusqlite::Transaction<'_>,
-        doc_id: &str,
-    ) -> rusqlite::Result<()> {
-        if self
-            .failed_publications
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(doc_id)
-        {
-            tx.execute(
-                "DELETE FROM chat_outbox_initialized WHERE doc_id=?1",
-                params![doc_id],
-            )?;
-        }
-        Ok(())
     }
 
     pub fn reclaim_free_space(&self) {
@@ -1744,89 +1296,6 @@ impl DocsStore {
         });
     }
 
-    pub fn next_sidecar_rev(
-        &self,
-        blob_key: &str,
-        chat_id: &str,
-        part_id: &str,
-        content_type: &str,
-        durable_body: Option<&[u8]>,
-    ) -> Result<u64, StoreError> {
-        store_blocking(|| {
-            let rev: i64 = self.retry_conn(|conn| {
-                conn.query_row(
-                    "INSERT INTO sidecar_blobs (blob_key, chat_id, part_id, content_type, rev, pending_rev, pending_body)
-                     VALUES (?1, ?2, ?3, ?4, 1, CASE WHEN ?5 IS NOT NULL THEN 1 ELSE NULL END, ?5)
-                     ON CONFLICT(blob_key) DO UPDATE SET
-                        chat_id = excluded.chat_id,
-                        part_id = excluded.part_id,
-                        content_type = CASE
-                            WHEN excluded.pending_body IS NOT NULL THEN excluded.content_type
-                            ELSE sidecar_blobs.content_type
-                        END,
-                        rev = sidecar_blobs.rev + 1,
-                        pending_rev = CASE
-                            WHEN excluded.pending_body IS NOT NULL THEN sidecar_blobs.rev + 1
-                            ELSE sidecar_blobs.pending_rev
-                        END,
-                        pending_body = CASE
-                            WHEN excluded.pending_body IS NOT NULL THEN excluded.pending_body
-                            ELSE sidecar_blobs.pending_body
-                        END
-                     RETURNING rev",
-                    params![blob_key, chat_id, part_id, content_type, durable_body],
-                    |row| row.get(0),
-                )
-            })?;
-            Ok(rev as u64)
-        })
-    }
-
-    pub fn ack_sidecar_correction(
-        &self,
-        blob_key: &str,
-        acked_rev: u64,
-    ) -> Result<(), StoreError> {
-        store_blocking(|| {
-            self.retry_conn(|conn| {
-                conn.execute(
-                    "UPDATE sidecar_blobs
-                     SET pending_rev = NULL, pending_body = NULL
-                     WHERE blob_key = ?1 AND pending_rev IS NOT NULL AND pending_rev <= ?2",
-                    params![blob_key, acked_rev as i64],
-                )
-            })?;
-            Ok(())
-        })
-    }
-
-    pub fn list_pending_sidecar_corrections(
-        &self,
-    ) -> Result<Vec<PendingSidecarCorrection>, StoreError> {
-        store_blocking(|| {
-            let conn = self.conn();
-            let mut stmt = conn.prepare(
-                "SELECT blob_key, chat_id, part_id, content_type, pending_rev, pending_body
-                 FROM sidecar_blobs
-                 WHERE pending_body IS NOT NULL AND pending_rev IS NOT NULL
-                 ORDER BY pending_rev ASC",
-            )?;
-            let rows = stmt
-                .query_map([], |row| {
-                    Ok(PendingSidecarCorrection {
-                        blob_key: row.get(0)?,
-                        chat_id: row.get(1)?,
-                        part_id: row.get(2)?,
-                        content_type: row.get(3)?,
-                        rev: row.get::<_, i64>(4)? as u64,
-                        body: row.get(5)?,
-                    })
-                })?
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(rows)
-        })
-    }
-
     fn snap_conn(&self) -> TimedMutexGuard<'_, Connection> {
         self.snap_conn.lock()
     }
@@ -1834,16 +1303,6 @@ impl DocsStore {
     pub(crate) fn conn(&self) -> TimedMutexGuard<'_, Connection> {
         self.conn.lock()
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingSidecarCorrection {
-    pub blob_key: String,
-    pub chat_id: String,
-    pub part_id: String,
-    pub content_type: String,
-    pub rev: u64,
-    pub body: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -2584,54 +2043,34 @@ mod tests {
 }
 
 #[cfg(test)]
-mod publication_tests {
+mod outbox_tests {
     use super::*;
     #[test]
-    fn outbox_survives_restart_initializes_once_and_preserves_cursor() {
+    fn an_older_installs_outbox_reads_back_in_order_and_goes_with_its_chat() {
         let dir = tempfile::tempdir().unwrap();
-        let original;
         {
             let store = DocsStore::open(dir.path()).unwrap();
-            store
-                .save_snapshot_with_cursor("chat", b"snapshot", 40229, 2)
-                .unwrap();
-            store
-                .initialize_chat_outbox("chat", &[b"legacy-tail".to_vec()])
-                .unwrap();
-            original = store.pending_chat_updates("chat").unwrap();
-            store
-                .enqueue_chat_update("chat", "stable-id", b"new-turn")
-                .unwrap();
-            store
-                .enqueue_chat_update("chat", "stable-id", b"new-turn")
-                .unwrap();
+            store.save_snapshot_with_cursor("chat", b"snapshot", 40229, 2).unwrap();
+            for (id, bytes) in [("first", b"one"), ("second", b"two"), ("second", b"two")] {
+                store.enqueue_chat_update("chat", id, bytes).unwrap();
+            }
         }
         let store = DocsStore::open(dir.path()).unwrap();
-        store
-            .initialize_chat_outbox("chat", &[b"must-not-reseed".to_vec()])
-            .unwrap();
-        let pending = store.pending_chat_updates("chat").unwrap();
-        assert_eq!(pending.len(), 2);
-        assert_eq!(pending[0], original[0]);
-        assert_eq!(pending[1], ("stable-id".into(), b"new-turn".to_vec()));
+        assert_eq!(
+            store.pending_chat_updates("chat").unwrap(),
+            vec![("first".into(), b"one".to_vec()), ("second".into(), b"two".to_vec())]
+        );
         assert_eq!(
             store.load_snapshot_with_cursor("chat").unwrap().unwrap(),
             (b"snapshot".to_vec(), 40229, 2)
         );
-        store
-            .acknowledge_chat_update("other-chat", "stable-id")
-            .unwrap();
-        assert_eq!(store.pending_chat_updates("chat").unwrap().len(), 2);
-        store.acknowledge_chat_update("chat", "stable-id").unwrap();
-        assert_eq!(store.pending_chat_updates("chat").unwrap(), original);
         store.delete_snapshot("chat").unwrap();
         assert!(store.pending_chat_updates("chat").unwrap().is_empty());
-        assert!(!store.chat_outbox_initialized("chat").unwrap());
     }
 }
 
 #[cfg(test)]
-mod publication_failure_tests {
+mod contention_tests {
     use super::*;
 
     fn outbox_latency_during_a_whole_save(store: std::sync::Arc<DocsStore>) -> (f64, f64, f64) {
@@ -2649,7 +2088,6 @@ mod publication_failure_tests {
             })
             .collect();
         store.save_snapshot_with_cursor("whale", &blob, 1, 2).unwrap();
-        store.initialize_chat_outbox("busy", &[]).unwrap();
         let saving = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
         let saver = {
             let (store, saving) = (saver_store, saving.clone());
@@ -2694,75 +2132,9 @@ mod publication_failure_tests {
     }
 
     #[test]
-    fn a_delta_save_retires_a_failed_publication_only_when_it_commits() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = DocsStore::open(dir.path()).unwrap();
-        let doc = loro::LoroDoc::new();
-        doc.get_text("t").insert(0, "base").unwrap();
-        doc.commit();
-        let vv = doc.oplog_vv();
-        let base = store
-            .save_base_snapshot("chat", &doc.export(loro::ExportMode::Snapshot).unwrap(), 42, 2)
-            .unwrap();
-        store.initialize_chat_outbox("chat", &[]).unwrap();
-        store.conn().execute_batch("CREATE TRIGGER fail_publication BEFORE INSERT ON chat_outbox BEGIN SELECT RAISE(FAIL, 'injected disk failure'); END;").unwrap();
-        assert!(store.enqueue_chat_update("chat", "batch", b"op").is_err());
-        doc.get_text("t").insert(4, " + op").unwrap();
-        doc.commit();
-        let update = doc.export(loro::ExportMode::updates(&vv)).unwrap();
-
-        store.conn().execute_batch("CREATE TRIGGER fail_delta BEFORE INSERT ON snapshot_deltas BEGIN SELECT RAISE(FAIL, 'injected disk failure'); END;").unwrap();
-        assert!(store.append_snapshot_delta("chat", base, &update, 43).is_err());
-        assert!(store.chat_outbox_initialized("chat").unwrap());
-        assert_eq!(store.snapshot_cursor("chat").unwrap(), 42);
-
-        store.conn().execute_batch("DROP TRIGGER fail_delta;").unwrap();
-        assert!(store.append_snapshot_delta("chat", base, &update, 43).unwrap());
-        drop(store);
-        let reopened = DocsStore::open(dir.path()).unwrap();
-        assert!(!reopened.chat_outbox_initialized("chat").unwrap());
-        let (bytes, cursor, _) = reopened.load_snapshot_with_cursor("chat").unwrap().unwrap();
-        let loaded = loro::LoroDoc::new();
-        loaded.import(&bytes).unwrap();
-        assert_eq!((loaded.get_text("t").to_string(), cursor), ("base + op".into(), 43));
-    }
-    #[test]
-    fn cursor_save_after_failed_outbox_write_keeps_a_durable_replay_obligation() {
-        for cursor_save in [false, true] {
-            let dir = tempfile::tempdir().unwrap();
-            let store = DocsStore::open(dir.path()).unwrap();
-            store
-                .save_snapshot_with_cursor("chat", b"before", 42, 2)
-                .unwrap();
-            store.initialize_chat_outbox("chat", &[]).unwrap();
-            store.conn().execute_batch("CREATE TRIGGER fail_publication BEFORE INSERT ON chat_outbox BEGIN SELECT RAISE(FAIL, 'injected disk failure'); END;").unwrap();
-            assert!(
-                store
-                    .enqueue_chat_update("chat", "batch", b"cleanup")
-                    .is_err()
-            );
-            if cursor_save {
-                store
-                    .save_snapshot_with_cursor("chat", b"after", 43, 2)
-                    .unwrap();
-            } else {
-                store.save_snapshot("chat", b"after").unwrap();
-            }
-            drop(store);
-            let reopened = DocsStore::open(dir.path()).unwrap();
-            assert!(!reopened.chat_outbox_initialized("chat").unwrap());
-            assert_eq!(
-                reopened.load_snapshot_with_cursor("chat").unwrap().unwrap(),
-                (b"after".to_vec(), if cursor_save { 43 } else { 42 }, 2)
-            );
-        }
-    }
-
-    #[test]
     fn enqueue_chat_update_retries_through_busy_lock_beyond_single_timeout() {
         let dir = tempfile::tempdir().unwrap();
         let store = std::sync::Arc::new(DocsStore::open(dir.path()).unwrap());
-        store.initialize_chat_outbox("chat", &[]).unwrap();
         store
             .conn()
             .busy_timeout(Duration::from_millis(50))
@@ -2949,74 +2321,7 @@ mod maintenance_tests {
     }
 
     #[test]
-    fn sidecar_revs_are_monotonic_across_restarts_and_ack_guards_newer_corrections() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = DocsStore::open(dir.path()).unwrap();
-        let key = "chat1/chat1--sub--t1";
-        let r1 = store
-            .next_sidecar_rev(key, "chat1", "chat1--sub--t1", "text/plain; charset=utf-8", None)
-            .unwrap();
-        assert_eq!(r1, 1);
-        assert!(store.list_pending_sidecar_corrections().unwrap().is_empty());
-
-        let r2 = store
-            .next_sidecar_rev(
-                key,
-                "chat1",
-                "chat1--sub--t1",
-                "text/plain; charset=utf-8",
-                Some(b"redacted-v2"),
-            )
-            .unwrap();
-        assert_eq!(r2, 2);
-
-        drop(store);
-        let store = DocsStore::open(dir.path()).unwrap();
-        let pending = store.list_pending_sidecar_corrections().unwrap();
-        assert_eq!(pending.len(), 1);
-        assert_eq!(pending[0].rev, 2);
-        assert_eq!(pending[0].body, b"redacted-v2");
-
-        let r3_routine = store
-            .next_sidecar_rev(key, "chat1", "chat1--sub--t1", "text/plain; charset=utf-8", None)
-            .unwrap();
-        assert_eq!(r3_routine, 3);
-        drop(store);
-        let store = DocsStore::open(dir.path()).unwrap();
-        let pending_after_routine = store.list_pending_sidecar_corrections().unwrap();
-        assert_eq!(pending_after_routine.len(), 1);
-        assert_eq!(pending_after_routine[0].rev, 2);
-        assert_eq!(pending_after_routine[0].body, b"redacted-v2");
-
-        store.ack_sidecar_correction(key, r2).unwrap();
-        assert!(store.list_pending_sidecar_corrections().unwrap().is_empty());
-
-        let r4 = store
-            .next_sidecar_rev(
-                key,
-                "chat1",
-                "chat1--sub--t1",
-                "text/plain; charset=utf-8",
-                Some(b"redacted-v4"),
-            )
-            .unwrap();
-        assert_eq!(r4, 4);
-        store.ack_sidecar_correction(key, r2).unwrap();
-        let still_pending = store.list_pending_sidecar_corrections().unwrap();
-        assert_eq!(still_pending.len(), 1);
-        assert_eq!(still_pending[0].rev, 4);
-        assert_eq!(still_pending[0].body, b"redacted-v4");
-
-        store.ack_sidecar_correction(key, r4).unwrap();
-        assert!(store.list_pending_sidecar_corrections().unwrap().is_empty());
-        let r5 = store
-            .next_sidecar_rev(key, "chat1", "chat1--sub--t1", "text/plain; charset=utf-8", None)
-            .unwrap();
-        assert_eq!(r5, 5);
-    }
-
-    #[test]
-    fn sidecar_blobs_upgrades_from_prior_v13_schema_and_reconciles_pending_bodies() {
+    fn an_older_sidecar_table_still_upgrades() {
         let dir = tempfile::tempdir().unwrap();
         {
             let store = DocsStore::open(dir.path()).unwrap();
@@ -3062,65 +2367,21 @@ mod maintenance_tests {
         }
 
         let store = DocsStore::open(dir.path()).unwrap();
-        let pending = store.list_pending_sidecar_corrections().unwrap();
-        assert_eq!(pending.len(), 1);
-        assert_eq!(pending[0].blob_key, "chat1/chat1--sub--legacy");
-        assert_eq!(pending[0].rev, 4);
-        assert_eq!(pending[0].body, b"legacy-redacted");
-
-        store
-            .ack_sidecar_correction("chat1/chat1--sub--legacy", 4)
+        let rows: Vec<(String, i64, Option<i64>)> = store
+            .conn()
+            .prepare("SELECT blob_key, rev, pending_rev FROM sidecar_blobs ORDER BY blob_key")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
             .unwrap();
-        assert!(store.list_pending_sidecar_corrections().unwrap().is_empty());
-        let next_legacy = store
-            .next_sidecar_rev(
-                "chat1/chat1--sub--legacy",
-                "chat1",
-                "chat1--sub--legacy",
-                "text/plain; charset=utf-8",
-                Some(b"fresh-v5"),
-            )
-            .unwrap();
-        assert_eq!(next_legacy, 5);
-        store
-            .ack_sidecar_correction("chat1/chat1--sub--legacy", 5)
-            .unwrap();
-        assert!(store.list_pending_sidecar_corrections().unwrap().is_empty());
-
-        let next_acked = store
-            .next_sidecar_rev(
-                "chat1/chat1--sub--acked",
-                "chat1",
-                "chat1--sub--acked",
-                "text/plain; charset=utf-8",
-                None,
-            )
-            .unwrap();
-        assert_eq!(next_acked, 6);
-
-        let dir2 = tempfile::tempdir().unwrap();
-        {
-            let store2 = DocsStore::open(dir2.path()).unwrap();
-            let rev = store2
-                .next_sidecar_rev(
-                    "chat2/p1",
-                    "chat2",
-                    "p1",
-                    "text/plain; charset=utf-8",
-                    Some(b"already-keyed"),
-                )
-                .unwrap();
-            assert_eq!(rev, 1);
-            store2
-                .conn()
-                .execute("DELETE FROM schema_migrations WHERE version > 13", [])
-                .unwrap();
-        }
-        let store2 = DocsStore::open(dir2.path()).unwrap();
-        let pending2 = store2.list_pending_sidecar_corrections().unwrap();
-        assert_eq!(pending2.len(), 1);
-        assert_eq!(pending2[0].rev, 1);
-        assert_eq!(pending2[0].body, b"already-keyed");
+        assert_eq!(
+            rows,
+            vec![
+                ("chat1/chat1--sub--acked".to_string(), 5, None),
+                ("chat1/chat1--sub--legacy".to_string(), 4, Some(4)),
+            ]
+        );
     }
 
     #[test]
@@ -3196,37 +2457,6 @@ mod maintenance_tests {
             assert_eq!(store.snapshot_delta_stats("chat").unwrap(), (0, 0));
             assert_eq!(store.row_delta_stats("chat").unwrap(), (0, 0));
         }
-    }
-
-    #[test]
-    fn bulk_outbox_retirement_preserves_checkpoint_obligations() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = DocsStore::open(dir.path()).unwrap();
-        store
-            .enqueue_chat_update("chat", "ordinary-1", b"small")
-            .unwrap();
-        store
-            .enqueue_rejected_chat_update("chat", "checkpoint-1", b"oversized")
-            .unwrap();
-
-        let ordinary = store.pending_non_rejected_chat_updates("chat").unwrap();
-        assert_eq!(ordinary, vec![("ordinary-1".to_string(), b"small".to_vec())]);
-
-        store
-            .acknowledge_chat_updates(
-                "chat",
-                &["ordinary-1".to_string(), "checkpoint-1".to_string()],
-            )
-            .unwrap();
-
-        assert!(store.pending_non_rejected_chat_updates("chat").unwrap().is_empty());
-        assert_eq!(
-            store.rejected_chat_updates("chat").unwrap(),
-            vec![("checkpoint-1".to_string(), b"oversized".to_vec())]
-        );
-
-        store.acknowledge_chat_update("chat", "checkpoint-1").unwrap();
-        assert!(store.rejected_chat_updates("chat").unwrap().is_empty());
     }
 
     #[test]
@@ -3364,81 +2594,6 @@ mod maintenance_tests {
     }
 
     #[test]
-    fn enqueue_chat_updates_is_atomic_across_multi_chunk_batches() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = DocsStore::open(dir.path()).unwrap();
-        let db = Connection::open(dir.path().join("docs.sqlite3")).unwrap();
-        db.execute_batch(
-            "CREATE TRIGGER fail_second_chunk BEFORE INSERT ON chat_outbox \
-             WHEN NEW.batch_id='chunk-2' BEGIN SELECT RAISE(FAIL,'fail second chunk'); END;",
-        )
-        .unwrap();
-
-        let batch = vec![
-            ("chunk-1".to_string(), b"first".to_vec()),
-            ("chunk-2".to_string(), b"second".to_vec()),
-        ];
-        assert!(store.enqueue_chat_updates("atomic-chat", &batch).is_err());
-        assert!(
-            store.pending_chat_updates("atomic-chat").unwrap().is_empty(),
-            "failed multi-chunk write must roll back earlier chunks"
-        );
-
-        db.execute_batch("DROP TRIGGER fail_second_chunk;").unwrap();
-        store.enqueue_chat_updates("atomic-chat", &batch).unwrap();
-        assert_eq!(store.pending_chat_updates("atomic-chat").unwrap(), batch);
-    }
-
-    #[test]
-    fn pending_uploadable_chat_updates_holds_rows_after_earliest_checkpoint_obligation() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = DocsStore::open(dir.path()).unwrap();
-
-        store
-            .enqueue_chat_update("barrier", "before-1", b"b1")
-            .unwrap();
-        store
-            .enqueue_rejected_chat_update("barrier", "big-1", b"o1")
-            .unwrap();
-        store
-            .enqueue_chat_update("barrier", "after-1", b"a1")
-            .unwrap();
-        store
-            .enqueue_rejected_chat_update("barrier", "big-2", b"o2")
-            .unwrap();
-        store
-            .enqueue_chat_update("barrier", "after-2", b"a2")
-            .unwrap();
-
-        assert!(store.has_rejected_chat_updates("barrier").unwrap());
-        assert_eq!(
-            store.pending_uploadable_chat_updates("barrier").unwrap(),
-            vec![("before-1".to_string(), b"b1".to_vec())]
-        );
-
-        store.acknowledge_chat_update("barrier", "big-1").unwrap();
-        assert!(store.has_rejected_chat_updates("barrier").unwrap());
-        assert_eq!(
-            store.pending_uploadable_chat_updates("barrier").unwrap(),
-            vec![
-                ("before-1".to_string(), b"b1".to_vec()),
-                ("after-1".to_string(), b"a1".to_vec()),
-            ]
-        );
-
-        store.acknowledge_chat_update("barrier", "big-2").unwrap();
-        assert!(!store.has_rejected_chat_updates("barrier").unwrap());
-        assert_eq!(
-            store.pending_uploadable_chat_updates("barrier").unwrap(),
-            vec![
-                ("before-1".to_string(), b"b1".to_vec()),
-                ("after-1".to_string(), b"a1".to_vec()),
-                ("after-2".to_string(), b"a2".to_vec()),
-            ]
-        );
-    }
-
-    #[test]
     fn reclaim_free_space_yields_to_concurrent_outbox_writes_for_incremental_and_legacy_stores() {
         for legacy in [false, true] {
             let dir = tempfile::tempdir().unwrap();
@@ -3472,9 +2627,8 @@ mod maintenance_tests {
             started.wait();
             let write_started = Instant::now();
             for i in 0..20 {
-                let batch = vec![(format!("b-{legacy}-{i}"), vec![1u8; 256])];
                 store
-                    .enqueue_chat_updates("active-chat", &batch)
+                    .enqueue_chat_update("active-chat", &format!("b-{legacy}-{i}"), &[1u8; 256])
                     .expect("outbox write must not fail with database is locked during reclaim");
                 std::thread::sleep(Duration::from_millis(2));
             }
@@ -3518,9 +2672,8 @@ mod maintenance_tests {
 
         let started = Instant::now();
         for i in 0..10 {
-            let batch = vec![(format!("queued-{i}"), b"msg".to_vec())];
             store
-                .enqueue_chat_updates("chat-snap-contention", &batch)
+                .enqueue_chat_update("chat-snap-contention", &format!("queued-{i}"), b"msg")
                 .expect("outbox write must succeed under concurrent snapshot saves");
             std::thread::sleep(Duration::from_millis(5));
         }

@@ -1200,7 +1200,7 @@ fn stop_when_uninstalled(
                 let gone = !installed.exists();
                 if gone || !live() {
                     tokio::select! {
-                        () = tokio::time::sleep_until(zeron_sync::wake::next_beat(CHECK)) => {}
+                        () = tokio::time::sleep_until(zeron_store::wake::next_beat(CHECK)) => {}
                         event = changed.recv() => if event.is_none() { return },
                     }
                 } else if changed.recv().await.is_none() {

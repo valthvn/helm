@@ -8,11 +8,6 @@ const TICK: Duration = Duration::from_secs(1);
 const JUMP_THRESHOLD: Duration = Duration::from_secs(5);
 
 static CHANNEL: OnceLock<broadcast::Sender<()>> = OnceLock::new();
-static ONLINE: OnceLock<broadcast::Sender<()>> = OnceLock::new();
-static PATH_OFFLINE: AtomicBool = AtomicBool::new(false);
-
-static RESTING: OnceLock<watch::Sender<bool>> = OnceLock::new();
-
 static OS_EVENTS: AtomicBool = AtomicBool::new(false);
 
 pub fn subscribe() -> broadcast::Receiver<()> {
@@ -31,8 +26,8 @@ pub fn use_os_wake_events() {
     OS_EVENTS.store(true, Ordering::Release);
 }
 
-// Only an OS resume and a satisfied path qualify. Neither a clock jump nor
-// a successful relay dial is sufficient evidence for a local agent turn.
+// Only an OS resume and a satisfied path qualify. A clock jump alone is not
+// sufficient evidence for a local agent turn.
 fn resume_path() -> &'static watch::Sender<(Option<tokio::time::Instant>, bool)> {
     static STATE: OnceLock<watch::Sender<(Option<tokio::time::Instant>, bool)>> = OnceLock::new();
     STATE.get_or_init(|| watch::channel((None, false)).0)
@@ -103,55 +98,6 @@ pub fn next_beat(period: Duration) -> tokio::time::Instant {
         wait += period_ns;
     }
     now + Duration::from_nanos(wait.min(u64::MAX as u128) as u64)
-}
-
-fn online_channel() -> &'static broadcast::Sender<()> {
-    ONLINE.get_or_init(|| broadcast::channel(4).0)
-}
-
-pub fn subscribe_online() -> broadcast::Receiver<()> {
-    online_channel().subscribe()
-}
-
-pub fn notify_online() {
-    let _ = online_channel().send(());
-}
-
-pub fn set_path_online(online: bool) {
-    let was_offline = PATH_OFFLINE.swap(!online, Ordering::Relaxed);
-    if online && was_offline {
-        tracing::info!("wake: network path restored");
-        notify_online();
-    } else if !online && !was_offline {
-        tracing::info!("wake: network path lost; parking reconnect backoffs");
-    }
-}
-
-pub fn path_is_offline() -> bool {
-    PATH_OFFLINE.load(Ordering::Relaxed)
-}
-
-fn resting() -> &'static watch::Sender<bool> {
-    RESTING.get_or_init(|| watch::channel(false).0)
-}
-
-pub fn set_resting(rest: bool) {
-    let was = resting().send_replace(rest);
-    if was && !rest {
-        notify_online();
-    }
-}
-
-pub fn is_resting() -> bool {
-    *resting().borrow()
-}
-
-pub async fn until_resting() {
-    let _ = resting().subscribe().wait_for(|rest| *rest).await.is_ok();
-}
-
-pub async fn until_awake() {
-    let _ = resting().subscribe().wait_for(|rest| !*rest).await.is_ok();
 }
 
 #[cfg(test)]

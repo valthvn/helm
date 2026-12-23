@@ -8,13 +8,11 @@ mod caller;
 mod client;
 pub mod ipc_auth;
 mod server;
-mod token;
 mod ws;
 
 pub use caller::{Caller, caller, with_caller};
 pub use client::{RpcClient, RpcSubscription, connect_ipc, connect_ipc_as_agent, connect_ws};
 pub use server::{agent_service, serve_connection, serve_ws_listener, serve_ws_listener_scoped};
-pub use token::{StaticToken, TokenError, TokenSource};
 
 pub mod methods {
     pub const VOICE_CAPABILITIES_V2: &str = "VoiceCapabilitiesV2";

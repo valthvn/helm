@@ -79,7 +79,7 @@ emits its Vitest shutdown-state diagnostic; the focused checkpoint run is clean.
 ## Reproduction
 
 ```sh
-cargo test -p zeron-sync -p zeron-rpc --features zeron-sync/mock-server
+cargo test -p zeron-store -p zeron-rpc
 cargo test -p zeron-engine --lib --test restart_resume --test misc
 cargo test -p zeron-update
 cargo test -p zeron-ui --lib -- --test-threads=1

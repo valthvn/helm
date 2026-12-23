@@ -469,7 +469,7 @@ async fn legacy_workspace_doc_migrates_instantly_on_first_boot() {
     let dir_a = tempfile::tempdir().unwrap();
     let org_dir = dir_a.path().join("orgs").join("dev-org").join("dev-user");
     {
-        let store = zeron_sync::DocsStore::open(&org_dir).expect("open store");
+        let store = zeron_store::DocsStore::open(&org_dir).expect("open store");
         let legacy = zeron_doc::WorkspaceDoc::new();
         let now = chrono::Utc::now();
         legacy
@@ -560,7 +560,7 @@ async fn legacy_workspace_doc_migrates_instantly_on_first_boot() {
 
     a.shutdown().await;
 
-    let store = zeron_sync::DocsStore::open(&org_dir).expect("reopen store");
+    let store = zeron_store::DocsStore::open(&org_dir).expect("reopen store");
     assert!(
         store
             .load_snapshot(zeron_doc::REGISTRY_DOC_ID)
