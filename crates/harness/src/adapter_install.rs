@@ -54,25 +54,25 @@ fn adapters_root_with(
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
     };
-    if let Some(dir) = value("ZERON_ADAPTERS_DIR") {
+    if let Some(dir) = value("HELM_ADE_ADAPTERS_DIR") {
         return Some(dir);
     }
-    if let Some(dir) = value("ZERON_DATA_DIR") {
+    if let Some(dir) = value("HELM_ADE_DATA_DIR") {
         return Some(dir.join("adapters"));
     }
     if platform == crate::executable::Platform::Windows {
         value("LOCALAPPDATA")
-            .map(|dir| dir.join("Zeron").join("adapters"))
+            .map(|dir| dir.join("Helm").join("adapters"))
             .or_else(|| {
                 value("USERPROFILE").map(|home| {
                     home.join("AppData")
                         .join("Local")
-                        .join("Zeron")
+                        .join("Helm")
                         .join("adapters")
                 })
             })
     } else {
-        value("HOME").map(|home| home.join(".zeron").join("adapters"))
+        value("HOME").map(|home| home.join(".helm-ade").join("adapters"))
     }
 }
 
@@ -861,15 +861,15 @@ mod tests {
 
     #[test]
     fn adapters_root_has_injected_windows_precedence_and_fallbacks() {
-        let explicit = PathBuf::from(r"D:\Zeron adapters");
-        let data = PathBuf::from(r"E:\Zeron data");
+        let explicit = PathBuf::from(r"D:\Helm adapters");
+        let data = PathBuf::from(r"E:\Helm data");
         let local = PathBuf::from(r"C:\Users\Ada\AppData\Local");
         let profile = PathBuf::from(r"C:\Users\Ada");
         assert_eq!(
             adapters_root_with(
                 &env(&[
-                    ("ZERON_ADAPTERS_DIR", explicit.clone().into_os_string()),
-                    ("ZERON_DATA_DIR", data.clone().into_os_string()),
+                    ("HELM_ADE_ADAPTERS_DIR", explicit.clone().into_os_string()),
+                    ("HELM_ADE_DATA_DIR", data.clone().into_os_string()),
                     ("LOCALAPPDATA", local.clone().into_os_string()),
                 ]),
                 crate::executable::Platform::Windows,
@@ -878,7 +878,7 @@ mod tests {
         );
         assert_eq!(
             adapters_root_with(
-                &env(&[("ZERON_DATA_DIR", data.clone().into_os_string())]),
+                &env(&[("HELM_ADE_DATA_DIR", data.clone().into_os_string())]),
                 crate::executable::Platform::Windows,
             ),
             Some(data.join("adapters"))
@@ -888,7 +888,7 @@ mod tests {
                 &env(&[("LOCALAPPDATA", local.clone().into_os_string())]),
                 crate::executable::Platform::Windows,
             ),
-            Some(local.join("Zeron").join("adapters"))
+            Some(local.join("Helm").join("adapters"))
         );
         assert_eq!(
             adapters_root_with(
@@ -899,7 +899,7 @@ mod tests {
                 profile
                     .join("AppData")
                     .join("Local")
-                    .join("Zeron")
+                    .join("Helm")
                     .join("adapters")
             )
         );

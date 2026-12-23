@@ -1000,7 +1000,7 @@ impl Grant {
         if self.state.scope != GrantScope::Run {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
-                "external server gateway grants cannot be written to ZERON_RUN_FILE",
+                "external server gateway grants cannot be written to HELM_ADE_RUN_FILE",
             ));
         }
         let mut slot = lock(&self.run_file);
@@ -2219,7 +2219,7 @@ async fn handle_pool(
                 return json_response(
                     StatusCode::FORBIDDEN,
                     &json!({
-                        "error": "external MCP tools cannot be invoked through Zeron's pooled endpoint in restricted access mode; use the directly attached approval-gated MCP server tool"
+                        "error": "external MCP tools cannot be invoked through Helm's pooled endpoint in restricted access mode; use the directly attached approval-gated MCP server tool"
                     }),
                 );
             }
@@ -2360,7 +2360,7 @@ async fn handle(
         if grant.scope != GrantScope::Run {
             return refusal(
                 StatusCode::FORBIDDEN,
-                "external server gateway capability cannot access Zeron pool endpoints",
+                "external server gateway capability cannot access Helm pool endpoints",
             );
         }
         let path = request.uri().path().to_owned();
@@ -2406,7 +2406,7 @@ async fn handle(
     if grant.scope != GrantScope::Run {
         return refusal(
             StatusCode::FORBIDDEN,
-            "external server gateway capability cannot access Zeron MCP endpoint",
+            "external server gateway capability cannot access Helm MCP endpoint",
         );
     }
     let body = match collect_body_bounded_for_grant(&grant, request.into_body()).await {

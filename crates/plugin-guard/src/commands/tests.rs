@@ -67,7 +67,7 @@ fn gh_keychain_helper_cannot_keep_plugin_pipes_open() {
 #[test]
 fn it_sets_only_harmless_variables() {
     let ran = run_on(
-        &json!({ "program": "printenv", "args": ["ZERON_PLUGIN_WORD"], "env": { "ZERON_PLUGIN_WORD": "hello", "LC_ALL": "C" } }),
+        &json!({ "program": "printenv", "args": ["HELM_ADE_PLUGIN_WORD"], "env": { "HELM_ADE_PLUGIN_WORD": "hello", "LC_ALL": "C" } }),
         &allowed(&["printenv"]),
         PATH,
         &|_| false,
@@ -95,8 +95,8 @@ fn it_sets_only_harmless_variables() {
         json!({ "EDITOR": "touch /tmp/x" }),
         json!({ "PAGER": "touch /tmp/x" }),
         json!({ "HOME": "/tmp" }),
-        json!({ "ZERON_PLUGIN_": "x" }),
-        json!({ "ZERON_IPC_TOKEN_FILE": "/tmp/x" }),
+        json!({ "HELM_ADE_PLUGIN_": "x" }),
+        json!({ "HELM_ADE_IPC_TOKEN_FILE": "/tmp/x" }),
         json!({ "lower": "x" }),
         json!({ "1X": "x" }),
         json!({ "LANG": 3 }),

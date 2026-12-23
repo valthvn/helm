@@ -50,13 +50,13 @@ async fn wait_until(mut condition: impl FnMut() -> bool) {
 }
 
 fn edge_url(org: &str, user: &str) -> String {
-    let base = std::env::var("ZERON_EDGE_WS")
-        .expect("set ZERON_EDGE_WS to the edge origin, e.g. ws://127.0.0.1:27640");
+    let base = std::env::var("HELM_ADE_EDGE_WS")
+        .expect("set HELM_ADE_EDGE_WS to the edge origin, e.g. ws://127.0.0.1:27640");
     format!("{base}/registry/{org}/ws?token={user}@{org}&device=it")
 }
 
 #[tokio::test]
-#[ignore = "requires a live edge: set ZERON_EDGE_WS (e.g. ws://127.0.0.1:27640)"]
+#[ignore = "requires a live edge: set HELM_ADE_EDGE_WS (e.g. ws://127.0.0.1:27640)"]
 async fn two_rust_clients_converge_through_a_real_registry_do() {
     let org = format!("org{}", uuid::Uuid::new_v4().simple());
     let url = edge_url(&org, "alice");
@@ -164,7 +164,7 @@ async fn two_rust_clients_converge_through_a_real_registry_do() {
 }
 
 #[tokio::test]
-#[ignore = "requires a live edge: set ZERON_EDGE_WS (e.g. ws://127.0.0.1:27640)"]
+#[ignore = "requires a live edge: set HELM_ADE_EDGE_WS (e.g. ws://127.0.0.1:27640)"]
 async fn cursor_delta_and_churn_stay_bounded_on_a_real_do() {
     let org = format!("org{}", uuid::Uuid::new_v4().simple());
     let url = edge_url(&org, "alice");

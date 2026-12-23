@@ -91,8 +91,8 @@ impl Origin {
                 .filter(|v| !v.is_empty())
         };
         Self {
-            chat_id: read("ZERON_CHAT_ID"),
-            device_id: read("ZERON_DEVICE_ID"),
+            chat_id: read("HELM_ADE_CHAT_ID"),
+            device_id: read("HELM_ADE_DEVICE_ID"),
             side_chats_only: read(zeron_proto::McpServer::SIDE_CHATS_ONLY_ENV).as_deref()
                 == Some("1"),
             waits_on_background: read(zeron_proto::McpServer::WAITS_ON_BACKGROUND_ENV)
@@ -106,7 +106,7 @@ impl Origin {
             cwd: std::env::current_dir()
                 .ok()
                 .map(|p| p.to_string_lossy().into_owned()),
-            allow_external_pool_calls: read("ZERON_RESTRICT_EXTERNAL_POOL").as_deref() != Some("1"),
+            allow_external_pool_calls: read("HELM_ADE_RESTRICT_EXTERNAL_POOL").as_deref() != Some("1"),
         }
     }
 }
@@ -212,7 +212,7 @@ impl Zeron {
             .await
             .map_err(|e| {
                 anyhow!(
-                    "no Zeron engine reachable at ws://127.0.0.1:{port} ({e}) — is Zeron running?"
+                    "no Helm engine reachable at ws://127.0.0.1:{port} ({e}) — is Helm running?"
                 )
             })?;
         let client = Arc::new(client);

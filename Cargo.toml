@@ -21,8 +21,6 @@ members = [
     "crates/cli",
     "crates/launch",
     "crates/notify",
-    "crates/syntax",
-    "crates/markdown",
     "crates/mcp",
     "crates/visual",
     "crates/visual-gpu",
@@ -40,10 +38,8 @@ publish = false
 [workspace.dependencies]
 zeron-voice-session = { path = "crates/voice-session" }
 zeron-orb = { path = "crates/orb" }
-zeron-term = { path = "crates/term" }
 zeron-term-link = { path = "crates/term-link" }
 zeron-voice-media = { path = "crates/voice-media" }
-zeron-audio = { path = "crates/audio" }
 zeron-proto = { path = "crates/proto" }
 zeron-preview = { path = "crates/preview" }
 zeron-preview-label = { path = "crates/preview-label" }
@@ -56,13 +52,9 @@ zeron-update = { path = "crates/update" }
 zeron-cli = { path = "crates/cli" }
 zeron-launch = { path = "crates/launch" }
 zeron-notify = { path = "crates/notify" }
-zeron-syntax = { path = "crates/syntax" }
-zeron-markdown = { path = "crates/markdown" }
 zeron-theme = { path = "crates/theme" }
 zeron-mcp = { path = "crates/mcp" }
-zatex = { path = "crates/zatex" }
 zeron-visual = { path = "crates/visual" }
-zeron-visual-gpu = { path = "crates/visual-gpu" }
 zeron-plugin-guard = { path = "crates/plugin-guard" }
 
 loro = "1.17"
@@ -102,9 +94,6 @@ notify = "7"
 portable-pty = "0.8"
 alacritty_terminal = "0.26"
 pulldown-cmark = "0.12"
-unicode-segmentation = "1"
-unicode-width = "0.2"
-fontdb = "0.23"
 ttf-parser = "0.25.1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "system-proxy"] }
 ignore = "0.4"

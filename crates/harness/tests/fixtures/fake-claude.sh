@@ -53,7 +53,7 @@ case "$first" in
   server='native subagents'
   for arg in "$@"; do
     [ "$arg" = "--disallowedTools=Agent,Task,Workflow" ] && tools='"Bash"'
-    case "$arg" in *'"ZERON_SIDE_CHATS_ONLY":"1"'*) server='side chats only' ;; esac
+    case "$arg" in *'"HELM_ADE_SIDE_CHATS_ONLY":"1"'*) server='side chats only' ;; esac
   done
   emit "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-fable-5\",\"tools\":[$tools],\"cwd\":\"/tmp\",\"session_id\":\"sess-native\"}"
   emit "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"$server\"}}}"
@@ -625,7 +625,7 @@ case "$first" in
 
 *scenario:grandchild*)
   sleep 300 </dev/null >/dev/null 2>&1 &
-  printf '%s' "$!" > "$ZERON_TEST_PIDFILE"
+  printf '%s' "$!" > "$HELM_ADE_TEST_PIDFILE"
   emit '{"type":"system","subtype":"init","model":"claude-fable-5","tools":[],"cwd":"/tmp","session_id":"sess-gc"}'
   emit '{"type":"result","subtype":"success","result":"done","usage":{"input_tokens":1,"output_tokens":1},"session_id":"sess-gc"}'
   ;;

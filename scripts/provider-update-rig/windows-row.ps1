@@ -13,9 +13,9 @@ param(
 $ErrorActionPreference = "Stop"
 $rig = "$env:TEMP\zeron-rig"
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
-$exe = if ($Label -eq "after") { "$repo\target\debug\zeron-engine.exe" } else { if ($BeforeExe) { $BeforeExe } else { "$repo\..\zeron-before\target-before\debug\zeron-engine.exe" } }
+$exe = if ($Label -eq "after") { "$repo\target\debug\helm-ade-engine.exe" } else { if ($BeforeExe) { $BeforeExe } else { "$repo\..\zeron-before\target-before\debug\helm-ade-engine.exe" } }
 $c = "$repo\scripts\provider-update-rig\rigclient\target\debug\rigclient.exe"
-if ($Port -eq 27654) { throw "never the real engine's port" }
+if ($Port -eq 27754) { throw "never the real engine's port" }
 
 $run = "$rig\runs\$Label-$Row"
 if (Test-Path $run) { Remove-Item -Recurse -Force $run }
@@ -23,9 +23,9 @@ $data = "$run\data"; $home_ = "$run\home"
 foreach ($d in $data, $home_, "$home_\AppData\Roaming", "$home_\AppData\Local", "$run\tmp") { New-Item -ItemType Directory -Force $d | Out-Null }
 
 $vars = @{
-  ZERON_DATA_DIR = $data; ZERON_IPC_PORT = "$Port"
-  ZERON_EDGE_URL = "http://127.0.0.1:1"; ZERON_DISABLE_NOTIFICATIONS = "1"; ZERON_AUTO_UPDATE = "0"
-  ZERON_NO_LOGIN_SHELL = "1"
+  HELM_ADE_DATA_DIR = $data; HELM_ADE_IPC_PORT = "$Port"
+  HELM_ADE_EDGE_URL = "http://127.0.0.1:1"; HELM_ADE_DISABLE_NOTIFICATIONS = "1"; HELM_ADE_AUTO_UPDATE = "0"
+  HELM_ADE_NO_LOGIN_SHELL = "1"
   USERPROFILE = $home_; HOME = $home_
   APPDATA = "$home_\AppData\Roaming"; LOCALAPPDATA = "$home_\AppData\Local"
   TEMP = "$run\tmp"; TMP = "$run\tmp"

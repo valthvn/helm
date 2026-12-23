@@ -420,7 +420,7 @@ fn chat_image_folder(
             .filter_map(|dir| std::fs::canonicalize(dir).ok())
             .any(|dir| dir.starts_with(&canonical))
     {
-        return Err("the chat works in the home folder, above it, or around Zeron's data");
+        return Err("the chat works in the home folder, above it, or around Helm's data");
     }
     Ok(folder)
 }
@@ -1149,7 +1149,7 @@ impl EngineRpc {
         if matches!(method, methods::SET_NATIVE_SUBAGENTS | methods::SET_CODE_MODE | methods::SET_ZERON_MCP_ONLY) {
             if !zeron_rpc::caller().is_local() {
                 return Err(RpcError::Failed(format!(
-                    "{method}: how agents run on Cloud is changed in Zeron's own window"
+                    "{method}: how agents run on Cloud is changed in Helm's own window"
                 )));
             }
             let p: SetHarnessEnabledParams = parse_params(params)?;
@@ -1320,7 +1320,7 @@ impl EngineRpc {
             .find(|repo| repo.full_name.eq_ignore_ascii_case(&full_name))
             .ok_or_else(|| {
                 RpcError::Failed(format!(
-                    "Cloud can't reach {full_name} — install the Zeron GitHub App on it in Settings → Cloud."
+                    "Cloud can't reach {full_name} — install the Helm GitHub App on it in Settings → Cloud."
                 ))
             })?;
         let session = cloud_client
@@ -1722,7 +1722,7 @@ impl EngineRpc {
     async fn forward_api_key(&self, target: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
         if !zeron_rpc::caller().is_local() {
             return Err(RpcError::Failed(
-                "An API key is sent to another device only from this computer's own Zeron.".into(),
+                "An API key is sent to another device only from this computer's own Helm.".into(),
             ));
         }
         let p: AddAgentApiKeyParams = serde_json::from_value(params.clone())
@@ -2180,7 +2180,7 @@ impl EngineRpc {
                 }
                 if switching && !self.host_switches_providers(&chat_id) {
                     return Err(RpcError::Failed(
-                        "This chat's computer needs a newer Zeron to switch provider".into(),
+                        "This chat's computer needs a newer Helm to switch provider".into(),
                     ));
                 }
                 self.voice.retire_chat(&chat_id);
@@ -2374,7 +2374,7 @@ async fn run_requested_install(
     cancel: zeron_harness::CancellationToken,
 ) -> Result<(), zeron_harness::HarnessError> {
     #[cfg(test)]
-    if let Ok(script) = std::env::var(format!("ZERON_INSTALLER_COMMAND_{harness:?}").to_uppercase())
+    if let Ok(script) = std::env::var(format!("HELM_ADE_INSTALLER_COMMAND_{harness:?}").to_uppercase())
     {
         return zeron_harness::install::install_with_command(harness, &script, cancel).await;
     }
@@ -2482,8 +2482,8 @@ const CLOUD_KEYS_IN_VAULT: &str =
 fn older_key_engine(error: RpcError) -> RpcError {
     if error.to_string().contains("only answered over this device's local IPC") {
         RpcError::Failed(
-            "That device's Zeron is too old to take an API key from another device. \
-             Update Zeron there, or add the key on that device."
+            "That device's Helm is too old to take an API key from another device. \
+             Update Helm there, or add the key on that device."
                 .into(),
         )
     } else {
@@ -3942,7 +3942,7 @@ impl RpcService for EngineRpc {
                         .is_some_and(|current| current.harness != cfg.harness);
                     if switching && !self.host_switches_providers(&p.chat_id) {
                         return Err(RpcError::Failed(
-                            "This chat's computer needs a newer Zeron to switch provider".into(),
+                            "This chat's computer needs a newer Helm to switch provider".into(),
                         ));
                     }
                 }
@@ -6297,13 +6297,13 @@ mod tests {
     #[cfg(unix)]
     async fn installer_rpc_fixture(mode: &str) {
         use std::{os::unix::fs::PermissionsExt, sync::Arc};
-        if std::env::var_os("ZERON_INSTALL_FIXTURE_CHILD").is_none() {
+        if std::env::var_os("HELM_ADE_INSTALL_FIXTURE_CHILD").is_none() {
             let root = tempfile::tempdir().unwrap();
             let bin = root.path().join("bin");
             std::fs::create_dir(&bin).unwrap();
             let script = match mode {
                 "success" => {
-                    "test -z \"$ZERON_INSTALL_FIXTURE_CHILD\" && test -z \"$CLAUDECODE\" && printf '#!/bin/sh\\necho 99.0.0\\n' > \"$CODEX_EXECUTABLE\" && /bin/chmod +x \"$CODEX_EXECUTABLE\""
+                    "test -z \"$HELM_ADE_INSTALL_FIXTURE_CHILD\" && test -z \"$CLAUDECODE\" && printf '#!/bin/sh\\necho 99.0.0\\n' > \"$CODEX_EXECUTABLE\" && /bin/chmod +x \"$CODEX_EXECUTABLE\""
                 }
                 "failure" => "echo 'fixture failure api_key=private' >&2; exit 7",
                 "missing" => "exit 0",
@@ -6314,9 +6314,9 @@ mod tests {
             let test = format!("rpc::tests::installer_rpc_{mode}");
             let output = tokio::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", &test, "--nocapture", "--include-ignored"])
-                .env("ZERON_INSTALL_FIXTURE_CHILD", root.path())
-                .env("ZERON_INSTALLER_COMMAND_CODEX", script)
-                .env("ZERON_NO_LOGIN_SHELL", "1")
+                .env("HELM_ADE_INSTALL_FIXTURE_CHILD", root.path())
+                .env("HELM_ADE_INSTALLER_COMMAND_CODEX", script)
+                .env("HELM_ADE_NO_LOGIN_SHELL", "1")
                 .env("HOME", root.path())
                 .env("XDG_CONFIG_HOME", root.path().join("config"))
                 .env("CODEX_EXECUTABLE", bin.join("codex"))
@@ -6345,7 +6345,7 @@ mod tests {
             return;
         }
         let root =
-            std::path::PathBuf::from(std::env::var_os("ZERON_INSTALL_FIXTURE_CHILD").unwrap());
+            std::path::PathBuf::from(std::env::var_os("HELM_ADE_INSTALL_FIXTURE_CHILD").unwrap());
         let registry = Arc::new(HarnessRegistry::new());
         registry.register(Arc::new(zeron_harness::CodexHarness::new()));
         let core = crate::EngineCore::assemble(
@@ -6453,7 +6453,7 @@ mod tests {
         use std::io::Write;
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         use zeron_harness::archive_install::{ArchivePin, ensure_installed, installed_entry};
-        if std::env::var_os("ZERON_INSTALL_RPC_TEST").is_none() {
+        if std::env::var_os("HELM_ADE_INSTALL_RPC_TEST").is_none() {
             let root = tempfile::tempdir().unwrap();
             let output = tokio::process::Command::new(std::env::current_exe().unwrap())
                 .args([
@@ -6461,8 +6461,8 @@ mod tests {
                     "rpc::tests::explicit_install_rpc_verifies_archive_and_refreshes_descriptors",
                     "--nocapture",
                 ])
-                .env("ZERON_INSTALL_RPC_TEST", "1")
-                .env("ZERON_ADAPTERS_DIR", root.path())
+                .env("HELM_ADE_INSTALL_RPC_TEST", "1")
+                .env("HELM_ADE_ADAPTERS_DIR", root.path())
                 .output()
                 .await
                 .unwrap();
@@ -6975,7 +6975,7 @@ mod tests {
     fn chat_image_folders_fail_closed() {
         let home = tempfile::tempdir().unwrap();
         let project = home.path().join("code").join("app");
-        let data = home.path().join(".zeron");
+        let data = home.path().join(".helm-ade");
         let scratch_root = data.join("scratch");
         std::fs::create_dir_all(&project).unwrap();
         std::fs::create_dir_all(scratch_root.join("2026-10-25-a1b2c3d4")).unwrap();
@@ -6991,7 +6991,7 @@ mod tests {
             Ok(project.clone())
         );
         assert_eq!(
-            folder(Some("~/.zeron/scratch/2026-10-25-a1b2c3d4")),
+            folder(Some("~/.helm-ade/scratch/2026-10-25-a1b2c3d4")),
             Ok(scratch_root.join("2026-10-25-a1b2c3d4"))
         );
         let text = |path: &std::path::Path| path.to_string_lossy().into_owned();
@@ -7008,16 +7008,16 @@ mod tests {
             (Some("relative/app"), "not an absolute path"),
             (Some(missing.as_str()), "doesn't exist"),
             (
-                Some("~/.zeron/scratch/2026-10-25-zzzz9999"),
+                Some("~/.helm-ade/scratch/2026-10-25-zzzz9999"),
                 "doesn't exist",
             ),
             (Some(home_text.as_str()), "home folder, above it"),
             (Some(above_home.as_str()), "home folder, above it"),
             (Some(root.as_str()), "home folder, above it"),
-            (Some(data_text.as_str()), "around Zeron's data"),
-            (Some(scratch_text.as_str()), "around Zeron's data"),
-            (Some("~/.zeron/scratch/."), "around Zeron's data"),
-            (Some("~/.zeron/scratch/.."), "around Zeron's data"),
+            (Some(data_text.as_str()), "around Helm's data"),
+            (Some(scratch_text.as_str()), "around Helm's data"),
+            (Some("~/.helm-ade/scratch/."), "around Helm's data"),
+            (Some("~/.helm-ade/scratch/.."), "around Helm's data"),
         ] {
             let error = folder(cwd).expect_err(&format!("{cwd:?}"));
             assert!(error.contains(why), "{cwd:?}: {error}");
@@ -7793,7 +7793,7 @@ mod cold_open_tests {
     #[ignore = "benchmark: builds tens of MB of chat"]
     async fn cold_open_first_frame_bench() {
         const RUNS: usize = 7;
-        let sizes: Vec<usize> = std::env::var("ZERON_COLD_OPEN_ENTRIES")
+        let sizes: Vec<usize> = std::env::var("HELM_ADE_COLD_OPEN_ENTRIES")
             .ok()
             .map(|v| v.split(',').map(|n| n.parse().unwrap()).collect())
             .unwrap_or_else(|| vec![4_000, 20_000]);

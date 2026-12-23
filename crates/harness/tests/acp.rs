@@ -1931,7 +1931,7 @@ fn antigravity_sign_in_preserves_relative_home_auth_in_a_separate_process() {
         .current_dir(parent_cwd.path())
         .env("HOME", child_home.path())
         .env("GEMINI_HOME", "relative-gemini-home")
-        .env("ZERON_TEST_EXPECTED_GEMINI_HOME", &gemini_home)
+        .env("HELM_ADE_TEST_EXPECTED_GEMINI_HOME", &gemini_home)
         .output()
         .unwrap();
     assert!(
@@ -1944,7 +1944,7 @@ fn antigravity_sign_in_preserves_relative_home_auth_in_a_separate_process() {
 
 #[tokio::test]
 async fn antigravity_auth_path_subprocess() {
-    if std::env::var_os("ZERON_TEST_EXPECTED_GEMINI_HOME").is_none() {
+    if std::env::var_os("HELM_ADE_TEST_EXPECTED_GEMINI_HOME").is_none() {
         return;
     }
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -2584,8 +2584,8 @@ fn antigravity_detection_and_missing_server_never_install() {
             .env("HOME", dir.path())
             .env("PATH", &bin)
             .env("SHELL", "/nonexistent-shell")
-            .env("ZERON_ADAPTERS_DIR", &adapters)
-            .env("ZERON_TEST_DETECTION", scenario)
+            .env("HELM_ADE_ADAPTERS_DIR", &adapters)
+            .env("HELM_ADE_TEST_DETECTION", scenario)
             .env_remove("ANTIGRAVITY_ACP_EXECUTABLE");
         if scenario == "override" {
             child.env("ANTIGRAVITY_ACP_EXECUTABLE", &exe);
@@ -2606,7 +2606,7 @@ fn antigravity_detection_and_missing_server_never_install() {
 
 #[tokio::test]
 async fn antigravity_detection_subprocess() {
-    let Ok(scenario) = std::env::var("ZERON_TEST_DETECTION") else {
+    let Ok(scenario) = std::env::var("HELM_ADE_TEST_DETECTION") else {
         return;
     };
     let harness = AcpHarness::antigravity();
@@ -2641,7 +2641,7 @@ async fn antigravity_detection_subprocess() {
         harness.run(request("hello"), ctl).await,
         Err(HarnessError::NotInstalled(_))
     ));
-    let adapters = PathBuf::from(std::env::var_os("ZERON_ADAPTERS_DIR").unwrap());
+    let adapters = PathBuf::from(std::env::var_os("HELM_ADE_ADAPTERS_DIR").unwrap());
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(
         std::fs::read_dir(adapters)
@@ -2670,8 +2670,8 @@ async fn mcp_injection_all_acp_harnesses_new_resume_and_fallback() {
                 command: "/path with spaces/zeron".into(),
                 args: vec!["mcp".into()],
                 env: [
-                    ("ZERON_CHAT_ID".into(), "origin-chat".into()),
-                    ("ZERON_IPC_PORT".into(), "27699".into()),
+                    ("HELM_ADE_CHAT_ID".into(), "origin-chat".into()),
+                    ("HELM_ADE_IPC_PORT".into(), "27699".into()),
                 ]
                 .into(),
                 http: None,
@@ -3621,7 +3621,7 @@ for raw in sys.stdin:
     req.env
         .insert("GEMINI_HOME".into(), gemini.to_string_lossy().into_owned());
     req.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
 
     let (ctrl, _, _) = controls();
     let events = run_to_end(&harness, req, ctrl).await;
@@ -3650,7 +3650,7 @@ for raw in sys.stdin:
     req2.env
         .insert("GEMINI_HOME".into(), gemini.to_string_lossy().into_owned());
     req2.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
     let (ctrl2, _, _) = controls();
     let events2 = run_to_end(&harness, req2, ctrl2).await;
     let reply2: String = events2
@@ -3683,7 +3683,7 @@ for raw in sys.stdin:
         gemini_legacy.to_string_lossy().into_owned(),
     );
     req3.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
     let (ctrl3, _, _) = controls();
     let events3 = run_to_end(&harness, req3, ctrl3).await;
     let reply3: String = events3
@@ -3717,7 +3717,7 @@ for raw in sys.stdin:
         gemini_cloud.to_string_lossy().into_owned(),
     );
     req4.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
     let (ctrl4, _, _) = controls();
     let events4 = run_to_end(&harness, req4, ctrl4).await;
     let reply4: String = events4
@@ -3746,7 +3746,7 @@ for raw in sys.stdin:
         gemini_cloud.to_string_lossy().into_owned(),
     );
     req4b.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
     let (ctrl4b, _, _) = controls();
     let events4b = run_to_end(&harness, req4b, ctrl4b).await;
     let reply4b: String = events4b
@@ -3781,7 +3781,7 @@ for raw in sys.stdin:
         gemini_elapsed.to_string_lossy().into_owned(),
     );
     req5.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
     let (ctrl5, _, _) = controls();
     let events5 = run_to_end(&harness, req5, ctrl5).await;
     let reply5: String = events5
@@ -3812,7 +3812,7 @@ for raw in sys.stdin:
         gemini_elapsed.to_string_lossy().into_owned(),
     );
     req5b.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
     let (ctrl5b, _, _) = controls();
     let events5b = run_to_end(&harness, req5b, ctrl5b).await;
     let reply5b: String = events5b
@@ -3944,7 +3944,7 @@ for line in sys.stdin:
     req.env
         .insert("GEMINI_HOME".into(), gemini.to_string_lossy().into_owned());
     req.env
-        .insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        .insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
     let (ctrl, _, _) = controls();
     let launch_task = tokio::spawn(async move { run_to_end(&harness, req, ctrl).await });
 

@@ -46,7 +46,7 @@ fn zeron_s_shortcuts_survive_plugins_coming_and_going() {
     let builtins = ["git", "github", "parallax-scenes"];
     let builtin_items: Vec<super::Item> = builtins.iter().map(|id| builtin(id)).collect();
     let (app, _heard) = shell_with(builtin_items.clone(), world(json!({ "viewer": "ada" })));
-    assert_eq!(app.error(), None, "the shell with Zeron's plugins failed");
+    assert_eq!(app.error(), None, "the shell with Helm's plugins failed");
     let desktop = Desktop::new();
     let bar = desktop.bar();
     let mut w = Window::serve(&bar, app, Role::Bar);
@@ -87,7 +87,7 @@ fn zeron_s_shortcuts_survive_plugins_coming_and_going() {
     };
     let mut steps = Steps(0x5eed_2026_1103);
     let mut log: Vec<String> = Vec::new();
-    let total_steps: usize = std::env::var("ZERON_STRESS_ROUNDS")
+    let total_steps: usize = std::env::var("HELM_ADE_STRESS_ROUNDS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(150);
@@ -154,8 +154,8 @@ fn zeron_s_shortcuts_survive_plugins_coming_and_going() {
 
         assert!(desktop.refusals.borrow().is_empty(), "step {step}: a bar refused: {:?} ({})", desktop.refusals.borrow(), at());
         let wrong = unreached(&mut w, &desktop, &expected);
-        assert!(wrong.is_empty(), "step {step}, Zeron's:\n{}\n({})", wrong.join("\n"), at());
-        assert!(w.app.host.run_command("shell.toggle_sidebar") && w.app.host.run_command("shell.toggle_sidebar"), "step {step}: Zeron's commands run");
+        assert!(wrong.is_empty(), "step {step}, Helm's:\n{}\n({})", wrong.join("\n"), at());
+        assert!(w.app.host.run_command("shell.toggle_sidebar") && w.app.host.run_command("shell.toggle_sidebar"), "step {step}: Helm's commands run");
 
         let mut taken = zeron_names.clone();
         let mut theirs: Vec<(String, String)> = Vec::new();

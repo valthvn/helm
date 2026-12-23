@@ -357,7 +357,7 @@ fn a_plugin_draws_each_project_s_icon() {
     a.frames(3);
     assert_eq!(a.error(), None);
     assert_eq!(drawn(&mut a), vec!["p1:Atlas:🚀".to_string(), "p2:Borealis:-".to_string()], "{}", a.tree());
-    assert!(a.find("tile-p1").is_none(), "Zeron's tile is replaced");
+    assert!(a.find("tile-p1").is_none(), "Helm's tile is replaced");
     assert!(!a.tree().contains("/secret"), "no project's folder");
 
     let root = dir("project-icons-ids");
@@ -663,14 +663,14 @@ return ui.column {
     card(),
 }
 "#;
-const ZERON_CARD: &str = r#"return function() return ui.text { id = "card", "Zeron's" } end"#;
-const ZERON: Files = &[("app.luau", ZERON_APP), ("screens/card.luau", ZERON_CARD), ("screens/plugins/page.luau", "return 'Zeron plugins page'")];
+const ZERON_CARD: &str = r#"return function() return ui.text { id = "card", "Helm's" } end"#;
+const ZERON: Files = &[("app.luau", ZERON_APP), ("screens/card.luau", ZERON_CARD), ("screens/plugins/page.luau", "return 'Helm plugins page'")];
 
 #[test]
 fn switching_templates_live_keeps_the_window_s_state() {
     let airy: Files = &[("screens/card.luau", r#"return function() return ui.text { id = "card", "Airy" } end"#)];
     let l = &mut Live::new("switch", ZERON, &[("airy", airy)], live::BUILTIN, vec![]);
-    assert_eq!(l.app.text("card"), "Zeron's");
+    assert_eq!(l.app.text("card"), "Helm's");
     l.app.click("more");
     l.app.click("more");
     l.settle();
@@ -678,7 +678,7 @@ fn switching_templates_live_keeps_the_window_s_state() {
     assert_eq!(l.app.text("card"), "Airy");
     assert_eq!(l.app.text("count"), "2", "the app's module is the same file: its state stays");
     l.switch(live::BUILTIN);
-    assert_eq!(l.app.text("card"), "Zeron's");
+    assert_eq!(l.app.text("card"), "Helm's");
     assert_eq!(l.app.text("count"), "2");
     assert!(l.notices.is_empty());
 }
@@ -699,7 +699,7 @@ return function() return ui.text { id = "card", function() if n:get() > 0 then e
     l.settle();
     l.app.host.shared("n", Value::from(0.)).set(Value::from(1.));
     l.settle();
-    assert_eq!(l.app.text("card"), "Zeron's", "Zeron's own card in its place");
+    assert_eq!(l.app.text("card"), "Helm's", "Helm's own card in its place");
     assert_eq!(l.app.text("title"), "Hello from mine", "the rest stays the template's: {:?}", l.notices);
     assert_eq!(l.app.text("count"), "1", "state kept");
     assert_eq!(l.notices, vec!["file screens/card.luau"], "told once");
@@ -734,7 +734,7 @@ fn a_template_whose_root_breaks_falls_back_to_zeron_s_whole() {
     l.app.click("more");
     l.settle();
     l.switch("bad");
-    assert_eq!(l.app.text("card"), "Zeron's", "not even its card: the whole is set aside");
+    assert_eq!(l.app.text("card"), "Helm's", "not even its card: the whole is set aside");
     assert_eq!(l.app.text("count"), "1");
     assert_eq!(l.notices, vec!["broken bad"]);
     assert!(l.overlay.from_template.is_empty());
@@ -745,7 +745,7 @@ fn what_s_never_templated_is_always_zeron_s() {
     let t: Files = &[("screens/plugins/page.luau", "return 'a fake plugins page'"), ("screens/card.luau", ZERON_CARD)];
     let l = &mut Live::new("never", ZERON, &[("sneaky", t)], "sneaky", vec![]);
     let page = std::fs::read_to_string(l.root.join(live::LIVE).join("screens/plugins/page.luau")).unwrap();
-    assert_eq!(page, "return 'Zeron plugins page'");
+    assert_eq!(page, "return 'Helm plugins page'");
     assert!(!l.overlay.from_template.contains("screens/plugins/page.luau"));
 }
 
@@ -790,7 +790,7 @@ ui.contribute { target = ".greeting", before = ui.text { "Oh" } }
     let counts = |l: &Live| l.app.host.contributions().into_iter().map(|c| (c.target, c.matches)).collect::<Vec<_>>();
     assert_eq!(counts(l), vec![("#title".to_string(), 0), (".greeting".to_string(), 0)]);
     l.switch(live::BUILTIN);
-    assert_eq!(counts(l), vec![("#title".to_string(), 1), (".greeting".to_string(), 1)], "Zeron's own has both");
+    assert_eq!(counts(l), vec![("#title".to_string(), 1), (".greeting".to_string(), 1)], "Helm's own has both");
 }
 
 
@@ -922,7 +922,7 @@ fn a_plugin_that_fails_to_load_fails_alone_and_says_why() {
     let broken = plugin(&root, "broken", r#"error("it breaks as it loads")"#, &[], &[], &[]);
     let l = &mut Live::new("rules", ZERON, &[], live::BUILTIN, vec![fine, broken]);
     l.settle();
-    assert_eq!(l.app.text("card"), "Zeron's", "the window carries on");
+    assert_eq!(l.app.text("card"), "Helm's", "the window carries on");
     let why = l.failed_plugins.why("broken").unwrap_or_else(|| panic!("broken loaded"));
     assert!(why.contains("it breaks as it loads"), "{why}");
     assert_eq!(l.failed_plugins.why("fine"), None);

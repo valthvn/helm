@@ -13,14 +13,14 @@ fn free_port() -> u16 {
 fn background_engine_serves_its_port_and_stops_on_request() {
     let dir = tempfile::tempdir().unwrap();
     let port = free_port();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_zeron-engine"))
-        .env("ZERON_DATA_DIR", dir.path())
-        .env("ZERON_IPC_PORT", port.to_string())
-        .env("ZERON_WORKOS_CLIENT_ID", "")
-        .env_remove("ZERON_EDGE_TOKEN")
-        .env("ZERON_EDGE_URL", "http://127.0.0.1:1")
-        .env("ZERON_DISABLE_NOTIFICATIONS", "1")
-        .env("ZERON_AUTO_UPDATE", "0")
+    let mut child = Command::new(env!("CARGO_BIN_EXE_helm-ade-engine"))
+        .env("HELM_ADE_DATA_DIR", dir.path())
+        .env("HELM_ADE_IPC_PORT", port.to_string())
+        .env("HELM_ADE_WORKOS_CLIENT_ID", "")
+        .env_remove("HELM_ADE_EDGE_TOKEN")
+        .env("HELM_ADE_EDGE_URL", "http://127.0.0.1:1")
+        .env("HELM_ADE_DISABLE_NOTIFICATIONS", "1")
+        .env("HELM_ADE_AUTO_UPDATE", "0")
         .spawn()
         .expect("start the background engine");
 

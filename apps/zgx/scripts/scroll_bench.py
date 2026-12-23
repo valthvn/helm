@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Repeatable 120 Hz scroll, 100-tool torture, and over-time soak benchmark for Zeron (zgx).
+Repeatable 120 Hz scroll, 100-tool torture, and over-time soak benchmark for Helm (zgx).
 
 Launches `zeron-zgx fixture=scroll_torture_fixture.luau --inspect` with `ZGX_PRESENT_LOG=1`
 and `ZGX_GPU_STATS=1`, drives deterministic 120 Hz trackpad & fling tapes over the `--inspect`
@@ -779,14 +779,14 @@ def print_scorecard(results: list[dict[str, Any]]) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Zeron 120 Hz scroll & 100-tool torture benchmark")
+    ap = argparse.ArgumentParser(description="Helm 120 Hz scroll & 100-tool torture benchmark")
     ap.add_argument("--bin", type=Path, default=DEFAULT_BIN, help="Path to zeron-zgx binary")
     ap.add_argument(
         "--cases",
         default="all",
         help="Comma-separated subset: steady,torture,zoom110,jitter90,soak (default: all)",
     )
-    ap.add_argument("--frame", default="120,80,3200,1920,2", help="ZERON_ZGX_FRAME x,y,w,h,scale")
+    ap.add_argument("--frame", default="120,80,3200,1920,2", help="HELM_ADE_ZGX_FRAME x,y,w,h,scale")
     ap.add_argument("--json", type=Path, default=None, help="Write full JSON report here")
     ap.add_argument("--keep-stderr", type=Path, default=None, help="Dump raw stderr log here")
     ap.add_argument(
@@ -810,8 +810,8 @@ def main() -> int:
     os.chmod(inspect_dir, 0o700)
 
     env = os.environ.copy()
-    env["ZERON_ZGX_FRAME"] = args.frame
-    env["ZERON_ZGX_UI"] = str(REPO_ROOT / "apps/zgx/ui")
+    env["HELM_ADE_ZGX_FRAME"] = args.frame
+    env["HELM_ADE_ZGX_UI"] = str(REPO_ROOT / "apps/zgx/ui")
     env["ZGX_INSPECT_DIR"] = str(inspect_dir)
     env["ZGX_PRESENT_LOG"] = "1"
     env["ZGX_GPU_STATS"] = "1"

@@ -222,9 +222,9 @@ fn report(phase: &str, seconds: u64, from: u64, to: u64, before: &Tally, after: 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires a live edge: set ZERON_EDGE_WS (e.g. ws://127.0.0.1:27640)"]
+#[ignore = "requires a live edge: set HELM_ADE_EDGE_WS (e.g. ws://127.0.0.1:27640)"]
 async fn registry_writes_per_turn_and_parked_minute() {
-    let base = std::env::var("ZERON_EDGE_WS").expect("set ZERON_EDGE_WS");
+    let base = std::env::var("HELM_ADE_EDGE_WS").expect("set HELM_ADE_EDGE_WS");
     let http = base.replacen("ws", "http", 1);
     let org = format!("org-{}", uuid::Uuid::new_v4().simple());
     let token = format!("alice@{org}");

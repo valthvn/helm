@@ -301,7 +301,7 @@ async fn r14_deliveries_fail_closed() {
     let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", Some(eve.public()), serde_json::json!(1))).await.unwrap();
     assert_eq!(r["outcome"], "not_allowed", "exactly one side signed");
     let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", Some("zeron".into()), serde_json::json!(1))).await.unwrap();
-    assert_eq!(r["outcome"], "not_allowed", "only Zeron's own say they're Zeron's");
+    assert_eq!(r["outcome"], "not_allowed", "only Helm's own say they're Helm's");
     let big = "x".repeat(MAX_SEND_BYTES + 1);
     let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", None, serde_json::json!(big))).await.unwrap();
     assert_eq!(r["outcome"], "too_big");
@@ -329,7 +329,7 @@ async fn r14_deliveries_fail_closed() {
     .unwrap();
     call(&f.plugins, methods::SET_BUILTIN_PLUGINS, serde_json::json!({ "dir": shipped, "dev": true })).await.unwrap();
     let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("git", None, serde_json::json!(1))).await.unwrap();
-    assert_eq!(r["outcome"], "not_allowed", "an unsigned plugin named git isn't Zeron's");
+    assert_eq!(r["outcome"], "not_allowed", "an unsigned plugin named git isn't Helm's");
     let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("git", Some("zeron".into()), serde_json::json!(1))).await.unwrap();
     assert_eq!(r["outcome"], "delivered");
 }

@@ -1,9 +1,9 @@
-# Zeron in zgx
+# Helm in zgx
 
-Zeron's desktop app, built on [zgx](https://zgx.zeron.sh). The interface is
+Helm's desktop app, built on [zgx](https://zgx.zeron.sh). The interface is
 Luau (`ui/`): it hot-reloads as it is saved, keeping its state, so most work
 never rebuilds Rust. The Rust host (`src/main.rs`) makes windows, registers
-fonts, answers the scripts' actions, and speaks to a Zeron engine
+fonts, answers the scripts' actions, and speaks to a Helm engine
 (`src/engine/`), which owns the account, this machine's agents, plugins, and
 GitHub for Cloud.
 
@@ -12,13 +12,13 @@ Subsystem guides: [Composer](docs/composer.md) · [Plugins](docs/plugins.md) ·
 
 ## Running it
 
-**Dev builds talk to Zeron's staging servers, not production.** Signing in
+**Dev builds talk to Helm's staging servers, not production.** Signing in
 uses staging's edge (`https://staging.zeron.sh`) and sign-in client, and
-the engine zgx starts keeps its data in `~/.zeron-staging`: your production
-account, chats and devices aren't there. `ZERON_ZGX_ENV=production` points a
+the engine zgx starts keeps its data in `~/.helm-ade-staging`: your production
+account, chats and devices aren't there. `HELM_ADE_ZGX_ENV=production` points a
 build at production instead (`src/auth.rs` lists the other overrides). Release
 packages build with `--features beta`, which targets production only and uses
-the installed `~/.zeron` data dir and port `27654` (see `dist/README.md`).
+the installed `~/.helm-ade` data dir and port `27754` (see `dist/README.md`).
 
 You need Rust 1.85 or newer (edition 2024). The app builds and ships on macOS
 (Apple silicon, macOS 13+), Linux (x86_64 and aarch64), and Windows (x86_64).
@@ -31,7 +31,7 @@ cached in `~/Library/Caches/zgx-ghostty` for every checkout. Without Zig 0.16
 the build stops and says so (`ZIG` points it at another Zig executable).
 
 ```sh
-cargo build -p zeron --bin zeron-engine   # at the repository root
+cargo build -p zeron --bin helm-ade-engine   # at the repository root
 cd apps/zgx
 cargo run --release -- gallery            # the workbench: every component and demo
 ```
@@ -61,12 +61,12 @@ cargo run --release -- intro        # the same
 cargo run --release -- onboarding   # setup alone, in its window, from sign-in
 cargo run --release -- main         # the main window: sessions, chats, files
 cargo run --release -- gallery      # the design system, dark and light side by side
-ZERON_ZGX_STEP=agents cargo run --release -- onboarding
+HELM_ADE_ZGX_STEP=agents cargo run --release -- onboarding
 cargo run --release -- gallery --inspect   # devtools for `zgx inspect` / its MCP
 ```
 
 A launch signed in goes straight to setup, and once setup has been finished
-on this machine (its "Open Zeron"), to the main window; finishing setup opens it
+on this machine (its "Open Helm"), to the main window; finishing setup opens it
 too. Signed out, or new, it's the intro and setup again.
 
 ### The engine
@@ -74,30 +74,30 @@ too. Signed out, or new, it's the intro and setup again.
 Sign-in, Your agents and Connect GitHub are the engine's, over its local
 IPC: the engine keeps the session (zgx keeps none of its own), finds the
 agents and runs their sign-ins, and runs GitHub's device flow. Dev builds use
-the staging engine, port 27871 with its data in `~/.zeron-staging`
+the staging engine, port 27971 with its data in `~/.helm-ade-staging`
 (`scripts/staging-app.sh`'s): one already running is used as it is,
-otherwise zgx starts `target/debug/zeron-engine` from this checkout's root
-(`cargo build -p zeron --bin zeron-engine` there first), detached, against
+otherwise zgx starts `target/debug/helm-ade-engine` from this checkout's root
+(`cargo build -p zeron --bin helm-ade-engine` there first), detached, against
 zgx's edge and sign-in client. Signing in restarts it once, to sync. Dev builds
 never touch the production engine unless explicitly requested
-(`ZERON_ZGX_ENGINE_PRODUCTION=1`): ports 27654/27655, `~/.zeron`,
-`~/.comet-native`, and `%LOCALAPPDATA%\Zeron` are refused by default.
+(`HELM_ADE_ZGX_ENGINE_PRODUCTION=1`): ports 27754/27755, `~/.helm-ade`,
+`~/.comet-native`, and `%LOCALAPPDATA%\Helm` are refused by default.
 
 ```sh
-ZERON_ZGX_ENGINE_PORT=27881 ZERON_ZGX_ENGINE_DATA=/tmp/zgx-engine \
-ZERON_ZGX_ENGINE_HOME=/tmp/zgx-home \
+HELM_ADE_ZGX_ENGINE_PORT=27881 HELM_ADE_ZGX_ENGINE_DATA=/tmp/zgx-engine \
+HELM_ADE_ZGX_ENGINE_HOME=/tmp/zgx-home \
   cargo run --release -- onboarding     # an engine of its own, throwaway
 ```
 
-`ZERON_ZGX_ENGINE_HOME` gives the engine zgx starts a home of its own
+`HELM_ADE_ZGX_ENGINE_HOME` gives the engine zgx starts a home of its own
 (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`), so the agents' logins it reads
-and writes are that folder's, not this machine's. `ZERON_ZGX_ENGINE_BIN` picks
-another engine; `ZERON_ZGX_ENGINE_SPAWN=0` only uses one that's running.
-`ZERON_ZGX_NO_BROWSER=1` opens no browser for a sign-in (a path instead
+and writes are that folder's, not this machine's. `HELM_ADE_ZGX_ENGINE_BIN` picks
+another engine; `HELM_ADE_ZGX_ENGINE_SPAWN=0` only uses one that's running.
+`HELM_ADE_ZGX_NO_BROWSER=1` opens no browser for a sign-in (a path instead
 writes the page there, for a test rig). See `src/engine/manager.rs`.
-`ZERON_ZGX_MOCK=1` offers the engine's mock agent in the model picker
-(`src/chat.rs`), to run a chat without a paid one; `ZERON_MOCK_DELAY_MS`
-and `ZERON_MOCK_REPEAT` on the engine it starts pace and lengthen its replies.
+`HELM_ADE_ZGX_MOCK=1` offers the engine's mock agent in the model picker
+(`src/chat.rs`), to run a chat without a paid one; `HELM_ADE_MOCK_DELAY_MS`
+and `HELM_ADE_MOCK_REPEAT` on the engine it starts pace and lengthen its replies.
 
 This is a Cargo workspace of its own (not a member of the root workspace). zgx
 builds against patched crates (`winit`, `wgpu-hal`, `accesskit_*`), and a git
@@ -165,7 +165,7 @@ zgx's design guide has three layers, and this follows them:
 
 1. **Values live in the theme.** Colours, type, radii and spacing are
    tokens: the standard ones (`$text.secondary`, `$space.3`, `$radius.lg`) set
-   by `themes/*.json`, and Zeron's own under `zeron.*`, declared in
+   by `themes/*.json`, and Helm's own under `zeron.*`, declared in
    `tokens.luau` in terms of standard ones so any theme styles them. To try a
    palette, edit the JSON; every window restyles without reloading scripts.
 2. **Components turn tokens into styles** with `ui.variants` (shadcn's
@@ -256,7 +256,7 @@ audit; each line names the mistake it keeps out):
 
 - **A component:** run the gallery, edit `ds/*.luau` or a theme file, and
   save. Both themes update side by side.
-- **A step:** `ZERON_ZGX_STEP=<step> … onboarding`. The step is kept across
+- **A step:** `HELM_ADE_ZGX_STEP=<step> … onboarding`. The step is kept across
   saves, so edit its module and watch it change in place.
 - **A variant of a component:** add an option to its recipe's axis, try it in
   the gallery, then keep it or delete it.
@@ -319,67 +319,67 @@ it opened on. From a fullscreen app it is covered and waits; zgx's
 **The app loads only those snapshots** (`src/plugins`):
 - Each gets the zgx grants its permissions map to (`src/plugins/grants.rs`).
 - Plugins place nodes by selector (`#id`, `.class`, a role and name). The elements are mapped in `src/plugins/elements.rs`, which agents read through `describe_elements`.
-- What a plugin reads of Zeron comes as ids where it's placed, plus records the app keeps for it alone, holding only what its grants allow (`src/plugins/records.rs`): `sessions.read`, `messages.read`, `profile.read`, `account.email` and `files.read`.
+- What a plugin reads of Helm comes as ids where it's placed, plus records the app keeps for it alone, holding only what its grants allow (`src/plugins/records.rs`): `sessions.read`, `messages.read`, `profile.read`, `account.email` and `files.read`.
 - An edit never runs before the engine has checked it again. Your own plugins are re-signed as they're saved, so they reload at once.
 - Allowing happens in a window of its own with no plugins (`ui/consent.luau`).
 
-**Templates are whole interfaces**, like WordPress themes. Each is a folder, `<data>/templates/<id>/`, holding `zeron-template.json` and any part of Zeron's UI (`app.luau`, `screens/`, `ds/`, `assets/`…). A file it leaves out is Zeron's own.
-- One template is in use at a time. The default, "Zeron v3" (id `zeron`), is always there. "Zeron v2" (id `zeron-v2`), the single-page layout from before v3, is Zeron's too: its files are `ui/templates/zeron-v2/`, installed into `<data>/templates/zeron-v2/` and kept current with each version, built in and trusted only while exactly as this build wrote it (`src/plugins/official.rs`). A test fails when a default file v2 replaces changes, until v2's copy is brought in step (`zeron_v2_is_in_step_with_the_default`).
-- Settings → Templates lists them as Plugins lists plugins: Installed (the default and Zeron v2, built in, first) and Yours, a row each with Use and a ⋯ menu (its folder, Duplicate, Delete), and New template (a copy of Zeron's own).
-- One is out of date when it was made for another version of Zeron: its manifest's `zeron_version` against this build's (the root workspace's version, which `build.rs` hands zgx as `ZERON_VERSION`). A save to Zeron's own while developing never makes one out of date; `template_status` still names the files whose Zeron original changed.
-- Agents make and change them through Zeron's MCP server: `list_templates`, `create_template`, `use_template`, `template_status`, `delete_template` and `describe_app`.
+**Templates are whole interfaces**, like WordPress themes. Each is a folder, `<data>/templates/<id>/`, holding `zeron-template.json` and any part of Helm's UI (`app.luau`, `screens/`, `ds/`, `assets/`…). A file it leaves out is Helm's own.
+- One template is in use at a time. The default, "Helm v3" (id `zeron`), is always there. "Helm v2" (id `zeron-v2`), the single-page layout from before v3, is Helm's too: its files are `ui/templates/zeron-v2/`, installed into `<data>/templates/zeron-v2/` and kept current with each version, built in and trusted only while exactly as this build wrote it (`src/plugins/official.rs`). A test fails when a default file v2 replaces changes, until v2's copy is brought in step (`zeron_v2_is_in_step_with_the_default`).
+- Settings → Templates lists them as Plugins lists plugins: Installed (the default and Helm v2, built in, first) and Yours, a row each with Use and a ⋯ menu (its folder, Duplicate, Delete), and New template (a copy of Helm's own).
+- One is out of date when it was made for another version of Helm: its manifest's `zeron_version` against this build's (the root workspace's version, which `build.rs` hands zgx as `HELM_ADE_VERSION`). A save to Helm's own while developing never makes one out of date; `template_status` still names the files whose Helm original changed.
+- Agents make and change them through Helm's MCP server: `list_templates`, `create_template`, `use_template`, `template_status`, `delete_template` and `describe_app`.
 
 **Themes are colours, apart from templates** (`src/themes.rs`, `ui/screens/themes/`, `ui/ds/palettes.luau`).
-- Settings → Themes lists Zeron's built-in themes (crates/theme: each family's light and dark together, any other variant alone), each template's own `theme.luau` (read as data), and VS Code themes you import (a `.json` or an extension's folder, by Import theme or dropped on the page; rename and remove). Settings → Appearance has a quick pick for each scheme.
-- You choose one theme for light and one for dark, kept in `<data>/theme-choice.json`. `ds/palettes` wears them as the window's two themes (`theme-light`, `theme-dark`) over whichever template runs. A scheme with nothing chosen wears the running template's own theme, else Zeron's.
+- Settings → Themes lists Helm's built-in themes (crates/theme: each family's light and dark together, any other variant alone), each template's own `theme.luau` (read as data), and VS Code themes you import (a `.json` or an extension's folder, by Import theme or dropped on the page; rename and remove). Settings → Appearance has a quick pick for each scheme.
+- You choose one theme for light and one for dark, kept in `<data>/theme-choice.json`. `ds/palettes` wears them as the window's two themes (`theme-light`, `theme-dark`) over whichever template runs. A scheme with nothing chosen wears the running template's own theme, else Helm's.
 - A theme is data, so it needs no consent and can't run code.
-- The catalogue (what's listed, the library, the choice, palettes and what the window moves to keep them legible) is `zeron_theme::catalog`, shared with the engine. Agents read, make, change, delete and wear themes with Zeron's MCP tools (`list_themes`, `get_theme`, `create_theme`, `update_theme`, `delete_theme`, `use_theme`; guide: `docs/themes.md`). The engine tells the window after each change (`WatchThemes`), and the window reads the files again: a theme changed while it's worn restyles in place.
-- Built-in themes were templates once (`theme-<key>`). Each launch moves anyone on one to the default template with that theme chosen, and deletes only the folders shaped exactly as Zeron wrote them (`src/plugins/retired_themes.rs`).
+- The catalogue (what's listed, the library, the choice, palettes and what the window moves to keep them legible) is `zeron_theme::catalog`, shared with the engine. Agents read, make, change, delete and wear themes with Helm's MCP tools (`list_themes`, `get_theme`, `create_theme`, `update_theme`, `delete_theme`, `use_theme`; guide: `docs/themes.md`). The engine tells the window after each change (`WatchThemes`), and the window reads the files again: a theme changed while it's worn restyles in place.
+- Built-in themes were templates once (`theme-<key>`). Each launch moves anyone on one to the default template with that theme chosen, and deletes only the folders shaped exactly as Helm wrote them (`src/plugins/retired_themes.rs`).
 
 **How the window runs one** (`src/plugins/live.rs`):
-- The main window always runs from `<data>/templates/.live/`: Zeron's own (`.zeron/`, copied from `ui/`) with the template in use laid over it.
+- The main window always runs from `<data>/templates/.live/`: Helm's own (`.helm-ade/`, copied from `ui/`) with the template in use laid over it.
 - Switching, or saving a template's file, rewrites only the files that differ, and the window reloads in place. A module's state is kept wherever both have the file.
 - These are never a template's: `screens/plugins/`, `screens/templates/`, `account/`, `.luaurc`, and the consent window, which always runs from `ui/`.
 - The main window's errors and devtools sources name `.live/…` files. Other windows, and `zgx test ui`, still run `ui/`.
 
 **When a template fails:**
-- A file that fails (at load, at build or later) falls back to Zeron's own for that module alone, with one notice.
-- If its `app.luau` fails, the whole window goes back to Zeron's own and the template shows as broken.
+- A file that fails (at load, at build or later) falls back to Helm's own for that module alone, with one notice.
+- If its `app.luau` fails, the whole window goes back to Helm's own and the template shows as broken.
 - Saving the file again retries it.
-- **The way back from any template:** View → **Use Zeron v3** (the host's own menu item, which no template can remove; on Windows and Linux, which have no menu bar, it's "Use Zeron v3" in the command palette, and Revert in a preview's toast), `zeron template use zeron`, or launching with `--zeron-template`.
+- **The way back from any template:** View → **Use Helm v3** (the host's own menu item, which no template can remove; on Windows and Linux, which have no menu bar, it's "Use Helm v3" in the command palette, and Revert in a preview's toast), `helm-ade template use zeron`, or launching with `--zeron-template`.
 
 **Plugins layer on whatever template is in use.** One that aims at an element the template dropped (its id or class) says "Not shown in this template" on the Plugins page. That check is static: only literal selectors are seen. A placed node that needs what its place doesn't give draws nothing, and its row says why.
 
-**When a plugin fails** (at load, at build, or later), Zeron goes on without it, with the window's state kept (`src/plugins/recovery.rs`).
+**When a plugin fails** (at load, at build, or later), Helm goes on without it, with the window's state kept (`src/plugins/recovery.rs`).
 
 **Examples and how to write one:** `plugins-dev/README.md`. A staging rig of three engines is in `plugins-dev/rig/`.
 
 ```sh
-zeron plugin new my-plugin          # yours, signed; edit init.luau and it reloads
-zeron plugin sign <id-or-path>      # sign one you wrote as yours
-zeron plugin verify <path>          # who made it, and whether it changed
-ZERON_ZGX_REVIEW=<id> …  main       # (dev) that plugin's consent window at launch, with devtools
-ZERON_ZGX_PLUGIN_LOG=1 …            # (dev) tool calls and answers
-zeron template list|use <id>|create <id> [--from F]|status <id>|delete <id>
+helm-ade plugin new my-plugin          # yours, signed; edit init.luau and it reloads
+helm-ade plugin sign <id-or-path>      # sign one you wrote as yours
+helm-ade plugin verify <path>          # who made it, and whether it changed
+HELM_ADE_ZGX_REVIEW=<id> …  main       # (dev) that plugin's consent window at launch, with devtools
+HELM_ADE_ZGX_PLUGIN_LOG=1 …            # (dev) tool calls and answers
+helm-ade template list|use <id>|create <id> [--from F]|status <id>|delete <id>
 ```
 
 ## Packaging and updates
 
 Release builds compile with `--features beta` (which enables production-only
 endpoints, `zeron` app identity, and managed engine lifecycle) and ship `ui/`
-and `plugins-builtin/` beside the binary so templates inherit from Zeron's
+and `plugins-builtin/` beside the binary so templates inherit from Helm's
 packaged scripts:
 
-- **macOS:** `scripts/package-zgx-macos.sh` builds `Zeron.app` with
-  `Contents/MacOS/zeron`, `Contents/MacOS/Zeron Engine`, and
+- **macOS:** `scripts/package-zgx-macos.sh` builds `Helm.app` with
+  `Contents/MacOS/helm-ade`, `Contents/MacOS/Helm Engine`, and
   `Contents/Resources/{ui,plugins-builtin}` (requires macOS 13+).
 - **Linux:** `ZGX_VERSION=… ZGX_ENGINE=… scripts/package-linux.sh` packages
-  `zeron`, `zeron-engine`, `ui/`, and `plugins-builtin/`.
+  `helm-ade`, `helm-ade-engine`, `ui/`, and `plugins-builtin/`.
 - **Windows:** `scripts/package-windows.ps1 -ReleasesUrl … -ZgxVersion … -ZgxEngine …`
-  packages `zeron.exe` with `beta/<version>/{ui,plugins-builtin,engine/zeron.exe}`.
+  packages `helm-ade.exe` with `beta/<version>/{ui,plugins-builtin,engine/helm-ade.exe}`.
 
 Packaged builds manage the installed engine (`src/engine/manager.rs`), handle
-`zeron://` links including clicked desktop notification banners
+`helm-ade://` links including clicked desktop notification banners
 (`src/links.rs`), and self-update across release channels via `crates/update`
 (`src/about.rs`). See [`dist/README.md`](../../dist/README.md) for full
 packaging commands and release artifacts.

@@ -576,7 +576,7 @@ mod tests {
         assert_eq!(call(&json!({ "op": "pr", "url": url }), ok).unwrap(), ("GetChangeRequest", json!({ "url": url })));
         assert_eq!(call(&json!({ "op": "diff", "url": url, "refresh": true }), ok).unwrap().1, json!({ "url": url, "refresh": true }));
         assert!(call(&json!({ "op": "pr", "url": url }), |_| false).unwrap_err().contains("wasn't allowed"));
-        for bad in ["https://evil.example/zeronsh/zeron/pull/1", "https://github.com/zeronsh/zeron/issues/1", "https://github.com/o/r/pull/1/../../x", "https://github.com/o/r/pull/"] {
+        for bad in ["https://evil.example/zeronsh/zeron/pull/1", "https://github.com/valthvn/helm/issues/1", "https://github.com/o/r/pull/1/../../x", "https://github.com/o/r/pull/"] {
             assert!(call(&json!({ "op": "pr", "url": bad }), ok).is_err(), "{bad}");
         }
         assert!(call(&json!({ "op": "merge", "url": url }), ok).is_err(), "only what's listed");

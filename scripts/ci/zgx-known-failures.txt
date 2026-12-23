@@ -17,6 +17,6 @@ luau: Tab and Shift+Tab go through the scopes, each listing its own kind; the ar
 luau: a click on the launcher's blank room keeps it; a click on a row inserts it
 luau: a command of five lines is one line in its row, and opened shows them all
 luau: a run judged away before it hears its own size keeps the height it was laid out at, not a guess
-luau: an @ pick goes out as Zeron's file mention
+luau: an @ pick goes out as Helm's file mention
 luau: error reporting defaults on, toggles off, and reverts if saving fails
 luau: long messages open folded, never at their whole height first; a click eases them

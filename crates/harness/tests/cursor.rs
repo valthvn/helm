@@ -691,7 +691,7 @@ async fn mcp_injection_reaches_shim_on_new_and_resumed_runs() {
             name: "zeron".into(),
             command: "/path with spaces/zeron".into(),
             args: vec!["mcp".into()],
-            env: [("ZERON_CHAT_ID".into(), "origin-chat".into())].into(),
+            env: [("HELM_ADE_CHAT_ID".into(), "origin-chat".into())].into(),
             http: None,
         });
         let (controls, _steer, _token) = controls();

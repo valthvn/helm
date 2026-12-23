@@ -23,7 +23,7 @@ say() { print -r -- "smoke: $*" }
 die() { print -u2 -r -- "smoke: $*"; exit 1 }
 
 APP=$ZGX/target/release/zeron-zgx
-ENGINE=$ROOT/target/debug/zeron-engine
+ENGINE=$ROOT/target/debug/helm-ade-engine
 FAKE=$ZGX/scripts/smoke_agent.py
 [[ -x $FAKE ]] || die "no fake agent at $FAKE"
 STALE=0
@@ -39,7 +39,7 @@ if (( STALE && BUILD )); then
 fi
 (( STALE )) && say "note: src/ is newer than target/release/zeron-zgx; this run is of the binary as built (ui/ is current). --build rebuilds it when nothing runs from it."
 if [[ ! -x $ENGINE ]]; then
-	say "building the engine (none at target/debug/zeron-engine)"
+	say "building the engine (none at target/debug/helm-ade-engine)"
 	(cd $ROOT && cargo build -p zeron-engine --quiet) || die "the engine didn't build"
 fi
 
@@ -80,7 +80,7 @@ cp -cR $ZGX/ui $RUN/ui
 CLEAN=(env -i PATH=$PATH TMPDIR=${TMPDIR:-/tmp} LANG=${LANG:-en_US.UTF-8} USER=$USER LOGNAME=${LOGNAME:-$USER} SHELL=/bin/zsh TERM=xterm-256color)
 
 ln -s $ENGINE $RUN/bin/zgx-smoke-engine
-$CLEAN HOME=$RUN/home RUST_LOG=${SMOKE_ENGINE_LOG:-info} ZERON_DATA_DIR=$RUN/engine ZERON_IPC_PORT=$PORT GROK_EXECUTABLE=$FAKE \
+$CLEAN HOME=$RUN/home RUST_LOG=${SMOKE_ENGINE_LOG:-info} HELM_ADE_DATA_DIR=$RUN/engine HELM_ADE_IPC_PORT=$PORT GROK_EXECUTABLE=$FAKE \
 	$RUN/bin/zgx-smoke-engine > $RUN/engine.log 2>&1 &
 ENGINE_PID=$!
 for _ in {1..100}; do
@@ -96,8 +96,8 @@ FRAME="$(( (SCREEN_W - W - 12) * SCALE )),$(( 40 * SCALE )),$(( W * SCALE )),$((
 (
 	cd $RUN
 	exec $CLEAN HOME=$RUN/apphome ZGX_CHECK=0 ZGX_RENDER_WHEN_COVERED=1 \
-		ZERON_ZGX_ENGINE_SPAWN=0 ZERON_ZGX_ENGINE_PORT=$PORT ZERON_ZGX_ENGINE_DATA=$RUN/engine \
-		ZERON_ZGX_UI=$RUN/ui ZERON_ZGX_FRAME=$FRAME \
+		HELM_ADE_ZGX_ENGINE_SPAWN=0 HELM_ADE_ZGX_ENGINE_PORT=$PORT HELM_ADE_ZGX_ENGINE_DATA=$RUN/engine \
+		HELM_ADE_ZGX_UI=$RUN/ui HELM_ADE_ZGX_FRAME=$FRAME \
 		$RUN/bin/zgx-smoke main --inspect > $RUN/app.log 2>&1
 ) &
 APP_PID=$!

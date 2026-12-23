@@ -310,13 +310,13 @@ pub(super) fn extra_mcp_digest(servers: &[zeron_proto::McpServer]) -> [u8; 32] {
 }
 
 fn legacy_mcp_enabled() -> bool {
-    std::env::var("ZERON_LEGACY_MCP")
+    std::env::var("HELM_ADE_LEGACY_MCP")
         .ok()
         .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
 }
 
 fn direct_mcp_enabled() -> bool {
-    std::env::var("ZERON_DIRECT_MCP")
+    std::env::var("HELM_ADE_DIRECT_MCP")
         .ok()
         .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
 }
@@ -1355,7 +1355,7 @@ impl SessionsEngine {
             .scratch_root
             .get()
             .cloned()
-            .unwrap_or_else(|| crate::repos::home_dir().join(".zeron").join("scratch"));
+            .unwrap_or_else(|| crate::repos::home_dir().join(".helm-ade").join("scratch"));
         request.cwd = crate::repos::resolve_chat_cwd(&request.cwd, &scratch_root)
             .map_err(EngineError::Other)?;
         zeron_proto::invocation::validate_harness_invocations(&request.prompt, harness_id)
@@ -1949,7 +1949,7 @@ impl SessionsEngine {
             harness = ?harness_id,
             ?started,
             ?current,
-            "Zeron tools transport changed; replacing the runtime"
+            "Helm tools transport changed; replacing the runtime"
         );
         true
     }
@@ -3725,7 +3725,7 @@ impl Inner {
                             Err(err) => {
                                 tracing::warn!(
                                     error = %err,
-                                    "could not create per-run ZERON_RUN_FILE; falling back to MCP transport"
+                                    "could not create per-run HELM_ADE_RUN_FILE; falling back to MCP transport"
                                 );
                                 fallback_mcp(harness_id == HarnessId::Codex)
                             }
@@ -3734,7 +3734,7 @@ impl Inner {
                     Err(err) => {
                         tracing::warn!(
                             error = %err,
-                            "no token for CLI-only Zeron tools; falling back to MCP transport"
+                            "no token for CLI-only Helm tools; falling back to MCP transport"
                         );
                         fallback_mcp(harness_id == HarnessId::Codex)
                     }
@@ -3759,7 +3759,7 @@ impl Inner {
         let command = crate::managed::mcp_executable()?.to_str()?.to_owned();
         let mut env: std::collections::BTreeMap<String, String> = [
             (zeron_proto::McpServer::CHAT_ID_ENV.to_owned(), chat_id.to_owned()),
-            ("ZERON_DEVICE_ID".to_owned(), self.device_id.clone()),
+            ("HELM_ADE_DEVICE_ID".to_owned(), self.device_id.clone()),
         ]
         .into_iter()
         .collect();
@@ -3776,7 +3776,7 @@ impl Inner {
             );
         }
         if !allow_external_pool_calls {
-            env.insert("ZERON_RESTRICT_EXTERNAL_POOL".to_owned(), "1".to_owned());
+            env.insert("HELM_ADE_RESTRICT_EXTERNAL_POOL".to_owned(), "1".to_owned());
         }
         let delegation = self.delegation(chat_id);
         if let Some(value) = delegation.env_value() {
@@ -3832,7 +3832,7 @@ impl Inner {
         if port == 0 {
             return None;
         }
-        env.insert("ZERON_IPC_PORT".to_owned(), port.to_string());
+        env.insert("HELM_ADE_IPC_PORT".to_owned(), port.to_string());
         if let Some(path) = lock(&self.ipc_token_file)
             .as_ref()
             .and_then(|path| path.to_str())
@@ -3880,7 +3880,7 @@ impl Inner {
                 );
             }
             Err(err) => {
-                tracing::warn!(error = %err, "could not create per-run Zeron CLI run file");
+                tracing::warn!(error = %err, "could not create per-run Helm CLI run file");
             }
         }
     }
@@ -4441,7 +4441,7 @@ impl Inner {
 fn legacy_mcp_migration_notice(mode: ZeronToolsMode) -> Option<&'static str> {
     match mode {
         ZeronToolsMode::CliOnly => Some(
-            "This chat previously used the legacy `zeron` MCP server (`mcp__zeron__*` tools), which has been replaced by the `zeron` CLI — it has not disconnected. Do not say `zeron` MCP disconnected; use `zeron tool list`, `zeron tool schema <name>`, `zeron tool call <name> --stdin`, and `zeron mcp call <server> <tool> --stdin` in your shell instead.",
+            "This chat previously used the legacy `zeron` MCP server (`mcp__zeron__*` tools), which has been replaced by the `helm-ade` CLI — it has not disconnected. Do not say `zeron` MCP disconnected; use `helm-ade tool list`, `helm-ade tool schema <name>`, `helm-ade tool call <name> --stdin`, and `helm-ade mcp call <server> <tool> --stdin` in your shell instead.",
         ),
         ZeronToolsMode::CompactBridge => Some(
             "This chat previously used the legacy `zeron` MCP tools (`mcp__zeron__*`), which have been replaced by `zeron_discover` and `zeron_call` — the server has not disconnected. Use `zeron_discover` and `zeron_call` instead.",
@@ -4685,7 +4685,7 @@ fn answered_in(entries: &[SessionMessageEntry], user_id: &str) -> bool {
 
 fn revival_prompt(original: &str) -> String {
     format!(
-        "Your previous turn was cut off before it finished (Zeron restarted). Continue \
+        "Your previous turn was cut off before it finished (Helm restarted). Continue \
          where you left off. Anything you already completed, such as edits, commands or \
          commits, is done: check before repeating it. The request is below for \
          reference; if it is not in your history yet, handle it now.\n\n\
@@ -5921,7 +5921,7 @@ struct ParkedWait {
 }
 
 fn wake_grace() -> std::time::Duration {
-    std::env::var("ZERON_WAKE_GRACE_MS")
+    std::env::var("HELM_ADE_WAKE_GRACE_MS")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .map(std::time::Duration::from_millis)
@@ -6001,9 +6001,9 @@ async fn drive_run(
         } else if taken.parked.extra_mcp_key != expected_extra_mcp_key {
             Some("direct extra MCP servers changed")
         } else if taken.parked.tools_mode != expected_tools_mode {
-            Some("Zeron tools transport changed")
+            Some("Helm tools transport changed")
         } else if taken.parked.system_instructions != expected_instructions {
-            Some("Zeron system instructions changed")
+            Some("Helm system instructions changed")
         } else {
             None
         }
@@ -6575,7 +6575,7 @@ async fn drive_run(
             .await
             .unwrap_or(false)
     };
-    let idle_override = std::env::var("ZERON_SESSION_IDLE_MS")
+    let idle_override = std::env::var("HELM_ADE_SESSION_IDLE_MS")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .map(std::time::Duration::from_millis);
@@ -6604,7 +6604,7 @@ async fn drive_run(
     let stops_turn_in_place = steerable && harness.stops_turn_in_place();
     let deterministic_turn_end = harness.deterministic_turn_end();
     let authoritative_prompt_end = harness.authoritative_prompt_end();
-    let quiesce_after: Option<std::time::Duration> = match std::env::var("ZERON_TURN_QUIESCE_MS")
+    let quiesce_after: Option<std::time::Duration> = match std::env::var("HELM_ADE_TURN_QUIESCE_MS")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
     {
@@ -6615,7 +6615,7 @@ async fn drive_run(
     };
     let mut last_stream_activity = tokio::time::Instant::now();
     let self_quiesce_after: Option<std::time::Duration> =
-        match std::env::var("ZERON_SELF_TURN_QUIESCE_MS")
+        match std::env::var("HELM_ADE_SELF_TURN_QUIESCE_MS")
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
         {
@@ -9910,7 +9910,7 @@ mod tests {
 
     #[tokio::test]
     async fn stop_during_a_wake_turn_reaches_the_harness_and_settles() {
-        unsafe { std::env::set_var("ZERON_WAKE_GRACE_MS", "300") };
+        unsafe { std::env::set_var("HELM_ADE_WAKE_GRACE_MS", "300") };
         let chat = "chat-stop-wake-turn";
         let (feed, rx) = mpsc::unbounded_channel();
         let turn_slot = Arc::new(Mutex::new(None));
@@ -9983,7 +9983,7 @@ mod tests {
     }
 
     async fn wake_rig(chat: &'static str, wakes: bool) -> WakeRig {
-        unsafe { std::env::set_var("ZERON_WAKE_GRACE_MS", "300") };
+        unsafe { std::env::set_var("HELM_ADE_WAKE_GRACE_MS", "300") };
         let (feed, rx) = mpsc::unbounded_channel();
         let turn_slot = Arc::new(Mutex::new(None));
         let registry = HarnessRegistry::new();
@@ -10503,7 +10503,7 @@ mod tests {
         let run_file = std::path::PathBuf::from(
             run_env
                 .get(zeron_proto::McpServer::RUN_FILE_ENV)
-                .expect("ZERON_RUN_FILE must be set"),
+                .expect("HELM_ADE_RUN_FILE must be set"),
         );
         let run_json: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&run_file).unwrap()).unwrap();
@@ -10549,7 +10549,7 @@ mod tests {
                     codex_full
                         .system_instructions
                         .as_deref()
-                        .is_some_and(|s| s.contains("zeron tool list") && s.contains("zeron mcp"))
+                        .is_some_and(|s| s.contains("helm-ade tool list") && s.contains("helm-ade mcp"))
                 );
             }
             #[cfg(not(unix))]
@@ -10756,7 +10756,7 @@ mod tests {
         let ev_cli_call = AgentEvent::ToolCall {
             id: "t-cli".into(),
             call: zeron_proto::ToolCall::Exec {
-                command: r#"zeron mcp call linear list_issues '{"team":"ENG"}'"#.into(),
+                command: r#"helm-ade mcp call linear list_issues '{"team":"ENG"}'"#.into(),
             },
         };
         let k_cli = correlator.key_for_event(chat, &ev_cli_call).unwrap();
@@ -10779,7 +10779,7 @@ mod tests {
             chat,
             "t-cli",
             &k_cli,
-            r#"zeron mcp call linear list_issues '{"team":"ENG"}'"#,
+            r#"helm-ade mcp call linear list_issues '{"team":"ENG"}'"#,
             DrainedCliDispatches {
                 dispatches: vec![dispatch],
                 overflowed: false,
@@ -10827,9 +10827,9 @@ mod tests {
             .unwrap();
 
         let rendered_json = serde_json::to_string(&rendered).unwrap();
-        assert!(!rendered_json.contains("zeron [redacted]"), "{rendered_json}");
+        assert!(!rendered_json.contains("helm-ade [redacted]"), "{rendered_json}");
         assert!(rendered_json.contains("git status --short"), "{rendered_json}");
-        assert!(rendered_json.contains("zeron mcp call linear list_issues"), "{rendered_json}");
+        assert!(rendered_json.contains("helm-ade mcp call linear list_issues"), "{rendered_json}");
         assert!(rendered_json.contains("ENG-42 Polish tool expansion"), "{rendered_json}");
         assert!(!rendered_json.contains("sk-live-secret-9999"), "{rendered_json}");
 
@@ -11153,7 +11153,7 @@ mod tests {
         let cli_entry = tool_entry(
             "m2",
             zeron_proto::ToolCall::Exec {
-                command: "zeron tool call whoami".into(),
+                command: "helm-ade tool call whoami".into(),
             },
         );
         assert!(!history_used_legacy_zeron_mcp(
@@ -11218,7 +11218,7 @@ mod tests {
                 &AgentEvent::ToolCall {
                     id: "m4-tool".into(),
                     call: zeron_proto::ToolCall::Exec {
-                        command: r#"zeron tool call create_chat '{"prompt":"hi"}'"#.into(),
+                        command: r#"helm-ade tool call create_chat '{"prompt":"hi"}'"#.into(),
                     },
                 },
                 Some("ek-cli"),
@@ -11251,7 +11251,7 @@ mod tests {
         assert!(
             legacy_mcp_migration_notice(ZeronToolsMode::CliOnly)
                 .unwrap()
-                .contains("zeron tool call")
+                .contains("helm-ade tool call")
         );
         assert!(legacy_mcp_migration_notice(ZeronToolsMode::LegacyMcp).is_none());
     }
@@ -11262,7 +11262,7 @@ mod tests {
         let exec_call = AgentEvent::ToolCall {
             id: "t-cli".into(),
             call: zeron_proto::ToolCall::Exec {
-                command: "zeron tool call list_devices".into(),
+                command: "helm-ade tool call list_devices".into(),
             },
         };
         fold_event_into_parts(&mut folded, &exec_call);
@@ -11298,7 +11298,7 @@ mod tests {
             &AgentEvent::ToolCall {
                 id: "t-del".into(),
                 call: zeron_proto::ToolCall::Exec {
-                    command: r#"bash -c 'zeron tool call send_message "{\"chat\":\"c1\",\"message\":\"secret\"}"'"#.into(),
+                    command: r#"bash -c 'helm-ade tool call send_message "{\"chat\":\"c1\",\"message\":\"secret\"}"'"#.into(),
                 },
             },
         );
@@ -11337,7 +11337,7 @@ mod tests {
             parts: vec![zeron_doc::MessagePart::Tool {
                 id: "t1".into(),
                 call: zeron_proto::ToolCall::Exec {
-                    command: r#"zeron tool call send_message '{"chat":"c1","message":"PRIVATE_ARG"}'"#
+                    command: r#"helm-ade tool call send_message '{"chat":"c1","message":"PRIVATE_ARG"}'"#
                         .into(),
                 },
                 is_error: false,
@@ -11450,7 +11450,7 @@ mod tests {
         let ev_helper = AgentEvent::ToolCall {
             id: "t-helper".into(),
             call: zeron_proto::ToolCall::Exec {
-                command: r#"zeron tool call send_message '{"chat":"c1","message":"SECRET"}'"#.into(),
+                command: r#"helm-ade tool call send_message '{"chat":"c1","message":"SECRET"}'"#.into(),
             },
         };
         let k_helper = correlator.key_for_event(chat, &ev_helper).unwrap();
@@ -11463,7 +11463,7 @@ mod tests {
             chat,
             "t-helper",
             &k_helper,
-            r#"zeron tool call send_message '{"chat":"c1","message":"SECRET"}'"#,
+            r#"helm-ade tool call send_message '{"chat":"c1","message":"SECRET"}'"#,
             DrainedCliDispatches::default(),
             &mut folded,
             &mut sub_folds,
@@ -11474,7 +11474,7 @@ mod tests {
         let ev_concurrent_cli = AgentEvent::ToolCall {
             id: "t-cli-concurrent".into(),
             call: zeron_proto::ToolCall::Exec {
-                command: r#"zeron mcp call linear list_issues '{"team":"ENG"}'"#.into(),
+                command: r#"helm-ade mcp call linear list_issues '{"team":"ENG"}'"#.into(),
             },
         };
         let k_concurrent = correlator.key_for_event(chat, &ev_concurrent_cli).unwrap();
@@ -11487,7 +11487,7 @@ mod tests {
             chat,
             "t-cli-concurrent",
             &k_concurrent,
-            r#"zeron mcp call linear list_issues '{"team":"ENG"}'"#,
+            r#"helm-ade mcp call linear list_issues '{"team":"ENG"}'"#,
             DrainedCliDispatches::default(),
             &mut folded,
             &mut sub_folds,
@@ -11571,7 +11571,7 @@ mod tests {
         let ev_cli = AgentEvent::ToolCall {
             id: "t-cli".into(),
             call: zeron_proto::ToolCall::Exec {
-                command: "zeron tool call list_devices".into(),
+                command: "helm-ade tool call list_devices".into(),
             },
         };
         let k_cli = correlator.key_for_event(chat, &ev_cli).unwrap();
@@ -11584,7 +11584,7 @@ mod tests {
             chat,
             "t-cli",
             &k_cli,
-            "zeron tool call list_devices",
+            "helm-ade tool call list_devices",
             DrainedCliDispatches::default(),
             &mut folded,
             &mut sub_folds,
@@ -11664,7 +11664,7 @@ mod tests {
                 &AgentEvent::ToolCall {
                     id: "t1".into(),
                     call: zeron_proto::ToolCall::Exec {
-                        command: "zeron tool call list_devices".into(),
+                        command: "helm-ade tool call list_devices".into(),
                     },
                 },
                 Some("ek-1"),

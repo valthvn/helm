@@ -13,7 +13,7 @@ fn clip(wav: &[u8]) -> (Vec<f32>, u32) {
 #[test]
 #[ignore = "downloads the models"]
 fn model_each_transcribes_english_and_french() {
-    let root = std::env::var_os("ZERON_VOICE_MODELS")
+    let root = std::env::var_os("HELM_ADE_VOICE_MODELS")
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("zeron-voice"));
     for m in models() {

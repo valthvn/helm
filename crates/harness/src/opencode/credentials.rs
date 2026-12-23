@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 use super::{Protocol, Server};
 use crate::HarnessError;
 
-pub const CREDENTIALS_ENV: &str = "ZERON_OPENCODE_CREDENTIALS";
+pub const CREDENTIALS_ENV: &str = "HELM_ADE_OPENCODE_CREDENTIALS";
 
-pub const LABEL: &str = "Zeron Cloud";
+pub const LABEL: &str = "Helm Cloud";
 
 #[derive(Debug, Clone, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]

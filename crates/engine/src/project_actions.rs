@@ -322,9 +322,9 @@ fn launch_project_action_with_environment(
     always_include_worktree: bool,
 ) -> Result<ProjectActionRun, EngineError> {
     let mut environment =
-        HashMap::from([("ZERON_PROJECT_ROOT".to_string(), root_string(project_root))]);
+        HashMap::from([("HELM_ADE_PROJECT_ROOT".to_string(), root_string(project_root))]);
     if always_include_worktree || cwd != project_root {
-        environment.insert("ZERON_WORKTREE_PATH".to_string(), root_string(cwd));
+        environment.insert("HELM_ADE_WORKTREE_PATH".to_string(), root_string(cwd));
     }
     let session = terminals.open_with_command(
         &root_string(cwd),
@@ -972,7 +972,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn project_file_special_files_do_not_block() {
-        const CHILD_ENV: &str = "ZERON_TEST_PROJECT_FILE_SPECIAL_FILES";
+        const CHILD_ENV: &str = "HELM_ADE_TEST_PROJECT_FILE_SPECIAL_FILES";
         if std::env::var_os(CHILD_ENV).is_some() {
             use std::os::unix::{ffi::OsStrExt, fs::symlink, net::UnixListener};
             let (_temp, store_root, project_root) = roots();

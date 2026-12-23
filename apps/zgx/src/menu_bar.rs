@@ -34,7 +34,7 @@ pub const HOST_COMMANDS: &str = "zeron.";
 
 pub const DEFAULT_INTERFACE_KEY: &str = "cmd+alt+shift+home";
 
-const USE_ZERON_TITLE: &str = "Use Zeron v3";
+const USE_ZERON_TITLE: &str = "Use Helm v3";
 
 pub fn is_plugins(command: &Command) -> bool {
     command.id.contains('/')
@@ -361,9 +361,9 @@ impl MenuBar {
             return;
         }
         if let Err(error) = self.platform.set_menus(bar.menus.clone()) {
-            eprintln!("zeron-zgx: MENU BAR REFUSED: {error}. Zeron's own commands alone instead; plugins' are out of the menu bar until the next change.");
+            eprintln!("zeron-zgx: MENU BAR REFUSED: {error}. Helm's own commands alone instead; plugins' are out of the menu bar until the next change.");
             if let Err(error) = self.platform.set_menus(bar.own.clone()) {
-                eprintln!("zeron-zgx: MENU BAR REFUSED AGAIN (Zeron's own): {error}. The host's items alone.");
+                eprintln!("zeron-zgx: MENU BAR REFUSED AGAIN (Helm's own): {error}. The host's items alone.");
                 if let Err(error) = self.platform.set_menus(Bar::host_only(None)) {
                     eprintln!("zeron-zgx: menus: {error}");
                 }

@@ -2433,7 +2433,7 @@ mod tests {
         assert!(!is_retryable_paste_error("This sign-in attempt expired — start again."));
         assert!(!is_retryable_paste_error("This sign-in attempt already completed — start again."));
         assert!(!is_retryable_paste_error("Antigravity reported a successful sign-in, but saved no Google login."));
-        assert!(!is_retryable_paste_error("Antigravity saved a Google login zeron can't read."));
+        assert!(!is_retryable_paste_error("Antigravity saved a Google login Helm can't read."));
         assert!(!is_retryable_paste_error("Sign-in cancelled."));
         assert!(!is_retryable_paste_error("protocol error: Antigravity sign-in failed: invalid_grant"));
         assert!(!is_retryable_paste_error("protocol error: Antigravity sign-in did not complete within 60s"));

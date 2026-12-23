@@ -29,16 +29,16 @@ fn next_rpc_id() -> String {
 
 const MCP_USAGE: &str = "\
 Usage:
-  zeron mcp servers [--json]
-  zeron mcp tools [<server>] [--search <query>] [--refresh] [--json]
-  zeron mcp schema <server> <tool> [--json]
-  zeron mcp call <server> <tool> [<json_args>] [--stdin] [--json]";
+  helm-ade mcp servers [--json]
+  helm-ade mcp tools [<server>] [--search <query>] [--refresh] [--json]
+  helm-ade mcp schema <server> <tool> [--json]
+  helm-ade mcp call <server> <tool> [<json_args>] [--stdin] [--json]";
 
 const TOOL_USAGE: &str = "\
 Usage:
-  zeron tool list [--search <query>] [--json]
-  zeron tool schema <name> [--json]
-  zeron tool call <name> [<json_args>] [--stdin] [--json]";
+  helm-ade tool list [--search <query>] [--json]
+  helm-ade tool schema <name> [--json]
+  helm-ade tool call <name> [<json_args>] [--stdin] [--json]";
 
 pub fn try_fast_path() -> Option<anyhow::Result<()>> {
     let mut os_args = std::env::args_os().skip(1);
@@ -158,7 +158,7 @@ impl ClientEndpoint {
         }
         let url = std::env::var(zeron_proto::McpServer::URL_ENV).map_err(|_| {
             anyhow::anyhow!(
-                "neither {} nor {} is set — run this from a Zeron agent session (or use `zeron mcp list` to manage configured servers)",
+                "neither {} nor {} is set — run this from a Helm agent session (or use `helm-ade mcp list` to manage configured servers)",
                 zeron_proto::McpServer::RUN_FILE_ENV,
                 zeron_proto::McpServer::URL_ENV,
             )
@@ -256,7 +256,7 @@ impl ClientEndpoint {
     ) -> anyhow::Result<(u16, Value)> {
         let payload = body.unwrap_or("");
         let mut head = format!(
-            "{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nAuthorization: Bearer {}\r\nAccept: application/json\r\nX-Zeron-Cli: 1\r\nConnection: close\r\n",
+            "{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nAuthorization: Bearer {}\r\nAccept: application/json\r\nX-Helm-Cli: 1\r\nConnection: close\r\n",
             self.host, self.port, self.token
         );
         if body.is_some() {
@@ -268,7 +268,7 @@ impl ClientEndpoint {
         #[cfg(unix)]
         if let Some(ref sock_path) = self.socket {
             let mut stream = std::os::unix::net::UnixStream::connect(sock_path).map_err(|e| {
-                anyhow::anyhow!("could not connect to Zeron local MCP socket: {e}")
+                anyhow::anyhow!("could not connect to Helm local MCP socket: {e}")
             })?;
             let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
             let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
@@ -286,7 +286,7 @@ impl ClientEndpoint {
             .next()
             .ok_or_else(|| anyhow::anyhow!("could not resolve loopback MCP endpoint"))?;
         let mut stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)
-            .map_err(|e| anyhow::anyhow!("could not connect to Zeron MCP endpoint: {e}"))?;
+            .map_err(|e| anyhow::anyhow!("could not connect to Helm MCP endpoint: {e}"))?;
         let _ = stream.set_nodelay(true);
         let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
         let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
@@ -820,7 +820,7 @@ fn check_http_status(status: u16, value: &Value) -> anyhow::Result<()> {
     }
     if status == 401 {
         anyhow::bail!(
-            "unauthorized (HTTP 401): this run's MCP token expired or the Zeron engine restarted"
+            "unauthorized (HTTP 401): this run's MCP token expired or the Helm engine restarted"
         );
     }
     let msg = value
@@ -868,7 +868,7 @@ fn exec_mcp(
                 .transpose()?
                 .unwrap_or_default();
             if servers.is_empty() {
-                writeln!(out, "No MCP servers configured in Zeron.")?;
+                writeln!(out, "No MCP servers configured in Helm.")?;
                 return Ok(());
             }
             for s in servers {
@@ -917,7 +917,7 @@ fn exec_mcp(
                         search = Some(other["--search=".len()..].to_owned());
                     }
                     other if other.starts_with('-') => {
-                        anyhow::bail!("unknown option for `zeron mcp tools`: {other}");
+                        anyhow::bail!("unknown option for `helm-ade mcp tools`: {other}");
                     }
                     pos => {
                         if server.is_some() {
@@ -966,13 +966,13 @@ fn exec_mcp(
                 match arg.as_str() {
                     "--json" => as_json = true,
                     other if other.starts_with('-') => {
-                        anyhow::bail!("unknown option for `zeron mcp schema`: {other}");
+                        anyhow::bail!("unknown option for `helm-ade mcp schema`: {other}");
                     }
                     pos => positionals.push(pos),
                 }
             }
             if positionals.len() != 2 {
-                anyhow::bail!("usage: zeron mcp schema <server> <tool> [--json]");
+                anyhow::bail!("usage: helm-ade mcp schema <server> <tool> [--json]");
             }
             let body = json!({ "server": positionals[0], "tool": positionals[1] }).to_string();
             let (status, val) = endpoint.request("POST", "/mcp/pool/schema", Some(&body))?;
@@ -1002,13 +1002,13 @@ fn exec_mcp(
                     "--json" => as_json = true,
                     "--stdin" => use_stdin = true,
                     other if other.starts_with('-') => {
-                        anyhow::bail!("unknown option for `zeron mcp call`: {other}");
+                        anyhow::bail!("unknown option for `helm-ade mcp call`: {other}");
                     }
                     pos => positionals.push(pos),
                 }
             }
             if positionals.len() < 2 || positionals.len() > 3 {
-                anyhow::bail!("usage: zeron mcp call <server> <tool> [<json_args>] [--stdin] [--json]");
+                anyhow::bail!("usage: helm-ade mcp call <server> <tool> [<json_args>] [--stdin] [--json]");
             }
             let arguments = parse_call_arguments(positionals.get(2).copied(), use_stdin, stdin_override)?;
             let body = json!({
@@ -1029,7 +1029,7 @@ fn exec_mcp(
             let result: PooledCallResult = serde_json::from_value(val)?;
             write_call_result(&result.content, result.structured_content.as_ref(), result.is_error, out, err_out)
         }
-        other => anyhow::bail!("unknown `zeron mcp` subcommand: {other}\n{MCP_USAGE}"),
+        other => anyhow::bail!("unknown `helm-ade mcp` subcommand: {other}\n{MCP_USAGE}"),
     }
 }
 
@@ -1070,7 +1070,7 @@ fn exec_tool(
                     other if other.starts_with("--search=") => {
                         search = Some(other["--search=".len()..].to_owned());
                     }
-                    other => anyhow::bail!("unknown option for `zeron tool list`: {other}"),
+                    other => anyhow::bail!("unknown option for `helm-ade tool list`: {other}"),
                 }
                 i += 1;
             }
@@ -1117,7 +1117,7 @@ fn exec_tool(
                 return Ok(());
             }
             if filtered.is_empty() {
-                writeln!(out, "No matching Zeron tools found.")?;
+                writeln!(out, "No matching Helm tools found.")?;
                 return Ok(());
             }
             for tool in filtered {
@@ -1139,7 +1139,7 @@ fn exec_tool(
                 match arg.as_str() {
                     "--json" => as_json = true,
                     other if other.starts_with('-') => {
-                        anyhow::bail!("unknown option for `zeron tool schema`: {other}");
+                        anyhow::bail!("unknown option for `helm-ade tool schema`: {other}");
                     }
                     pos => {
                         if target.is_some() {
@@ -1149,7 +1149,7 @@ fn exec_tool(
                     }
                 }
             }
-            let name = target.ok_or_else(|| anyhow::anyhow!("usage: zeron tool schema <name> [--json]"))?;
+            let name = target.ok_or_else(|| anyhow::anyhow!("usage: helm-ade tool schema <name> [--json]"))?;
             let req_id = Value::String(next_rpc_id());
             let rpc_body = json!({
                 "jsonrpc": "2.0",
@@ -1181,7 +1181,7 @@ fn exec_tool(
                             .is_some_and(|n| n.eq_ignore_ascii_case(name))
                     })
                 })
-                .ok_or_else(|| anyhow::anyhow!("Zeron tool '{name}' not found"))?;
+                .ok_or_else(|| anyhow::anyhow!("Helm tool '{name}' not found"))?;
             let enriched = crate::tools::enrich_tool_schema(found.clone());
             if as_json {
                 writeln!(out, "{}", serde_json::to_string_pretty(&enriched)?)?;
@@ -1210,13 +1210,13 @@ fn exec_tool(
                     "--json" => as_json = true,
                     "--stdin" => use_stdin = true,
                     other if other.starts_with('-') => {
-                        anyhow::bail!("unknown option for `zeron tool call`: {other}");
+                        anyhow::bail!("unknown option for `helm-ade tool call`: {other}");
                     }
                     pos => positionals.push(pos),
                 }
             }
             if positionals.is_empty() || positionals.len() > 2 {
-                anyhow::bail!("usage: zeron tool call <name> [<json_args>] [--stdin] [--json]");
+                anyhow::bail!("usage: helm-ade tool call <name> [<json_args>] [--stdin] [--json]");
             }
             let mut arguments =
                 parse_call_arguments(positionals.get(1).copied(), use_stdin, stdin_override)?;
@@ -1256,7 +1256,7 @@ fn exec_tool(
             let is_error = result.get("isError").and_then(Value::as_bool).unwrap_or(false);
             write_call_result(&content, structured, is_error, out, err_out)
         }
-        other => anyhow::bail!("unknown `zeron tool` subcommand: {other}\n{TOOL_USAGE}"),
+        other => anyhow::bail!("unknown `helm-ade tool` subcommand: {other}\n{TOOL_USAGE}"),
     }
 }
 

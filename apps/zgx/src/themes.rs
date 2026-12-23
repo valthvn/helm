@@ -221,7 +221,7 @@ mod tests {
     const QUIET: &[&str] = &["comment", "url", "punctuation"];
 
     fn ui() -> PathBuf {
-        std::env::var_os("ZERON_ZGX_TEST_UI").map(PathBuf::from).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"))
+        std::env::var_os("HELM_ADE_ZGX_TEST_UI").map(PathBuf::from).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"))
     }
 
     struct Rig {
@@ -377,7 +377,7 @@ mod tests {
         let dracula = rig.wear(&slots_of(&find_builtin("dracula").unwrap()), "light");
         assert_eq!(dracula["current"], "theme-light");
         let own_light = rig.wear(&json!({}), "light");
-        assert_eq!(dracula["asked"], own_light["asked"], "an empty slot is Zeron's");
+        assert_eq!(dracula["asked"], own_light["asked"], "an empty slot is Helm's");
         assert_ne!(rig.wear(&slots_of(&find_builtin("dracula").unwrap()), "dark")["asked"], zeron["asked"]);
     }
 
@@ -390,7 +390,7 @@ mod tests {
     #[test]
     fn zeron_s_own_themes_give_the_terminal_their_colours_dark_light_dark() {
         let rig = Rig::new();
-        let zeron = builtin().into_iter().find(|b| b.id == "zeron").expect("Zeron's own themes");
+        let zeron = builtin().into_iter().find(|b| b.id == "zeron").expect("Helm's own themes");
         let list: Vec<Json> = zeron.variants.iter().map(|v| palette(v, "zeron")).collect();
         rig.app
             .host
@@ -423,17 +423,17 @@ mod tests {
         for kind in ["dark", "light"] {
             let before = rig.wear(&json!({}), kind);
             let theme = rig.wear(&slots_of(&find_builtin("github").unwrap()), kind);
-            assert_ne!(theme["asked"]["text.primary"], before["asked"]["text.primary"], "GitHub's text isn't Zeron's");
+            assert_ne!(theme["asked"]["text.primary"], before["asked"]["text.primary"], "GitHub's text isn't Helm's");
             assert_ne!(theme["asked"]["zeron.syntax.keyword"], before["asked"]["zeron.syntax.keyword"]);
             let after = rig.wear(&json!({}), kind);
-            assert_eq!(after["asked"], before["asked"], "every role back as Zeron's ({kind})");
+            assert_eq!(after["asked"], before["asked"], "every role back as Helm's ({kind})");
         }
     }
 
     #[test]
     fn a_field_on_dark_glass_is_a_wash_the_glass_shows_through() {
         let rig = Rig::new();
-        let mut worn = vec![("Zeron".to_string(), rig.wear(&json!({}), "dark"))];
+        let mut worn = vec![("Helm".to_string(), rig.wear(&json!({}), "dark"))];
         for theme in builtin().into_iter().filter(|b| b.id != "zeron") {
             if let Some(v) = theme.variant(true) {
                 worn.push((v.name.clone(), rig.wear(&slots_of(&theme), "dark")));

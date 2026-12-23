@@ -781,7 +781,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn linux_agents_get_the_engines_death_signal() {
-        if std::env::var_os("ZERON_PDEATHSIG_CHILD").is_some() {
+        if std::env::var_os("HELM_ADE_PDEATHSIG_CHILD").is_some() {
             let runtime = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()
@@ -807,7 +807,7 @@ mod tests {
                 "--nocapture",
                 "--test-threads=1",
             ])
-            .env("ZERON_PDEATHSIG_CHILD", "1")
+            .env("HELM_ADE_PDEATHSIG_CHILD", "1")
             .stdout(std::process::Stdio::piped())
             .spawn()
             .unwrap();

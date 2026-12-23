@@ -304,7 +304,7 @@ pub fn installed_helper(codex_executable: &Path) -> Result<PathBuf, VoiceRejecti
 }
 
 pub fn media_helper(codex_executable: Option<&Path>) -> Result<PathBuf, VoiceRejection> {
-    if let Some(path) = std::env::var_os("ZERON_VOICE_MEDIA_DIR") {
+    if let Some(path) = std::env::var_os("HELM_ADE_VOICE_MEDIA_DIR") {
         return verify_runtime(Path::new(&path));
     }
     installed_helper(codex_executable.ok_or(VoiceRejection::NativeRuntimeUnavailable)?)
@@ -407,7 +407,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires a projected runtime in ZERON_VOICE_MEDIA_DIR"]
+    #[ignore = "requires a projected runtime in HELM_ADE_VOICE_MEDIA_DIR"]
     async fn packaged_native_runtime_initializes_without_audio_devices() {
         let path = media_helper(None).unwrap();
         let host = NativeHost::open(&path, Default::default()).await.unwrap();

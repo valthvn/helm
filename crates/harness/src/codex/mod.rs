@@ -286,7 +286,7 @@ impl CodexHarness {
                     json!({
                         "clientInfo": {
                             "name": "zeron-native",
-                            "title": "Zeron",
+                            "title": "Helm",
                             "version": env!("CARGO_PKG_VERSION"),
                         },
                         "capabilities": { "experimentalApi": true },
@@ -333,7 +333,7 @@ impl CodexHarness {
                     json!({
                         "clientInfo": {
                             "name": "zeron-native",
-                            "title": "Zeron",
+                            "title": "Helm",
                             "version": env!("CARGO_PKG_VERSION"),
                         },
                         "capabilities": { "experimentalApi": true },
@@ -1059,7 +1059,7 @@ fn initialize_params(opt_out: bool) -> Value {
     json!({
         "clientInfo": {
             "name": "zeron-native",
-            "title": "Zeron",
+            "title": "Helm",
             "version": env!("CARGO_PKG_VERSION"),
         },
         "capabilities": capabilities,
@@ -1296,7 +1296,7 @@ fn command_request(
         | "diff" | "mention" | "mcp" | "skills" | "plan" | "fast" | "logout" | "quit" | "exit"
         | "init" | "rename" | "feedback" | "ps" | "stop" | "clean" | "archive" | "delete" => {
             Err(HarnessError::Protocol(format!(
-                "/{name} is not mapped in Zeron's Codex integration. Available commands: /compact and /review."
+                "/{name} is not mapped in Helm's Codex integration. Available commands: /compact and /review."
             )))
         }
         _ => Ok(None),
@@ -2732,7 +2732,7 @@ fn handle_server_request(
             let mode = params["mode"].as_str().unwrap_or_default();
             tracing::info!(
                 target: "zeron_harness::codex",
-                mode, "declining an MCP elicitation Zeron can't ask"
+                mode, "declining an MCP elicitation Helm can't ask"
             );
             client.respond(&id, elicitation::decline());
             return;
@@ -3292,7 +3292,7 @@ mod mcp_injection_tests {
     fn an_engine_served_zeron_server_is_codex_http() {
         let mcp = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron-engine".into(),
+            command: "/opt/zeron/helm-ade-engine".into(),
             args: vec!["mcp-proxy".into()],
             env: Default::default(),
             http: Some(zeron_proto::McpHttp {
@@ -3316,20 +3316,20 @@ mod mcp_injection_tests {
     fn codex_mcp_overrides_use_the_dotted_mcp_servers_keys() {
         let mcp = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp".into()],
-            env: [("ZERON_CHAT_ID".to_owned(), "chat-1".to_owned())]
+            env: [("HELM_ADE_CHAT_ID".to_owned(), "chat-1".to_owned())]
                 .into_iter()
                 .collect(),
             http: None,
         };
         let overrides: serde_json::Map<String, Value> =
             codex_mcp_overrides(&mcp).into_iter().collect();
-        assert_eq!(overrides["mcp_servers.zeron.command"], "/opt/zeron/zeron");
+        assert_eq!(overrides["mcp_servers.zeron.command"], "/opt/zeron/helm-ade");
         assert_eq!(overrides["mcp_servers.zeron.args"], json!(["mcp"]));
         assert_eq!(
             overrides["mcp_servers.zeron.env"],
-            json!({ "ZERON_CHAT_ID": "chat-1" })
+            json!({ "HELM_ADE_CHAT_ID": "chat-1" })
         );
         assert_eq!(
             overrides["mcp_servers.zeron.default_tools_approval_mode"],
@@ -3375,7 +3375,7 @@ mod mcp_injection_tests {
     fn codex_extra_mcp_overrides_emit_http_url_headers_and_startup_timeout_without_auto_approve() {
         let http_extra = zeron_proto::McpServer {
             name: "linear".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp-proxy".into()],
             env: Default::default(),
             http: Some(zeron_proto::McpHttp {

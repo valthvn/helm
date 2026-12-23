@@ -64,7 +64,7 @@ fn refresh_ahead(provider: VaultProvider) -> Duration {
 }
 const GITHUB_MAX_PAGES: usize = 10;
 const HOSTS_MARKER: &str =
-    "# Managed by Zeron Cloud (GitHub grant) — delete this line to manage gh yourself.";
+    "# Managed by Helm Cloud (GitHub grant) — delete this line to manage gh yourself.";
 
 pub fn managed_codex_home(data_dir: &Path) -> PathBuf {
     data_dir.join("cloud").join("codex-home")
@@ -261,7 +261,7 @@ impl BrokerConfig {
             codex_env_login: ["OPENAI_API_KEY", "CODEX_API_KEY"]
                 .iter()
                 .any(|name| env(name).is_some()),
-            github_api: env("ZERON_GITHUB_API_URL")
+            github_api: env("HELM_ADE_GITHUB_API_URL")
                 .unwrap_or_else(|| "https://api.github.com".into()),
             github_repo: crate::runner::session()
                 .and_then(crate::runner::CloudSession::github_repo),

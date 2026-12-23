@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn codex_s_downloads_go_and_its_login_and_state_stay() {
         let root = tempfile::tempdir().unwrap();
-        let codex = root.path().join(".zeron/cloud/codex-home");
+        let codex = root.path().join(".helm-ade/cloud/codex-home");
         write(&codex.join("cache/remote_plugin_catalog/c981.json"), "60 MB");
         write(&codex.join("cache/codex_apps_tools/6b7d.json"), "tools");
         write(&codex.join("plugins/cache/openai-curated-remote/t/0.1.1/skills/x/a.pptx"), "bundle");

@@ -163,7 +163,7 @@ fn installed_executable(exe: &Path, install: &zeron_update::InstallKind) -> Path
             bundle.join("Contents").join("MacOS").join(name)
         }
         #[cfg(windows)]
-        zeron_update::InstallKind::WindowsPortable { directory } => directory.join("zeron.exe"),
+        zeron_update::InstallKind::WindowsPortable { directory } => directory.join("helm-ade.exe"),
         _ => exe.to_path_buf(),
     }
 }
@@ -180,7 +180,7 @@ pub(crate) fn mcp_executable() -> Option<PathBuf> {
         return Some(exe);
     }
     let installed = installed_executable(&exe, &zeron_update::detect_install());
-    tracing::info!(stale = %exe.display(), installed = %installed.display(), "this engine's image moved; agents launch the installed Zeron MCP");
+    tracing::info!(stale = %exe.display(), installed = %installed.display(), "this engine's image moved; agents launch the installed Helm MCP");
     installed.exists().then_some(installed)
 }
 
@@ -205,7 +205,7 @@ fn install_cli_shim_for(data_dir: &Path, exe: &Path) -> Option<PathBuf> {
             if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
                 tracing::warn!(
                     dir = %bin_dir.display(),
-                    "refusing to install Zeron CLI shim: destination dir is not a real directory"
+                    "refusing to install Helm CLI shim: destination dir is not a real directory"
                 );
                 return None;
             }
@@ -217,20 +217,20 @@ fn install_cli_shim_for(data_dir: &Path, exe: &Path) -> Option<PathBuf> {
                 let mut builder = std::fs::DirBuilder::new();
                 builder.recursive(true).mode(0o700);
                 if let Err(err) = builder.create(&bin_dir) {
-                    tracing::warn!(dir = %bin_dir.display(), error = %err, "could not create Zeron CLI shim dir");
+                    tracing::warn!(dir = %bin_dir.display(), error = %err, "could not create Helm CLI shim dir");
                     return None;
                 }
             }
             #[cfg(not(unix))]
             {
                 if let Err(err) = std::fs::create_dir_all(&bin_dir) {
-                    tracing::warn!(dir = %bin_dir.display(), error = %err, "could not create Zeron CLI shim dir");
+                    tracing::warn!(dir = %bin_dir.display(), error = %err, "could not create Helm CLI shim dir");
                     return None;
                 }
             }
         }
         Err(err) => {
-            tracing::warn!(dir = %bin_dir.display(), error = %err, "could not inspect Zeron CLI shim dir");
+            tracing::warn!(dir = %bin_dir.display(), error = %err, "could not inspect Helm CLI shim dir");
             return None;
         }
     }
@@ -244,33 +244,33 @@ fn install_cli_shim_for(data_dir: &Path, exe: &Path) -> Option<PathBuf> {
 
         let exe_str = exe.to_str()?;
         if exe_str.contains('\0') {
-            tracing::warn!("refusing to install Zeron CLI shim for path containing NUL");
+            tracing::warn!("refusing to install Helm CLI shim for path containing NUL");
             return None;
         }
         let escaped = exe_str.replace('\'', "'\\''");
         let content = format!("{UNIX_SHIM_HEADER}exec '{escaped}' \"$@\"\n");
-        let shim = bin_dir.join("zeron");
+        let shim = bin_dir.join("helm-ade");
 
         match std::fs::symlink_metadata(&shim) {
             Ok(meta) => {
                 if !meta.file_type().is_file() {
                     tracing::warn!(
                         path = %shim.display(),
-                        "refusing to overwrite non-regular file at Zeron CLI shim path"
+                        "refusing to overwrite non-regular file at Helm CLI shim path"
                     );
                     return None;
                 }
                 let existing = match std::fs::read_to_string(&shim) {
                     Ok(s) => s,
                     Err(err) => {
-                        tracing::warn!(path = %shim.display(), error = %err, "refusing to overwrite unreadable Zeron CLI shim");
+                        tracing::warn!(path = %shim.display(), error = %err, "refusing to overwrite unreadable Helm CLI shim");
                         return None;
                     }
                 };
                 if !existing.starts_with(UNIX_SHIM_HEADER) {
                     tracing::warn!(
                         path = %shim.display(),
-                        "refusing to overwrite unrecognized file at Zeron CLI shim path"
+                        "refusing to overwrite unrecognized file at Helm CLI shim path"
                     );
                     return None;
                 }
@@ -281,7 +281,7 @@ fn install_cli_shim_for(data_dir: &Path, exe: &Path) -> Option<PathBuf> {
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
             Err(err) => {
-                tracing::warn!(path = %shim.display(), error = %err, "could not inspect Zeron CLI shim");
+                tracing::warn!(path = %shim.display(), error = %err, "could not inspect Helm CLI shim");
                 return None;
             }
         }
@@ -296,20 +296,20 @@ fn install_cli_shim_for(data_dir: &Path, exe: &Path) -> Option<PathBuf> {
         {
             Ok(f) => f,
             Err(err) => {
-                tracing::warn!(error = %err, "could not create Zeron CLI shim temp file");
+                tracing::warn!(error = %err, "could not create Helm CLI shim temp file");
                 return None;
             }
         };
         if let Err(err) = file.write_all(content.as_bytes()).and_then(|()| file.sync_all()) {
             drop(file);
             let _ = std::fs::remove_file(&tmp);
-            tracing::warn!(error = %err, "could not write Zeron CLI shim");
+            tracing::warn!(error = %err, "could not write Helm CLI shim");
             return None;
         }
         drop(file);
         if let Err(err) = std::fs::rename(&tmp, &shim) {
             let _ = std::fs::remove_file(&tmp);
-            tracing::warn!(error = %err, "could not install Zeron CLI shim");
+            tracing::warn!(error = %err, "could not install Helm CLI shim");
             return None;
         }
     }
@@ -322,7 +322,7 @@ fn install_cli_shim_for(data_dir: &Path, exe: &Path) -> Option<PathBuf> {
             .is_some_and(|n| {
                 matches!(
                     n.to_ascii_lowercase().as_str(),
-                    "zeron.exe" | "zeron-engine.exe" | "zeron engine.exe"
+                    "helm-ade.exe" | "helm-ade-engine.exe" | "helm engine.exe"
                 )
             });
         if !install_windows_cli_shim(&bin_dir, exe, is_real_zeron_exe) {
@@ -339,12 +339,12 @@ fn acquire_shim_install_lock(bin_dir: &Path) -> Option<std::fs::File> {
         Ok(meta) if !meta.file_type().is_file() => {
             tracing::warn!(
                 path = %lock_path.display(),
-                "refusing to lock non-regular Zeron CLI shim lock path"
+                "refusing to lock non-regular Helm CLI shim lock path"
             );
             return None;
         }
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            tracing::warn!(path = %lock_path.display(), error = %err, "could not inspect Zeron CLI shim lock");
+            tracing::warn!(path = %lock_path.display(), error = %err, "could not inspect Helm CLI shim lock");
             return None;
         }
         _ => {}
@@ -359,12 +359,12 @@ fn acquire_shim_install_lock(bin_dir: &Path) -> Option<std::fs::File> {
     let file = match opts.open(&lock_path) {
         Ok(f) => f,
         Err(err) => {
-            tracing::warn!(path = %lock_path.display(), error = %err, "could not open Zeron CLI shim lock");
+            tracing::warn!(path = %lock_path.display(), error = %err, "could not open Helm CLI shim lock");
             return None;
         }
     };
     if let Err(err) = file.lock() {
-        tracing::warn!(path = %lock_path.display(), error = %err, "could not acquire Zeron CLI shim lock");
+        tracing::warn!(path = %lock_path.display(), error = %err, "could not acquire Helm CLI shim lock");
         return None;
     }
     Some(file)
@@ -945,20 +945,20 @@ fn write_atomic_regular_file(bin_dir: &Path, prefix: &str, dest: &Path, content:
     {
         Ok(f) => f,
         Err(err) => {
-            tracing::warn!(error = %err, "could not create Zeron CLI shim temp file");
+            tracing::warn!(error = %err, "could not create Helm CLI shim temp file");
             return false;
         }
     };
     if let Err(err) = file.write_all(content).and_then(|()| file.sync_all()) {
         drop(file);
         let _ = std::fs::remove_file(&tmp);
-        tracing::warn!(error = %err, "could not write Zeron CLI shim");
+        tracing::warn!(error = %err, "could not write Helm CLI shim");
         return false;
     }
     drop(file);
     if let Err(err) = std::fs::rename(&tmp, dest) {
         let _ = std::fs::remove_file(&tmp);
-        tracing::warn!(error = %err, "could not install Zeron CLI shim");
+        tracing::warn!(error = %err, "could not install Helm CLI shim");
         return false;
     }
     true
@@ -969,15 +969,15 @@ fn install_windows_cli_shim(bin_dir: &Path, exe: &Path, is_real_zeron_exe: bool)
     let Some(_install_lock) = acquire_shim_install_lock(bin_dir) else {
         return false;
     };
-    let exe_shim = bin_dir.join("zeron.exe");
-    let cmd_shim = bin_dir.join("zeron.cmd");
+    let exe_shim = bin_dir.join("helm-ade.exe");
+    let cmd_shim = bin_dir.join("helm-ade.cmd");
     let marker = bin_dir.join(".zeron-managed-exe");
 
     let exe_state = inspect_windows_exe_shim(&exe_shim, &marker, exe);
     if matches!(exe_state, ExistingWindowsExe::Unrecognized) {
         tracing::warn!(
             path = %exe_shim.display(),
-            "refusing to install Zeron CLI shim: unrecognized zeron.exe would shadow CLI lookup"
+            "refusing to install Helm CLI shim: unrecognized helm-ade.exe would shadow CLI lookup"
         );
         return false;
     }
@@ -1026,7 +1026,7 @@ fn install_windows_cli_shim(bin_dir: &Path, exe: &Path, is_real_zeron_exe: bool)
                     ) {
                         tracing::warn!(
                             path = %marker.display(),
-                            "could not write Zeron CLI exe identity marker before installing hardlink"
+                            "could not write Helm CLI exe identity marker before installing hardlink"
                         );
                         return false;
                     }
@@ -1064,7 +1064,7 @@ fn install_windows_cli_shim(bin_dir: &Path, exe: &Path, is_real_zeron_exe: bool)
                     ) {
                         tracing::warn!(
                             path = %marker.display(),
-                            "could not write Zeron CLI exe identity marker before replacing hardlink"
+                            "could not write Helm CLI exe identity marker before replacing hardlink"
                         );
                         return false;
                     }
@@ -1118,7 +1118,7 @@ fn install_windows_cmd_fallback(
             if !remove_verified_handle(file, exe_shim) {
                 tracing::warn!(
                     path = %exe_shim.display(),
-                    "could not remove verified managed zeron.exe before .cmd fallback; declining CLI-only"
+                    "could not remove verified managed helm-ade.exe before .cmd fallback; declining CLI-only"
                 );
                 return false;
             }
@@ -1131,7 +1131,7 @@ fn install_windows_cmd_fallback(
         return false;
     };
     if exe_str.contains('\r') || exe_str.contains('\n') || exe_str.contains('"') {
-        tracing::warn!("refusing to install Zeron CLI .cmd shim for unsafe executable path");
+        tracing::warn!("refusing to install Helm CLI .cmd shim for unsafe executable path");
         return false;
     }
     let content = format!("{WINDOWS_CMD_HEADER}\"{exe_str}\" %*\r\n");
@@ -1139,7 +1139,7 @@ fn install_windows_cmd_fallback(
         ExistingWindowsCmd::Unrecognized => {
             tracing::warn!(
                 path = %cmd_shim.display(),
-                "refusing to overwrite unrecognized file at Zeron CLI shim path"
+                "refusing to overwrite unrecognized file at Helm CLI shim path"
             );
             false
         }
@@ -1473,7 +1473,7 @@ fn after_a_failed_update(data_dir: &Path) -> AfterFailedUpdate {
             transaction::fail_request(
                 data_dir,
                 &update.id,
-                "Zeron couldn't start the new version, so it stayed on this one.".into(),
+                "Helm couldn't start the new version, so it stayed on this one.".into(),
             );
             let failed = transaction::read(data_dir)
                 .is_some_and(|now| now.id == update.id && now.phase == Phase::Failed);
@@ -1510,24 +1510,24 @@ mod tests {
 
     #[test]
     fn relaunches_run_the_installed_version() {
-        let exe = Path::new("/home/me/.zeron/app/0.2.114/zeron-engine");
+        let exe = Path::new("/home/me/.helm-ade/app/0.2.114/helm-ade-engine");
         assert_eq!(
             installed_executable(
                 exe,
                 &zeron_update::InstallKind::Managed {
-                    app_root: PathBuf::from("/home/me/.zeron/app"),
+                    app_root: PathBuf::from("/home/me/.helm-ade/app"),
                 }
             ),
-            PathBuf::from("/home/me/.zeron/app/current/zeron-engine")
+            PathBuf::from("/home/me/.helm-ade/app/current/helm-ade-engine")
         );
         assert_eq!(
             installed_executable(
-                Path::new("/Applications/Zeron.app/Contents/MacOS/Zeron Engine"),
+                Path::new("/Applications/Helm.app/Contents/MacOS/Helm Engine"),
                 &zeron_update::InstallKind::MacApp {
-                    bundle: PathBuf::from("/Applications/Zeron.app"),
+                    bundle: PathBuf::from("/Applications/Helm.app"),
                 }
             ),
-            PathBuf::from("/Applications/Zeron.app/Contents/MacOS/Zeron Engine")
+            PathBuf::from("/Applications/Helm.app/Contents/MacOS/Helm Engine")
         );
         assert_eq!(
             installed_executable(exe, &zeron_update::InstallKind::Unmanaged),
@@ -1548,8 +1548,8 @@ mod tests {
         fn new() -> Self {
             let root = tempfile::tempdir().unwrap();
             let base = std::fs::canonicalize(root.path()).unwrap();
-            let bundle = base.join("Applications/Zeron.app");
-            let engine = bundle.join("Contents/MacOS/Zeron Engine");
+            let bundle = base.join("Applications/Helm.app");
+            let engine = bundle.join("Contents/MacOS/Helm Engine");
             std::fs::create_dir_all(engine.parent().unwrap()).unwrap();
             std::fs::write(&engine, "").unwrap();
             std::fs::write(
@@ -1557,13 +1557,13 @@ mod tests {
                 "<plist><key>ZeronVersion</key><string>1.0.0</string></plist>",
             )
             .unwrap();
-            let data = base.join(".zeron");
+            let data = base.join(".helm-ade");
             std::fs::create_dir_all(&data).unwrap();
             Self { _root: root, data, bundle, engine }
         }
 
         fn request_update(&self) {
-            let incoming = self.bundle.with_file_name(".Zeron.app.new-next");
+            let incoming = self.bundle.with_file_name(".Helm.app.new-next");
             std::fs::create_dir_all(incoming.join("Contents/MacOS")).unwrap();
             zeron_update::transaction::request(
                 &self.data,
@@ -1597,7 +1597,7 @@ mod tests {
     #[test]
     fn a_newer_app_installed_by_the_app_still_stops_the_engine() {
         let install = MacInstall::new();
-        let elsewhere = install.data.join("not-the-installation/Zeron Engine");
+        let elsewhere = install.data.join("not-the-installation/Helm Engine");
         for exe in [&install.engine, &elsewhere] {
             assert_eq!(install.restart_from(exe), (true, true, false), "{}", exe.display());
         }
@@ -1608,8 +1608,8 @@ mod tests {
     fn an_update_this_engine_carries_out_stops_it_flagged() {
         let install = MacInstall::new();
         install.request_update();
-        let earlier = install.bundle.with_file_name(".Zeron.app.new-earlier");
-        for exe in [install.engine.clone(), earlier.join("Contents/MacOS/Zeron Engine")] {
+        let earlier = install.bundle.with_file_name(".Helm.app.new-earlier");
+        for exe in [install.engine.clone(), earlier.join("Contents/MacOS/Helm Engine")] {
             assert_eq!(install.restart_from(&exe), (true, true, true), "{}", exe.display());
         }
     }
@@ -1619,7 +1619,7 @@ mod tests {
     fn an_update_this_engine_cant_start_never_stops_it() {
         let install = MacInstall::new();
         install.request_update();
-        let beside = install.data.join("build/Zeron Engine");
+        let beside = install.data.join("build/Helm Engine");
         assert_eq!(install.restart_from(&beside), (false, false, false));
         let refused = stop_for_update(false).unwrap_err().to_string();
         assert!(refused.contains("kept running"), "{refused}");
@@ -1722,10 +1722,10 @@ mod tests {
             std::process::Command::new(&exe).spawn().unwrap()
         };
         assert!(!app_running(&macos), "nothing runs from the bundle yet");
-        let mut engine = start("Zeron Engine");
+        let mut engine = start("Helm Engine");
         std::thread::sleep(Duration::from_millis(200));
         assert!(!app_running(&macos), "the engine isn't the app");
-        let mut app = start("zeron");
+        let mut app = start("helm-ade");
         std::thread::sleep(Duration::from_millis(200));
         assert!(app_running(&macos));
         for child in [&mut engine, &mut app] {
@@ -1738,17 +1738,17 @@ mod tests {
     #[test]
     fn cli_shim_writes_managed_script_and_refuses_unrecognized_targets() {
         let dir = tempfile::tempdir().unwrap();
-        let fake_exe = dir.path().join("Zeron Engine");
+        let fake_exe = dir.path().join("Helm Engine");
         std::fs::write(&fake_exe, "#!/bin/sh\necho ok \"$1\"\n").unwrap();
 
         let bin_dir = install_cli_shim_for(dir.path(), &fake_exe).expect("installs shim");
-        let shim = bin_dir.join("zeron");
+        let shim = bin_dir.join("helm-ade");
         let meta = std::fs::symlink_metadata(&shim).unwrap();
         assert!(meta.file_type().is_file(), "must be regular file, not symlink");
         assert!(!meta.file_type().is_symlink());
         let body = std::fs::read_to_string(&shim).unwrap();
         assert!(body.starts_with(UNIX_SHIM_HEADER));
-        assert!(body.contains("Zeron Engine"));
+        assert!(body.contains("Helm Engine"));
 
         assert_eq!(install_cli_shim_for(dir.path(), &fake_exe), Some(bin_dir.clone()));
 
@@ -1770,11 +1770,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let bin_dir = dir.path().join("cli-shim");
         std::fs::create_dir_all(&bin_dir).unwrap();
-        let fake_exe = dir.path().join("zeron-engine.exe");
+        let fake_exe = dir.path().join("helm-ade-engine.exe");
         std::fs::write(&fake_exe, b"MZ-zeron-binary").unwrap();
 
-        let exe_shim = bin_dir.join("zeron.exe");
-        let cmd_shim = bin_dir.join("zeron.cmd");
+        let exe_shim = bin_dir.join("helm-ade.exe");
+        let cmd_shim = bin_dir.join("helm-ade.cmd");
         let marker = bin_dir.join(".zeron-managed-exe");
 
         std::fs::write(&cmd_shim, "@echo off\r\necho user-owned\r\n").unwrap();
@@ -1788,15 +1788,15 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(&cmd_shim).unwrap(),
             "@echo off\r\necho user-owned\r\n",
-            "unrelated zeron.cmd must never be deleted"
+            "unrelated helm-ade.cmd must never be deleted"
         );
 
         std::fs::write(&cmd_shim, format!("{WINDOWS_CMD_HEADER}\"old.exe\" %*\r\n")).unwrap();
         assert!(install_windows_cli_shim(&bin_dir, &fake_exe, true));
-        assert!(!cmd_shim.exists(), "managed zeron.cmd should be removed");
+        assert!(!cmd_shim.exists(), "managed helm-ade.cmd should be removed");
 
         assert!(install_windows_cli_shim(&bin_dir, &fake_exe, false));
-        assert!(!exe_shim.exists(), "stale managed zeron.exe must not shadow zeron.cmd");
+        assert!(!exe_shim.exists(), "stale managed helm-ade.exe must not shadow helm-ade.cmd");
         assert!(
             std::fs::read_to_string(&cmd_shim)
                 .unwrap()
@@ -1809,7 +1809,7 @@ mod tests {
         assert!(!install_windows_cli_shim(&bin_dir, &fake_exe, true));
         assert!(!install_windows_cli_shim(&bin_dir, &fake_exe, false));
         assert_eq!(std::fs::read(&exe_shim).unwrap(), b"foreign-exe");
-        assert!(!cmd_shim.exists(), "must not install shadowed zeron.cmd");
+        assert!(!cmd_shim.exists(), "must not install shadowed helm-ade.cmd");
 
         #[cfg(unix)]
         {
@@ -1835,18 +1835,18 @@ mod tests {
         std::fs::write(&exe_shim, b"MZ-unrelated-user-binary").unwrap();
         assert!(
             !install_windows_cli_shim(&bin_dir, &fake_exe, true),
-            "stale marker must not authorize overwriting a replaced zeron.exe"
+            "stale marker must not authorize overwriting a replaced helm-ade.exe"
         );
         assert!(
             !install_windows_cli_shim(&bin_dir, &fake_exe, false),
-            "stale marker must not authorize deleting a replaced zeron.exe on .cmd fallback"
+            "stale marker must not authorize deleting a replaced helm-ade.exe on .cmd fallback"
         );
         assert_eq!(
             std::fs::read(&exe_shim).unwrap(),
             b"MZ-unrelated-user-binary",
-            "unrelated zeron.exe must remain untouched"
+            "unrelated helm-ade.exe must remain untouched"
         );
-        assert!(!cmd_shim.exists(), "must not write shadowed zeron.cmd");
+        assert!(!cmd_shim.exists(), "must not write shadowed helm-ade.cmd");
 
         let old_exe = dir.path().join("zeron-old.exe");
         let new_exe = dir.path().join("zeron-new.exe");

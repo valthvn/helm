@@ -6,7 +6,7 @@ local WHY: { [string]: string } = {
 	not_approved = "hasn't allowed Checkout status yet",
 	off = "has Checkout status turned off",
 	version_mismatch = "has another version of Checkout status",
-	old_engine = "needs a newer Zeron",
+	old_engine = "needs a newer Helm",
 }
 
 zeron.menu {

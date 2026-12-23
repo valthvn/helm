@@ -241,7 +241,7 @@ async fn an_agents_use_template_is_a_preview_with_who_asked() {
     let zeron = dir.join(templates::ZERON_DIR);
     std::fs::create_dir_all(&zeron).unwrap();
     std::fs::write(zeron.join("app.luau"), "return nil").unwrap();
-    std::fs::write(zeron.join(templates::MANIFEST), r#"{"name":"Zeron"}"#).unwrap();
+    std::fs::write(zeron.join(templates::MANIFEST), r#"{"name":"Helm"}"#).unwrap();
     std::fs::write(zeron.join(templates::HASHES), "{}").unwrap();
     let mine = dir.join("agent-made");
     std::fs::create_dir_all(&mine).unwrap();

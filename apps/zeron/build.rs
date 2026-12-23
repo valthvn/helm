@@ -4,16 +4,16 @@ fn main() {
             .join("../../dist/macos/Info-unbundled.plist");
         println!("cargo:rerun-if-changed={}", plist.display());
         println!(
-            "cargo:rustc-link-arg-bin=zeron=-Wl,-sectcreate,__TEXT,__info_plist,{}",
+            "cargo:rustc-link-arg-bin=helm-ade=-Wl,-sectcreate,__TEXT,__info_plist,{}",
             plist.display()
         );
     }
-    println!("cargo:rerun-if-changed=../../dist/windows/zeron.rc");
-    println!("cargo:rerun-if-changed=../../dist/windows/zeron.ico");
+    println!("cargo:rerun-if-changed=../../dist/windows/helm-ade.rc");
+    println!("cargo:rerun-if-changed=../../dist/windows/helm-ade.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         embed_resource::compile_for(
-            "../../dist/windows/zeron.rc",
-            &["zeron"],
+            "../../dist/windows/helm-ade.rc",
+            &["helm-ade"],
             embed_resource::NONE,
         )
         .manifest_required()

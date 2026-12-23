@@ -263,7 +263,7 @@ async fn real_omp_offers_zeron_mcp_tools_to_the_model() {
                 .to_string(),
             "server".into(),
         ],
-        env: [("ZERON_CHAT_ID".to_string(), "live".to_string())].into(),
+        env: [("HELM_ADE_CHAT_ID".to_string(), "live".to_string())].into(),
         http: None,
     });
     let (c, tx, _) = controls("unused");
@@ -335,7 +335,7 @@ async fn real_omp_ask_form_and_system_instructions() {
         );
         if prompt == "ask" {
             assert!(
-                text.contains("Oh My Pi asked a question that Zeron cannot show yet."),
+                text.contains("Oh My Pi asked a question that Helm cannot show yet."),
                 "{text}"
             );
             assert!(text.contains(expected), "{prompt}: {text}");
@@ -471,7 +471,7 @@ async fn real_omp_rejects_an_oversized_message_and_the_turn_ends() {
     );
     let shown = format!("{events:?}");
     assert!(
-        shown.contains("could not read a message from Zeron"),
+        shown.contains("could not read a message from Helm"),
         "{}",
         &shown[shown.len().saturating_sub(2000)..]
     );

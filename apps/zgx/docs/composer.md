@@ -227,7 +227,7 @@ The tests cover mode boundaries, headers, metrics/IME, interruption, context
 revisions, cleanup, editor identity/focus/selection, max-height scrolling,
 dictation layout, theme/transparency and logical resize/zoom reflow. Route-motion
 checks compare against a second, reduced-motion shell. Set
-`ZERON_ZGX_COMPOSER_TRACE=1` and use `-- --nocapture` to retain per-frame traces.
+`HELM_ADE_ZGX_COMPOSER_TRACE=1` and use `-- --nocapture` to retain per-frame traces.
 
 For a local visual check, build the development binary (beta omits the fixture
 CLI) and run the isolated composer preview:

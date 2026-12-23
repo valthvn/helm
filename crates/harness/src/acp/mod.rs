@@ -2349,7 +2349,7 @@ impl AcpHarness {
         );
         env.insert(ANTIGRAVITY_FORCE_FILE_TOKEN_STORAGE_ENV.into(), "1".into());
         env.insert("AGY_CLI_DISABLE_AUTO_UPDATE".into(), "1".into());
-        env.insert("ZERON_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
+        env.insert("HELM_ADE_ANTIGRAVITY_THOUGHTS_PROXY".into(), "0".into());
 
         let (_guards, mut child, stderr_tail, sign_in_prompted) = self
             .spawn_agent(None, false, &[], None, &env, false, None)
@@ -2622,7 +2622,7 @@ impl AcpHarness {
         let (exe, args) = self.resolve_program(false).await?;
         let openers = env
             .iter()
-            .find(|(k, _)| k == "ZERON_LOGIN_URL_FILE")
+            .find(|(k, _)| k == "HELM_ADE_LOGIN_URL_FILE")
             .and_then(|(_, file)| login_openers(Path::new(file)));
         let command = |extra: &[String], extra_env: &[(String, String)]| {
             let mut cmd = Command::new(&exe);
@@ -4355,7 +4355,7 @@ fn initialize_params(harness: HarnessId) -> Value {
         "protocolVersion": 1,
         "clientInfo": {
             "name": "zeron",
-            "title": "Zeron",
+            "title": "Helm",
             "version": env!("CARGO_PKG_VERSION"),
         },
         "clientCapabilities": capabilities,
@@ -6479,7 +6479,7 @@ async fn run_session(session: Session) {
     let mut prompt_seq: u64 = 1;
     let mut current_prompt_id = prompt_complete_extension.then(|| format!("zeron-p{prompt_seq}"));
     let mut completed_prompts: VecDeque<String> = VecDeque::new();
-    let prompt_stall: Option<Duration> = match std::env::var("ZERON_ACP_PROMPT_STALL_MS")
+    let prompt_stall: Option<Duration> = match std::env::var("HELM_ADE_ACP_PROMPT_STALL_MS")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
     {
@@ -8618,13 +8618,13 @@ mod tests {
 
     #[test]
     fn windows_browser_suppression_quotes_the_executable_path() {
-        let command = windows_noop_browser(Path::new(r"C:\Program Files\Zeron\zeron.exe"))
+        let command = windows_noop_browser(Path::new(r"C:\Program Files\Helm\helm-ade.exe"))
             .expect("browser command");
         assert_eq!(
             command,
-            r#""C:\\Program Files\\Zeron\\zeron.exe" --noop-browser %s"#
+            r#""C:\\Program Files\\Helm\\helm-ade.exe" --noop-browser %s"#
         );
-        for path in [r"C:\semi;colon\zeron.exe", r"C:\percent%s\zeron.exe"] {
+        for path in [r"C:\semi;colon\helm-ade.exe", r"C:\percent%s\helm-ade.exe"] {
             assert!(windows_noop_browser(Path::new(path)).is_err());
         }
     }
@@ -9165,7 +9165,7 @@ mod tests {
     #[cfg(any(unix, windows))]
     #[test]
     fn antigravity_launches_the_newest_trusted_install_and_prunes_the_rest() {
-        let Ok(adapters) = std::env::var("ZERON_TEST_AGY_ADAPTERS") else {
+        let Ok(adapters) = std::env::var("HELM_ADE_TEST_AGY_ADAPTERS") else {
             let root = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args([
@@ -9173,10 +9173,10 @@ mod tests {
                     "acp::tests::antigravity_launches_the_newest_trusted_install_and_prunes_the_rest",
                     "--nocapture",
                 ])
-                .env("ZERON_ADAPTERS_DIR", root.path())
-                .env("ZERON_TEST_AGY_ADAPTERS", root.path())
+                .env("HELM_ADE_ADAPTERS_DIR", root.path())
+                .env("HELM_ADE_TEST_AGY_ADAPTERS", root.path())
                 .env("PATH", root.path().join("bin"))
-                .env("ZERON_NO_LOGIN_SHELL", "1")
+                .env("HELM_ADE_NO_LOGIN_SHELL", "1")
                 .env_remove("ANTIGRAVITY_ACP_EXECUTABLE")
                 .output()
                 .unwrap();
@@ -9299,7 +9299,7 @@ mod tests {
 
     #[tokio::test]
     async fn antigravity_live_release_is_refused_when_it_misreports_its_version() {
-        if std::env::var_os("ZERON_TEST_AGY_LIVE_SIGNED").is_none() {
+        if std::env::var_os("HELM_ADE_TEST_AGY_LIVE_SIGNED").is_none() {
             return;
         }
         let pin = antigravity_archive().unwrap();
@@ -10697,9 +10697,9 @@ mod mcp_injection_tests {
         assert!(acp_mcp_servers(None).is_empty());
         let mcp = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp".into()],
-            env: [("ZERON_IPC_PORT".to_owned(), "27654".to_owned())]
+            env: [("HELM_ADE_IPC_PORT".to_owned(), "27754".to_owned())]
                 .into_iter()
                 .collect(),
             http: None,
@@ -10709,9 +10709,9 @@ mod mcp_injection_tests {
             servers,
             vec![json!({
                 "name": "zeron",
-                "command": "/opt/zeron/zeron",
+                "command": "/opt/zeron/helm-ade",
                 "args": ["mcp"],
-                "env": [{ "name": "ZERON_IPC_PORT", "value": "27654" }],
+                "env": [{ "name": "HELM_ADE_IPC_PORT", "value": "27754" }],
             })]
         );
     }
@@ -10719,7 +10719,7 @@ mod mcp_injection_tests {
     fn acp_session_mcp_servers_list_plugin_servers_after_zeron() {
         let zeron = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp".into()],
             env: Default::default(),
             http: None,
@@ -10750,9 +10750,9 @@ mod mcp_injection_tests {
     fn zeron_s_server_is_http_only_where_the_agent_takes_it() {
         let zeron = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron-engine".into(),
+            command: "/opt/zeron/helm-ade-engine".into(),
             args: vec!["mcp-proxy".into()],
-            env: [("ZERON_MCP_TOKEN".to_owned(), "t".to_owned())].into_iter().collect(),
+            env: [("HELM_ADE_MCP_TOKEN".to_owned(), "t".to_owned())].into_iter().collect(),
             http: Some(zeron_proto::McpHttp {
                 url: "http://127.0.0.1:4321/mcp".into(),
                 headers: [("Authorization".to_owned(), "Bearer t".to_owned())]
@@ -10765,7 +10765,7 @@ mod mcp_injection_tests {
         assert_eq!(http[0]["url"], "http://127.0.0.1:4321/mcp");
         assert_eq!(http[0]["headers"], json!([{ "name": "Authorization", "value": "Bearer t" }]));
         let stdio = acp_session_mcp_servers(Some(&zeron), &[], false);
-        assert_eq!(stdio[0]["command"], "/opt/zeron/zeron-engine");
+        assert_eq!(stdio[0]["command"], "/opt/zeron/helm-ade-engine");
         assert_eq!(stdio[0]["args"], json!(["mcp-proxy"]));
         assert!(stdio[0].get("type").is_none());
         let init = json!({ "agentCapabilities": { "mcpCapabilities": { "http": true } } });

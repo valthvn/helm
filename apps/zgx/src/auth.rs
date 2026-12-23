@@ -56,13 +56,13 @@ fn endpoint_with(_var: impl Fn(&str) -> Option<String>) -> Endpoint {
 
 #[cfg(not(feature = "beta"))]
 fn endpoint_with(var: impl Fn(&str) -> Option<String>) -> Endpoint {
-    let base = match var("ZERON_ZGX_ENV").as_deref() {
+    let base = match var("HELM_ADE_ZGX_ENV").as_deref() {
         Some("production" | "prod") => &PRODUCTION,
         _ => &STAGING,
     };
-    let edge = var("ZERON_ZGX_EDGE");
-    let client = var("ZERON_ZGX_WORKOS_CLIENT");
-    let port = var("ZERON_ZGX_CALLBACK_PORT").and_then(|p| p.parse().ok());
+    let edge = var("HELM_ADE_ZGX_EDGE");
+    let client = var("HELM_ADE_ZGX_WORKOS_CLIENT");
+    let port = var("HELM_ADE_ZGX_CALLBACK_PORT").and_then(|p| p.parse().ok());
     let custom = edge.is_some() || client.is_some() || port.is_some();
     Endpoint {
         name: if custom { "custom" } else { base.name },
@@ -87,10 +87,10 @@ mod endpoint_tests {
 
     fn staging_vars(key: &str) -> Option<String> {
         match key {
-            "ZERON_ZGX_ENV" => Some("staging".into()),
-            "ZERON_ZGX_EDGE" => Some("https://staging.zeron.sh".into()),
-            "ZERON_ZGX_WORKOS_CLIENT" => Some("client_01KWD0E9SYPV2WE4QN9TP9DP0W".into()),
-            "ZERON_ZGX_CALLBACK_PORT" => Some("27642".into()),
+            "HELM_ADE_ZGX_ENV" => Some("staging".into()),
+            "HELM_ADE_ZGX_EDGE" => Some("https://staging.zeron.sh".into()),
+            "HELM_ADE_ZGX_WORKOS_CLIENT" => Some("client_01KWD0E9SYPV2WE4QN9TP9DP0W".into()),
+            "HELM_ADE_ZGX_CALLBACK_PORT" => Some("27642".into()),
             _ => None,
         }
     }
@@ -113,7 +113,7 @@ mod endpoint_tests {
     fn a_development_build_is_staging_unless_told() {
         let at = endpoint_with(|_| None);
         assert_eq!((at.name, at.edge.as_str(), at.port), ("staging", STAGING.edge, STAGING.port));
-        let at = endpoint_with(|key| (key == "ZERON_ZGX_ENV").then(|| "production".into()));
+        let at = endpoint_with(|key| (key == "HELM_ADE_ZGX_ENV").then(|| "production".into()));
         assert_eq!((at.name, at.edge.as_str(), at.port), ("production", PRODUCTION.edge, PRODUCTION.port));
         assert_eq!(endpoint_with(staging_vars).name, "custom");
     }
@@ -845,7 +845,7 @@ pub fn open_sign_in(url: &str) -> std::io::Result<()> {
     if no_browser(url) {
         return Ok(());
     }
-    if cfg!(target_os = "macos") && std::env::var_os("ZERON_ZGX_PRIVATE_SIGNIN").is_some() {
+    if cfg!(target_os = "macos") && std::env::var_os("HELM_ADE_ZGX_PRIVATE_SIGNIN").is_some() {
         return std::process::Command::new("/usr/bin/open")
             .args(["-na", "Google Chrome", "--args", "--incognito", url])
             .spawn()
@@ -855,7 +855,7 @@ pub fn open_sign_in(url: &str) -> std::io::Result<()> {
 }
 
 pub fn no_browser(url: &str) -> bool {
-    let Some(setting) = crate::dev::smoke_switch("ZERON_ZGX_NO_BROWSER") else {
+    let Some(setting) = crate::dev::smoke_switch("HELM_ADE_ZGX_NO_BROWSER") else {
         return false;
     };
     let host = url.split("://").nth(1).and_then(|rest| rest.split(['/', '?']).next()).unwrap_or("");

@@ -142,7 +142,7 @@ async fn repos_round_trip_add_branches_worktrees() {
         .await
         .expect("worktree");
     assert!(
-        worktree.branch.starts_with("zeron/"),
+        worktree.branch.starts_with("helm/"),
         "branch: {}",
         worktree.branch
     );
@@ -316,12 +316,12 @@ async fn repository_identity_spans_worktrees_and_clones() {
     .await;
     git(
         &shallow,
-        &["remote", "set-url", "origin", "https://GitHub.com/ZeronSH/Zeron.git"],
+        &["remote", "set-url", "origin", "https://GitHub.com/ZeronSH/Helm.git"],
     )
     .await;
     assert_eq!(
         repos.repository_identity(&shallow).await.unwrap(),
-        "github.com/zeronsh/zeron"
+        "github.com/valthvn/helm"
     );
 
     let empty = temp.path().join("empty");
@@ -1442,7 +1442,7 @@ async fn diff_capture_truncates_at_patch_cap() {
     let snapshot = capture_diff(&repos, &repo_dir).await.expect("capture");
     assert!(snapshot.truncated, "patch cap hit");
     assert!(snapshot.patch.len() <= 3 * 1024 * 1024 + 64);
-    assert!(snapshot.patch.contains("# Zeron diff truncated"));
+    assert!(snapshot.patch.contains("# Helm diff truncated"));
     let (statuses, complete) = snapshot.git_status.unwrap();
     assert!(complete, "patch truncation must not truncate Git status");
     assert_eq!(statuses.len(), 1);
@@ -1953,8 +1953,8 @@ async fn project_actions_run_in_fresh_host_resolved_terminals() {
                 name: "Environment".into(),
                 command: concat!(
                     "printf 'ROOT=%s|WT=%s|CWD=%s\\n' ",
-                    "\"$ZERON_PROJECT_ROOT\" ",
-                    "\"${ZERON_WORKTREE_PATH-unset}\" ",
+                    "\"$HELM_ADE_PROJECT_ROOT\" ",
+                    "\"${HELM_ADE_WORKTREE_PATH-unset}\" ",
                     "\"$PWD\""
                 )
                 .into(),
@@ -2121,7 +2121,7 @@ async fn project_actions_run_in_fresh_host_resolved_terminals() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rpc_dispatch_for_m5_methods() {
     let tmp = tempfile::tempdir().expect("tempdir");
-    unsafe { std::env::set_var("ZERON_WORKTREES_DIR", tmp.path().join("worktrees")) };
+    unsafe { std::env::set_var("HELM_ADE_WORKTREES_DIR", tmp.path().join("worktrees")) };
     let core = assemble(&tmp.path().join("data"));
     let client = zeron_rpc::memory_client(core.rpc_service());
 
@@ -2238,7 +2238,7 @@ async fn rpc_dispatch_for_m5_methods() {
                 command: concat!(
                     "sleep 2; ",
                     "printf 'ROOT=%s\\nWT=%s\\nCWD=%s\\n' ",
-                    "\"$ZERON_PROJECT_ROOT\" \"$ZERON_WORKTREE_PATH\" \"$PWD\" ",
+                    "\"$HELM_ADE_PROJECT_ROOT\" \"$HELM_ADE_WORKTREE_PATH\" \"$PWD\" ",
                     "| tee .zeron-setup-env"
                 )
                 .into(),
@@ -2263,7 +2263,7 @@ async fn rpc_dispatch_for_m5_methods() {
         worktree["branch"]
             .as_str()
             .expect("branch")
-            .starts_with("zeron/")
+            .starts_with("helm/")
     );
     assert!(worktree["checkoutId"].is_string());
     assert!(worktree.get("setupAction").is_none());

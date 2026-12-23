@@ -4,12 +4,12 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-pub const ZERON: &str = ".zeron";
+pub const ZERON: &str = ".helm-ade";
 pub const LIVE: &str = ".live";
 pub const ACTIVE: &str = ".active";
 pub const STATUS: &str = ".status.json";
 pub const BUILTIN: &str = "zeron";
-pub const ZERON_VERSION: &str = env!("ZERON_VERSION");
+pub const ZERON_VERSION: &str = env!("HELM_ADE_VERSION");
 
 pub const NEVER_TEMPLATED: &[&str] = &["screens/plugins/", "screens/templates/", "account/", ".luaurc"];
 
@@ -167,7 +167,7 @@ pub fn sync_zeron(ui: &Path, templates: &Path) -> std::io::Result<usize> {
             "id": BUILTIN,
             "name": super::official::DEFAULT_NAME,
             "description": super::official::DEFAULT_DESCRIPTION,
-            "author": "Zeron",
+            "author": "Helm",
             "version": ZERON_VERSION,
             "zeron_version": ZERON_VERSION,
         })),
@@ -886,7 +886,7 @@ mod tests {
         assert_eq!(active(&t), BUILTIN);
         assert_eq!(chosen(&t), "t", "what was chosen, still shown");
         set_active(&t, "t").unwrap();
-        assert_eq!(active(&t), BUILTIN, "re-selected from a timer: still Zeron's own");
+        assert_eq!(active(&t), BUILTIN, "re-selected from a timer: still Helm's own");
         super::super::preview::enter_safe_for_test(false);
         assert_eq!(active(&t), "t");
     }
@@ -979,7 +979,7 @@ mod tests {
         assert!(runs_as_is(BUILTIN));
         assert_eq!(read(&t.join(LIVE), "screens/x.luau"), "-- x, updated");
         std::thread::sleep(std::time::Duration::from_millis(5));
-        write(&t.join(LIVE), "screens/x.luau", "-- not this Zeron's");
+        write(&t.join(LIVE), "screens/x.luau", "-- not this Helm's");
         assert!(!runs_as_is(BUILTIN));
         lay(BUILTIN);
         std::fs::remove_file(t.join(LIVE).join("app.luau")).unwrap();
@@ -1018,7 +1018,7 @@ mod tests {
     #[test]
     fn templates_are_listed_zeron_first_and_out_of_date_is_told() {
         let t = setup("installed");
-        std::fs::write(t.join(ZERON).join("zeron-template.json"), r#"{"name":"Zeron","author":"Zeron","zeron_version":"0.3.0"}"#).unwrap();
+        std::fs::write(t.join(ZERON).join("zeron-template.json"), r#"{"name":"Helm","author":"Helm","zeron_version":"0.3.0"}"#).unwrap();
         std::fs::write(t.join(ZERON).join(".hashes.json"), r#"{"screens/shell/sidebar.luau":"now"}"#).unwrap();
         write(&t, "t/zeron-template.json", r#"{"name":"Tidy","author":"you","zeron_version":"0.2.9"}"#);
         write(&t, "t/.base.json", r#"{"screens/shell/sidebar.luau":"then"}"#);
@@ -1048,7 +1048,7 @@ mod tests {
     fn a_bundle_s_interface_isn_t_watched_file_by_file() {
         let root = dir("watched-bundle");
         let templates = root.join("templates");
-        let ui = root.join("Zeron.app/Contents/Resources/ui");
+        let ui = root.join("Helm.app/Contents/Resources/ui");
         write(&ui, "app.luau", "return 1");
         write(&ui, "screens/shell/page.luau", "return 2");
         std::fs::create_dir_all(&templates).unwrap();

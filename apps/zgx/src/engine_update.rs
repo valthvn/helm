@@ -159,13 +159,13 @@ fn install_restart(host: &ScriptHost) {
     host.async_action("engine.restart", |_| { let allowed = crate::plugins::preview::refuse("engine.restart"); async move { allowed?;
         let engine = engine::get();
         let Some(config) = engine.config() else {
-            return Err("Zeron isn't available here".into());
+            return Err("Helm isn't available here".into());
         };
         let Some(rpc) = engine.current() else {
             return Err("offline".into());
         };
         if config.follows_bundle() {
-            eprintln!("zeron-zgx: engine: restarting Zeron's engine");
+            eprintln!("zeron-zgx: engine: restarting Helm's engine");
             engine.stop().await?;
             return Ok(Value::Nil);
         }
@@ -204,7 +204,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("zgx-engine-stamp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let bin = dir.join("zeron-engine");
+        let bin = dir.join("helm-ade-engine");
         std::fs::write(&bin, b"one").unwrap();
         let first = super::stamp_of(&bin).expect("a stamp");
         assert_eq!(super::stamp_of(&bin), Some(first.clone()), "unchanged: the same stamp");

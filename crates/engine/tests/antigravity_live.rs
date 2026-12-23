@@ -49,14 +49,14 @@ fn antigravity_binary() -> PathBuf {
     let home = std::env::var("HOME").expect("HOME set");
     for version in ["1.5.24", "1.5.15"] {
         let unified = PathBuf::from(&home)
-            .join(".zeron/adapters/antigravity-acp")
+            .join(".helm-ade/adapters/antigravity-acp")
             .join(version)
             .join("antigravity");
         if unified.exists() {
             return unified;
         }
     }
-    PathBuf::from(home).join(".zeron/adapters/antigravity-acp/1.5.0/agy_acp_server.par")
+    PathBuf::from(home).join(".helm-ade/adapters/antigravity-acp/1.5.0/agy_acp_server.par")
 }
 
 fn prepare_isolated_gemini_home(tmp: &tempfile::TempDir) -> PathBuf {
@@ -612,7 +612,7 @@ async fn antigravity_live_unified_cli_install_paste_login_and_refresh() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let adapters_dir = tmp.path().join("adapters");
     std::fs::create_dir_all(&adapters_dir).expect("mkdir adapters");
-    let _adapters_guard = EnvGuard::set("ZERON_ADAPTERS_DIR", &adapters_dir);
+    let _adapters_guard = EnvGuard::set("HELM_ADE_ADAPTERS_DIR", &adapters_dir);
 
     eprintln!("[1/4] Fetching live Antigravity manifest & installing verified release...");
     let client = reqwest::Client::new();

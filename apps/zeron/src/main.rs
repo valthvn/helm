@@ -15,9 +15,9 @@ fn main() -> anyhow::Result<()> {
         Launch::Done(result) => result,
         Launch::Engine(command) => zeron_app::run_engine_command(command),
         #[cfg(target_os = "linux")]
-        Launch::Appshot => anyhow::bail!("Appshots are the desktop app's: open Zeron and use its shortcut"),
+        Launch::Appshot => anyhow::bail!("Appshots are the desktop app's: open Helm and use its shortcut"),
         Launch::Window { .. } => anyhow::bail!(
-            "this `zeron` has no window: open the Zeron app, or run `zeron headless` for the engine alone"
+            "this `helm-ade` has no window: open the Helm app, or run `helm-ade headless` for the engine alone"
         ),
     }
 }

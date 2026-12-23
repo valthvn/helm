@@ -33,8 +33,8 @@ impl Connector for Backend {
 #[tokio::test]
 #[ignore = "requires a local Worker in AUTH_MODE=dev"]
 async fn authenticated_coordinator_pairs_devices_for_large_http_preview() {
-    let edge = std::env::var("ZERON_PREVIEW_TEST_EDGE")
-        .expect("set ZERON_PREVIEW_TEST_EDGE to the local dev Worker");
+    let edge = std::env::var("HELM_ADE_PREVIEW_TEST_EDGE")
+        .expect("set HELM_ADE_PREVIEW_TEST_EDGE to the local dev Worker");
     tokio::time::timeout(Duration::from_secs(60), async {
         let temp = tempfile::tempdir().unwrap(); let stop = CancellationToken::new();
         let host = Catalog::open(temp.path().join("host.json"),"host".into(),"MacBook".into()).unwrap();
