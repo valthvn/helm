@@ -391,21 +391,18 @@ mod tests {
         })
         .await
         .unwrap();
-        let peer = zeron_rpc::Caller::Peer { device: None };
-        let mut theirs = mgr.watch_stream(peer.clone());
+        let agent = zeron_rpc::Caller::Agent { chat: None };
+        let mut theirs = mgr.watch_stream(agent.clone());
         theirs.next().await.unwrap();
-        assert!(mgr.request_change(ask(add_preset("linear", None))).await.is_err(), "a peer isn't a window");
+        assert!(mgr.request_change(ask(add_preset("linear", None))).await.is_err(), "an agent isn't a window");
         let ours = window(&mgr);
         mgr.request_change(ask(add_preset("linear", None))).await.unwrap();
-        for caller in [peer, zeron_rpc::Caller::Agent { chat: None }] {
-            let seen = crate::mcp_servers::shown_to(&caller, mgr.snapshot());
-            let text = serde_json::to_string(&seen).unwrap();
-            assert!(!text.contains("-key"), "{caller:?}: {text}");
-            assert!(text.contains("https://tools.example"), "{text}");
-            assert_eq!(seen.requests.is_empty(), matches!(caller, zeron_rpc::Caller::Peer { .. }));
-        }
+        let seen = crate::mcp_servers::shown_to(&agent, mgr.snapshot());
+        let text = serde_json::to_string(&seen).unwrap();
+        assert!(!text.contains("-key"), "{text}");
+        assert!(text.contains("https://tools.example"), "{text}");
         let streamed = theirs.next().await.unwrap().to_string();
-        assert!(!streamed.contains("-key") && !streamed.contains("\"requests\""), "{streamed}");
+        assert!(!streamed.contains("-key"), "{streamed}");
         drop(ours);
         assert!(mgr.request_change(ask(add_preset("notion", None))).await.is_err(), "its window closed");
     }

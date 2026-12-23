@@ -11,10 +11,6 @@ mod shim {
         FakeDirectory::found(username, mine)
     }
 
-    pub async fn as_peer<F: std::future::Future>(f: F) -> F::Output {
-        zeron_rpc::with_caller(zeron_rpc::Caller::Peer { device: None }, f).await
-    }
-
     pub async fn retire(plugins: &Plugins) {
         plugins.retire_signing_key().await;
     }
@@ -277,61 +273,6 @@ async fn r13_a_stale_lookup_is_unknown_before_a_grant() {
     fake.unreachable.store(true, Ordering::SeqCst);
     assert_eq!(f.plugins.resolve_now(&ada.public()).await, Author::unknown(keys::COULD_NOT_CHECK));
     assert_eq!(f.plugins.author_of(&ada.public()), Author::unknown(keys::COULD_NOT_CHECK));
-}
-
-#[tokio::test]
-async fn r14_deliveries_fail_closed() {
-    let f = fixture();
-    let mut channel = match f.plugins.dispatch(methods::WATCH_PLUGIN_CHANNEL, serde_json::json!({})).await {
-        Ok(RpcReply::Stream(stream)) => stream,
-        _ => panic!("stream"),
-    };
-    let deliver = |plugin: &str, key: Option<String>, data: serde_json::Value| {
-        serde_json::json!({ "plugin": plugin, "from": "dev-1", "author_key": key, "data": data })
-    };
-    std::fs::create_dir_all(f.plugins.plugins_dir().join("sync")).unwrap();
-    std::fs::write(f.plugins.plugins_dir().join("sync/init.luau"), "return 1").unwrap();
-    std::fs::write(
-        f.plugins.plugins_dir().join("sync").join(MANIFEST_FILE),
-        r#"{"id":"sync","name":"Sync","version":"1","entry":"init.luau","permissions":["devices"]}"#,
-    )
-    .unwrap();
-    allow(&f.plugins, "sync").await;
-    let (eve, _) = SigningKey::generate().unwrap();
-    let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", Some(eve.public()), serde_json::json!(1))).await.unwrap();
-    assert_eq!(r["outcome"], "not_allowed", "exactly one side signed");
-    let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", Some("zeron".into()), serde_json::json!(1))).await.unwrap();
-    assert_eq!(r["outcome"], "not_allowed", "only Helm's own say they're Helm's");
-    let big = "x".repeat(MAX_SEND_BYTES + 1);
-    let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", None, serde_json::json!(big))).await.unwrap();
-    assert_eq!(r["outcome"], "too_big");
-    let r = shim::as_peer(call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", None, serde_json::json!(1)))).await.unwrap();
-    assert_eq!(r["outcome"], "delivered");
-    let message = channel.next().await.unwrap();
-    assert_ne!(message["from"]["id"], "dev-1", "a peer can't say it's this device: {message}");
-    assert_eq!(message["from"]["id"], "unknown", "a dial the edge didn't verify is nobody in particular");
-    let stamped = zeron_rpc::with_caller(
-        zeron_rpc::Caller::Peer { device: Some("dev-7".into()) },
-        call(&f.plugins, methods::PLUGIN_DELIVER, deliver("sync", None, serde_json::json!(2))),
-    )
-    .await
-    .unwrap();
-    assert_eq!(stamped["outcome"], "delivered");
-    assert_eq!(channel.next().await.unwrap()["from"]["id"], "dev-7");
-
-    let shipped = f.data.join("app-plugins");
-    std::fs::create_dir_all(shipped.join("git")).unwrap();
-    std::fs::write(shipped.join("git/init.luau"), "return 1").unwrap();
-    std::fs::write(
-        shipped.join("git").join(MANIFEST_FILE),
-        r#"{"id":"git","name":"Git","version":"1","entry":"init.luau","permissions":["devices"]}"#,
-    )
-    .unwrap();
-    call(&f.plugins, methods::SET_BUILTIN_PLUGINS, serde_json::json!({ "dir": shipped, "dev": true })).await.unwrap();
-    let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("git", None, serde_json::json!(1))).await.unwrap();
-    assert_eq!(r["outcome"], "not_allowed", "an unsigned plugin named git isn't Helm's");
-    let r = call(&f.plugins, methods::PLUGIN_DELIVER, deliver("git", Some("zeron".into()), serde_json::json!(1))).await.unwrap();
-    assert_eq!(r["outcome"], "delivered");
 }
 
 #[tokio::test]

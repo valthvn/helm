@@ -81,7 +81,6 @@ pub(crate) fn sweep_removed(plugins_dir: &Path) {
     snapshot::sweep_child_dir_nofollow(plugins_dir, REMOVED_DIR);
 }
 pub const MAX_SEND_BYTES: usize = 64 * 1024;
-pub const MAX_CALL_BYTES: usize = 1024 * 1024;
 pub const BUILTIN_AUTHOR: &str = "zeron";
 
 fn check_real_file_typed(path: &Path) -> Result<(), zeron_update::PackageVerifyError> {
@@ -640,7 +639,6 @@ const RESCAN_DEBOUNCE: Duration = Duration::from_millis(200);
 const RESIGN_DEBOUNCE: Duration = Duration::from_millis(300);
 const LOOKUP_RETRY: Duration = Duration::from_secs(5 * 60);
 const LOOKUP_NOW_TIMEOUT: Duration = Duration::from_secs(5);
-const WATCH_FOR: Duration = Duration::from_secs(10 * 60);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -674,11 +672,8 @@ pub fn handles(method: &str) -> bool {
             | methods::SERVE_PLUGIN_TOOLS
             | methods::PLUGIN_TOOL_RESULT
             | methods::PLUGIN_SEND
-            | methods::PLUGIN_DELIVER
             | methods::CALL_PLUGIN_SERVICE
-            | methods::SERVE_PLUGIN_CALL
             | methods::PLUGIN_AGENTS
-            | methods::SERVE_PLUGIN_AGENTS
             | methods::WATCH_PLUGIN_CHANNEL
             | methods::PLUGIN_SIGNING_KEY
             | methods::CHECK_PLUGIN_KEY
@@ -1039,7 +1034,6 @@ struct Inner {
     builtin_root: Mutex<Option<BuiltinRoot>>,
     services: Services,
     agents: agents::Agents,
-    watchers: Mutex<HashMap<String, HashMap<String, Instant>>>,
     notifier: Mutex<Option<NotifyFn>>,
     folders: Mutex<Option<FoldersFn>>,
     reviews: Mutex<reviews::Reviews>,
@@ -1148,20 +1142,6 @@ struct SendParams {
 }
 
 #[derive(Deserialize)]
-struct DeliverParams {
-    plugin: String,
-    from: String,
-    #[serde(default, alias = "authorKey")]
-    author_key: Option<String>,
-    #[serde(default)]
-    data: serde_json::Value,
-    #[serde(default)]
-    event: Option<String>,
-    #[serde(skip)]
-    unverified_from: bool,
-}
-
-#[derive(Deserialize)]
 struct ServiceParams {
     plugin: String,
     #[serde(default)]
@@ -1174,32 +1154,10 @@ struct ServiceParams {
     timeout: Option<f64>,
 }
 
-#[derive(Deserialize, serde::Serialize)]
-struct ServeParams {
-    plugin: String,
-    #[serde(default)]
-    version: String,
-    #[serde(default, rename = "authorKey", alias = "author_key")]
-    author_key: Option<String>,
-    #[serde(default)]
-    from: String,
-    #[serde(default)]
-    method: String,
-    #[serde(default)]
-    args: serde_json::Value,
-    #[serde(default)]
-    timeout: Option<f64>,
-    #[serde(skip)]
-    unverified_from: bool,
-}
-
 pub mod outcome {
     pub const DELIVERED: &str = "delivered";
-    pub const NOT_INSTALLED: &str = "not_installed";
-    pub const NOT_ALLOWED: &str = "not_allowed";
     pub const NOT_OPEN: &str = "not_open";
     pub const OFFLINE: &str = "offline";
-    pub const TOO_BIG: &str = "too_big";
 }
 
 pub fn mcp_name(plugin: &str, tool: &str) -> String {
@@ -1735,7 +1693,6 @@ impl Plugins {
                 builtin_root: Mutex::new(bundled_package),
                 services: Services::new(&storage, config),
                 agents: agents::Agents::default(),
-                watchers: Mutex::new(HashMap::new()),
                 notifier: Mutex::new(None),
                 folders: Mutex::new(None),
                 step_up: Mutex::new(None),
@@ -5304,11 +5261,10 @@ impl Plugins {
             reviews::Kind::Plugin => "Allowing a plugin",
             reviews::Kind::Template => "Allowing a template",
         };
-        let origin = reviews::Origin::of(&zeron_rpc::caller()).ok_or_else(|| reviews::needed(what))?;
-        if kind == reviews::Kind::Template && origin != reviews::Origin::Local {
+        if !zeron_rpc::caller().is_local() {
             return Err(reviews::needed(what));
         }
-        lock(&self.inner.reviews).redeem(kind, &origin, subject, hash, review)
+        lock(&self.inner.reviews).redeem(kind, subject, hash, review)
     }
 
     async fn redeem_sign_review(
@@ -5356,9 +5312,9 @@ impl Plugins {
             }
             methods::REVIEW_PLUGIN | methods::REVIEW_TEMPLATE => {
                 let p: ReviewParams = parse_params(params)?;
-                let origin = reviews::Origin::of(&zeron_rpc::caller())
-                    .filter(|origin| method == methods::REVIEW_PLUGIN || *origin == reviews::Origin::Local)
-                    .ok_or_else(|| reviews::needed("A review"))?;
+                if !zeron_rpc::caller().is_local() {
+                    return Err(reviews::needed("A review"));
+                }
                 let review = if method == methods::REVIEW_PLUGIN {
                     let id = p.id.unwrap_or_default();
                     self.rescan().await;
@@ -5368,10 +5324,10 @@ impl Plugins {
                     if entry.item.hash != p.hash {
                         return Err(failed("It changed while you were looking; review it again"));
                     }
-                    lock(&self.inner.reviews).mint(reviews::Kind::Plugin, origin, &id, &p.hash)?
+                    lock(&self.inner.reviews).mint(reviews::Kind::Plugin, &id, &p.hash)?
                 } else {
                     let pending = p.pending.unwrap_or_default();
-                    lock(&self.inner.reviews).mint(reviews::Kind::Template, origin, pending.trim(), &p.hash)?
+                    lock(&self.inner.reviews).mint(reviews::Kind::Template, pending.trim(), &p.hash)?
                 };
                 RpcReply::value(&serde_json::json!({ "review": review }))
             }
@@ -5384,10 +5340,8 @@ impl Plugins {
             methods::DECIDE_PLUGIN => {
                 let p: DecideParams = parse_params(params)?;
                 self.ensure_state_readable()?;
-                // Allowing is Zeron's consent window's alone: this device's
-                // app's, or another of the account's devices' (its Settings →
-                // Plugins), with a review minted for this plugin as shown,
-                // for whoever decides.
+                // Allowing is Helm's consent window's alone, with a review
+                // minted for this plugin as shown.
                 if p.allow {
                     self.rescan().await;
                     if self.entry(&p.id).is_some_and(|e| e.item.hash != p.hash) {
@@ -5916,29 +5870,13 @@ impl Plugins {
                 let p: SendParams = parse_params(params)?;
                 self.send(p).await
             }
-            methods::PLUGIN_DELIVER => {
-                let mut p: DeliverParams = parse_params(params)?;
-                p.from = self.trusted_from(p.from, &mut p.unverified_from);
-                let outcome = self.deliver(p).await;
-                RpcReply::value(&serde_json::json!({ "outcome": outcome }))
-            }
             methods::CALL_PLUGIN_SERVICE => {
                 let p: ServiceParams = parse_params(params)?;
                 RpcReply::value(&self.call_service(p).await)
             }
-            methods::SERVE_PLUGIN_CALL => {
-                let mut p: ServeParams = parse_params(params)?;
-                p.from = self.trusted_from(p.from, &mut p.unverified_from);
-                RpcReply::value(&self.serve_call(p).await)
-            }
             methods::PLUGIN_AGENTS => {
                 let p: AgentsParams = parse_params(params)?;
                 RpcReply::value(&self.plugin_agents(p).await)
-            }
-            methods::SERVE_PLUGIN_AGENTS => {
-                let mut p: ServeAgentsParams = parse_params(params)?;
-                p.from = self.trusted_from(p.from, &mut p.unverified_from);
-                RpcReply::value(&self.serve_agents(p).await)
             }
             methods::WATCH_PLUGIN_CHANNEL => {
                 Ok(RpcReply::Stream(self.inner.channel.subscribe(|| {})))
@@ -6401,79 +6339,28 @@ impl Plugins {
         } else {
             vec![p.to.clone()]
         };
-        let deliver = serde_json::json!({
-            "plugin": p.plugin,
-            "from": self.inner.device_id,
-            "author_key": author_identity(&entry),
-            "data": p.data,
-        });
-        let results = futures::future::join_all(targets.into_iter().map(|target| {
-            let deliver = deliver.clone();
-            async move {
-                if target == self.inner.device_id {
-                    let p: DeliverParams = serde_json::from_value(deliver).expect("built above");
-                    return (target, self.deliver(p).await.to_owned());
-                }
-                (target, outcome::OFFLINE.to_owned())
-            }
-        }))
-        .await;
-        let results: serde_json::Map<String, serde_json::Value> = results
+        let results: serde_json::Map<String, serde_json::Value> = targets
             .into_iter()
-            .map(|(id, o)| (id, serde_json::Value::String(o)))
+            .map(|target| {
+                let outcome = if target == self.inner.device_id {
+                    self.deliver_here(&p.plugin, &p.data)
+                } else {
+                    outcome::OFFLINE
+                };
+                (target, serde_json::json!(outcome))
+            })
             .collect();
         RpcReply::value(&serde_json::json!({ "results": results }))
     }
 
-    async fn deliver(&self, p: DeliverParams) -> &'static str {
-        self.ensure_scanned().await;
-        let Some(entry) = self.entry(&p.plugin) else {
-            return outcome::NOT_INSTALLED;
-        };
-        let needs = if p.event.is_some() { "service" } else { "devices" };
-        if !entry.allows(needs) {
-            return outcome::NOT_ALLOWED;
-        }
-        let size = serde_json::to_vec(&p.data).map_or(usize::MAX, |b| b.len())
-            + p.event.as_ref().map_or(0, String::len);
-        if size > MAX_SEND_BYTES {
-            return outcome::TOO_BIG;
-        }
-        if !self.same_author(&entry, p.author_key.as_deref()).await {
-            return outcome::NOT_ALLOWED;
-        }
-        let from = self.sender(&p.from, p.unverified_from);
-        let mut message = serde_json::json!({
-            "plugin": p.plugin,
-            "from": from,
-            "data": p.data,
+    fn deliver_here(&self, plugin: &str, data: &serde_json::Value) -> &'static str {
+        let pushed = self.inner.channel.push(serde_json::json!({
+            "plugin": plugin,
+            "from": self.here(),
+            "data": data,
             "at": crate::now_ms(),
-        });
-        if let Some(event) = p.event {
-            message["event"] = serde_json::json!(event);
-        }
-        if self.inner.channel.push(message) {
-            outcome::DELIVERED
-        } else {
-            outcome::NOT_OPEN
-        }
-    }
-
-    async fn same_author(&self, entry: &Entry, there: Option<&str>) -> bool {
-        let here = author_identity(entry);
-        let (here, there) = match (here.as_deref(), there) {
-            (Some(BUILTIN_AUTHOR), there) | (there, Some(BUILTIN_AUTHOR)) => {
-                return entry.item.builtin && there == Some(BUILTIN_AUTHOR);
-            }
-            (None, None) => return true,
-            (Some(here), Some(there)) => (here.to_owned(), there.to_owned()),
-            _ => return false,
-        };
-        if here == there {
-            return true;
-        }
-        let (a, b) = futures::join!(self.resolve_now(&here), self.resolve_now(&there));
-        same_account(&a, &b)
+        }));
+        if pushed { outcome::DELIVERED } else { outcome::NOT_OPEN }
     }
 }
 
@@ -6665,23 +6552,6 @@ struct ListenerParam {
     opts: serde_json::Value,
 }
 
-#[derive(Deserialize, serde::Serialize)]
-struct ServeAgentsParams {
-    plugin: String,
-    #[serde(default)]
-    version: String,
-    #[serde(default, rename = "authorKey", alias = "author_key")]
-    author_key: Option<String>,
-    #[serde(default)]
-    from: String,
-    #[serde(default)]
-    op: String,
-    #[serde(default)]
-    args: serde_json::Value,
-    #[serde(skip)]
-    unverified_from: bool,
-}
-
 fn agents_reply(result: Result<serde_json::Value, agents::Refused>) -> serde_json::Value {
     match result {
         Ok(value) => serde_json::json!({ "ok": true, "value": value }),
@@ -6709,49 +6579,6 @@ impl Plugins {
             None => agents_reply(self.inner.agents.call(&p.plugin, args).await),
             Some(target) => self.out_of_reach(&target),
         }
-    }
-
-    async fn serve_agents(&self, p: ServeAgentsParams) -> serde_json::Value {
-        self.ensure_scanned().await;
-        let here = self.device_name(&self.inner.device_id);
-        if p.unverified_from || p.from.is_empty() {
-            return Refusal::new(reason::BAD_CALL, "Only another of your devices may ask this").to_json();
-        }
-        let Some(entry) = self.entry(&p.plugin) else {
-            return Refusal::new(reason::NOT_INSTALLED, format!("{} isn't installed on {here}", p.plugin)).to_json();
-        };
-        let name = entry.item.name.clone();
-        match entry.item.status {
-            Status::On => {}
-            Status::Off => return Refusal::new(reason::OFF, format!("{name} is turned off on {here}")).to_json(),
-            Status::Pending => {
-                return Refusal::new(reason::NOT_APPROVED, format!("{name} is waiting to be allowed on {here}")).to_json();
-            }
-            Status::Tampered | Status::Broken => {
-                return Refusal::new(reason::BROKEN, format!("{name} can't run on {here}")).to_json();
-            }
-        }
-        if entry.item.version != p.version {
-            return Refusal::new(
-                reason::VERSION_MISMATCH,
-                format!("{here} has {name} {}, the caller {}", entry.item.version, p.version),
-            )
-            .to_json();
-        }
-        if !self.same_author(&entry, p.author_key.as_deref()).await {
-            return Refusal::new(reason::OTHER_AUTHOR, format!("The {name} on {here} is someone else's plugin by the same name"))
-                .to_json();
-        }
-        if serde_json::to_vec(&p.args).map_or(usize::MAX, |b| b.len()) > MAX_CALL_BYTES {
-            return Refusal::new(reason::BAD_CALL, "That call's arguments are too big").to_json();
-        }
-        if matches!(p.op.as_str(), "set_default_model" | "listen") {
-            return Refusal::new(reason::BAD_CALL, format!("\"{}\" is a window's own, on its device", p.op)).to_json();
-        }
-        let mut args = if p.args.is_object() { p.args } else { serde_json::json!({}) };
-        args["op"] = serde_json::json!(p.op);
-        tracing::info!(plugin = %p.plugin, from = %p.from, op = %p.op, "plugins: another device asked for an agent op");
-        agents_reply(self.inner.agents.call(&p.plugin, args).await)
     }
 
     fn here(&self) -> serde_json::Value {
@@ -6806,19 +6633,12 @@ impl Plugins {
         if p.method.is_empty() {
             return Refusal::new(reason::BAD_CALL, "Say which method to call").to_json();
         }
-        let call = ServeParams {
-            plugin: p.plugin.clone(),
-            version: entry.item.version.clone(),
-            author_key: author_identity(&entry),
-            from: self.inner.device_id.clone(),
-            method: p.method.clone(),
-            args: p.args,
-            timeout: p.timeout,
-            unverified_from: false,
-        };
         let target = p.device.map(|d| d.trim().to_owned()).filter(|d| !d.is_empty() && *d != self.inner.device_id);
         match target {
-            None => self.serve_call(call).await,
+            None => match self.serve(&entry, p.method, p.args, p.timeout).await {
+                Ok(value) => serde_json::json!({ "ok": true, "value": value }),
+                Err(refusal) => refusal.to_json(),
+            },
             Some(target) => self.out_of_reach(&target),
         }
     }
@@ -6828,19 +6648,14 @@ impl Plugins {
         Refusal::new(reason::OFFLINE, format!("{name} can't be reached: Helm only works on this computer")).to_json()
     }
 
-    async fn serve_call(&self, p: ServeParams) -> serde_json::Value {
-        match self.serve_inner(p).await {
-            Ok(value) => serde_json::json!({ "ok": true, "value": value }),
-            Err(refusal) => refusal.to_json(),
-        }
-    }
-
-    async fn serve_inner(&self, p: ServeParams) -> Result<serde_json::Value, Refusal> {
-        self.ensure_scanned().await;
+    async fn serve(
+        &self,
+        entry: &Entry,
+        method: String,
+        args: serde_json::Value,
+        timeout: Option<f64>,
+    ) -> Result<serde_json::Value, Refusal> {
         let here = self.device_name(&self.inner.device_id);
-        let entry = self
-            .entry(&p.plugin)
-            .ok_or_else(|| Refusal::new(reason::NOT_INSTALLED, format!("{} isn't installed on {here}", p.plugin)))?;
         let name = entry.item.name.clone();
         match entry.item.status {
             Status::On => {}
@@ -6862,53 +6677,22 @@ impl Plugins {
         if !entry.allows("service") {
             return Err(Refusal::new(reason::NOT_APPROVED, format!("{name}'s service isn't allowed on {here} yet")));
         }
-        if entry.item.version != p.version {
-            return Err(Refusal::new(
-                reason::VERSION_MISMATCH,
-                format!(
-                    "{here} has {name} {}, the caller {}: update it so both have the same",
-                    entry.item.version, p.version
-                ),
-            ));
-        }
-        if p.from != self.inner.device_id
-            && serde_json::to_vec(&p.args).map_or(usize::MAX, |b| b.len()) > MAX_CALL_BYTES
-        {
-            return Err(Refusal::new(reason::BAD_CALL, "That call's arguments are too big"));
-        }
-        if !self.same_author(&entry, p.author_key.as_deref()).await {
-            return Err(Refusal::new(
-                reason::OTHER_AUTHOR,
-                format!("The {name} on {here} is someone else's plugin by the same name"),
-            ));
-        }
-        let plan = service_plan(&entry)
+        let plan = service_plan(entry)
             .ok_or_else(|| Refusal::new(reason::NOT_LOADED, format!("{name} isn't ready on {here} yet")))?;
-        if p.method == "@watch" {
-            if !p.from.is_empty() && p.from != self.inner.device_id {
-                lock(&self.inner.watchers)
-                    .entry(p.plugin.clone())
-                    .or_default()
-                    .insert(p.from.clone(), Instant::now() + WATCH_FOR);
-            }
+        if method == "@watch" {
             return Ok(serde_json::Value::Null);
         }
-        if p.method.is_empty() || p.method.starts_with('@') {
-            return Err(Refusal::new(reason::BAD_CALL, format!("\"{}\" isn't a method", p.method)));
+        if method.is_empty() || method.starts_with('@') {
+            return Err(Refusal::new(reason::BAD_CALL, format!("\"{method}\" isn't a method")));
         }
-        let from = if p.from.is_empty() && !p.unverified_from {
-            self.sender(&self.inner.device_id, false)
-        } else {
-            self.sender(&p.from, p.unverified_from)
-        };
         let call = serde_json::json!({
             "kind": "call",
-            "from": from,
+            "from": self.here(),
         });
-        let args = if p.args.is_null() { serde_json::json!({}) } else { p.args };
+        let args = if args.is_null() { serde_json::json!({}) } else { args };
         self.inner
             .services
-            .call(&plan, service::Kind::Method, &p.method, args, call, clamp_timeout(p.timeout))
+            .call(&plan, service::Kind::Method, &method, args, call, clamp_timeout(timeout))
             .await
     }
 }
@@ -6917,48 +6701,6 @@ fn clamp_timeout(asked: Option<f64>) -> Duration {
     asked
         .filter(|s| s.is_finite() && *s > 0.0)
         .map_or(service::DEFAULT_TIMEOUT, |s| Duration::from_secs_f64(s).min(service::MAX_TIMEOUT))
-}
-
-pub fn same_account(a: &Author, b: &Author) -> bool {
-    let mine = |x: &Author| matches!(x, Author::You | Author::Verified { mine: true, .. });
-    match (a, b) {
-        _ if mine(a) && mine(b) => true,
-        (Author::Verified { username: Some(x), .. }, Author::Verified { username: Some(y), .. }) => x == y,
-        _ => false,
-    }
-}
-
-pub const UNKNOWN_DEVICE: &str = "unknown";
-
-fn author_identity(entry: &Entry) -> Option<String> {
-    if entry.item.builtin {
-        return Some(BUILTIN_AUTHOR.to_owned());
-    }
-    entry.key().map(str::to_owned)
-}
-
-impl Plugins {
-    fn trusted_from(&self, claimed: String, unverified: &mut bool) -> String {
-        match zeron_rpc::caller() {
-            zeron_rpc::Caller::Local => claimed,
-            zeron_rpc::Caller::Peer { device: Some(device) } => device,
-            zeron_rpc::Caller::Peer { device: None } | zeron_rpc::Caller::Agent { .. } => {
-                *unverified = true;
-                String::new()
-            }
-        }
-    }
-
-    fn sender(&self, from: &str, unverified: bool) -> serde_json::Value {
-        if from.is_empty() && unverified {
-            return serde_json::json!({ "id": UNKNOWN_DEVICE, "name": "Another device", "unverified": true });
-        }
-        let mut sender = serde_json::json!({ "id": from, "name": self.device_name(from) });
-        if unverified {
-            sender["unverified"] = serde_json::json!(true);
-        }
-        sender
-    }
 }
 
 fn watch_stream(rx: watch::Receiver<serde_json::Value>) -> BoxStream<'static, serde_json::Value> {

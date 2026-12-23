@@ -71,19 +71,6 @@ async fn ask(plugins: &Plugins, method: &str, args: serde_json::Value) -> serde_
     call(plugins, methods::CALL_PLUGIN_SERVICE, json!({ "plugin": "svc", "method": method, "args": args })).await
 }
 
-fn own_key(plugins: &Plugins) -> Option<String> {
-    signing::load_key(&plugins.inner.data_dir).map(|k| k.public())
-}
-
-async fn serve(plugins: &Plugins, version: &str, method: &str) -> serde_json::Value {
-    call(
-        plugins,
-        methods::SERVE_PLUGIN_CALL,
-        json!({ "plugin": "svc", "version": version, "from": "dev-2", "method": method, "args": { "name": "Ada" }, "authorKey": own_key(plugins) }),
-    )
-    .await
-}
-
 #[test]
 fn a_manifest_with_a_service_asks_for_it() {
     let parse = |v: serde_json::Value| manifest::Manifest::from_value(v).unwrap().problem().map(str::to_owned);
@@ -133,31 +120,29 @@ async fn an_agents_tool_is_answered_with_no_window_open() {
 }
 
 #[tokio::test]
-async fn a_peer_is_refused_with_a_reason() {
+async fn a_refused_call_says_why() {
     let f = fixture();
-    let refused = serve(&f.plugins, "1.0.0", "hello").await;
+    let hello = || ask(&f.plugins, "hello", json!({ "name": "Ada" }));
+    let refused = hello().await;
     assert_eq!(refused["reason"], reason::NOT_INSTALLED, "{refused}");
     write(&f.plugins, "1.0.0", with_service(&[]), Some(SERVICE)).await;
-    assert_eq!(serve(&f.plugins, "1.0.0", "hello").await["reason"], reason::NOT_APPROVED);
+    assert_eq!(hello().await["reason"], reason::NOT_APPROVED);
     allow(&f.plugins).await;
-    let answered = serve(&f.plugins, "1.0.0", "hello").await;
-    assert_eq!(answered["value"]["from"], "dev-2", "{answered}");
-    let refused = serve(&f.plugins, "2.0.0", "hello").await;
-    assert_eq!(refused["reason"], reason::VERSION_MISMATCH, "{refused}");
-    assert!(refused["message"].as_str().unwrap().contains("1.0.0"), "{refused}");
-    assert_eq!(serve(&f.plugins, "1.0.0", "nope").await["reason"], reason::UNKNOWN_METHOD);
-    assert_eq!(serve(&f.plugins, "1.0.0", "@nope").await["reason"], reason::BAD_CALL);
+    assert_eq!(hello().await["ok"], true);
+    assert_eq!(ask(&f.plugins, "nope", json!({})).await["reason"], reason::UNKNOWN_METHOD);
+    assert_eq!(ask(&f.plugins, "@nope", json!({})).await["reason"], reason::BAD_CALL);
+    assert_eq!(ask(&f.plugins, "@watch", json!({})).await["ok"], true);
     call(&f.plugins, methods::SET_PLUGIN_OFF, json!({ "id": "svc", "off": true })).await;
-    assert_eq!(serve(&f.plugins, "1.0.0", "hello").await["reason"], reason::OFF);
+    assert_eq!(hello().await["reason"], reason::OFF);
     call(&f.plugins, methods::SET_PLUGIN_OFF, json!({ "id": "svc", "off": false })).await;
-    assert_eq!(serve(&f.plugins, "1.0.0", "hello").await["ok"], true);
+    assert_eq!(hello().await["ok"], true);
 }
 
 #[tokio::test]
 async fn a_version_without_a_service_says_so() {
     let f = fixture();
     write(&f.plugins, "1.0.0", json!({}), None).await;
-    let refused = serve(&f.plugins, "1.0.0", "hello").await;
+    let refused = ask(&f.plugins, "hello", json!({})).await;
     assert_eq!(refused["reason"], reason::NO_SERVICE, "{refused}");
 }
 
@@ -210,17 +195,6 @@ async fn a_service_event_reaches_this_devices_windows() {
     assert_eq!(event["event"], "shouted");
     assert_eq!(event["here"], true);
     assert_eq!(event["data"], json!({ "word": "hey" }));
-    let delivered = call(
-        &f.plugins,
-        methods::PLUGIN_DELIVER,
-        json!({ "plugin": "svc", "from": "dev-2", "event": "shouted", "data": { "word": "there" }, "author_key": own_key(&f.plugins) }),
-    )
-    .await;
-    assert_eq!(delivered["outcome"], outcome::DELIVERED, "{delivered}");
-    let event = tokio::time::timeout(Duration::from_secs(5), channel.next()).await.unwrap().unwrap();
-    assert_eq!((event["event"].clone(), event["from"]["id"].clone()), (json!("shouted"), json!("dev-2")));
-    assert_eq!(serve(&f.plugins, "1.0.0", "@watch").await["ok"], true);
-    assert!(lock(&f.plugins.inner.watchers)["svc"].contains_key("dev-2"));
 }
 
 #[tokio::test]

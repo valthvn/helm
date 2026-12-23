@@ -19,8 +19,6 @@ pub mod reason {
     pub const NOT_APPROVED: &str = "not_approved";
     pub const OFF: &str = "off";
     pub const NO_SERVICE: &str = "no_service";
-    pub const VERSION_MISMATCH: &str = "version_mismatch";
-    pub const OTHER_AUTHOR: &str = "other_author";
     pub const NOT_LOADED: &str = "not_loaded";
     pub const UNKNOWN_METHOD: &str = "unknown_method";
     pub const FAILED: &str = "failed";
