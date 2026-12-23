@@ -109,7 +109,6 @@ pub struct AttachmentChunk {
 struct UploadsInner {
     dir: PathBuf,
     tmp: PathBuf,
-    read_only_roots: std::sync::RwLock<Vec<PathBuf>>,
 }
 
 #[derive(Clone)]
@@ -123,37 +122,16 @@ impl Uploads {
     }
 
     pub fn from_root(dir: &Path) -> Self {
-        Self::from_root_with_fallback(dir, None)
-    }
-
-    pub fn from_root_with_fallback(dir: &Path, legacy_read_root: Option<&Path>) -> Self {
         Self {
             inner: Arc::new(UploadsInner {
                 tmp: dir.join("tmp"),
                 dir: dir.to_path_buf(),
-                read_only_roots: std::sync::RwLock::new(
-                    legacy_read_root
-                        .into_iter()
-                        .map(Path::to_path_buf)
-                        .collect(),
-                ),
             }),
         }
     }
 
     pub fn dir(&self) -> &Path {
         &self.inner.dir
-    }
-
-    pub fn add_read_only_root(&self, root: &Path) {
-        let mut roots = self
-            .inner
-            .read_only_roots
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !roots.iter().any(|r| r == root) {
-            roots.push(root.to_path_buf());
-        }
     }
 
     pub fn append(&self, upload_id: &str, data: &str, seq: Option<u64>) -> Result<(), EngineError> {
@@ -262,17 +240,8 @@ impl Uploads {
         if !is_upload_name(name) {
             return None;
         }
-        let read_roots = self
-            .inner
-            .read_only_roots
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        std::iter::once(self.inner.dir.clone())
-            .chain(read_roots)
-            .map(|root| root.join(name))
-            .find(|candidate| candidate.is_file())
-            .map(|found| found.to_string_lossy().to_string())
+        let candidate = self.inner.dir.join(name);
+        candidate.is_file().then(|| candidate.to_string_lossy().to_string())
     }
 
     pub fn localize(&self, path: &str) -> Option<String> {
@@ -369,14 +338,7 @@ impl Uploads {
         } else {
             path
         };
-        let read_roots = self
-            .inner
-            .read_only_roots
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
         let roots: Vec<&Path> = std::iter::once(self.inner.dir.as_path())
-            .chain(read_roots.iter().map(PathBuf::as_path))
             .chain(extra_roots.iter().map(PathBuf::as_path))
             .collect();
         let resolved = jail(path, &roots).ok_or_else(outside)?;

@@ -22,7 +22,6 @@ use zeron_rpc::{
 };
 
 use crate::agent_accounts::AgentAccounts;
-use crate::auth::Auth;
 use crate::change_requests::CheckoutChangeRequests;
 use crate::diff_sync::CheckoutDiffSync;
 use crate::doc_host::DocHost;
@@ -806,11 +805,9 @@ pub struct EngineRpc {
     diff_sync: CheckoutDiffSync,
     uploads: Uploads,
     agent_accounts: AgentAccounts,
-    auth: Option<Auth>,
     links: Option<std::sync::Arc<LinkCache>>,
     updater: Option<zeron_update::Updater>,
     harness_updates: Option<crate::harness_updates::HarnessUpdateCoordinator>,
-    local_import: Option<crate::local_import::LocalImporter>,
     viewport_focus: crate::desktop_notify::ViewportFocus,
     plugins: Option<crate::plugins::Plugins>,
     mcp_servers: Option<std::sync::Arc<crate::mcp_servers::McpServers>>,
@@ -868,11 +865,9 @@ impl EngineRpc {
             diff_sync,
             uploads,
             agent_accounts,
-            auth: None,
             links: None,
             updater: None,
             harness_updates: None,
-            local_import: None,
             viewport_focus: Default::default(),
             plugins: None,
             mcp_servers: None,
@@ -911,11 +906,6 @@ impl EngineRpc {
         self
     }
 
-    pub fn with_auth(mut self, auth: Auth) -> Self {
-        self.auth = Some(auth);
-        self
-    }
-
     pub fn with_links(mut self, links: std::sync::Arc<LinkCache>) -> Self {
         self.links = Some(links);
         self
@@ -939,21 +929,10 @@ impl EngineRpc {
         self
     }
 
-    pub fn with_local_import(mut self, importer: crate::local_import::LocalImporter) -> Self {
-        self.local_import = Some(importer);
-        self
-    }
-
     #[cfg(test)]
     pub(crate) fn with_github(mut self, github: GitHubCli) -> Self {
         self.github = github;
         self
-    }
-
-    fn auth(&self) -> Result<&Auth, RpcError> {
-        self.auth
-            .as_ref()
-            .ok_or_else(|| RpcError::Failed("auth unavailable".into()))
     }
 
     fn host_switches_providers(&self, chat_id: &str) -> bool {
@@ -987,12 +966,6 @@ impl EngineRpc {
         self.harness_updates
             .as_ref()
             .ok_or_else(|| RpcError::Failed("agent updates unavailable".into()))
-    }
-
-    fn local_importer(&self) -> Result<&crate::local_import::LocalImporter, RpcError> {
-        self.local_import
-            .as_ref()
-            .ok_or_else(|| RpcError::Failed("local import requires a synced workspace".into()))
     }
 
     fn local_project_action_space(&self, space_id: &str) -> Result<Space, RpcError> {
@@ -2531,147 +2504,6 @@ async fn opening_doc_messages_stream(
         .boxed())
 }
 
-#[derive(Clone)]
-pub struct AuthRpc {
-    auth: Auth,
-}
-
-impl AuthRpc {
-    pub fn new(auth: Auth) -> Self {
-        Self { auth }
-    }
-
-    pub fn handles(method: &str) -> bool {
-        matches!(
-            method,
-            methods::AUTH_STATUS
-                | methods::SIGN_IN
-                | methods::SIGN_IN_HEADLESS
-                | methods::COMPLETE_SIGN_IN
-                | methods::SIGN_OUT
-                | methods::ACCESS_TOKEN
-                | methods::STEP_UP
-                | methods::DELETE_ACCOUNT
-                | methods::LIST_ORGS
-                | methods::CREATE_ORG
-                | methods::SELECT_ORG
-        )
-    }
-}
-
-#[async_trait]
-impl RpcService for AuthRpc {
-    async fn handle(&self, method: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
-        match method {
-            methods::AUTH_STATUS => Ok(RpcReply::Stream(watch_stream(self.auth.watch_state()))),
-            methods::SIGN_IN => {
-                let options: crate::auth::SignInOptions = if params.is_null() {
-                    Default::default()
-                } else {
-                    parse_params(params)?
-                };
-                let url = self
-                    .auth
-                    .start_sign_in_with(options)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "url": url }))
-            }
-            methods::ACCESS_TOKEN => {
-                let (token, expires_at) = self
-                    .auth
-                    .access_token_with_expiry()
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "token": token, "expiresAt": expires_at }))
-            }
-            methods::STEP_UP => {
-                let url = self
-                    .auth
-                    .start_step_up()
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "url": url }))
-            }
-            methods::DELETE_ACCOUNT => {
-                #[derive(Deserialize)]
-                struct P {
-                    confirm: String,
-                }
-                let p: P = parse_params(params)?;
-                match self.auth.delete_account(&p.confirm).await {
-                    Ok(()) => RpcReply::value(&serde_json::json!({ "ok": true })),
-                    Err(error) => {
-                        let mut reply = serde_json::json!({
-                            "ok": false,
-                            "error": error.code(),
-                            "message": error.to_string(),
-                        });
-                        if let crate::auth::DeleteAccountError::Refused { organization: Some(org), .. } = &error {
-                            reply["organization"] = serde_json::json!(org);
-                        }
-                        RpcReply::value(&reply)
-                    }
-                }
-            }
-            methods::SIGN_IN_HEADLESS => {
-                let url = self.auth.start_headless_sign_in();
-                RpcReply::value(&serde_json::json!({ "url": url }))
-            }
-            methods::COMPLETE_SIGN_IN => {
-                #[derive(Deserialize)]
-                struct P {
-                    code: String,
-                }
-                let p: P = parse_params(params)?;
-                self.auth
-                    .complete_sign_in(&p.code)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "ok": true }))
-            }
-            methods::SIGN_OUT => {
-                self.auth.sign_out();
-                RpcReply::value(&serde_json::json!({ "ok": true }))
-            }
-            methods::LIST_ORGS => {
-                let orgs = self
-                    .auth
-                    .list_orgs()
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "orgs": orgs }))
-            }
-            methods::CREATE_ORG => {
-                #[derive(Deserialize)]
-                struct P {
-                    name: String,
-                }
-                let p: P = parse_params(params)?;
-                self.auth
-                    .create_org(&p.name)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "ok": true }))
-            }
-            methods::SELECT_ORG => {
-                #[derive(Deserialize)]
-                #[serde(rename_all = "camelCase")]
-                struct P {
-                    organization_id: String,
-                }
-                let p: P = parse_params(params)?;
-                self.auth
-                    .select_org(&p.organization_id)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "ok": true }))
-            }
-            _ => Err(RpcError::UnknownMethod(method.to_string())),
-        }
-    }
-}
-
 #[async_trait]
 impl crate::remote_terminals::Relay for EngineRpc {
     async fn call(
@@ -2881,9 +2713,7 @@ impl RpcService for EngineRpc {
         }
         if matches!(
             method,
-            methods::SIGN_OUT
-                | methods::SELECT_ORG
-                | methods::COMPLETE_AGENT_LOGIN
+            methods::COMPLETE_AGENT_LOGIN
                 | methods::ACTIVATE_AGENT_ACCOUNT
                 | methods::FORGET_AGENT_ACCOUNT
         ) {
@@ -2891,16 +2721,6 @@ impl RpcService for EngineRpc {
         }
         if voice_remote::handles(method) {
             return self.voice_remote(method, params).await;
-        }
-        if method == methods::SIGN_OUT
-            && let Some(plugins) = self.plugins.clone()
-        {
-            Box::pin(plugins.retire_signing_key()).await;
-        }
-        if AuthRpc::handles(method) {
-            return AuthRpc::new(self.auth()?.clone())
-                .handle(method, params)
-                .await;
         }
         if crate::plugins::handles(method) {
             let Some(plugins) = self.plugins.clone() else {
@@ -3646,11 +3466,6 @@ impl RpcService for EngineRpc {
                 RpcReply::value(&serde_json::json!({ "sent": sent }))
             }
             methods::PROBE_SYNC => {
-                if params.get("retry").and_then(serde_json::Value::as_bool) == Some(true)
-                    && let Some(auth) = &self.auth
-                {
-                    auth.retry_refresh();
-                }
                 self.workspace.probe();
                 self.doc_host.probe_open_chats();
                 self.doc_host.probe_edge_reachability();
@@ -3859,38 +3674,6 @@ impl RpcService for EngineRpc {
             }
             methods::LOCAL_DEVICE => {
                 RpcReply::value(&serde_json::json!({ "deviceId": self.doc_host.device_id() }))
-            }
-            methods::LOCAL_IMPORT_STATUS => {
-                let importer = self.local_importer()?.clone();
-                let status = tokio::task::spawn_blocking(move || importer.status())
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&status)
-            }
-            methods::IMPORT_LOCAL_WORKSPACE => {
-                let importer = self.local_importer()?.clone();
-                let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
-                tokio::task::spawn_blocking(move || {
-                    let emit = |event: crate::local_import::ImportEvent| {
-                        if let Ok(item) = serde_json::to_value(&event) {
-                            let _ = tx.send(item);
-                        }
-                    };
-                    if let Err(err) = importer.run(emit) {
-                        tracing::error!(error = %err, "local import failed");
-                        let _ = tx.send(serde_json::json!({
-                            "kind": "summary",
-                            "importedChats": 0, "importedSpaces": 0,
-                            "skippedChats": 0, "skippedSpaces": 0,
-                            "journalsCopied": 0, "ledgerRowsMerged": 0,
-                            "errors": [format!("{err}")],
-                        }));
-                    }
-                });
-                Ok(RpcReply::Stream(Box::pin(futures::stream::poll_fn(
-                    move |cx| rx.poll_recv(cx),
-                ))))
             }
             methods::UPDATE_STATUS => Ok(RpcReply::Stream(watch_stream(self.updater()?.watch()))),
             methods::APPLY_UPDATE => {
@@ -6236,7 +6019,6 @@ mod tests {
         assert!(!forwardable(methods::FOCUS_CHAT));
         assert!(!forwardable(methods::ENGINE_INFO));
         assert!(!forwardable(methods::ENGINE_READY));
-        assert!(!forwardable(methods::ACCESS_TOKEN));
         assert!(forwardable(methods::ADD_AGENT_API_KEY));
         assert!(!zeron_rpc::local_only(methods::ADD_AGENT_API_KEY));
         assert!(!zeron_rpc::peer_refused(methods::ADD_AGENT_API_KEY, &serde_json::json!({})));

@@ -31,7 +31,6 @@ local function open(page: string?): any
 	local app = mount("shell_fixture.luau")
 	app:resize(1200, 900)
 	app:frames(30)
-	app:command("settings_stub.sign_in")
 	app:command("shell.settings")
 	app:frames(20)
 	if page then

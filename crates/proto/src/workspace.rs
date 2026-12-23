@@ -44,31 +44,10 @@ pub mod capabilities {
     }
 }
 
-pub const KEEP_CHATS_LOCAL_FILE: &str = "keep-chats-local";
-
-pub fn keeps_chats_local(data_dir: &std::path::Path) -> bool {
-    data_dir.join(KEEP_CHATS_LOCAL_FILE).exists()
-}
-
-pub fn set_keep_chats_local(data_dir: &std::path::Path, on: bool) -> std::io::Result<()> {
-    let marker = data_dir.join(KEEP_CHATS_LOCAL_FILE);
-    if on {
-        std::fs::create_dir_all(data_dir)?;
-        std::fs::write(marker, b"")
-    } else {
-        match std::fs::remove_file(marker) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            other => other,
-        }
-    }
-}
-
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkspaceScope {
     Local,
-    Synced,
     Development,
 }
 
@@ -99,7 +78,6 @@ mod tests {
     fn workspace_scope_uses_wire_safe_names() {
         for (scope, encoded) in [
             (WorkspaceScope::Local, "\"local\""),
-            (WorkspaceScope::Synced, "\"synced\""),
             (WorkspaceScope::Development, "\"development\""),
         ] {
             assert_eq!(serde_json::to_string(&scope).unwrap(), encoded);
@@ -151,7 +129,7 @@ mod tests {
     fn old_engine_info_defaults_to_no_capabilities() {
         let info: EngineInfo = serde_json::from_value(serde_json::json!({
             "deviceId": "old",
-            "workspaceScope": "synced"
+            "workspaceScope": "local"
         }))
         .unwrap();
         assert!(info.capabilities.is_empty());

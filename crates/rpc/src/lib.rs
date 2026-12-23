@@ -99,19 +99,6 @@ pub mod methods {
     pub const SET_BACKGROUND_SETTINGS: &str = "SetBackgroundSettings";
     pub const QUIT_CHECK: &str = "QuitCheck";
     pub const APP_QUITTING: &str = "AppQuitting";
-    pub const AUTH_STATUS: &str = "AuthStatus";
-    pub const SIGN_IN: &str = "SignIn";
-    pub const SIGN_IN_HEADLESS: &str = "SignInHeadless";
-    pub const COMPLETE_SIGN_IN: &str = "CompleteSignIn";
-    pub const SIGN_OUT: &str = "SignOut";
-    pub const ACCESS_TOKEN: &str = "AccessToken";
-    pub const STEP_UP: &str = "StepUp";
-    pub const DELETE_ACCOUNT: &str = "DeleteAccount";
-    pub const LIST_ORGS: &str = "ListOrgs";
-    pub const CREATE_ORG: &str = "CreateOrg";
-    pub const SELECT_ORG: &str = "SelectOrg";
-    pub const LOCAL_IMPORT_STATUS: &str = "LocalImportStatus";
-    pub const IMPORT_LOCAL_WORKSPACE: &str = "ImportLocalWorkspace";
     pub const LIST_REPOS: &str = "ListRepos";
     pub const ADD_REPO: &str = "AddRepo";
     pub const CLONE_REPO: &str = "CloneRepo";
@@ -281,13 +268,10 @@ pub mod methods {
 pub fn local_only(method: &str) -> bool {
     matches!(
         method,
-        methods::ACCESS_TOKEN
-            | methods::STEP_UP
-            | methods::GET_BACKGROUND_SETTINGS
+        methods::GET_BACKGROUND_SETTINGS
             | methods::SET_BACKGROUND_SETTINGS
             | methods::QUIT_CHECK
             | methods::APP_QUITTING
-            | methods::DELETE_ACCOUNT
             | methods::REVIEW_TEMPLATE
             | methods::NEW_PLUGIN
             | methods::SIGN_PLUGIN
@@ -988,12 +972,6 @@ mod tests {
             methods::UPDATE_PLUGIN,
             methods::UPDATE_TEMPLATE,
             methods::APPLY_UPDATE,
-            methods::ACCESS_TOKEN,
-            methods::STEP_UP,
-            methods::DELETE_ACCOUNT,
-            methods::SIGN_IN,
-            methods::COMPLETE_SIGN_IN,
-            methods::SIGN_OUT,
             methods::SET_PLUGIN_OFF,
             methods::REMOVE_PLUGIN,
             methods::SET_BUILTIN_PLUGINS,
@@ -1025,7 +1003,7 @@ mod tests {
         }
 
         let app = connect_ws(&url, Some(&tokens.full)).await.unwrap();
-        for method in [methods::DECIDE_PLUGIN, methods::ACCESS_TOKEN] {
+        for method in [methods::DECIDE_PLUGIN, methods::QUIT_CHECK] {
             let asked = app.call(method, serde_json::json!({})).await.unwrap();
             assert_eq!(asked, serde_json::json!("Local"), "{method}");
         }
@@ -1043,7 +1021,6 @@ mod tests {
         assert!(!peer_refused(methods::INSTALL_PLUGIN, &serde_json::json!({"url": "https://x", "path": null})));
         assert!(peer_refused(methods::REVIEW_TEMPLATE, &serde_json::json!({})));
         assert!(peer_refused(methods::SIGN_PLUGIN, &serde_json::json!({})));
-        assert!(peer_refused(methods::DELETE_ACCOUNT, &serde_json::json!({})));
     }
 
     #[test]
