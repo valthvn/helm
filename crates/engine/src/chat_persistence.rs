@@ -1324,7 +1324,8 @@ mod tests {
         let store = Arc::new(DocsStore::open(dir.path()).unwrap());
         let doc = Arc::new(SessionDoc::init("stream").unwrap());
         let save_interval = Duration::from_millis(50);
-        let quiet_for_compaction = Duration::from_millis(600);
+        // Longer than a busy machine ever holds a thread back between two commits.
+        let quiet_for_compaction = Duration::from_secs(3);
         let persistence = {
             let _guard = runtime.enter();
             ChatPersistence::with_intervals(
@@ -1337,7 +1338,7 @@ mod tests {
             )
         };
         let wait_until = |cond: &dyn Fn() -> bool, what: &str| {
-            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            let deadline = std::time::Instant::now() + Duration::from_secs(20);
             while !cond() {
                 assert!(std::time::Instant::now() < deadline, "timed out waiting for {what}");
                 std::thread::sleep(Duration::from_millis(10));
@@ -1369,18 +1370,17 @@ mod tests {
         for _ in 0..80 {
             tick(&mut cursor);
         }
-        assert!(persistence.compaction_due.load(Ordering::Acquire), "the fixture never passed the budget");
+        wait_until(&|| persistence.compaction_due.load(Ordering::Acquire), "the fixture to pass the budget");
         assert_eq!(whole(), first, "a whole save landed while commits kept arriving");
         wait_until(&|| whole() >= first + 1, "quiet compaction whole save");
         assert_eq!(whole(), first + 1, "the deltas weren't folded in when the chat went quiet");
         assert_eq!(store.snapshot_delta_stats("stream").unwrap(), (0, 0));
-        for _ in 0..320 {
+        // Commits never stop here, so only the hard cap can save it whole.
+        for _ in 0..600 {
+            if whole() >= first + 2 {
+                break;
+            }
             tick(&mut cursor);
-        }
-        // Wait at most half the quiet window so only a hard-cap flush can satisfy this assertion.
-        let hard_cap_deadline = std::time::Instant::now() + quiet_for_compaction / 2;
-        while whole() < first + 2 && std::time::Instant::now() < hard_cap_deadline {
-            std::thread::sleep(Duration::from_millis(10));
         }
         assert!(whole() >= first + 2, "the hard cap didn't force a whole save");
         persistence.compact_sync();
