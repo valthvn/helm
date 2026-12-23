@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Draws Nemo, Helm's captain, into ui/assets/nemo: a grey drawing, then an
-ordered black and white dither at each size's own grid, each dot a whole
-number of pixels wide. Needs rsvg-convert.
+"""Draws Nemo, Helm's captain, into ui/assets/nemo: a grey drawing, then the
+sea drawn over it as rows of white waves, each as thick as the drawing is
+light there. The small one has fewer, bolder waves. Needs rsvg-convert.
 
   tools/nemo_portrait.py
 """
 
+import math
 import os
 import struct
 import subprocess
 import zlib
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui", "assets", "nemo")
-BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-INK, PAPER = (10, 13, 15), (240, 243, 242)
-# name: dots across, pixels a dot
-SIZES = {"small": (52, 2), "large": (100, 4)}
+INK, PAPER = "#0a0d0f", "#f2f4f3"
+# name: pixels a side, waves down it, their height and length on a 96 unit drawing
+SIZES = {"small": (156, 26, 0.6, 12), "large": (480, 38, 0.55, 11)}
+SAMPLES = 480
 
 ids = []
 
@@ -100,43 +101,39 @@ def pixels(png):
     return rows
 
 
-def write(path, rows):
-    side = len(rows)
+def waves(rows, count, height, length):
+    """The drawing's light as rows of waves, thick where it is bright."""
+    pitch, k, out = 96 / count, SAMPLES / 96, []
 
-    def chunk(kind, body):
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    def light(x, y):
+        spots = [(x + dx, y + dy * pitch) for dx in (-0.4, 0.4) for dy in (-0.35, 0, 0.35)]
+        at = [rows[max(0, min(SAMPLES - 1, int(b * k)))][max(0, min(SAMPLES - 1, int(a * k)))] for a, b in spots]
+        return sum(at) / len(at) / 255
 
-    raw = b""
-    for row in rows:
-        bits = "".join("1" if on else "0" for on in row).ljust((side + 7) // 8 * 8, "0")
-        raw += b"\0" + int(bits, 2).to_bytes(len(bits) // 8, "big")
-    with open(path, "wb") as f:
-        f.write(
-            b"\x89PNG\r\n\x1a\n"
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 1, 3, 0, 0, 0))
-            + chunk(b"PLTE", bytes(INK + PAPER))
-            + chunk(b"IDAT", zlib.compress(raw, 9))
-            + chunk(b"IEND", b"")
-        )
+    for row in range(-1, count + 1):
+        top, bottom = [], []
+        for step in range(193):
+            x = step / 2
+            y = (row + 0.5) * pitch + height * math.sin(2 * math.pi * x / length + row * 0.9)
+            v = light(x, y)
+            half = pitch * (0.04 + 0.92 * v**1.05) / 2 if v > 0.03 else 0
+            top.append(f"{x} {y - half:.2f}")
+            bottom.append(f"{x} {y + half:.2f}")
+        out.append(fill(PAPER, "M" + "L".join(top + bottom[::-1]) + "Z"))
+    return fill(INK, "M0 0H96V96H0Z") + "".join(out)
 
 
-svg = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs>'
-    + "".join(ids)
-    + '</defs><path fill="#000" d="M0 0h96v96H0z"/>'
-    + "".join(SHAPES)
-    + "</svg>"
+def draw(svg, side):
+    return subprocess.run(
+        ["rsvg-convert", "-w", str(side), "-h", str(side)], input=svg.encode(), capture_output=True, check=True
+    ).stdout
+
+
+HEAD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'
+drawing = pixels(
+    draw(f'{HEAD}<defs>{"".join(ids)}</defs><path fill="#000" d="M0 0h96v96H0z"/>{"".join(SHAPES)}</svg>', SAMPLES)
 )
 os.makedirs(OUT, exist_ok=True)
-for name, (dots, scale) in SIZES.items():
-    drawn = subprocess.run(
-        ["rsvg-convert", "-w", str(dots), "-h", str(dots)], input=svg.encode(), capture_output=True, check=True
-    ).stdout
-    on = [
-        [v > (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) * 16 for x, v in enumerate(row)]
-        for y, row in enumerate(pixels(drawn))
-    ]
-    write(
-        os.path.join(OUT, f"{name}.png"),
-        [[dot for dot in row for _ in range(scale)] for row in on for _ in range(scale)],
-    )
+for name, (side, count, height, length) in SIZES.items():
+    with open(os.path.join(OUT, f"{name}.png"), "wb") as f:
+        f.write(draw(f"{HEAD}{waves(drawing, count, height, length)}</svg>", side))

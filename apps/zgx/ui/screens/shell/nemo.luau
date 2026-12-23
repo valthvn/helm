@@ -7,7 +7,7 @@ local M = {}
 
 export type PortraitProps = { size: number | () -> number, large: boolean?, id: string? }
 
--- The portrait is a dither with its own dots (tools/nemo_portrait.py): "small" is drawn for 52 points, "large" for 100 and up.
+-- The portrait is drawn in waves (tools/nemo_portrait.py): "small" has fewer, for 52 points, "large" is for 100 and up.
 function M.Portrait(props: PortraitProps): Node
 	return ui.div {
 		id = props.id,
