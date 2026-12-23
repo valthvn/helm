@@ -227,7 +227,7 @@ test("a settings link (About's rows): Open, as its click, and Copy link", functi
 	expect(shows(app, "Open in browser panel")).to_be(false)
 	expect(shows(app, "Open in default browser")).to_be(false)
 	pick(app, "Copy link")
-	expect(app:clipboard()).to_be("https://zeron.sh")
+	expect(app:clipboard()).to_be("https://github.com/valthvn/helm")
 	menu(app, '#settings-page >> role:button "Release notes"')
 	pick(app, "Open")
 	local asked = false
