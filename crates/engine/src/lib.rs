@@ -52,6 +52,7 @@ pub mod managed;
 pub mod mcp_servers;
 mod hosted_models;
 mod model_catalogs;
+pub mod memory;
 pub mod nemo;
 pub mod quota;
 mod plugin_agents;
@@ -182,6 +183,7 @@ pub struct EngineCore {
     pub plugins: plugins::Plugins,
     pub mcp_servers: Arc<mcp_servers::McpServers>,
     pub nemo: nemo::Nemo,
+    pub memory: memory::Memory,
     pub quota: quota::Quota,
     workspace_scope: WorkspaceScope,
     updater: std::sync::Mutex<Option<zeron_update::Updater>>,
@@ -289,6 +291,8 @@ impl EngineCore {
         } else {
             sessions.set_cli_shim_ready(false);
         }
+        let memory = memory::Memory::open(profile.store_root());
+        sessions.set_memory(memory.clone());
         sessions.set_doc_host(doc_host.clone());
         if !holds_work {
             match sessions.recover_stale() {
@@ -402,6 +406,7 @@ impl EngineCore {
             plugins,
             mcp_servers,
             nemo,
+            memory,
             quota,
             workspace_scope: profile.scope(),
             updater: std::sync::Mutex::new(None),
@@ -463,7 +468,8 @@ impl EngineCore {
         .with_plugins(self.plugins.clone())
         .with_mcp_servers(self.mcp_servers.clone())
         .with_nemo(self.nemo.clone())
-        .with_quota(self.quota.clone());
+        .with_quota(self.quota.clone())
+        .with_memory(self.memory.clone());
         if let Some(updater) = self.updater() {
             rpc = rpc.with_updater(updater);
         }

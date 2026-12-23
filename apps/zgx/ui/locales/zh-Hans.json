@@ -2880,6 +2880,19 @@
         "answer": "回答你的任务“{title}”？",
         "stop": "停止你的任务“{title}”？",
         "rename": "重命名你的任务“{title}”？"
+      },
+      "memory": {
+        "button": "记忆",
+        "title": "Nemo 记住的内容",
+        "body": "你的偏好和每个项目的要点，以文本文件保存在这台电脑上。Nemo 在每次对话开始时读取它们。你修改或删除的内容会保持不变。",
+        "empty": "还没有内容。告诉 Nemo“记住……”，或让 Nemo 在对话中记下重要的事。",
+        "preferences": "你的偏好",
+        "lines": "{n, plural, other {# 行}}",
+        "open": "打开",
+        "sure": "永久删除这份记忆？",
+        "unread": "无法读取 Nemo 的记忆",
+        "unopened": "无法打开文件",
+        "undeleted": "无法删除这份记忆"
       }
     },
     "quota": {

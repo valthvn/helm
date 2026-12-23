@@ -716,6 +716,24 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
         });
         nemo("AnswerNemo", params, crate::plugins::preview::refuse("nemo.answer"))
     });
+    host.async_action("nemo.memory", move |_| nemo("NemoMemory", json!({}), Ok(())));
+    host.async_action("nemo.delete_memory", move |project| {
+        nemo("DeleteNemoMemory", json!({ "projectId": Some(text(&project)).filter(|id| !id.is_empty()) }), crate::plugins::preview::refuse("nemo.delete_memory"))
+    });
+    host.async_action("nemo.open_memory", move |project| {
+        let allowed = crate::plugins::preview::refuse("nemo.open_memory");
+        let project = Some(text(&project)).filter(|id| !id.is_empty());
+        async move {
+            allowed?;
+            let files = engine::get().call("NemoMemory", json!({})).await.map_err(|error| error.to_string())?;
+            let file = files.as_array().into_iter().flatten().find(|file| file["project"].as_str() == project.as_deref());
+            let (folder, name) = file
+                .and_then(|file| Some((file["folder"].as_str()?, file["file"].as_str()?)))
+                .ok_or("That memory isn't there any more")?;
+            open::that_detached(std::path::Path::new(folder).join(name)).map_err(|error| error.to_string())?;
+            Ok::<_, String>(Value::Nil)
+        }
+    });
     host.async_action("nemo.set_brain", move |brain| {
         nemo("SetNemoBrain", json!({ "brain": brain_of(&brain) }), crate::plugins::preview::refuse("nemo.set_brain"))
     });

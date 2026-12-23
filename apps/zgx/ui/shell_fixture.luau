@@ -493,6 +493,28 @@ nemo.answer = function(id: string, allow: boolean): any
 	nemo.asks:set(left)
 	return settle({ done = allow, result = if allow then { status = "conflict", into = "main", files = { "README.md" } } else nil })
 end
+local remembered: any = {
+	{ name = "Preferences", file = "preferences.md", lines = 3 },
+	{ project = "p1", name = "shop", file = "shop.p1.md", lines = 1 },
+}
+nemo.memory = function(): any
+	return settle(table.clone(remembered))
+end
+nemo.open_memory = function(project: string?): any
+	note(`nemo:memory:open:{project or "preferences"}`)
+	return settle(nil)
+end
+nemo.delete_memory = function(project: string?): any
+	note(`nemo:memory:delete:{project or "preferences"}`)
+	local left = {}
+	for _, file in remembered do
+		if file.project ~= project then
+			table.insert(left, file)
+		end
+	end
+	remembered = left
+	return settle(table.clone(left))
+end
 nemo.brain = function(): any
 	return settle(brains)
 end

@@ -17,6 +17,15 @@ struct ChooseParams {
     brain: Option<Brain>,
 }
 
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct MemoryParams {
+    /// None for the person's preferences.
+    project_id: Option<String>,
+    text: String,
+    person_asked: bool,
+}
+
 fn failed(error: impl std::fmt::Display) -> RpcError {
     RpcError::Failed(error.to_string())
 }
@@ -56,12 +65,36 @@ impl EngineRpc {
                 self.nemo_settings()?.choose(p.brain).map_err(failed)?;
                 RpcReply::value(&self.brain_settings().await?)
             }
+            methods::NEMO_MEMORY => RpcReply::value(&self.memory()?.list().map_err(failed)?),
+            methods::DELETE_NEMO_MEMORY => {
+                let p: MemoryParams = parse_params(params)?;
+                self.memory()?.delete(p.project_id.as_deref()).map_err(failed)?;
+                RpcReply::value(&self.memory()?.list().map_err(failed)?)
+            }
+            methods::REMEMBER | methods::FORGET => {
+                let p: MemoryParams = parse_params(params)?;
+                let project = p.project_id.as_deref().map(|id| self.project(id)).transpose()?;
+                let about = crate::memory::About {
+                    project: project.as_ref().map(|space| (space.id.as_str(), space.display_name())),
+                };
+                let changed = if method == methods::REMEMBER {
+                    self.memory()?.remember(&about, &p.text, p.person_asked).map_err(failed)?
+                } else {
+                    self.memory()?.forget(&about, &p.text, p.person_asked).map_err(failed)?;
+                    true
+                };
+                RpcReply::value(&serde_json::json!({ "changed": changed }))
+            }
             _ => Err(RpcError::UnknownMethod(method.to_owned())),
         }
     }
 
     pub(super) fn nemo_settings(&self) -> Result<&crate::nemo::Nemo, RpcError> {
         self.nemo.as_ref().ok_or_else(|| failed("Nemo is unavailable"))
+    }
+
+    fn memory(&self) -> Result<&crate::memory::Memory, RpcError> {
+        self.memory.as_ref().ok_or_else(|| failed("Nemo's memory is unavailable"))
     }
 
     async fn brain_settings(&self) -> Result<BrainSettings, RpcError> {

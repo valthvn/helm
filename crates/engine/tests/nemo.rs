@@ -701,3 +701,40 @@ async fn a_paused_task_goes_on_by_itself_only_once_told_to_wait() {
     ship.until("it ends", |s| s.status("mine") == Some(SessionStatus::Idle)).await;
     assert!(go_on(json!({ "when": "now" })).await.is_err(), "it isn't paused any more");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_nemo_remembers_opens_the_next_conversation_and_stays_the_persons() {
+    let ship = Ship::new().await;
+    let told = |ship: &Ship| ship.stage.nemo.lock().unwrap().last().unwrap().system_instructions.clone().unwrap();
+    ship.say("hello").await;
+    assert!(told(&ship).contains("You remember nothing yet."));
+    ship.uses("remember", json!({ "text": "Prefers dark themes" })).await;
+    ship.uses("remember", json!({ "project": "site", "text": "Uses pnpm" })).await;
+    let refused = ship.say(&format!("use remember {}", json!({ "text": "My password is hunter2" }))).await;
+    assert!(refused.contains("never written to memory"), "{refused}");
+    ship.say("still there?").await;
+    assert!(!told(&ship).contains("Uses pnpm"), "a conversation keeps what it began with");
+    let read = ship.uses("read_memory", json!({})).await;
+    assert!(read.to_string().contains("Uses pnpm") && read["memory"][1]["project"] == "site", "{read}");
+    assert!(!read.to_string().contains("hunter2"));
+
+    let files = ship.client.call(methods::NEMO_MEMORY, json!({})).await.unwrap();
+    let preferences = Path::new(files[0]["folder"].as_str().unwrap()).join(files[0]["file"].as_str().unwrap());
+    std::fs::write(&preferences, "- Prefers light themes\n").unwrap();
+    let task = zeron_rpc::memory_client(zeron_rpc::agent_service(ship.core.rpc_service(), "mine".into()));
+    for method in [methods::NEMO_MEMORY, methods::REMEMBER, methods::DELETE_NEMO_MEMORY] {
+        assert!(task.call(method, json!({ "text": "Prefers dark themes" })).await.is_err(), "{method}");
+    }
+    assert!(raw(&ship).call(methods::DELETE_NEMO_MEMORY, json!({})).await.is_err(), "Nemo deletes no file");
+
+    let mut ship = ship;
+    ship.nemo = ship.open(true).await;
+    ship.say("hello again").await;
+    let now = told(&ship);
+    assert!(now.contains("Prefers light themes") && !now.contains("Prefers dark themes") && now.contains("Uses pnpm"), "{now}");
+
+    let left = ship.client.call(methods::DELETE_NEMO_MEMORY, json!({ "projectId": "site" })).await.unwrap();
+    assert_eq!(left.as_array().unwrap().len(), 1, "{left}");
+    ship.client.call(methods::DELETE_NEMO_MEMORY, json!({})).await.unwrap();
+    assert!(!preferences.exists());
+}

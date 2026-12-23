@@ -2880,6 +2880,19 @@
         "answer": "Answer your task “{title}”?",
         "stop": "Stop your task “{title}”?",
         "rename": "Rename your task “{title}”?"
+      },
+      "memory": {
+        "button": "Memory",
+        "title": "What Nemo remembers",
+        "body": "Your preferences and the essentials of each project, in text files on this computer. Nemo reads them at the start of each conversation. What you change or delete stays that way.",
+        "empty": "Nothing yet. Tell Nemo “remember that…”, or let them note what matters as you talk.",
+        "preferences": "Your preferences",
+        "lines": "{n, plural, one {# line} other {# lines}}",
+        "open": "Open",
+        "sure": "Delete this memory for good?",
+        "unread": "Nemo's memory couldn't be read",
+        "unopened": "The file couldn't be opened",
+        "undeleted": "The memory couldn't be deleted"
       }
     },
     "quota": {
