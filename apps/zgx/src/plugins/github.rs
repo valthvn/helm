@@ -391,7 +391,7 @@ mod tests {
     #[test]
     fn a_chat_that_isn_t_here_or_whose_device_is_offline_is_set_aside() {
         assert_eq!(away("bad params: cwd is not a known checkout on this device"), Some(Away::NotHere));
-        assert_eq!(away("transport: peer cloud-3f2a: device is offline (no recent presence)"), Some(Away::Offline));
+        assert_eq!(away("transport: peer desk-3f2a: device is offline (no recent presence)"), Some(Away::Offline));
         for transient in ["closed", "no engine", "transport: peer mac: connect timed out", "transport: peer mac: unreachable (backing off after 3 failed dials; retrying in ~8s)"] {
             assert_eq!(away(transient), None, "{transient}");
         }

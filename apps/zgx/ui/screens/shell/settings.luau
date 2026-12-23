@@ -114,7 +114,6 @@ local GROUP_KEYS: { [string]: string } = {
 	Devices = "settings.shell.group.devices",
 	Organization = "settings.shell.group.organization",
 	Workspace = "settings.shell.group.workspace",
-	Cloud = "settings.shell.group.cloud",
 	Customize = "settings.shell.group.customize",
 	Plugins = "settings.shell.group.plugins",
 }

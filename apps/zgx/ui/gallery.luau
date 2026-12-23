@@ -45,7 +45,6 @@ local DEVICES: { ds.ComposerDevice } = {
 	{ value = "mac", label = "MacBook Pro", you = true },
 	{ value = "devbox", label = "devbox" },
 	{ value = "studio", label = "studio", offline = true },
-	{ value = "cloud", label = "Cloud", cloud = true },
 }
 local branch = ui.state("branch", "zeron/zgx-onboarding-design-system" :: string?)
 local HARNESSES: { ds.Harness } = {

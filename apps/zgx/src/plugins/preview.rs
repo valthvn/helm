@@ -60,16 +60,7 @@ pub const BLOCKED: &[&str] = &[
     "projects.save_image",
     "projects.forget_image",
     "projects.image_file",
-    "github.disconnect",
-    "github.forget",
     "engine.restart",
-    "billing.checkout",
-    "cloud.wake",
-    "cloud.sleep",
-    "cloud.retry",
-    "cloud.set_machine",
-    "cloud.set_reach",
-    "cloud.set_session_reach",
     "mcp.upsert",
     "mcp.set_enabled",
     "mcp.delete",
@@ -1489,7 +1480,7 @@ return ui.column { P {} }"#;
         set(None);
         assert!(refuse("terminal.start").is_ok(), "nothing in preview: all allowed");
         set(Some(Preview { id: "agent".into(), name: "Agent's".into() }));
-        for action in ["terminal.start", "terminal.write", "projects.save_image", "projects.delete", "plugins.install", "templates.use", "files.write", "chat.send", "chat.respond", "chat.retry", "chat.queue_edit", "chat.queue_finish", "chat.configure", "files.open_external", "github.forget", "github.disconnect"] {
+        for action in ["terminal.start", "terminal.write", "projects.save_image", "projects.delete", "plugins.install", "templates.use", "files.write", "chat.send", "chat.respond", "chat.retry", "chat.queue_edit", "chat.queue_finish", "chat.configure", "files.open_external"] {
             assert!(refuse(action).is_err(), "{action}");
         }
         for action in ["files.read", "files.list", "chat.open", "appearance", "templates.review", "sessions.seen"] {
@@ -1692,7 +1683,7 @@ return ui.column {{ ui.text {{ id = "out", function() return out:get() end }} }}
             assert!(!app.text("out").contains("is a preview"), "{action} without a preview: {}", app.text("out"));
             assert_eq!(app.error(), None, "{action}");
         }
-        for action in ["github.disconnect", "sessions.delete", "plugins.set_off"] {
+        for action in ["sessions.delete", "plugins.set_off"] {
             set(Some(sleek()));
             assert!(refuse(action).is_err(), "{action}");
             set(None);

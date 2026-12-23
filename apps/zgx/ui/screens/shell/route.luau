@@ -428,11 +428,6 @@ end
 
 local function placed(project: string?, device: string): (string?, string)
 	local now = sessions.now:peek()
-	for _, d in now.devices do
-		if d.id == device and d.cloud then
-			return project, "cloud"
-		end
-	end
 	local p = project_of(project)
 	if p == nil or p.device == device then
 		return project, device

@@ -99,16 +99,6 @@ route.opening = function(id: string)
 	M.open(id)
 end
 
-function M.creating(req: Request)
-	ui.invoke("chat.creating", req)
-end
-function M.created(id: string)
-	ui.invoke("chat.created", id)
-end
-function M.create_failed(id: string)
-	ui.invoke("chat.create_failed", id)
-end
-
 function M.new_id(): string
 	local hex = "0123456789abcdef"
 	local out = {}

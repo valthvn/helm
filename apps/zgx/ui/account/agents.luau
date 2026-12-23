@@ -40,8 +40,6 @@ export type Agent = {
 	accounts: { Account },
 	groups: { Group }?,
 	login_for: string?,
-	can_add: boolean?,
-	cloud_note: string?,
 }
 export type Now = { state: string, list: { Agent }, target: string?}
 

@@ -610,13 +610,6 @@
         "worktree_hint": "An isolated copy, on a branch of its own."
       },
       "work_in": "Work in",
-      "reach": {
-        "label": "Reaches",
-        "devices": "All devices",
-        "devices_hint": "Works with your other devices: their chats, and commands on them.",
-        "isolated": "Isolated",
-        "isolated_hint": "Only its own machine and the chats it starts."
-      },
       "project": {
         "label": "Project",
         "search": "Search projects…",
@@ -952,7 +945,6 @@
       "use_reset": "Use a reset",
       "connect": "Connect a {name} account",
       "add_account": "Add account",
-      "how_it_signs_in": "How it signs in on Cloud",
       "signing_in_to": "Signing in to {name}",
       "signing_in_hint": "Waiting for you to finish in the browser. Nothing changes until you switch.",
       "signing_in": "Signing in",
@@ -1220,7 +1212,6 @@
       "commit_credit": {
         "label": "Credit Helm in commits",
         "terms": "co-author coauthor attribution bot commit message",
-        "cloud": "Always on for Cloud",
         "on": "Agents' commits add Helm as a co-author"
       },
       "keep_running": {
@@ -1593,7 +1584,6 @@
         "off_note": "New versions aren't looked for."
       },
       "dialog_body": "On {device}. Changes apply as you make them.",
-      "dialog_body_cloud": "For every Cloud chat, on whichever machine runs it. Changes apply as you make them.",
       "done": "Done",
       "updates": "Updates",
       "description": "The coding agents on a device, and the accounts they sign in with.",
@@ -1689,8 +1679,6 @@
         "remove_row_description": "Chats that used it stay."
       },
       "couldnt_switch": "Couldn't switch accounts",
-      "cloud": "Cloud",
-      "cloud_key_kept": "Kept in Helm's vault for Cloud, never on this computer. Every Cloud machine uses it from its next turn, wherever no sign-in is in use.",
       "that_device": "that device",
       "remote_key_kept": "Stored on {device} in {agent}'s settings. It goes there over your devices' link and stays only on that computer.",
       "zeron_mcp_only": {
@@ -1754,7 +1742,6 @@
       },
       "find": "Find a project",
       "add": "Add project",
-      "cloud": "Cloud",
       "device_gone": "A removed device",
       "its_device": "its device",
       "sessions": "{n, plural, one {# session} other {# sessions}}",
@@ -1773,7 +1760,6 @@
       "remove_running": "{n, plural, one {One of them is running now and is stopped first.} other {# of them are running now and are stopped first.}}",
       "remove_running_only": "It's running now and is stopped first.",
       "remove_keeps_folder": "The folder {path} stays on {device} with all its files. Helm just forgets it.",
-      "remove_keeps_repo": "Its repository on GitHub isn't touched.",
       "remove_confirm": "Remove project",
       "couldnt_remove": "Couldn't remove the project",
       "couldnt_rename": "Couldn't rename it",
@@ -1900,8 +1886,6 @@
       "delete_all": "Delete all",
       "delete_all_title": "Delete all archived sessions?",
       "sessions": "{n, plural, one {# archived session} other {# archived sessions}}",
-      "its_machine": " and its Cloud machine",
-      "machines": "{n, plural, one {, and # Cloud machine,} other {, and # Cloud machines,}}",
       "delete_all_body": "{what} will be permanently deleted. This can’t be undone.",
       "couldnt_delete": "{n, plural, one {Couldn’t delete # archived session. Try again.} other {Couldn’t delete # archived sessions. Try again.}}",
       "show_more": "Show more"
@@ -1914,7 +1898,6 @@
         "devices": "Devices",
         "organization": "Organization",
         "workspace": "Workspace",
-        "cloud": "Cloud",
         "customize": "Customize",
         "plugins": "Plugins",
         "browser": "Browser"
@@ -2581,24 +2564,8 @@
       "search_devices": "Search devices…",
       "no_devices": "No devices found",
       "no_devices_hint": "Try another device name.",
-      "cloud": "Cloud",
-      "cloud_hint": "Your GitHub repositories",
-      "cloud_title": "Cloud",
-      "search_repos": "Search repositories…",
-      "loading_repos": "Loading your repositories…",
-      "no_repos": "No repositories found",
-      "no_repos_hint": "Cloud lists the repositories the Helm GitHub App can reach. Add more in Settings → Cloud.",
-      "no_repos_yet": "No repositories yet",
-      "choose_repos": "Choose repositories in Settings → Cloud",
-      "github_not_connected": "GitHub isn't connected",
-      "connect_github": "Connect GitHub in Settings → Cloud",
-      "repos_failed": "Couldn't load your repositories",
-      "repos_failed_hint": "Go back and pick Cloud to try again.",
-      "repos_offline": "Helm can't be reached right now",
       "private": "Private",
-      "on_device": "On {device}",
-      "from_github": "From GitHub",
-      "add_cloud_project": "Add project"
+      "on_device": "On {device}"
     },
     "updates": {
       "available": "Update available",
@@ -2805,7 +2772,6 @@
         "gone": "No longer on this device"
       },
       "branch": {
-        "default": "Default",
         "current": "Current",
         "worktree": "Worktree"
       },
@@ -2816,14 +2782,12 @@
         "offline": "Device offline",
         "offline_hint": "Its branches show once it's back.",
         "error": "Couldn't read the branches",
-        "error_cloud_hint": "GitHub didn't answer. The repository's default branch is used.",
         "error_hint": "Git didn't answer for this project.",
         "none": "No branches",
         "none_hint": "This project's folder has none yet."
       },
       "blocked": {
-        "project_gone": "That project is no longer there. Pick another, or none.",
-        "cloud_needs_project": "Cloud chats work in a project. Pick one Cloud can open."
+        "project_gone": "That project is no longer there. Pick another, or none."
       }
     },
     "composer": {
@@ -2835,7 +2799,6 @@
       "didnt_send": "Your message didn't send",
       "file_too_large": "That file is too large to upload (24 MB max).",
       "didnt_remove": "Couldn't remove that message",
-      "starting_cloud": "Starting a Cloud machine…",
       "starting": "Starting the chat…",
       "didnt_start": "The chat didn't start",
       "attach_files": "Attach files",
@@ -2878,96 +2841,9 @@
         "retry": "Try again"
       }
     },
-    "cloud_machine": {
-      "specs": "{vcpu} vCPU · {memory} GB memory · {disk} GB disk",
-      "stage_clone": "cloning the repository",
-      "stage_branch": "checking out the branch",
-      "stage_start": "starting up",
-      "asleep": "Cloud machine asleep — it wakes when you send",
-      "wake": "Wake",
-      "waking_stage": "Waking its Cloud machine — {stage}…",
-      "provisioning": "Starting a Cloud machine…",
-      "waking": "Waking its Cloud machine…",
-      "updating": "Updating its Cloud machine…",
-      "slow": "Waking its Cloud machine is taking longer than usual…",
-      "restored_title": "This chat was restored from its server copy",
-      "restored_summary": "Its machine rebuilt its copy of the chat",
-      "restored_body": "This chat's machine found its own copy of the conversation damaged and rebuilt it from the server copy.",
-      "stopping": "Its Cloud machine is going to sleep…",
-      "deleting": "Deleting its Cloud machine…",
-      "too_small": "That size can't hold this chat's files. Pick a bigger one.",
-      "offline": "You're offline. Try again once you're back.",
-      "outdated": "This version of Helm can't wake Cloud machines. Update it in About.",
-      "wake_failed_title": "Machine didn't wake",
-      "wake_failed_body": "The machine didn't wake. Try again in a moment.",
-      "expired_title": "Machine's files are gone",
-      "expired_summary": "The conversation is kept",
-      "expired_body_on": "This chat's machine slept too long and its files were deleted. The conversation is kept. A fresh machine starts over from {repo}, on the same branch; what was pushed comes back with it.",
-      "expired_body": "This chat's machine slept too long and its files were deleted. The conversation is kept. A fresh machine starts over from its repository, on the same branch; what was pushed comes back with it.",
-      "fresh": "Start a fresh machine",
-      "blocked_title": "Machine can't wake",
-      "blocked_summary": "It needs {needed} GB of disk",
-      "blocked_body": "This chat's machine can't wake: it needs {needed} GB of disk. Pick a size that holds it, and it wakes there.",
-      "failed_title": "Machine failed",
-      "failed_unknown": "Something went wrong on its machine.",
-      "retry": "Try again",
-      "disk_title": "Disk {percent}% full",
-      "disk_summary": "{used} of {capacity} GB on this chat's machine",
-      "disk_body": "This chat's machine has used {used} of its {capacity} GB. A bigger size gives it room before it runs out.",
-      "disk_body_critical": "This chat's machine has used {used} of its {capacity} GB and can fail once it's full. A bigger size gives it room.",
-      "expiring_title": "Machine asleep",
-      "expiring_summary": "Its files are deleted in {days, plural, one {# day} other {# days}}",
-      "expiring_body": "This chat's machine has been asleep a while. Its files are deleted in {days, plural, one {# day} other {# days}} unless it wakes; the conversation is kept either way.",
-      "wake_now": "Wake it now",
-      "holds": "holds {gb} GB",
-      "current": "Current",
-      "after_turn": "after this turn",
-      "rate": "{rate} credits",
-      "none_fit": "No machine holds the {needs} GB this chat needs. You can carry on in a new chat from what's pushed; this chat and its files stay as they are.",
-      "none_bigger": "This is the biggest machine there is. Removing files is the way to free up room.",
-      "restart_note": "Picking a size restarts the machine on it, with its files.",
-      "blocked_body_none": "This chat's machine can't wake: it needs {needs} GB of disk.",
-      "new_chat": "Start a new chat",
-      "wake_here": "Wake here",
-      "move_here": "Move here",
-      "cell_vcpu": "{n} vCPU",
-      "cell_memory": "{n} GB memory",
-      "cell_disk": "{n} GB disk",
-      "held_size_short": "Waits for a size",
-      "held_fresh_short": "Waits for a fresh machine",
-      "held_size": "{n, plural, one {Your message will send once you pick a size} other {Your # messages will send once you pick a size}}",
-      "held_fresh": "{n, plural, one {Your message will send once a fresh machine starts} other {Your # messages will send once a fresh machine starts}}",
-      "ago_minutes": "{n, plural, one {# minute ago} other {# minutes ago}}",
-      "ago_hours": "{n, plural, one {# hour ago} other {# hours ago}}",
-      "ago_days": "{n, plural, one {# day ago} other {# days ago}}",
-      "queued_old_title": "{n, plural, one {A queued message sends when it wakes} other {# queued messages send when it wakes}}",
-      "queued_old_summary": "Queued {ago}",
-      "queued_old_body": "Queued {ago}, they send as soon as this chat's machine wakes. Remove any you no longer want from the queue first.",
-      "send_failed_title": "A message didn't send",
-      "store_full": "Too many files are waiting for Cloud machines to collect them. Try again once one has.",
-      "held_sending": "Sending…",
-      "outbox_uploading": "Uploading…",
-      "outbox_failed": "Didn't send"
-    },
     "turn_state": {
       "interrupted": "Interrupted",
-      "waking": "Waking its Cloud machine…",
-      "updating": "Updating its Cloud machine…",
-      "expired": "Interrupted — its Cloud machine's files are gone",
-      "blocked": "Interrupted — its Cloud machine can't wake",
-      "failed": "Interrupted — its Cloud machine failed",
-      "asleep": "Interrupted — its Cloud machine went to sleep",
-      "resuming": "Resuming — waking its Cloud machine…",
-      "resuming_updating": "Resuming — updating its Cloud machine…",
-      "slow": "Waking its Cloud machine is taking longer than usual…",
-      "resuming_slow": "Resuming — its Cloud machine is taking longer than usual to wake…",
       "the_host": "its computer",
-      "starting": "Starting a Cloud machine…",
-      "waking_stage": "Waking its Cloud machine — {stage}…",
-      "stage_clone": "cloning the repository",
-      "stage_branch": "checking out the branch",
-      "setup_summary": "Set up the Cloud machine",
-      "woke_summary": "Woke the Cloud machine",
       "unreachable": "Interrupted — can't reach {host}"
     },
     "delegates": {
@@ -2977,6 +2853,13 @@
       "other": "Something else",
       "failed": "Couldn't answer that subagent",
       "stop_failed": "Couldn't stop that subagent"
+    },
+    "outbox": {
+      "uploading": "Uploading…",
+      "failed": "Didn't send",
+      "ago_minutes": "{n, plural, one {# minute ago} other {# minutes ago}}",
+      "ago_hours": "{n, plural, one {# hour ago} other {# hours ago}}",
+      "ago_days": "{n, plural, one {# day ago} other {# days ago}}"
     }
   },
   "panel": {
@@ -3255,25 +3138,7 @@
       "stop": "Stop Them Now"
     }
   },
-  "account": {
-    "api": {
-      "says": {
-        "offline": "Helm can't be reached right now.",
-        "signed_out": "You've been signed out.",
-        "taken": "That username is taken.",
-        "reserved": "That username is reserved.",
-        "invalid": "That isn't a username yet.",
-        "already_claimed": "You already have a username.",
-        "not_ready": "Your account is still being set up. Try again in a moment.",
-        "rate_limited": "Too many tries. Wait a minute, then try again.",
-        "refused": "That organization isn't open to you.",
-        "failed": "Something went wrong."
-      }
-    },
-    "cloud": {
-      "reach_not_changed": "Couldn't change what this Cloud chat reaches."
-    }
-  },
+  "account": {},
   "plugins": {
     "words": {
       "place": {
