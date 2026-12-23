@@ -295,19 +295,16 @@ fn place_of(chat: &Json) -> Place {
 }
 
 fn deleted_with(chats: &[Json], root: &str) -> (u32, u32) {
-    let on_cloud = |c: &Json| c["deviceId"].as_str().unwrap_or_default().starts_with("cloud-");
-    let root_cloud = chats.iter().find(|c| c["id"].as_str() == Some(root)).is_some_and(on_cloud);
     let (mut subagents, mut sides) = (0, 0);
     let mut seen: HashSet<&str> = HashSet::from([root]);
-    let mut frontier: Vec<(&str, bool)> = vec![(root, root_cloud)];
-    while let Some((parent, parent_cloud)) = frontier.pop() {
+    let mut frontier: Vec<&str> = vec![root];
+    while let Some(parent) = frontier.pop() {
         for c in chats {
             if c["parentChatId"].as_str() != Some(parent) {
                 continue;
             }
             let Some(id) = c["id"].as_str() else { continue };
-            let cloud = on_cloud(c);
-            if (cloud && !parent_cloud) || !seen.insert(id) {
+            if !seen.insert(id) {
                 continue;
             }
             if c["childKind"].as_str() == Some("subagent") {
@@ -315,7 +312,7 @@ fn deleted_with(chats: &[Json], root: &str) -> (u32, u32) {
             } else {
                 sides += 1;
             }
-            frontier.push((id, cloud));
+            frontier.push(id);
         }
     }
     (subagents, sides)
@@ -654,11 +651,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     host.async_action("sessions.create", move |args| {
         let a = a.clone();
         async move {
-            if args.field("cloud").is_some_and(Value::truthy) {
-                a.create_on_cloud(args).await
-            } else {
-                a.create(args).await.map_err(String::from)
-            }
+            a.create(args).await.map_err(String::from)
         }
     });
     let a = s.clone();
@@ -782,7 +775,6 @@ pub(crate) fn other_devices_online() -> Vec<String> {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|d| !is_cloud(d))
             .filter(|d| d["lastSeenAt"].as_str().and_then(unix_seconds).is_some_and(|at| now - at <= ONLINE_SECS))
             .filter_map(|d| d["id"].as_str().map(str::to_owned))
             .filter(|id| Some(id.as_str()) != here.as_deref())
@@ -1060,7 +1052,6 @@ impl Sessions {
                     ("id", Value::from(id)),
                     ("name", Value::from(d["name"].as_str().unwrap_or("Device"))),
                     ("platform", Value::from(d["platform"].as_str().unwrap_or(""))),
-                    ("cloud", Value::Bool(is_cloud(d))),
                     ("here", Value::Bool(here.as_deref() == Some(id))),
                     ("online", Value::Bool(online)),
                 ];
@@ -1273,38 +1264,6 @@ impl Sessions {
         Ok(Value::from(id.as_str()))
     }
 
-    async fn create_on_cloud(&self, args: Value) -> Result<Value, String> {
-        let field = |key: &str| args.field(key).map(text).filter(|s| !s.is_empty());
-        let project = field("project").ok_or("Cloud sessions run in a project.")?;
-        let id = field("id").filter(|id| plain_id(id)).unwrap_or_else(new_id);
-        let mut params = json!({ "op": "createChat", "chatId": id, "spaceId": project, "cloud": true });
-        if let Some(branch) = field("branch") {
-            params["branch"] = Json::from(branch);
-        }
-        if let Some(reach) = field("reach").filter(|r| matches!(r.as_str(), "devices" | "isolated")) {
-            params["cloudReach"] = Json::from(reach);
-        }
-        if let Some(config) = args
-            .field("config")
-            .filter(|c| !matches!(c, Value::Nil))
-            .and_then(|c| serde_json::from_str::<Json>(&c.to_json()).ok())
-        {
-            params["config"] = config;
-        }
-        let made = engine::get().call("Mutate", params).await.map_err(|error| {
-            eprintln!("zeron-zgx: sessions: no Cloud session: {error}");
-            match engine::outcome(&error) {
-                "failed" => cloud_words(&error),
-                word => word.to_string(),
-            }
-        })?;
-        let cwd = made["cwd"].as_str().unwrap_or_default();
-        if let Some(device) = made["deviceId"].as_str().filter(|d| !d.is_empty()) {
-            crate::chat::made(&json!({ "chatId": id, "deviceId": device, "spaceId": project }));
-        }
-        Ok(Value::record([("id", Value::from(id.as_str())), ("cwd", Value::from(cwd))]))
-    }
-
     async fn fork(&self, args: Value) -> Result<Value, String> {
         let field = |key: &str| args.field(key).map(text).filter(|s| !s.is_empty());
         let source = field("source").ok_or("Start a conversation before creating a side chat.")?;
@@ -1374,27 +1333,11 @@ impl Sessions {
     }
 }
 
-pub(crate) fn uses_cloud() -> bool {
-    SESSIONS.with(|s| s.devices.borrow().as_array().into_iter().flatten().any(is_cloud))
-}
-
-pub(crate) fn is_cloud(d: &Json) -> bool {
-    let id = d["id"].as_str().unwrap_or_default();
-    let platform = d["platform"].as_str().unwrap_or_default();
-    platform == "cloud"
-        || id.starts_with("cloud-")
-        || d["capabilities"]
-            .as_array()
-            .is_some_and(|c| c.iter().any(|c| matches!(c.as_str(), Some("cloud-session" | "cloud-account"))))
-}
-
 fn removal_refused(error: &str) -> Outcome {
     if error.contains("this_device") {
         "here"
     } else if error.contains("device_online") {
         "online"
-    } else if error.contains("cloud_device") {
-        "cloud"
     } else if error.contains("unknown variant") {
         "outdated"
     } else {
@@ -1420,24 +1363,6 @@ fn fail(error: &str) -> Outcome {
         "offline" => "offline",
         _ => "failed",
     }
-}
-
-pub(crate) fn cloud_words(error: &str) -> String {
-    let lower = error.to_ascii_lowercase();
-    if lower.contains("credit") {
-        return "You're out of Cloud credits. Add some in Settings → Billing.".into();
-    }
-    let mut words = error.trim();
-    for prefix in ["forwarded:", "github_not_connected:", "failed:"] {
-        while let Some(rest) = words.strip_prefix(prefix) {
-            words = rest.trim();
-        }
-    }
-    let readable = !words.is_empty()
-        && words.len() <= 160
-        && words.chars().next().is_some_and(char::is_uppercase)
-        && !words.contains('{');
-    if readable { words.to_string() } else { "Cloud couldn't start this chat. Try again.".into() }
 }
 
 fn plain_id(id: &str) -> bool {
@@ -1869,16 +1794,11 @@ mod tests {
             { "id": "own", "deviceId": "mac", "parentChatId": "p", "childKind": "side" },
             { "id": "sub", "deviceId": "mac", "parentChatId": "p", "childKind": "subagent", "archived": true },
             { "id": "subsub", "deviceId": "mac", "parentChatId": "sub", "childKind": "subagent" },
-            { "id": "delegate", "deviceId": "cloud-d", "parentChatId": "p", "childKind": "subagent" },
             { "id": "other", "deviceId": "mac" },
             { "id": "others", "deviceId": "mac", "parentChatId": "other" },
-            { "id": "c", "deviceId": "cloud-c" },
-            { "id": "c-delegate", "deviceId": "cloud-e", "parentChatId": "c", "childKind": "subagent" },
-            { "id": "c-side", "deviceId": "cloud-c", "parentChatId": "c", "childKind": "side" },
         ]);
         let all = chats.as_array().unwrap();
         assert_eq!(super::deleted_with(all, "p"), (2, 2));
-        assert_eq!(super::deleted_with(all, "c"), (1, 1));
         assert_eq!(super::deleted_with(all, "others"), (0, 0));
         assert_eq!(super::deleted_with(all, "gone"), (0, 0));
     }
@@ -1887,7 +1807,6 @@ mod tests {
     fn a_refused_removal_says_why() {
         assert_eq!(super::removal_refused("bad params: this_device"), "here");
         assert_eq!(super::removal_refused("device_online"), "online");
-        assert_eq!(super::removal_refused("bad params: cloud_device"), "cloud");
         assert_eq!(
             super::removal_refused("bad params: unknown variant `removeDevice`, expected one of `createChat`"),
             "outdated"

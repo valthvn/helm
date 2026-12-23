@@ -34,7 +34,7 @@ local function change(value: any): any
 end
 
 local engine: { [string]: any } = {
-	GetCommitCredit = { enabled = false, cloud = false },
+	GetCommitCredit = { enabled = false },
 	GetWorktreeSettings = {
 		settings = { useCustomDirectory = false },
 		defaultDirectory = "~/.helm-ade/worktrees",
@@ -86,7 +86,7 @@ local answers: { [string]: (arg: any) -> any } = {
 				log(`settings.engine:{m}:{arg.params.harness}:{arg.params.targetDeviceId or ""}`)
 			end
 			if m == "SetCommitCredit" then
-				engine[get] = { enabled = arg.params.enabled, cloud = false }
+				engine[get] = { enabled = arg.params.enabled }
 			elseif m == "SetWorktreeSettings" then
 				local w = table.clone(engine[get])
 				w.settings = arg.params
@@ -199,35 +199,6 @@ end
 
 local agents = require("@account/agents")
 local function agents_of(target: string?): any
-	if target == "cloud" then
-		local function one(id: string, name: string, mark: string, group: any, accounts: { any }): any
-			group.accounts = accounts
-			return {
-				id = id,
-				name = name,
-				mark = mark,
-				installed = true,
-				can_install = false,
-				can_add = true,
-				enabled = #accounts > 0,
-				version = nil,
-				installing = false,
-				login = "idle",
-				accounts = accounts,
-				groups = { group },
-			}
-		end
-		local codex = { { id = "c1", email = "ada@example.com", plan = "Pro", session = 0.1, week = 0.2, active = true } }
-		return {
-			state = "ready",
-			target = target,
-			list = {
-				one("claude-code", "Claude Code", "claude", { id = "anthropic", name = "Anthropic", login = "Claude Code", key = "Anthropic" }, {}),
-				one("codex", "Codex", "openai", { id = "openai", name = "OpenAI", login = "Codex", key = "OpenAI" }, codex),
-				one("muse", "Muse Code", "muse", { id = "meta", name = "Meta", login = "Muse Code", key = "Meta" }, {}),
-			},
-		}
-	end
 	local name = if target then "Codex" else "Claude Code"
 	local id = if target then "codex" else "claude-code"
 	return {
@@ -352,7 +323,6 @@ ui.command {
 	end,
 }
 
-require("./cloud_stub")
 require("./registry_stub")
 
 return M

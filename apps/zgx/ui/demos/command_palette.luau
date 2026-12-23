@@ -34,7 +34,7 @@ local PROJECTS = {
 	{ name = "landing", hue = "pink" },
 	{ name = "zeron-edge", hue = "emerald" },
 }
-local DEVICES = { "MacBook Pro", "devbox", "studio", "Cloud" }
+local DEVICES = { "MacBook Pro", "devbox", "studio" }
 local AGENTS = { "claude", "openai", "claude", "cursor", "grok", "claude", "openai" }
 local VERBS = { "Fix", "Port", "Speed up", "Rename", "Test", "Tidy", "Profile", "Split", "Document", "Retry", "Cache", "Stream" }
 local THINGS = {

@@ -34,7 +34,6 @@ export type Message = {
 	streaming: boolean?,
 	started: number?,
 	worked: number?,
-	turn_from: number?,
 	waiting: ("sending" | "working" | "failed")?,
 	since: number?,
 	compact: { Block }?,
@@ -421,7 +420,7 @@ local function seed_of(id: string): number
 end
 
 -- (`step`: said as a setup step's tool row, `summary` its group's line.)
-export type TurnLine = { text: string, spinner: boolean?, step: string?, summary: string? }
+export type TurnLine = { text: string }
 
 -- The line said in a working word's place: a ring while it's still on its
 -- way, then its words, in the working word's quiet ink.
@@ -462,37 +461,10 @@ local function waiting_line(row: State<Message>, on_retry: ((id: string) -> ())?
 			return "failed"
 		end
 		local s = if w then said() else nil
-		return if s and s.step then "step" elseif s then "said" elseif w then "waiting" else nil
+		return if s then "said" elseif w then "waiting" else nil
 	end, function(kind: string): Node
 		if kind == "said" then
 			return ui.row { w_full = true, mt = "$space.4", turn_line(said) }
-		end
-		if kind == "step" then
-			local id = row:peek().id
-			return ui.column {
-				w_full = true,
-				mt = "$space.4",
-				Activity {
-					key = `{id}.cloud-setup:g:{id}.cloud-machine`,
-					live = function(): boolean
-						return true
-					end,
-					tools = function(): { Tool }
-						local s = said()
-						return {
-							{
-								id = `{id}.cloud-machine`,
-								kind = "cloud",
-								verb = if s then s.text else "",
-							} :: Tool,
-						}
-					end,
-					summary = function(): string?
-						local s = said()
-						return s and s.summary
-					end,
-				},
-			}
 		end
 		if kind == "failed" then
 			return ui.button {
@@ -1183,7 +1155,7 @@ local function reply(
 					Working {
 						since = function(): number
 							local m = now()
-							return m.turn_from or m.started or ui.now() / 1000
+							return m.started or ui.now() / 1000
 						end,
 						seed = seed_of(m.id),
 					},

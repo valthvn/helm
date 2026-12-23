@@ -186,19 +186,17 @@ local function device_named(name: string, project: string?): string?
 			own = p.device
 		end
 	end
-	local first, cloud = nil :: string?, nil :: string?
+	local first = nil :: string?
 	for _, d in now.devices do
 		if d.name == name then
 			if d.id == own then
 				return d.id
-			elseif d.cloud then
-				cloud = cloud or d.id
 			else
 				first = first or d.id
 			end
 		end
 	end
-	return first or cloud
+	return first
 end
 
 local NO_PROJECT = "none"

@@ -11,7 +11,7 @@ local FoldButton = require("@self/fold_button")
 local Tooltip = require("@self/tooltip")
 local motion = require("@self/motion")
 
-export type Kind = "exec" | "read" | "edit" | "write" | "search" | "glob" | "web" | "todo" | "agent" | "thought" | "cloud" | "git"
+export type Kind = "exec" | "read" | "edit" | "write" | "search" | "glob" | "web" | "todo" | "agent" | "thought"
 export type Tool = {
 	id: string,
 	kind: Kind,
@@ -65,7 +65,6 @@ local GLYPH: { [Kind]: Icon.Name } = {
 	todo = "checklist",
 	agent = "side-chat",
 	thought = "chat-round-line",
-	cloud = "cloud",
 	git = "git-branch",
 }
 
@@ -552,12 +551,6 @@ local function row(
 	local verb_text = t.verb or ""
 	local label: string | () -> string = if t.target then `{verb_text} {line_of(t)}` else verb_text
 	local verb: string | () -> string = verb_text
-	if t.kind == "cloud" or t.kind == "git" then
-		verb = function(): string
-			return now().verb or ""
-		end
-		label = verb
-	end
 	if open_subagent and t.kind == "agent" then
 		label = function(): string
 			local sub = lane()

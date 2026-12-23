@@ -182,8 +182,6 @@ export type CardProps = {
 	keys_kept: (() -> string?)?,
 	key_request: (() -> string?)?,
 	key_request_seen: (() -> ())?,
-	note: (() -> string?)?,
-	can_add: (() -> boolean)?,
 }
 
 export type LoginMethod = {
@@ -1328,32 +1326,14 @@ function M.Card(c: CardProps): Node
 		else function()
 			return (given :: string?) or "idle"
 		end
-	local note = if c.note
-		then ui.show(function(): boolean
-			return (c.note :: any)() ~= nil
-		end, ui.column {
-			w_full = true,
-			rule(),
-			Settings.Row {
-				label = locale.t("ds.provider_card.how_it_signs_in"),
-				description = function(): string
-					return (c.note :: any)() or ""
-				end,
-				lead = M.disc(Icon { name = "cloud", size = 16 }),
-			},
-		})
-		else nil
 	if c.groups then
 		return Settings.Group {
-			ui.column { w_full = true, head, note, grouped(c, kind) },
+			ui.column { w_full = true, head, grouped(c, kind) },
 		}
 	end
-	local function adds(): boolean
-		return c.can_add == nil or c.can_add()
-	end
 	return Settings.Group {
-		ui.column { w_full = true, head, note, list },
-		ui.show(adds, ui.presence(kind, foot, { w_full = true })),
+		ui.column { w_full = true, head, list },
+		ui.presence(kind, foot, { w_full = true }),
 	}
 end
 

@@ -610,13 +610,6 @@
         "worktree_hint": "拥有独立分支的隔离副本。"
       },
       "work_in": "工作位置",
-      "reach": {
-        "label": "访问范围",
-        "devices": "所有设备",
-        "devices_hint": "可与你的其他设备协作：访问它们的对话，并在其上运行命令。",
-        "isolated": "隔离",
-        "isolated_hint": "仅限其自身的机器及其启动的对话。"
-      },
       "project": {
         "label": "项目",
         "search": "搜索项目…",
@@ -952,7 +945,6 @@
       "use_reset": "使用一次重置",
       "connect": "连接 {name} 账户",
       "add_account": "添加账户",
-      "how_it_signs_in": "在 Cloud 上如何登录",
       "signing_in_to": "正在登录 {name}",
       "signing_in_hint": "等待你在浏览器中完成操作。切换账户前不会更改任何内容。",
       "signing_in": "正在登录",
@@ -1220,7 +1212,6 @@
       "commit_credit": {
         "label": "在提交中注明 Helm",
         "terms": "共同作者 署名 机器人 提交消息 co-author coauthor attribution bot commit message",
-        "cloud": "Cloud 始终启用",
         "on": "智能体的提交会将 Helm 添加为共同作者"
       },
       "keep_running": {
@@ -1593,7 +1584,6 @@
         "off_note": "不检查新版本。"
       },
       "dialog_body": "位于 {device}。更改立即生效。",
-      "dialog_body_cloud": "适用于所有云端对话，无论由哪台机器运行。更改立即生效。",
       "done": "完成",
       "updates": "更新",
       "description": "设备上的编码智能体及其登录账户。",
@@ -1689,8 +1679,6 @@
         "remove_row_description": "使用过它的对话会保留。"
       },
       "couldnt_switch": "无法切换账户",
-      "cloud": "云端",
-      "cloud_key_kept": "保存在 Helm 的保管库中供 Cloud 使用，绝不存放在此电脑上。每台 Cloud 机器从下一轮起，在未使用登录的地方使用它。",
       "that_device": "那台设备",
       "remote_key_kept": "保存在 {device} 上 {agent} 的设置中。它通过你的设备连接发送过去，只保存在那台电脑上。",
       "zeron_mcp_only": {
@@ -1754,7 +1742,6 @@
       },
       "find": "查找项目",
       "add": "添加项目",
-      "cloud": "Cloud",
       "device_gone": "已移除的设备",
       "its_device": "其设备",
       "sessions": "{n, plural, other {# 个会话}}",
@@ -1773,7 +1760,6 @@
       "remove_running": "{n, plural, other {其中 # 个正在运行，会先被停止。}}",
       "remove_running_only": "它正在运行，会先被停止。",
       "remove_keeps_folder": "文件夹 {path} 及其中所有文件会保留在 {device} 上，Helm 只是不再记录它。",
-      "remove_keeps_repo": "它在 GitHub 上的仓库不受影响。",
       "remove_confirm": "移除项目",
       "couldnt_remove": "无法移除项目",
       "couldnt_rename": "无法重命名",
@@ -1900,8 +1886,6 @@
       "delete_all": "全部删除",
       "delete_all_title": "删除所有已归档的会话？",
       "sessions": "{n, plural, other {# 个已归档的会话}}",
-      "its_machine": "及其 Cloud 机器",
-      "machines": "{n, plural, other {，以及 # 台 Cloud 机器，}}",
       "delete_all_body": "{what}将被永久删除。此操作无法撤销。",
       "couldnt_delete": "{n, plural, other {有 # 个已归档的会话无法删除。请重试。}}",
       "show_more": "显示更多"
@@ -1914,7 +1898,6 @@
         "devices": "设备",
         "organization": "组织",
         "workspace": "工作区",
-        "cloud": "Cloud",
         "customize": "自定义",
         "plugins": "插件",
         "browser": "浏览器"
@@ -2581,24 +2564,8 @@
       "search_devices": "搜索设备…",
       "no_devices": "未找到设备",
       "no_devices_hint": "试试其他设备名称。",
-      "cloud": "Cloud",
-      "cloud_hint": "你的 GitHub 仓库",
-      "cloud_title": "Cloud",
-      "search_repos": "搜索仓库…",
-      "loading_repos": "正在加载你的仓库…",
-      "no_repos": "没有找到仓库",
-      "no_repos_hint": "Cloud 会列出 Helm GitHub 应用可以访问的仓库。可在“设置 → Cloud”中添加更多。",
-      "no_repos_yet": "还没有仓库",
-      "choose_repos": "在“设置 → Cloud”中选择仓库",
-      "github_not_connected": "尚未连接 GitHub",
-      "connect_github": "在“设置 → Cloud”中连接 GitHub",
-      "repos_failed": "无法加载你的仓库",
-      "repos_failed_hint": "返回并再次选择 Cloud以重试。",
-      "repos_offline": "现在无法连接 Helm",
       "private": "私有",
-      "on_device": "在 {device} 上",
-      "from_github": "来自 GitHub",
-      "add_cloud_project": "添加项目"
+      "on_device": "在 {device} 上"
     },
     "updates": {
       "available": "有可用更新",
@@ -2805,7 +2772,6 @@
         "gone": "已不在此设备上"
       },
       "branch": {
-        "default": "默认",
         "current": "当前",
         "worktree": "工作树"
       },
@@ -2816,14 +2782,12 @@
         "offline": "设备离线",
         "offline_hint": "设备恢复连接后将显示其分支。",
         "error": "无法读取分支",
-        "error_cloud_hint": "GitHub 未响应。将使用仓库的默认分支。",
         "error_hint": "Git 未响应此项目的请求。",
         "none": "没有分支",
         "none_hint": "此项目的文件夹中还没有分支。"
       },
       "blocked": {
-        "project_gone": "该项目已不存在。请选择其他项目或不选择项目。",
-        "cloud_needs_project": "Cloud 对话需要在项目中运行。请选择 Cloud 可以打开的项目。"
+        "project_gone": "该项目已不存在。请选择其他项目或不选择项目。"
       }
     },
     "composer": {
@@ -2835,7 +2799,6 @@
       "didnt_send": "消息未发送",
       "file_too_large": "文件太大，无法上传（最大 24 MB）。",
       "didnt_remove": "无法移除这条消息",
-      "starting_cloud": "正在启动 Cloud 设备…",
       "starting": "正在开始对话…",
       "didnt_start": "对话未能开始",
       "attach_files": "附加文件",
@@ -2878,96 +2841,9 @@
         "retry": "重试"
       }
     },
-    "cloud_machine": {
-      "specs": "{vcpu} vCPU · {memory} GB 内存 · {disk} GB 磁盘",
-      "stage_clone": "正在克隆仓库",
-      "stage_branch": "正在检出分支",
-      "stage_start": "正在启动",
-      "asleep": "Cloud 机器已休眠——发送消息时会唤醒",
-      "wake": "唤醒",
-      "waking_stage": "正在唤醒 Cloud 机器——{stage}…",
-      "provisioning": "正在启动 Cloud 机器…",
-      "waking": "正在唤醒 Cloud 机器…",
-      "updating": "正在更新 Cloud 机器…",
-      "slow": "唤醒 Cloud 机器的时间比平常长…",
-      "restored_title": "此对话已从服务器副本恢复",
-      "restored_summary": "它的机器重建了对话副本",
-      "restored_body": "此对话的机器发现自己的对话副本已损坏，已从服务器副本重建。",
-      "stopping": "Cloud 机器正在休眠…",
-      "deleting": "正在删除 Cloud 机器…",
-      "too_small": "这个规格放不下此对话的文件。请选择更大的规格。",
-      "offline": "你已离线。恢复连接后再试。",
-      "outdated": "此版本的 Helm 无法唤醒 Cloud 机器。请在“关于”中更新。",
-      "wake_failed_title": "机器未能唤醒",
-      "wake_failed_body": "机器未能唤醒。请稍后再试。",
-      "expired_title": "机器上的文件已删除",
-      "expired_summary": "对话已保留",
-      "expired_body_on": "此对话的机器休眠过久，文件已被删除。对话已保留。新机器将从 {repo} 的同一分支重新开始，已推送的内容会一并恢复。",
-      "expired_body": "此对话的机器休眠过久，文件已被删除。对话已保留。新机器将从其仓库的同一分支重新开始，已推送的内容会一并恢复。",
-      "fresh": "启动新机器",
-      "blocked_title": "机器无法唤醒",
-      "blocked_summary": "需要 {needed} GB 磁盘",
-      "blocked_body": "此对话的机器无法唤醒：它需要 {needed} GB 磁盘。选择能容纳的规格，它就会在上面唤醒。",
-      "failed_title": "机器出错",
-      "failed_unknown": "机器上出了点问题。",
-      "retry": "重试",
-      "disk_title": "磁盘已用 {percent}%",
-      "disk_summary": "此对话的机器已用 {used} GB，共 {capacity} GB",
-      "disk_body": "此对话的机器已用 {used} GB，共 {capacity} GB。更大的规格能在用完之前留出空间。",
-      "disk_body_critical": "此对话的机器已用 {used} GB，共 {capacity} GB，用满后可能出错。更大的规格能留出空间。",
-      "expiring_title": "机器已休眠",
-      "expiring_summary": "文件将在 {days} 天后删除",
-      "expiring_body": "此对话的机器已休眠一段时间。除非唤醒，文件将在 {days} 天后删除；对话都会保留。",
-      "wake_now": "立即唤醒",
-      "holds": "容量 {gb} GB",
-      "current": "当前",
-      "after_turn": "本轮结束后",
-      "rate": "{rate} 额度",
-      "none_fit": "没有机器能容纳此对话需要的 {needs} GB。你可以在新对话中从已推送的内容继续；此对话及其文件保持不变。",
-      "none_bigger": "这已是最大的机器。删除文件才能腾出空间。",
-      "restart_note": "选择规格后，机器会连同文件在新规格上重启。",
-      "blocked_body_none": "此对话的机器无法唤醒：它需要 {needs} GB 磁盘。",
-      "new_chat": "开始新对话",
-      "wake_here": "在此唤醒",
-      "move_here": "迁移到此",
-      "cell_vcpu": "{n} vCPU",
-      "cell_memory": "{n} GB 内存",
-      "cell_disk": "{n} GB 磁盘",
-      "held_size_short": "等待选择规格",
-      "held_fresh_short": "等待新机器",
-      "held_size": "{n, plural, other {选择规格后将发送你的 # 条消息}}",
-      "held_fresh": "{n, plural, other {新机器启动后将发送你的 # 条消息}}",
-      "ago_minutes": "{n, plural, other {# 分钟前}}",
-      "ago_hours": "{n, plural, other {# 小时前}}",
-      "ago_days": "{n, plural, other {# 天前}}",
-      "queued_old_title": "{n, plural, other {# 条排队消息将在唤醒时发送}}",
-      "queued_old_summary": "排队于{ago}",
-      "queued_old_body": "排队于{ago}，此对话的机器一唤醒就会发送。不再需要的请先从队列中移除。",
-      "send_failed_title": "有一条消息未发送",
-      "store_full": "等待 Cloud 机器取走的文件太多。等其中一台取走后再试。",
-      "held_sending": "正在发送…",
-      "outbox_uploading": "正在上传…",
-      "outbox_failed": "未发送"
-    },
     "turn_state": {
       "interrupted": "已中断",
-      "waking": "正在唤醒 Cloud 机器…",
-      "updating": "正在更新 Cloud 机器…",
-      "expired": "已中断——Cloud 机器上的文件已删除",
-      "blocked": "已中断——Cloud 机器无法唤醒",
-      "failed": "已中断——Cloud 机器出错",
-      "asleep": "已中断——Cloud 机器已休眠",
-      "resuming": "正在恢复——唤醒 Cloud 机器…",
-      "resuming_updating": "正在恢复——更新 Cloud 机器…",
-      "slow": "唤醒 Cloud 机器的时间比平常长…",
-      "resuming_slow": "正在恢复——唤醒 Cloud 机器的时间比平常长…",
       "the_host": "它的电脑",
-      "starting": "正在启动 Cloud 机器…",
-      "waking_stage": "正在唤醒 Cloud 机器——{stage}…",
-      "stage_clone": "正在克隆仓库",
-      "stage_branch": "正在检出分支",
-      "setup_summary": "已设置 Cloud 机器",
-      "woke_summary": "已唤醒 Cloud 机器",
       "unreachable": "已中断——无法连接到{host}"
     },
     "delegates": {
@@ -2977,6 +2853,13 @@
       "other": "其他",
       "failed": "无法回复该子代理",
       "stop_failed": "无法停止该子代理"
+    },
+    "outbox": {
+      "uploading": "正在上传…",
+      "failed": "未发送",
+      "ago_minutes": "{n, plural, other {# 分钟前}}",
+      "ago_hours": "{n, plural, other {# 小时前}}",
+      "ago_days": "{n, plural, other {# 天前}}"
     }
   },
   "panel": {
@@ -3255,25 +3138,7 @@
       "stop": "立即停止"
     }
   },
-  "account": {
-    "api": {
-      "says": {
-        "offline": "暂时无法连接到 Helm。",
-        "signed_out": "你已退出登录。",
-        "taken": "此用户名已被使用。",
-        "reserved": "此用户名已保留。",
-        "invalid": "这还不是有效的用户名。",
-        "already_claimed": "你已有用户名。",
-        "not_ready": "你的账户仍在设置中。请稍后重试。",
-        "rate_limited": "尝试次数过多。请等待一分钟后重试。",
-        "refused": "你无法访问此组织。",
-        "failed": "出错了。"
-      }
-    },
-    "cloud": {
-      "reach_not_changed": "无法更改此 Cloud 对话的访问范围。"
-    }
-  },
+  "account": {},
   "plugins": {
     "words": {
       "place": {
