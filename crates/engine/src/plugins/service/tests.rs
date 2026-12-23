@@ -358,9 +358,10 @@ async fn a_watch_tells_a_burst_of_changes_once_and_reads_are_not_changes() {
     std::fs::write(folder.path().join("src/a.rs"), "a").unwrap();
     let plan = r.plan("1.0.0", WATCHER, &["service", "files.read"]);
     let path = folder.path().display().to_string();
-    assert_eq!(r.ask(&plan, "watch", json!({ "folder": path, "quiet": 150 })).await.unwrap(), json!(true));
+    assert_eq!(r.ask(&plan, "watch", json!({ "folder": path, "quiet": 1000 })).await.unwrap(), json!(true));
     until("live", || told(&r).len() == 1).await;
     assert_eq!(told(&r)[0]["all"], json!(true));
+    // Rewriting a file can wait on the disk for a while (ext4 flushes it), hence the long quiet.
     for i in 0..5 {
         std::fs::write(folder.path().join("src/a.rs"), format!("a{i}")).unwrap();
         std::fs::write(folder.path().join(format!("b{i}.txt")), "b").unwrap();
@@ -369,17 +370,17 @@ async fn a_watch_tells_a_burst_of_changes_once_and_reads_are_not_changes() {
     let paths = told(&r)[1]["paths"].clone();
     let paths: Vec<&str> = paths.as_array().unwrap().iter().filter_map(|p| p.as_str()).collect();
     assert!(paths.contains(&"src/a.rs") && paths.contains(&"b4.txt"), "{paths:?}");
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    tokio::time::sleep(Duration::from_millis(2000)).await;
     assert_eq!(told(&r).len(), 2, "one burst, told once: {:?}", told(&r));
     for _ in 0..5 {
         let _ = std::fs::read_to_string(folder.path().join("src/a.rs")).unwrap();
         let _ = std::fs::read_dir(folder.path().join("src")).unwrap().count();
     }
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    tokio::time::sleep(Duration::from_millis(2000)).await;
     assert_eq!(told(&r).len(), 2, "reads were told as changes: {:?}", told(&r));
     r.ask(&plan, "unwatch", json!({})).await.unwrap();
     std::fs::write(folder.path().join("src/a.rs"), "after").unwrap();
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    tokio::time::sleep(Duration::from_millis(2000)).await;
     assert_eq!(told(&r).len(), 2, "heard after it stopped: {:?}", told(&r));
 }
 
