@@ -8,7 +8,7 @@ use tokio::sync::watch;
 use zeron_doc::{DeletedSpace, REGISTRY_DOC_ID, RegistryDoc, WorkspaceDoc};
 use zeron_proto::projectless;
 use zeron_proto::{Chat, ChatConfig, Device, HarnessId, Session, SidebarPreferencesState, Space};
-use zeron_sync::DocsStore;
+use zeron_store::DocsStore;
 
 use crate::EngineError;
 
@@ -907,7 +907,7 @@ impl WorkspaceHostInner {
     fn persist(&self, compact: bool) -> Result<usize, EngineError> {
         let mut doc = lock(&self.reg);
         let mut base = lock(&self.registry_base);
-        let failed = |error: zeron_sync::StoreError| {
+        let failed = |error: zeron_store::StoreError| {
             EngineError::Other(format!("registry snapshot save failed: {error}"))
         };
         let saved = (|| -> Result<usize, EngineError> {
@@ -1357,7 +1357,7 @@ mod tests {
         assert_eq!(*preferences.borrow(), collapsed);
     }
 
-    fn save_bloated_registry(store: &zeron_sync::DocsStore, touches: usize) -> usize {
+    fn save_bloated_registry(store: &zeron_store::DocsStore, touches: usize) -> usize {
         use super::*;
 
         let mut doc = RegistryDoc::new("test-device");

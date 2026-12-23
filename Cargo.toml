@@ -12,7 +12,7 @@ members = [
     "crates/preview",
     "crates/preview-label",
     "crates/doc",
-    "crates/sync",
+    "crates/store",
     "crates/harness",
     "crates/engine",
     "crates/rpc",
@@ -42,7 +42,7 @@ zeron-proto = { path = "crates/proto" }
 zeron-preview = { path = "crates/preview" }
 zeron-preview-label = { path = "crates/preview-label" }
 zeron-doc = { path = "crates/doc" }
-zeron-sync = { path = "crates/sync" }
+zeron-store = { path = "crates/store" }
 zeron-harness = { path = "crates/harness" }
 zeron-engine = { path = "crates/engine" }
 zeron-rpc = { path = "crates/rpc" }
@@ -56,7 +56,6 @@ zeron-visual = { path = "crates/visual" }
 zeron-plugin-guard = { path = "crates/plugin-guard" }
 
 loro = "1.17"
-loro-protocol = "0.3"
 
 similar = "2"
 

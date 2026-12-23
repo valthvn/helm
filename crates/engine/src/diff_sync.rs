@@ -745,7 +745,7 @@ async fn diff_sync_task(
     interest_changed: Arc<Notify>,
     cancel: CancellationToken,
 ) {
-    let mut repair = zeron_sync::wake::beat_interval(REPAIR_INTERVAL);
+    let mut repair = zeron_store::wake::beat_interval(REPAIR_INTERVAL);
     loop {
         tokio::select! {
             _ = cancel.cancelled() => break,

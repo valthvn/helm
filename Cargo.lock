@@ -2583,12 +2583,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "loro-protocol"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9f1697b501f505f286c411c38b062a73f080028157c766cd75f12e243239454"
-
-[[package]]
 name = "loro-rle"
 version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6306,7 +6300,7 @@ dependencies = [
  "zeron-notify",
  "zeron-proto",
  "zeron-rpc",
- "zeron-sync",
+ "zeron-store",
  "zeron-update",
 ]
 
@@ -6406,7 +6400,7 @@ dependencies = [
  "zeron-preview",
  "zeron-proto",
  "zeron-rpc",
- "zeron-sync",
+ "zeron-store",
  "zeron-theme",
  "zeron-update",
  "zeron-visual",
@@ -6569,33 +6563,21 @@ dependencies = [
  "uuid",
  "zeron-doc",
  "zeron-proto",
- "zeron-sync",
 ]
 
 [[package]]
-name = "zeron-sync"
+name = "zeron-store"
 version = "0.3.39"
 dependencies = [
- "base64 0.22.1",
  "block2",
- "chrono",
- "futures",
  "loro",
- "loro-protocol",
- "reqwest",
  "rusqlite",
- "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
- "tokio-tungstenite",
- "tokio-util",
  "tracing",
- "uuid",
  "zeron-doc",
- "zeron-proto",
 ]
 
 [[package]]

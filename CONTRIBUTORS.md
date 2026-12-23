@@ -90,7 +90,7 @@ scripts/ci/test-zgx.sh ui        # requires `zgx` CLI; see apps/zgx/README.md
 # Root workspace crates:
 cargo test --locked -p zeron-engine --lib
 cargo test --locked -p zeron-harness            # includes tests/ fixtures, not just --lib
-cargo test --locked -p zeron-sync --lib
+cargo test --locked -p zeron-store --lib
 cargo test --locked -p zeron-preview
 ```
 

@@ -6,7 +6,7 @@ use async_trait::async_trait;
 pub use zeron_proto::{EngineInfo, HarnessId, WorkspaceScope};
 use zeron_rpc::{RpcError, RpcReply, RpcService, methods};
 
-use zeron_sync::DocsStore;
+use zeron_store::DocsStore;
 
 pub mod acp_registry;
 pub mod agent_accounts;
@@ -115,14 +115,12 @@ pub(crate) const LEGACY_UNKNOWN_DEVICE_NAME: &str = "unknown-device";
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
-    #[error(transparent)]
-    Token(#[from] zeron_rpc::TokenError),
     #[error("doc: {0}")]
     Doc(#[from] zeron_doc::DocError),
     #[error("journal: {0}")]
     Journal(#[from] run_journal::JournalError),
     #[error("store: {0}")]
-    Store(#[from] zeron_sync::StoreError),
+    Store(#[from] zeron_store::StoreError),
     #[error("harness: {0}")]
     Harness(#[from] zeron_harness::HarnessError),
     #[error("io: {0}")]
@@ -635,7 +633,7 @@ impl Engine {
         let quiescent = core.update_quiescence();
         zeron_update::channel::set_data_dir(&config.data_dir);
         let updater = zeron_update::Updater::spawn(config.releases_url.clone(), Some(quiescent));
-        updater.follow_wakes(zeron_sync::wake::subscribe());
+        updater.follow_wakes(zeron_store::wake::subscribe());
         let version_change_docs = core.doc_host.downgrade();
         let version_change_registry = core.workspace.downgrade();
         zeron_update::set_before_restart(move || {
@@ -719,8 +717,8 @@ fn watch_store_corruption(store: PathBuf) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-            if zeron_sync::corruption_seen() {
-                zeron_sync::request_store_check(&store);
+            if zeron_store::corruption_seen() {
+                zeron_store::request_store_check(&store);
                 tracing::error!("the docs store is damaged; it's rebuilt on the next start");
                 return;
             }

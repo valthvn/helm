@@ -16,7 +16,7 @@ use zeron_doc::{
     evaluate_command,
 };
 use zeron_proto::{ConversationSourceContext, HarnessId, UserInputAnswer, UserInputQuestion};
-use zeron_sync::DocsStore;
+use zeron_store::DocsStore;
 
 use crate::chat_persistence::CHAT_DOC_EPOCH;
 use crate::project_actions::{
@@ -3208,7 +3208,7 @@ mod whale_tests {
 
     fn host() -> (tempfile::TempDir, DocHost) {
         let dir = tempfile::tempdir().expect("tempdir");
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).expect("store opens"));
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).expect("store opens"));
         let host = DocHost::new(
             store,
             DocHostConfig {
@@ -3427,7 +3427,7 @@ mod source_context_tests {
         git(&repo, &["commit", "-m", "capture"]);
 
         let store =
-            Arc::new(zeron_sync::DocsStore::open(dir.path().join("docs")).expect("store opens"));
+            Arc::new(zeron_store::DocsStore::open(dir.path().join("docs")).expect("store opens"));
         let host = DocHost::new(
             store,
             DocHostConfig {

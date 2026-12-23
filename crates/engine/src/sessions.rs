@@ -1571,8 +1571,8 @@ impl SessionsEngine {
         #[cfg(target_os = "macos")]
         let turn = if harness_id == HarnessId::Codex {
             // Local-only profiles don't start the sync path monitor at boot.
-            zeron_sync::net_path::spawn_path_monitor();
-            turn.with_resume_path(zeron_sync::wake::subscribe_resume_path())
+            zeron_store::net_path::spawn_path_monitor();
+            turn.with_resume_path(zeron_store::wake::subscribe_resume_path())
         } else {
             turn
         };
@@ -9106,7 +9106,7 @@ mod tests {
     async fn subagent_sink_flush_clears_dirty_when_nothing_folded() {
         use super::*;
         let dir = tempfile::tempdir().unwrap();
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store,
             crate::doc_host::DocHostConfig {
@@ -10409,7 +10409,7 @@ mod tests {
             journal.clone(),
             Arc::new(HarnessRegistry::new()),
         );
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path().join("docs.db")).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path().join("docs.db")).unwrap());
         let doc_host = crate::doc_host::DocHost::new(
             store,
             crate::doc_host::DocHostConfig {
@@ -10619,7 +10619,7 @@ mod tests {
         // may send on the permit or write an orphaned user message into the closed run.
         let dir = tempfile::tempdir().unwrap();
         let journal = Arc::new(RunJournal::open(dir.path().join("journals")).unwrap());
-        let store = Arc::new(zeron_sync::DocsStore::open(dir.path().join("docs.db")).unwrap());
+        let store = Arc::new(zeron_store::DocsStore::open(dir.path().join("docs.db")).unwrap());
         let doc_host = crate::doc_host::DocHost::new(
             store,
             crate::doc_host::DocHostConfig {

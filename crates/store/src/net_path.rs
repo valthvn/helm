@@ -29,7 +29,6 @@ mod imp {
     }
 
     const NW_PATH_STATUS_SATISFIED: i32 = 1;
-    const NW_PATH_STATUS_UNSATISFIED: i32 = 2;
 
     pub(super) fn start() {
         unsafe {
@@ -41,11 +40,6 @@ mod imp {
             let handler = RcBlock::new(|path: *mut c_void| {
                 let status = unsafe { nw_path_get_status(path) };
                 crate::wake::set_path_satisfied(status == NW_PATH_STATUS_SATISFIED);
-                let online = status != NW_PATH_STATUS_UNSATISFIED;
-                crate::wake::set_path_online(online);
-                if online {
-                    crate::wake::notify_online();
-                }
             });
             let queue = dispatch_queue_create(c"zeron.net-path".as_ptr(), std::ptr::null_mut());
             nw_path_monitor_set_queue(monitor, queue);

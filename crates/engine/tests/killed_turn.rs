@@ -15,7 +15,7 @@ use zeron_proto::{
     AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
     SteeringMode,
 };
-use zeron_sync::DocsStore;
+use zeron_store::DocsStore;
 
 const CHAT: &str = "chat-killed";
 const DEVICE: &str = "dev-cloud";

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::sync::mpsc;
 use zeron_doc::SessionDoc;
-use zeron_sync::DocsStore;
+use zeron_store::DocsStore;
 
 pub(crate) const CHAT_DOC_EPOCH: u32 = 2;
 
