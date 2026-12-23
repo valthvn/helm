@@ -2947,6 +2947,7 @@ impl DocHost {
         request: zeron_proto::RunRequest,
         message_id: Option<String>,
     ) -> Result<String, EngineError> {
+        self.restore_task_worktree(chat_id, &request.cwd).await?;
         if self.workspace().is_some() {
             let host = self.clone();
             let chat_id = chat_id.to_owned();
@@ -2964,6 +2965,32 @@ impl DocHost {
         sessions
             .dispatch(chat_id, harness, request, message_id)
             .await
+    }
+
+    /// A task written to again after its work was kept or discarded still works
+    /// in a copy of its own, never straight in the project.
+    async fn restore_task_worktree(&self, chat_id: &str, cwd: &str) -> Result<(), EngineError> {
+        let path = std::path::Path::new(cwd);
+        if cwd.is_empty() || path.exists() {
+            return Ok(());
+        }
+        let (Some(ws), Some(repos)) = (self.workspace(), self.inner.repos.get()) else {
+            return Ok(());
+        };
+        let Some(chat) = ws.chat(chat_id)?.filter(|chat| chat.cwd.as_deref() == Some(cwd)) else {
+            return Ok(());
+        };
+        let Some(branch) = chat.branch.filter(|branch| branch.starts_with("helm/")) else {
+            return Ok(());
+        };
+        let Some(space) = chat.space_id.map(|id| ws.space(&id)).transpose()?.flatten() else {
+            return Ok(());
+        };
+        repos
+            .restore_task_worktree(std::path::Path::new(&space.path), path, &branch)
+            .await?;
+        tracing::info!(chat = %chat_id, cwd = %cwd, "task worktree restored");
+        Ok(())
     }
 
     async fn materialize_worktree(

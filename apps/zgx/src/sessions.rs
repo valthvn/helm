@@ -665,6 +665,17 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             async move { a.mutate(params).await.map_err(String::from) }
         });
     }
+    for (name, method) in [("tasks.work", "TaskWork"), ("tasks.keep", "KeepTask"), ("tasks.discard", "DiscardTask")] {
+        host.async_action(name, move |id| {
+            let params = json!({ "chatId": text(&id) });
+            let allowed = crate::plugins::preview::refuse(name);
+            async move {
+                allowed?;
+                let said = engine::get().call(method, params).await.map_err(|error| error.to_string())?;
+                Ok(crate::plugins::json_value(&said))
+            }
+        });
+    }
     let a = s.clone();
     host.async_action("sessions.rename", move |args| {
         let a = a.clone();

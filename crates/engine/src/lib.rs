@@ -65,6 +65,7 @@ pub mod self_schedule;
 pub mod sessions;
 pub mod source_control;
 pub mod spaces;
+pub mod task_work;
 pub mod terminals;
 pub mod titles;
 pub mod tool_output;
