@@ -89,54 +89,38 @@ function M.since(t: number): number
 	return age
 end
 
-local RING = ui.shader([[
-// Distance to a round-ended arc on the ring (radius R) centred at angle c
-// (degrees, clockwise from the top), `ha` degrees either way, hw thick.
-fn zr_arc(d:vec2<f32>,R:f32,c:f32,ha:f32,hw:f32)->f32 {
- var th=degrees(atan2(d.x,-d.y));
- var da=th-c; da=da-360.*round(da/360.);
- if abs(da)<=ha { return abs(length(d)-R)-hw; }
- let e=radians(c+sign(da)*ha);
- return length(d-vec2(sin(e),-cos(e))*R)-hw;
+local WHEEL = ui.shader([[
+// A ship's wheel: a rim, eight handles past it, four spokes and a hub. The
+// helm goes over, holds, and comes part of the way back; a full run ends on a
+// handle's place, so the next begins where it stood.
+fn zr_ease(x:f32)->f32 { let u=clamp(x,0.,1.); return u*u*(3.-2.*u); }
+fn zr_line(p:vec2<f32>,a:f32,b:f32)->f32 {
+ return length(vec2(p.x,p.y-clamp(p.y,a,b)));
 }
 fn fill(input:FillInput)->vec4<f32> {
  let ink=input.params[0];
  let u=min(input.size.x,input.size.y)/24.;
- let d=input.p-input.size*.5;
- let R=10.*u; let hw=u;
- // One run: the lead sets off, runs two laps, comes home (its rest is the
- // animation's pause between runs, at the run's end: even dashes).
- let RUN=3.9;
- let ph=clamp(input.time,0.,RUN);
- let amp=smoothstep(0.,.55,ph)*(1.-smoothstep(RUN-.75,RUN,ph));
- let tau=clamp(ph/RUN,0.,1.);
- let lead=720.*(.5-.5*cos(3.14159265*tau));
- let speed=sin(3.14159265*tau);
- // Where it pulls from: behind the lead, the more so the faster.
- let pull=lead-14.*speed;
- // Each dash's coverage here, and how stretched the most stretched one
- // covering it is (it lightens as it stretches).
- var a=0.;
- var lit=0.;
- for (var i=0;i<8;i++) {
-  let c=45.*f32(i);
-  var dl=pull-c; dl=dl-360.*round(dl/360.);
-  // Ahead of the pull it reaches a little; behind it, further.
-  let sig=select(40.,26.,dl<0.);
-  let g=amp*exp(-(dl*dl)/(sig*sig));
-  let cov=clamp(.5-zr_arc(d,R,c+sign(dl)*9.*g,10.95*(1.+1.3*g),hw)*input.scale,0.,1.);
-  a=max(a,cov);
-  lit=max(lit,g*cov);
- }
- // Stretched, stronger: lighter if its ink is light, darker if dark, by as
- // much as 60% at the full stretch.
- let t=.6*lit/max(a,.001);
- let toward=select(vec3(0.),vec3(1.),dot(ink.rgb,vec3(.2126,.7152,.0722))>.5);
- return vec4(mix(ink.rgb,toward,t),ink.a*a);
+ let d=(input.p-input.size*.5)/u;
+ let t=input.time;
+ let turn=radians(225.*zr_ease(t/1.5)-90.*zr_ease((t-1.8)/.9)+45.*zr_ease((t-2.9)/.6));
+ let q=vec2(d.x*cos(turn)+d.y*sin(turn),d.y*cos(turn)-d.x*sin(turn));
+ // Folded onto one handle, and onto one spoke.
+ let step=radians(45.);
+ let th=atan2(q.x,q.y); let r=length(q);
+ let h=th-step*round(th/step);
+ let k=th-2.*step*round(th/(2.*step));
+ let handle=zr_line(vec2(sin(h),cos(h))*r,7.,10.6)-1.1;
+ let spoke=zr_line(vec2(sin(k),cos(k))*r,0.,6.)-.75;
+ let rim=abs(r-6.4)-1.;
+ let hub=r-2.;
+ // Under 20 points the spokes and the hub would only blur: the rim and its handles alone.
+ let inner=select(min(spoke,hub),1e3,u*24.<20.);
+ let near=min(min(handle,inner),rim);
+ return vec4(ink.rgb,ink.a*clamp(.5-near*u*input.scale,0.,1.));
 }
 ]])
 
-local RUN, REST, FPS = 3.9, 900, 30
+local RUN, REST, FPS = 3.5, 500, 30
 
 function M.in_phase(anim: any, period: number)
 	anim.currentTime = ui.now() % period
@@ -158,12 +142,12 @@ local function looping(props: ContainerProps, start: (el: Element) -> Animation,
 	return ui.div(props)
 end
 
-local function ring(ink: string, size: number): Node
+local function wheel(ink: string, size: number): Node
 	return looping({
 		w = size,
 		h = size,
 		shrink = 0,
-		bg_shader = RING,
+		bg_shader = WHEEL,
 		shader_params = { ink, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
 	}, function(el)
 		return anime.animate(el, {
@@ -178,13 +162,13 @@ local function ring(ink: string, size: number): Node
 end
 
 function M.Spinner(props: { size: number?, ink: string? }): Node
-	return ring(props.ink or "$zeron.status.working", props.size or 14)
+	return wheel(props.ink or "$zeron.status.working", props.size or 14)
 end
 
 local function glyph(kind: Kind, size: number): Node?
 	local k = KINDS[kind]
 	if kind == "working" or kind == "connecting" or kind == "waiting" then
-		return ring(`$zeron.status.{hue(kind)}`, size)
+		return wheel(`$zeron.status.{hue(kind)}`, size)
 	end
 	return if k.glyph then Icon { name = k.glyph, size = size } else nil
 end
@@ -207,8 +191,8 @@ function M.StatusIcon(props: { kind: Kind | () -> Kind, size: number? }): Node
 			return `$zeron.status.{hue(kind())}`
 		end,
 		ui.switch(drawn, {
-			working = ring("$zeron.status.working", size),
-			connecting = ring("$zeron.status.connecting", size),
+			working = wheel("$zeron.status.working", size),
+			connecting = wheel("$zeron.status.connecting", size),
 			glyph = ui.show(function(): boolean
 				return KINDS[kind()].glyph ~= nil
 			end, Icon {
