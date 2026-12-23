@@ -1,5 +1,6 @@
 mod agent_gate;
 mod device_stats;
+mod nemo_approvals;
 mod nemo_chat;
 mod voice_chat;
 mod voice_remote;
@@ -2064,6 +2065,9 @@ impl EngineRpc {
 impl RpcService for EngineRpc {
     async fn handle(&self, method: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
         let mut params = self.agent_gate(method, params)?;
+        if let Some(asked) = self.nemo_asks(method, &params)? {
+            return Ok(asked);
+        }
         if method == methods::ADD_AGENT_API_KEY {
             match params.get("targetDeviceId") {
                 None | Some(serde_json::Value::Null) => {}
@@ -3983,6 +3987,18 @@ impl RpcService for EngineRpc {
             }
             methods::OPEN_NEMO | methods::GET_NEMO_BRAIN | methods::SET_NEMO_BRAIN => {
                 self.nemo(method, params).await
+            }
+            methods::WATCH_NEMO_APPROVALS => Ok(RpcReply::Stream(watch_stream(self.nemo_settings()?.watch_approvals()))),
+            methods::ANSWER_NEMO => Box::pin(self.answer_nemo(params)).await,
+            methods::PUSH_PROJECT => {
+                let p: nemo_approvals::PushParams = parse_params(params)?;
+                let project = self.project(&p.project_id)?;
+                let branch = self
+                    .repos
+                    .push_project(std::path::Path::new(&project.path))
+                    .await
+                    .map_err(|e| RpcError::Failed(e.to_string()))?;
+                RpcReply::value(&serde_json::json!({ "branch": branch }))
             }
             methods::KEEP_TASK => {
                 let p: TaskParams = parse_params(params)?;

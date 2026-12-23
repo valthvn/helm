@@ -2597,7 +2597,8 @@
     "nemo": {
       "open": "Go to Nemo",
       "portrait": "Nemo, the captain",
-      "off_call": "Not in a call"
+      "off_call": "Not in a call",
+      "waits": "Waiting for your OK"
     },
     "quota": {
       "title": "What is left of your subscriptions",
@@ -2864,7 +2865,21 @@
       "failed": "Couldn't open Nemo's conversation",
       "no_brain_title": "Nemo needs an agent to think with",
       "no_brain_body": "Install Claude Code or Codex and sign in to it, then come back.",
-      "no_brain_action": "Set up"
+      "no_brain_action": "Set up",
+      "ask": {
+        "label": "What Nemo asks you",
+        "allow": "Allow",
+        "refuse": "Refuse",
+        "failed": "That couldn't be done",
+        "keep": "Keep the work of “{title}”?",
+        "discard": "Discard the work of “{title}” for good?",
+        "push": "Push the project {title}?",
+        "start": "Five agents are at work. Start another for “{title}”?",
+        "message": "Write to your task “{title}”?",
+        "answer": "Answer your task “{title}”?",
+        "stop": "Stop your task “{title}”?",
+        "rename": "Rename your task “{title}”?"
+      }
     }
   },
   "panel": {

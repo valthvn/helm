@@ -18,6 +18,7 @@ use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_mcp::{Origin, Tools, Zeron};
 use zeron_proto::delegation::wake_notice;
+use zeron_proto::nemo::{Approval, Asking};
 use zeron_proto::{
     AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel, SessionStatus, SteeringMode,
     UserInputQuestion, WakeKind,
@@ -312,6 +313,32 @@ impl Ship {
         self.until(body, |s| s.stage.worked.lock().unwrap().iter().any(|(b, _)| b == body)).await;
     }
 
+    fn asked(&self) -> Vec<Approval> {
+        self.core.nemo.watch_approvals().borrow().clone()
+    }
+
+    async fn answer(&self, id: &str, allow: bool) -> Result<Value, zeron_rpc::RpcError> {
+        self.client.call(methods::ANSWER_NEMO, json!({ "id": id, "allow": allow })).await
+    }
+
+    /// A task the person starts, not Nemo.
+    async fn persons(&self, id: &str, title: &str, prompt: &str) {
+        for params in [
+            json!({ "op": "createChat", "chatId": id, "spaceId": "site", "deviceId": self.core.device_id,
+                "config": { "harness": "codex", "sandbox": "workspace-write" } }),
+            json!({ "op": "renameChat", "chatId": id, "title": title }),
+        ] {
+            self.client.call(methods::MUTATE, params).await.unwrap();
+        }
+        let request = json!({ "prompt": prompt, "harness": "codex", "cwd": self.dir.path().join("site"), "sandbox": "workspace-write" });
+        let request: RunRequest = serde_json::from_value(request).unwrap();
+        self.core
+            .doc_host
+            .queue_command(id, SessionCommandPayload::Run { request, message_id: uuid::Uuid::new_v4().to_string() })
+            .unwrap();
+        self.working(prompt).await;
+    }
+
     /// What Helm told Nemo of its tasks.
     fn told(&self) -> Vec<(WakeKind, Vec<String>, String)> {
         self.texts(&self.nemo, MessageRole::User)
@@ -425,7 +452,9 @@ async fn nemo_has_no_way_to_touch_code_whatever_it_calls() {
     let engine = zeron_rpc::memory_client(zeron_rpc::agent_service(ship.core.rpc_service(), ship.nemo.clone()));
     for (method, params) in [
         (methods::RUN_COMMAND, json!({ "command": "touch x" })),
-        (methods::KEEP_TASK, json!({ "chatId": "t" })),
+        (methods::ANSWER_NEMO, json!({ "id": "x", "allow": true })),
+        (methods::DELETE_WORKTREE, json!({ "repoPath": "/", "worktreePath": "/x" })),
+        (methods::MUTATE, json!({ "op": "deleteChat", "chatId": "t" })),
         (methods::MUTATE, json!({ "op": "setChatArchived", "chatId": "t", "archived": true })),
     ] {
         assert!(engine.call(method, params).await.is_err(), "{method}");
@@ -484,4 +513,111 @@ async fn the_conversation_survives_a_restart() {
     assert_eq!(ship.said(&nemo), ["aye"]);
     ship.say("still there?").await;
     assert_eq!(ship.said(&nemo).len(), 2);
+}
+
+/// What Nemo's agent could send the engine itself, past its tools.
+fn raw(ship: &Ship) -> zeron_rpc::RpcClient {
+    zeron_rpc::memory_client(zeron_rpc::agent_service(ship.core.rpc_service(), ship.nemo.clone()))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn keeping_discarding_and_pushing_wait_for_the_person() {
+    let ship = Ship::new().await;
+    let site = ship.dir.path().canonicalize().unwrap().join("site");
+    let task = ship.start("site", "Home page", "page").await;
+    ship.until("it ends", |s| s.told().len() == 1).await;
+    let place = ship.stage.worked.lock().unwrap()[0].1.clone();
+    std::fs::write(place.join("index.html"), "hello").unwrap();
+
+    ship.uses("keep_task", json!({ "task": task })).await;
+    assert!(!site.join("index.html").exists(), "nothing happens before the person answers");
+    let [asked] = ship.asked().try_into().unwrap();
+    assert_eq!((asked.what, asked.target.as_str(), asked.title.as_str()), (Asking::Keep, task.as_str(), "Home page"));
+    assert!(raw(&ship).call(methods::ANSWER_NEMO, json!({ "id": asked.id, "allow": true })).await.is_err());
+    assert_eq!(ship.asked().len(), 1, "Nemo can't answer for the person");
+
+    ship.answer(&asked.id, true).await.unwrap();
+    assert!(site.join("index.html").exists());
+    ship.until("Nemo is told", |s| s.told().iter().any(|(_, _, body)| body.contains("agreed to keep the work of"))).await;
+    assert!(ship.answer(&asked.id, true).await.is_err(), "an answer counts once");
+
+    let other = ship.start("site", "Dark theme", "theme").await;
+    ship.until("it ends too", |s| s.told().len() == 3).await;
+    ship.uses("discard_task", json!({ "task": other })).await;
+    let place = ship.stage.worked.lock().unwrap()[1].1.clone();
+    let [asked] = ship.asked().try_into().unwrap();
+    ship.answer(&asked.id, false).await.unwrap();
+    assert!(place.exists(), "refused: the work is still there");
+    ship.until("Nemo is told no", |s| s.told().iter().any(|(_, _, body)| body.contains("may not discard"))).await;
+
+    let remote = ship.dir.path().join("remote.git");
+    git(ship.dir.path(), &["init", "-q", "--bare", "remote.git"]);
+    git(&site, &["remote", "add", "origin", &remote.to_string_lossy()]);
+    ship.uses("push_project", json!({ "project": "site" })).await;
+    let [asked] = ship.asked().try_into().unwrap();
+    assert_eq!(asked.what, Asking::Push);
+    assert!(!remote.join("refs/heads/main").exists());
+    let pushed = ship.answer(&asked.id, true).await.unwrap();
+    assert_eq!(pushed["result"]["branch"], "main");
+    git(&remote, &["rev-parse", "--verify", "refs/heads/main"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sixth_agent_waits_for_the_person() {
+    let ship = Ship::new().await;
+    for i in 0..5 {
+        ship.start("site", &format!("Task {i}"), &format!("hold {i}")).await;
+        ship.working(&format!("hold {i}")).await;
+    }
+    let sixth = ship.start("site", "Sixth", "hold 6").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(ship.stage.worked.lock().unwrap().iter().all(|(body, _)| body != "hold 6"));
+    let [asked] = ship.asked().try_into().unwrap();
+    assert_eq!((asked.what, asked.target.as_str(), asked.detail.as_deref()), (Asking::Start, sixth.as_str(), Some("hold 6")));
+    ship.answer(&asked.id, true).await.unwrap();
+    ship.working("hold 6").await;
+
+    let seventh = ship.start("site", "Seventh", "hold 7").await;
+    let [asked] = ship.asked().try_into().unwrap();
+    ship.answer(&asked.id, false).await.unwrap();
+    assert!(ship.core.workspace.chat(&seventh).unwrap().unwrap().archived, "what never ran doesn't linger");
+    assert!(ship.stage.worked.lock().unwrap().iter().all(|(body, _)| body != "hold 7"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_persons_own_tasks_are_read_but_not_touched_unless_named() {
+    let ship = Ship::new().await;
+    ship.persons("mine", "Fix the build", "hold mine").await;
+    let read = ship.uses("read_task", json!({ "task": "mine" })).await;
+    assert!(read.to_string().contains("hold mine"), "{read}");
+
+    ship.say("hello").await;
+    let engine = raw(&ship);
+    for (command, what) in [
+        (json!({ "kind": "interrupt" }), Asking::Stop),
+        (json!({ "kind": "steer", "prompt": "do something else", "messageId": "m" }), Asking::Message),
+    ] {
+        let said = engine
+            .call(methods::QUEUE_COMMAND, json!({ "chatId": "mine", "command": command }))
+            .await
+            .unwrap();
+        assert_eq!(said["asked"]["what"], json!(what), "{said}");
+    }
+    engine.call(methods::MUTATE, json!({ "op": "renameChat", "chatId": "mine", "title": "Nemo's now" })).await.unwrap();
+    assert!(
+        engine
+            .call(methods::MUTATE, json!({ "op": "createChat", "chatId": "mine", "config": { "harness": "codex" } }))
+            .await
+            .is_err(),
+        "creating it again doesn't make it Nemo's"
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(ship.status("mine"), Some(SessionStatus::Working));
+    assert_eq!(ship.core.workspace.chat("mine").unwrap().unwrap().title.as_deref(), Some("Fix the build"));
+    assert_eq!(ship.asked().len(), 3);
+
+    // The person names it, in the same words Nemo's scripted brain acts on.
+    let stopped = ship.uses("stop_task", json!({ "task": "Fix the build" })).await;
+    assert_eq!(stopped["stopped"], true);
+    assert_eq!(ship.status("mine"), Some(SessionStatus::Idle));
 }

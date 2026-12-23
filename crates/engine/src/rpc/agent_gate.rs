@@ -38,7 +38,10 @@ fn nemo_may(method: &str, params: &Value) -> bool {
         | methods::REGISTER_DELEGATED_TASK
         | methods::UPDATE_DELEGATED_TASK
         | methods::NOTE_HANDED
-        | methods::LIST_DELEGATED_TASKS => true,
+        | methods::LIST_DELEGATED_TASKS
+        | methods::KEEP_TASK
+        | methods::DISCARD_TASK
+        | methods::PUSH_PROJECT => true,
         methods::MUTATE => matches!(params["op"].as_str(), Some("createChat" | "renameChat")),
         methods::QUEUE_COMMAND => matches!(
             params["command"]["kind"].as_str(),
@@ -51,7 +54,9 @@ fn nemo_may(method: &str, params: &Value) -> bool {
 impl EngineRpc {
     fn calling(&self, chat_id: &str, chats: &[Chat]) -> Calling {
         let chat = chats.iter().find(|c| c.id == chat_id);
-        let ceiling = if zeron_proto::nemo::is_lead_chat(chat_id) {
+        let ceiling = if zeron_proto::nemo::is_nemo_chat(chat_id) {
+            Some((SandboxLevel::WorkspaceWrite, AccessMode::FullAccess))
+        } else if zeron_proto::nemo::is_lead_chat(chat_id) {
             None
         } else {
             Some(match chat.and_then(|c| c.config.as_ref()) {
@@ -74,6 +79,9 @@ impl EngineRpc {
         let nemo = chat.as_deref().is_some_and(zeron_proto::nemo::is_nemo_chat);
         if nemo && !nemo_may(method, &params) {
             return Err(refused("Nemo starts and follows tasks: it can't do this itself"));
+        }
+        if !nemo && matches!(method, methods::KEEP_TASK | methods::DISCARD_TASK | methods::PUSH_PROJECT) {
+            return Err(refused("Only the person decides what becomes of a task's work"));
         }
         if matches!(
             method,

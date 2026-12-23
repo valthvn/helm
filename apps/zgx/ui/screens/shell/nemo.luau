@@ -1,6 +1,8 @@
 -- Nemo, at the top of the left column: the captain's portrait, name and whether you're on a call with them. Pressing the card opens their conversation.
 
+local api = require("@account/nemo")
 local control = require("@ds/control")
+local locale = require("@ds/locale")
 local route = require("@app/screens/shell/route")
 
 local M = {}
@@ -32,6 +34,10 @@ end
 local function open()
 	local nemo: any = require("@app/screens/chat/nemo")
 	nemo.open()
+end
+
+local function waits(): boolean
+	return #api.asks:get() > 0
 end
 
 function M.Card(): Node
@@ -69,7 +75,16 @@ function M.Card(): Node
 			min_w = 0,
 			gap = "$zeron.space.hair",
 			ui.text { "Nemo", literal = true, text_size = "$font.size.md", weight = "$font.weight.semibold", color = "$text.primary" },
-			ui.text { ui.t("shell.nemo.off_call"), truncate = true, text_size = "$font.size.xs", color = "$text.tertiary" },
+			ui.text {
+				function(): string
+					return locale.s(if waits() then "shell.nemo.waits" else "shell.nemo.off_call")
+				end,
+				truncate = true,
+				text_size = "$font.size.xs",
+				color = function(): string
+					return if waits() then "$zeron.status.approval" else "$text.tertiary"
+				end,
+			},
 		},
 	}
 end

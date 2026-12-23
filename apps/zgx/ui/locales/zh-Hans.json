@@ -2597,7 +2597,8 @@
     "nemo": {
       "open": "前往 Nemo",
       "portrait": "船长 Nemo",
-      "off_call": "未在通话中"
+      "off_call": "未在通话中",
+      "waits": "等待你的同意"
     },
     "quota": {
       "title": "订阅剩余额度",
@@ -2864,7 +2865,21 @@
       "failed": "无法打开 Nemo 的对话",
       "no_brain_title": "Nemo 需要一个智能体来思考",
       "no_brain_body": "请安装 Claude Code 或 Codex 并登录，然后再回来。",
-      "no_brain_action": "去设置"
+      "no_brain_action": "去设置",
+      "ask": {
+        "label": "Nemo 向你请求的事项",
+        "allow": "允许",
+        "refuse": "拒绝",
+        "failed": "无法完成",
+        "keep": "保留“{title}”的工作？",
+        "discard": "永久丢弃“{title}”的工作？",
+        "push": "推送项目 {title}？",
+        "start": "已有五个智能体在工作。要为“{title}”再启动一个吗？",
+        "message": "向你的任务“{title}”发送消息？",
+        "answer": "回答你的任务“{title}”？",
+        "stop": "停止你的任务“{title}”？",
+        "rename": "重命名你的任务“{title}”？"
+      }
     }
   },
   "panel": {

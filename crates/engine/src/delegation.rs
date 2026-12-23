@@ -351,6 +351,15 @@ impl Delegations {
     }
 
     /// What one conversation started is followed by another from now on.
+    /// Forgets what `parent` still expected of `child`, which will never be sent it.
+    pub(crate) fn never_sent(&self, parent: &str, child: &str) {
+        for task in self.of_parent(parent) {
+            if task.child_chat_id == child && task.is_open() {
+                self.cancel(parent, &task.task_id);
+            }
+        }
+    }
+
     pub fn hand_over(&self, from: &str, to: &str) {
         self.update(|state| {
             for task in state.tasks.iter_mut().filter(|t| t.parent_chat_id == from) {
