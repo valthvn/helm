@@ -1,10 +1,9 @@
 # Zeron — Architecture
 
-Zeron is a local-first, multi-device controller for coding agents (Claude Code, Codex, Cursor, OpenCode, Devin, Grok, Hermes, fx, Pi, Antigravity, Muse Code). Everything device-side is written in **Rust**, with a **[zgx](https://zgx.zeron.sh)** desktop UI (native Rust host + hot-reloading Luau interface), native **iOS** and **Android** mobile clients sharing a Rust core, and a **TypeScript** Cloudflare Workers + Durable Objects edge for optional multi-device sync and Cloud sandboxes.
+Zeron is a local-first, multi-device controller for coding agents (Claude Code, Codex, Cursor, OpenCode, Devin, Grok, Hermes, fx, Pi, Antigravity, Muse Code). Everything device-side is written in **Rust**, with a **[zgx](https://zgx.zeron.sh)** desktop UI (native Rust host + hot-reloading Luau interface), and optional support for Zeron's hosted edge (Cloudflare Workers + Durable Objects, not in this repository) for optional multi-device sync and Cloud sandboxes.
 
 **Core pillars:**
 - **Local-first with optional CRDT sync:** sessions and workspace metadata are Loro CRDT documents persisted locally in SQLite. When signed in, the same documents sync through Cloudflare Durable Objects; offline local profiles never open online transports.
-- **Rust on devices, TypeScript at the edge:** Durable Objects stay TypeScript (decision + evidence: `docs/research/durable-objects-language.md`). Engines, harnesses, sync, layout/math/visual runtimes, and desktop/mobile cores are Rust.
 - **ZGX desktop app (`apps/zgx`):** the desktop app for macOS (Apple silicon, macOS 13+), Linux, and Windows is built on `zgx` — a GPU-rendered Rust host running a hot-reloading Luau UI (`apps/zgx/ui/`) with first-class templates, signed plugins, and separated themes. (The earlier GPUI frontend in `crates/ui` has been retired.)
 - **Headed or headless:** the desktop app talks to a detached background `zeron-engine` process over localhost IPC; Linux servers and Cloud sandboxes run the same engine headless (`zeron headless`).
 
@@ -16,14 +15,12 @@ zgx UI (Rust + Luau) ─ localhost IPC ─ engine A ══ DeviceRoom DO relay �
                                            ├── optional chat2 sync ── ChatRoom DO (per chat) ───┤
                                            └── workspace registry ─── RegistryRoom DO ──────────┤
                                                                                                 │
-                                           iOS (UIKit) / Android (Compose) ── crates/mobile ────┘
 ```
 
 - **Engine (`crates/engine`, binary `zeron-engine`):** pure Rust daemon that runs coding agents, owns auth, terminals, repos/worktrees, checkout-diff sync, local previews, plugin verification/services, MCP tools, and Loro doc hosting. Fully functional headless.
 - **Desktop UI (`apps/zgx`, packaged as `zeron`):** zgx viewport rendering engine state over local WebSocket IPC (`127.0.0.1`). Does not link the engine. Organized around **spaces** (device + folder pairs, grouped by git repository identity in the sidebar) with multi-pane split chats (up to 6 side-by-side in the default **Zeron v3** template, or single-page in **Zeron v2**), a session companion panel (files, git changes, terminals, browser, previews), customizable templates, signed plugins, and data-only themes.
-- **Mobile clients (`apps/ios`, `apps/android`):** peer devices over the edge DOs built on one shared Rust mobile core (`crates/mobile`, UniFFI). No agent runs on the phone; Rust handles sync, markdown/text layout, virtualization, and terminal emulation while Swift (UIKit) and Kotlin (Jetpack Compose) paint and handle gestures.
-- **Edge (`edge/`):** TypeScript Cloudflare Worker + `ChatRoom` DO (per chat, `chat2` row protocol; legacy `SessionRoom` DO remains deployed only for pre-cutover clients) + `DeviceRoom` DO (per device) + per-user `RegistryRoom` DO + `PreviewRoom` DO + R2 attachments + WorkOS JWKS/OAuth auth (`/auth/*`). No Postgres, Hono server, or WebRTC signaling stack.
-- **Cloud (`docs/design/cloud-device.md`):** a checkout option — a session in any project whose GitHub repository the Zeron GitHub App reaches can run on its own hosted sandbox, with Cloud's own providers — an ordinary headless engine provisioned per session by the edge's `CloudAccount` DO + Workflows behind a provider-neutral sandbox interface, sleeping when idle, authenticated with its own device key (runner tokens scoped to that one session's device), and fed provider credentials by the separate service-binding-only `zeron-vault` Worker (`edge/vault/`, one Durable Object per account serializes refreshes, so parallel sessions never race a refresh token).
+- **Edge (Zeron's service, not in this repository):** TypeScript Cloudflare Worker + `ChatRoom` DO (per chat, `chat2` row protocol; legacy `SessionRoom` DO remains deployed only for pre-cutover clients) + `DeviceRoom` DO (per device) + per-user `RegistryRoom` DO + `PreviewRoom` DO + R2 attachments + WorkOS JWKS/OAuth auth (`/auth/*`). No Postgres, Hono server, or WebRTC signaling stack.
+- **Cloud:** a checkout option — a session in any project whose GitHub repository the Zeron GitHub App reaches can run on its own hosted sandbox, with Cloud's own providers — an ordinary headless engine provisioned per session by the edge's `CloudAccount` DO + Workflows behind a provider-neutral sandbox interface, sleeping when idle, authenticated with its own device key (runner tokens scoped to that one session's device), and fed provider credentials by the separate service-binding-only `zeron-vault` Worker (`edge/vault/`, one Durable Object per account serializes refreshes, so parallel sessions never race a refresh token).
 
 ### Headed / headless
 Packaged releases ship the ZGX app binary (`zeron`) alongside the engine helper (`zeron-engine`, built from `apps/zeron`):
@@ -103,11 +100,11 @@ Send/steer/interrupt/respondInput are durable command entries in the session doc
 
 ## 3. Repository & Cargo workspaces
 
-Zeron uses **two Cargo workspaces** so `apps/zgx` can carry zgx's `[patch.crates-io]` (`winit`, `wgpu-hal`, `accesskit_*`) without affecting the root workspace (the engine, shared crates, and mobile core):
+Zeron uses **two Cargo workspaces** so `apps/zgx` can carry zgx's `[patch.crates-io]` (`winit`, `wgpu-hal`, `accesskit_*`) without affecting the root workspace (the engine and shared crates):
 
 ```
 zeron/
-  Cargo.toml                       # root workspace (engine, CLI, shared crates, mobile core)
+  Cargo.toml                       # root workspace (engine, CLI, shared crates)
   assets/                          # shared fonts, icons, file icons, sounds
   apps/
     zgx/                           # DESKTOP APP (standalone Cargo workspace)
@@ -118,10 +115,6 @@ zeron/
       plugins-dev/                 # example plugins and staging rig
       docs/                        # composer, plugins, templates, themes, i18n specs
     zeron/                         # `zeron-engine` binary + headless CLI `zeron` binary (no window)
-    ios/                           # iOS app (Swift / UIKit, links crates/mobile via UniFFI)
-    android/                       # Android app (Kotlin / Jetpack Compose, links crates/mobile via UniFFI)
-    landing/                       # zeron.sh Astro marketing site
-    card-web/                      # member card web viewer
   crates/
     proto/          zeron-proto    # wire types, RPC envelopes, capabilities, pure shared view derivations
     doc/            zeron-doc      # session-doc + workspace-registry schemas, mirror layer, continuations, ledger
@@ -141,8 +134,7 @@ zeron/
     term/           zeron-term     # renderer-free alacritty_terminal state machine + echo predictor
     term-link/      zeron-term-link # direct P2P WebRTC terminal transport + relay fallback
     syntax/         zeron-syntax   # tree-sitter syntax highlighting
-    markdown/       zeron-markdown # markdown parsing/layout shared with mobile
-    text/           zeron-text     # analytic text measurement and line layout (rustybuzz)
+    markdown/       zeron-markdown # markdown parsing/layout
     zatex/          zatex          # OpenType MATH-table LaTeX layout engine
     visual/         zeron-visual   # sandboxed Luau runtime for agent `show_visual` scripts
     visual-gpu/     zeron-visual-gpu # offscreen wgpu renderer for agent visual shaders & 3D scenes
@@ -151,13 +143,8 @@ zeron/
     voice-media/    zeron-voice-media   # voice media transport
     audio/          zeron-audio    # WebRTC AEC3 audio stack
     orb/            zeron-orb      # renderer-free thinking-orb animation geometry
-    veil/           zeron-veil     # renderer-free streaming fade-in veil
-    client/         zeron-client   # high-level sync client shared by mobile
-    mobile/         zeron-mobile   # UniFFI library for iOS and Android
-    mobile-bindgen/ zeron-mobile-bindgen # UniFFI Swift/Kotlin binding generator
-  edge/                            # Cloudflare Worker + Durable Objects + `edge/vault/` (`zeron-vault`)
   dist/                            # platform icons, Info.plist, entitlements, Windows installer (.iss/.rc), .desktop
-  scripts/                         # packaging, CI planner/admission/reuse, smoke rigs, profiling
+  scripts/                         # packaging, CI, profiling
   docs/                            # design docs, references, performance notes, research records
 ```
 
@@ -177,15 +164,7 @@ Detailed developer guide: [`apps/zgx/README.md`](apps/zgx/README.md).
   - **Browser (`ui.webview`):** native webviews in the companion panel — WKWebView on macOS, WebView2 on Windows (`zgx-desktop` `webview2` feature), and WebKitGTK 4.1 on Linux (`zgx-desktop` `webkitgtk` feature, loaded at runtime with `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`).
 - **Localization (`apps/zgx/docs/i18n.md`):** ICU MessageFormat via `zgx-script`'s `i18n` feature (`ui/locales/en.json`, `zh-Hans.json`).
 
-## 5. Mobile clients (`apps/ios`, `apps/android`, `crates/mobile`)
-
-See [`apps/ios/README.md`](apps/ios/README.md), [`apps/android/README.md`](apps/android/README.md), and [`docs/mobile-rewrite.md`](docs/mobile-rewrite.md).
-
-- Both iOS (Swift / UIKit) and Android (Kotlin / Jetpack Compose) link the same UniFFI library (`zeron-mobile` over `zeron-client`).
-- Rust owns sync, incremental session-doc projection, markdown parsing (`zeron-markdown`), analytic text measurement (`zeron-text`), prefix-sum virtualization, display lists, and terminal emulation (`zeron-term` + `zeron-term-link`); native platform code paints, scrolls, and handles gestures.
-- Phones act as peer devices on the mesh: they browse spaces/sessions, stream transcripts, queue runs/steers/answers into the session doc, inspect subagents and side chats, and attach to host terminals.
-
-## 6. Engine (`crates/engine`, `crates/harness`, `crates/mcp`)
+## 5. Engine (`crates/engine`, `crates/harness`, `crates/mcp`)
 
 Engine async runtime is **tokio** throughout:
 
@@ -201,21 +180,10 @@ Engine async runtime is **tokio** throughout:
 - **Agent accounts & auth:** multi-account credential-slot management, usage/rate-limit probes, OAuth flows, WorkOS auth through edge `/auth/*` routes (loopback callback headed, paste-code headless).
 - **Local previews (`crates/preview`):** automatic discovery of local dev servers and tunnelled preview sharing via `PreviewRoom` DO.
 
-## 7. Edge (`edge/`)
-
-TypeScript Cloudflare Worker + Durable Objects + R2:
-
-- **`ChatRoom` DO** (per chat): `chat2` append-only Loro update log + Range-resumable checkpoints, hibernatable WebSockets, two-level compaction, daily alarm backups to R2, tail/diff sidecar endpoints.
-- **`DeviceRoom` DO** (per device): byte-pipe virtual sockets (`{s,k,to,from}` frames) for relay-forwarded RPCs and terminal fallback, single host socket with supersede, durable wake nudges, sidecar slots.
-- **`RegistryRoom` DO** (per user): private `/registry/{orgId}/ws` → `reg1/{orgId}/{userId}` row sync and ephemeral device presence.
-- **`PreviewRoom` DO** and **Cloud (`CloudAccount` DO + Workflows + `edge/vault/` `zeron-vault`):** preview tunnelling and hosted per-session Cloud sandboxes with serialized credential refresh.
-- **Auth & profile (`/auth/*`, R2):** WorkOS JWKS verification, OAuth code exchange/refresh, organizations, member cards, and avatars.
-- **Hibernation hygiene:** no idle timers (flush timer only while dirty) and WebSocket auto-response ping/pong.
-
-## 8. Deliberate design decisions
+## 6. Deliberate design decisions
 
 - **No CRDT-synced token-usage display:** profile heatmaps, lifetime stats, and per-message token columns are excluded (poor fit for CRDTs). Rate-limit meters on agent accounts and live context-window usage are kept separately.
 - **Direct P2P only where latency demands it:** general multi-device RPC and sync ride the edge Durable Objects (no Postgres, Hono server, or general WebRTC mesh), while remote interactive terminals opportunistically establish direct P2P links (`zeron-term-link`) with transparent fallback to `DeviceRoom`.
-- **Two Cargo workspaces:** `apps/zgx` stays outside the root Cargo workspace so zgx's upstream crate patches (`winit`, `wgpu-hal`, `accesskit_*`) stay isolated from the engine and mobile core, while still depending on shared UI-free root crates by path.
+- **Two Cargo workspaces:** `apps/zgx` stays outside the root Cargo workspace so zgx's upstream crate patches (`winit`, `wgpu-hal`, `accesskit_*`) stay isolated from the engine, while still depending on shared UI-free root crates by path.
 - **Compatibility across versions:** devices update independently, so wire/document fields (`zeron-proto`, `zeron-doc`) stay additive (`#[serde(default)]`) and cross-device features gate on `zeron_proto::capabilities`.
 

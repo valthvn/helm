@@ -298,8 +298,8 @@ fn unknown_fields_and_harnesses_are_allowed_for_newer_lists() {
 }
 
 #[test]
-fn the_staging_list_on_the_edge_is_valid() {
-    let list = validate(include_bytes!("../../../edge/src/models/staging-v1.json")).unwrap();
+fn a_real_published_list_is_valid() {
+    let list = validate(include_bytes!("hosted_models_fixture.json")).unwrap();
     let claude = &list.harnesses["claude-code"];
     assert!(!claude.models.is_empty());
     let builtin = zeron_harness::claude::catalog::static_models();

@@ -5,7 +5,6 @@ members = [
     "crates/voice-media",
     "crates/voice-session",
     "crates/orb",
-    "crates/veil",
     "crates/term",
     "crates/term-link",
     "crates/theme",
@@ -24,11 +23,7 @@ members = [
     "crates/notify",
     "crates/syntax",
     "crates/markdown",
-    "crates/mobile",
-    "crates/mobile-bindgen",
-    "crates/client",
     "crates/mcp",
-    "crates/text",
     "crates/visual",
     "crates/visual-gpu",
     "crates/zatex",
@@ -45,7 +40,6 @@ publish = false
 [workspace.dependencies]
 zeron-voice-session = { path = "crates/voice-session" }
 zeron-orb = { path = "crates/orb" }
-zeron-veil = { path = "crates/veil" }
 zeron-term = { path = "crates/term" }
 zeron-term-link = { path = "crates/term-link" }
 zeron-voice-media = { path = "crates/voice-media" }
@@ -64,11 +58,8 @@ zeron-launch = { path = "crates/launch" }
 zeron-notify = { path = "crates/notify" }
 zeron-syntax = { path = "crates/syntax" }
 zeron-markdown = { path = "crates/markdown" }
-zeron-mobile = { path = "crates/mobile" }
-zeron-client = { path = "crates/client" }
 zeron-theme = { path = "crates/theme" }
 zeron-mcp = { path = "crates/mcp" }
-zeron-text = { path = "crates/text" }
 zatex = { path = "crates/zatex" }
 zeron-visual = { path = "crates/visual" }
 zeron-visual-gpu = { path = "crates/visual-gpu" }
@@ -144,20 +135,3 @@ opt-level = 3
 
 [profile.dev.package.zeron-visual-gpu]
 opt-level = 3
-
-[profile.mobile]
-inherits = "release"
-lto = false
-strip = false
-debug = "line-tables-only"
-incremental = true
-codegen-units = 16
-
-[profile.mobile-dist]
-inherits = "release"
-lto = "thin"
-codegen-units = 1
-strip = "debuginfo"
-
-[profile.mobile-dist.package."*"]
-codegen-units = 16

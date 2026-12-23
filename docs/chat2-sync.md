@@ -78,7 +78,7 @@ upload degrades to "full output unavailable", never blocks the doc). UI fetches 
 expand; offline shows the summary + a greyed affordance.
 
 Attachment bytes on their way to a Cloud machine use this bucket too, under a route of their
-own (`/blob/{chatId}/attachments/{uploadId}`; see `docs/design/cloud-attachments.md`).
+own (`/blob/{chatId}/attachments/{uploadId}`).
 
 **A3. UI.** Tool-part expansion fetches `outputRef` lazily; render summary inline.
 

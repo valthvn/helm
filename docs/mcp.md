@@ -83,7 +83,7 @@ Standalone sessions have no parent.
 Code), cloning the project's GitHub repository; from a Cloud chat, the parent's
 repository. Without it, a child of a Cloud chat shares the parent's machine. A
 Cloud machine starts children only for the chat it runs, and sees and manages
-only those children (docs/design/cloud-device.md, "Delegation").
+only those children.
 
 For children, `parent` (id, prefix, or title) overrides the origin (`ZERON_CHAT_ID`).
 `list_chats { parent }` returns children, and chat summaries carry `parentChatId`.

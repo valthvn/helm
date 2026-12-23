@@ -4,7 +4,6 @@ import io
 import re
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -12,7 +11,6 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / "dist/icon"
 DOCUMENT = ROOT / "dist/macos/Zeron.icon"
-ICTOOL = "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
 
 INK = "#141418"
 IVORY = "#F4F1EA"
@@ -31,8 +29,6 @@ GRID = ("11101", "11011", "10111")
 ROW_CENTRES = (370, 512, 655)
 FIRST_SQUARE_X, MARK_LEFT, MARK_TOP, MARK_BOTTOM = 225, 162, 306, 718
 
-LIGHT_TILE = ((252, 252, 249), (233, 229, 222))
-DARK_TILE = ((37, 37, 43), (9, 9, 12))
 
 
 def rsvg(svg, size):
@@ -112,56 +108,6 @@ def windows_ico(dark, path):
     )
 
 
-def ios_render(rendition, tile, work):
-    out = Path(work) / f"{rendition}.png"
-    subprocess.run(
-        [ICTOOL, str(DOCUMENT), "--export-image", "--output-file", str(out), "--platform", "iOS",
-         "--rendition", rendition, "--width", "1024", "--height", "1024", "--scale", "1"],
-        capture_output=True,
-        check=True,
-    )
-    top, bottom = tile
-    ramp = Image.new("RGBA", (1, 1024))
-    for y in range(1024):
-        ramp.putpixel((0, y), tuple(round(a + (b - a) * y / 1023) for a, b in zip(top, bottom)) + (255,))
-    square = ramp.resize((1024, 1024))
-    square.alpha_composite(Image.open(out).convert("RGBA"))
-    larger = square.resize((1075, 1075), Image.LANCZOS)
-    return larger.crop((25, 25, 1049, 1049)).convert("RGB")
-
-
-def adaptive_favicon():
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {TIGHT} {TIGHT}">\n'
-        "<style>\n"
-        f".mark{{fill:{INK}}}\n"
-        f"@media (prefers-color-scheme:dark){{.mark{{fill:{IVORY}}}}}\n"
-        "</style>\n"
-        f'<path class="mark" d="{LOGO}"/>\n'
-        "</svg>\n"
-    )
-
-
-def android_foreground():
-    scale = round(72 / 1024, 5)
-    at = round((108 - 1024 * scale) / 2, 4)
-    return (
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        "<!-- Written by scripts/make-app-icons.py. -->\n"
-        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-        '    android:width="108dp"\n'
-        '    android:height="108dp"\n'
-        '    android:viewportWidth="108"\n'
-        '    android:viewportHeight="108">\n'
-        f'    <group android:translateX="{at}" android:translateY="{at}" android:scaleX="{scale}" android:scaleY="{scale}">\n'
-        "        <path\n"
-        '            android:fillColor="@color/icon_foreground"\n'
-        f'            android:pathData="{MARK}" />\n'
-        "    </group>\n"
-        "</vector>\n"
-    )
-
-
 def main():
     dark = Image.open(ART / "zeron-solid-macos-Dark.png").convert("RGBA")
 
@@ -178,36 +124,11 @@ def main():
         "</svg>\n"
     )
 
-    ios = ROOT / "apps/ios/Zeron/Assets.xcassets/AppIcon.appiconset"
-    with tempfile.TemporaryDirectory() as work:
-        light_icon = ios_render("Default", LIGHT_TILE, work)
-        dark_icon = ios_render("Dark", DARK_TILE, work)
-    light_icon.save(ios / "AppIcon1024.png")
-    dark_icon.save(ios / "AppIcon1024-dark.png")
-    tinted = rsvg(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
-        f'<rect width="1024" height="1024" fill="#000"/><path fill="#fff" d="{MARK}"/></svg>',
-        1024,
-    )
-    tinted.convert("RGB").save(ios / "AppIcon1024-tinted.png")
-
-    (ROOT / "apps/android/app/src/main/res/drawable/ic_launcher_foreground.xml").write_text(android_foreground())
-
-    site = ROOT / "apps/landing/public"
-    (site / "favicon.svg").write_text(adaptive_favicon())
-    (site / "assets/icons/zeron-mark-solid-ivory.svg").write_text(logo_svg(IVORY))
-    rsvg(logo_svg(INK), 128).save(site / "assets/zeron-favicon-light.png")
-    rsvg(logo_svg(IVORY), 128).save(site / "assets/zeron-favicon-dark.png")
-    dark_icon.resize((180, 180), Image.LANCZOS).save(site / "assets/zeron-app-icon.png")
-
     (ROOT / "assets/icons/zeron-logo.svg").write_text(logo_svg("currentColor"))
     (ROOT / "apps/zgx/ui/assets/icons/ui/zeron-logo.svg").write_text(logo_svg("currentColor"))
-    (ROOT / "apps/ios/Zeron/Assets.xcassets/zeron-logo.imageset/zeron-logo.svg").write_text(logo_svg("#000000"))
-    (ROOT / "apps/android/icons/zeron.svg").write_text(logo_svg("#000000"))
 
     favicons = ROOT / "apps/zgx/ui/assets/favicons"
     inset(dark, 64, 60).save(favicons / "zeron.png")
-    light_icon.resize((64, 64), Image.LANCZOS).save(favicons / "ios.png")
 
 
 if __name__ == "__main__":
