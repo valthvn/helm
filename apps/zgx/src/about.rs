@@ -64,7 +64,6 @@ struct Desktop {
     install: InstallKind,
     blocker: Option<UpdateBlocker>,
     automatic: bool,
-    edge: String,
     data_dir: PathBuf,
     checker: Updater,
     status: RefCell<Option<UpdateStatus>>,
@@ -161,7 +160,7 @@ impl Desktop {
         let me = self.clone();
         engine::get().spawn(async move {
             let staged = on_tokio(async move {
-                zeron_update::desktop::stage_offer(&edge, &data_dir, &install)
+                zeron_update::desktop::stage_offer("", &data_dir, &install)
                     .await
                     .map_err(|err| format!("{err:#}"))
             })

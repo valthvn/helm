@@ -690,9 +690,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
         let params = json!({ "op": "renameSpace", "spaceId": id, "name": name });
         async move { a.mutate(params).await.map_err(String::from) }
     });
-    let a = s.clone();
     host.async_action("sessions.set_project_icon", move |args| {
-        let a = a.clone();
         let id = args.field("id").map(text).unwrap_or_default();
         let part = |key: &str| args.field(key).map(text).filter(|v| !v.trim().is_empty());
         let icon = json!({ "emoji": part("emoji"), "image": part("image"), "hue": part("hue") });
