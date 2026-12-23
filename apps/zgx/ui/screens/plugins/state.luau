@@ -46,54 +46,32 @@ M.waiting = ui.computed(function(): number
 	return n
 end)
 
-M.remote = ui.shared("plugins.remote", { state = "idle", list = {} } :: { device: string?, state: string, list: { Item } })
-
-function M.device(): string?
-	local d = M.remote:get().device
-	return if type(d) == "string" and d ~= "" then d else nil
+function M.review(id: string)
+	ui.invoke("plugins.review", id)
 end
 
-function M.target(device: string?)
-	ui.invoke("plugins.target", device or ui.null)
+function M.set_off(id: string, off: boolean): any
+	return ui.call("plugins.set_off", { id = id, off = off })
 end
 
-M.shown = ui.computed(function(): { Item }
-	if M.device() then
-		return M.remote:get().list or {}
-	end
-	return M.list:get()
-end)
-
-function M.review(id: string, device: string?, device_name: string?)
-	if device then
-		ui.invoke("plugins.review", { id = id, device = device, device_name = device_name or "" })
-	else
-		ui.invoke("plugins.review", id)
-	end
-end
-
-function M.set_off(id: string, off: boolean, device: string?): any
-	return ui.call("plugins.set_off", { id = id, off = off, device = device })
-end
-
-function M.remove(id: string, device: string?): any
-	return ui.call("plugins.remove", if device then { id = id, device = device } else id)
+function M.remove(id: string): any
+	return ui.call("plugins.remove", id)
 end
 
 function M.new_plugin(name: string): any
 	return ui.call("plugins.new", name)
 end
 
-function M.install(from: { path: string?, url: string?, device: string? }): any
+function M.install(from: { path: string?, url: string? }): any
 	return ui.call("plugins.install", from)
 end
 
-function M.update(id: string, device: string?): any
-	return ui.call("plugins.update", if device then { id = id, device = device } else id)
+function M.update(id: string): any
+	return ui.call("plugins.update", id)
 end
 
-function M.check_updates(device: string?): any
-	return ui.call("plugins.check_updates", if device then { device = device } else nil)
+function M.check_updates(): any
+	return ui.call("plugins.check_updates")
 end
 
 function M.open_folder(id: string?)

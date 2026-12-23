@@ -143,8 +143,8 @@ local function asked(it: any): { string }
 	return it.permissions or {}
 end
 
-local Sheet = ui.component(function(props: { it: any, elsewhere: string? }): Node
-	local it, elsewhere = props.it, props.elsewhere
+local Sheet = ui.component(function(props: { it: any }): Node
+	local it = props.it
 	local armed = ui.use_state(false)
 	local claiming = ui.use_state(false)
 	local detailed = ui.use_state(false)
@@ -154,12 +154,11 @@ local Sheet = ui.component(function(props: { it: any, elsewhere: string? }): Nod
 			armed:set(true)
 		end)
 	end)
-	local shown = if elsewhere then words.on_device(it, elsewhere) else it
-	local lines = words.lines(shown, asked(it))
-	local grew = words.diff(shown)
+	local lines = words.lines(it, asked(it))
+	local grew = words.diff(it)
 	local again = it.allowed and #it.allowed > 0 and it.status == "pending"
 	local unknown = not (it.author and (it.author.kind == "you" or it.author.kind == "verified"))
-	local claimable = unknown and it.status ~= "tampered" and not elsewhere
+	local claimable = unknown and it.status ~= "tampered"
 	local v = version(it)
 
 	local asks: Node
@@ -171,7 +170,7 @@ local Sheet = ui.component(function(props: { it: any, elsewhere: string? }): Nod
 		asks = section(if again then ui.t("plugins.consent.asks_again") else ui.t("plugins.consent.asks"), lines)
 	end
 
-	local tampered = it.status == "tampered" and not elsewhere
+	local tampered = it.status == "tampered"
 	local answers = if tampered
 		then ui.row {
 			w_full = true,
@@ -229,7 +228,7 @@ local Sheet = ui.component(function(props: { it: any, elsewhere: string? }): Nod
 				end
 				ui.invoke("plugins.decide", { id = it.id, allow = true, hash = it.hash })
 			end,
-			if elsewhere then ui.t("plugins.consent.allow_on", { device = elsewhere }) else ui.t("plugins.consent.allow"),
+			ui.t("plugins.consent.allow"),
 		},
 	}
 
@@ -309,7 +308,6 @@ local Sheet = ui.component(function(props: { it: any, elsewhere: string? }): Nod
 							flex_wrap = true,
 							author(it),
 							if v then ui.text { v, literal = true, font = "$font.mono", text_size = "$font.size.sm", color = "$text.secondary" } else nil,
-							if elsewhere then ds.Badge { ui.t("plugins.consent.on_device", { device = elsewhere }), icon = "laptop" } else nil,
 						},
 					},
 				},
@@ -363,15 +361,6 @@ local Sheet = ui.component(function(props: { it: any, elsewhere: string? }): Nod
 						),
 					}
 					else nil,
-				if elsewhere
-					then ui.text {
-						ui.t("plugins.consent.allow_there", { device = elsewhere }),
-						text_size = "$font.size.sm",
-						line_height = "$font.line.sm",
-						color = "$text.secondary",
-						wrap = true,
-					}
-					else nil,
 				if claimable
 					then ui.row {
 						ui.show(function(): boolean
@@ -417,11 +406,7 @@ local function body(key: string): Node
 	if key == "none" then
 		return ds.EmptyState { icon = "check-circle", title = ui.t("plugins.consent.nothing"), size = "sm" }
 	end
-	local elsewhere = consent:peek().device_name
-	if type(elsewhere) ~= "string" or elsewhere == "" then
-		elsewhere = nil
-	end
-	return Sheet { it = item(), elsewhere = elsewhere }
+	return Sheet { it = item() }
 end
 
 function M.View(): Node
@@ -436,7 +421,7 @@ function M.View(): Node
 			if not it then
 				return "none"
 			end
-			return `{consent:get().device_name or ""}/{it.id}@{it.hash}:{it.author and it.author.kind or ""}`
+			return `{it.id}@{it.hash}:{it.author and it.author.kind or ""}`
 		end, body, { w_full = true, h_full = true, enter = { opacity = { 0, 1 }, duration = 120 }, exit = { opacity = 0, duration = 60 }, mode = "wait" }),
 	}
 end

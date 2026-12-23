@@ -98,7 +98,6 @@ test("a provider Helm adds keys for offers its key, on this Mac", function()
 	app:frames(30)
 	app:click('"Add OpenRouter API key"')
 	app:frames(30)
-	expect(app:state("calls")).to_contain("target:")
 	expect(app:state("agents_key_request")).to_be("pi:openrouter")
 end)
 
@@ -114,7 +113,6 @@ test("a provider with no account yet says None and offers to add one", function(
 	app:click('"Add GitHub Copilot account"')
 	app:frames(30)
 	local calls = app:state("calls")
-	expect(calls).to_contain("target:")
 	expect(calls).to_contain("sign_in_to:pi:github-copilot")
 end)
 

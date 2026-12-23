@@ -23,7 +23,6 @@ struct Registry {
     offline: Cell<bool>,
     agents: RefCell<Vec<Json>>,
     adding: RefCell<Vec<String>>,
-    target: RefCell<Option<String>>,
     loading: Cell<u64>,
 }
 
@@ -34,7 +33,6 @@ thread_local! {
         offline: Cell::new(false),
         agents: RefCell::default(),
         adding: RefCell::default(),
-        target: RefCell::default(),
         loading: Cell::new(0),
     });
 }
@@ -59,9 +57,8 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
         let r = r.clone();
         async move { r.remove(text(&id)).await }
     });
-    let r = registry.clone();
     host.async_action("acp_registry.env_get", move |id| {
-        let params = r.addressed(json!({ "id": text(&id) }));
+        let params = json!({ "id": text(&id) });
         async move {
             match engine::get().call("GetAcpAgentEnv", params).await {
                 Ok(reply) => Ok(Value::from(reply["env"].as_str().unwrap_or_default())),
@@ -69,11 +66,10 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
             }
         }
     });
-    let r = registry.clone();
     host.async_action("acp_registry.env_set", move |args| {
         let id = args.field("id").map(text).unwrap_or_default();
         let env = args.field("env").map(text).unwrap_or_default();
-        let params = r.addressed(json!({ "id": id, "env": env }));
+        let params = json!({ "id": id, "env": env });
         { let allowed = crate::plugins::preview::refuse("acp_registry.env_set"); async move { allowed?;
             match engine::get().call("SetAcpAgentEnv", params).await {
                 Ok(reply) => Ok(Value::from(reply["env"].as_str().unwrap_or_default())),
@@ -153,12 +149,10 @@ impl Registry {
                 ])
             })
             .collect();
-        let target = self.target.borrow().as_deref().map_or(Value::Nil, Value::from);
         Value::record([
             ("state", Value::from(state)),
             ("offline", Value::Bool(self.offline.get())),
             ("agents", Value::List(agents.into())),
-            ("target", target),
         ])
     }
 
@@ -169,21 +163,10 @@ impl Registry {
         }
     }
 
-    fn addressed(&self, params: Json) -> Json {
-        crate::agents::addressed_to_shown(params)
-    }
-
     async fn load(self: Rc<Self>, refresh: bool) {
         let run = self.loading.get() + 1;
         self.loading.set(run);
-        let target = crate::agents::shown_target();
-        if *self.target.borrow() != target {
-            *self.target.borrow_mut() = target;
-            self.agents.borrow_mut().clear();
-            self.look.set(Look::Looking);
-            self.publish();
-        }
-        let params = self.addressed(json!({ "refresh": refresh }));
+        let params = json!({ "refresh": refresh });
         match engine::get().call("ListAcpRegistry", params).await {
             Ok(reply) if self.loading.get() == run => {
                 *self.agents.borrow_mut() = reply["agents"].as_array().cloned().unwrap_or_default();
@@ -219,7 +202,7 @@ impl Registry {
         self.adding.borrow_mut().push(id.clone());
         self.publish();
         let result = engine::get()
-            .call("AddAcpAgent", self.addressed(json!({ "id": id })))
+            .call("AddAcpAgent", json!({ "id": id }))
             .await;
         self.adding.borrow_mut().retain(|a| *a != id);
         match result {
@@ -238,7 +221,7 @@ impl Registry {
     }
 
     async fn add_own(self: Rc<Self>, params: Json) -> Result<Value, String> {
-        match engine::get().call("AddOwnAgent", self.addressed(params)).await {
+        match engine::get().call("AddOwnAgent", params).await {
             Ok(reply) => {
                 self.take(&reply["agent"]);
                 self.publish();
@@ -254,7 +237,7 @@ impl Registry {
 
     async fn remove(self: Rc<Self>, id: String) -> Result<Value, String> {
         match engine::get()
-            .call("RemoveAcpAgent", self.addressed(json!({ "id": id })))
+            .call("RemoveAcpAgent", json!({ "id": id }))
             .await
         {
             Ok(_) => {

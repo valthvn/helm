@@ -41,16 +41,12 @@ export type Agent = {
 	groups: { Group }?,
 	login_for: string?,
 }
-export type Now = { state: string, list: { Agent }, target: string?}
+export type Now = { state: string, list: { Agent } }
 
 M.now = ui.shared("agents", { state = "looking", list = {} } :: Now)
 
 local function quietly(): (any) -> ()
 	return function() end
-end
-
-function M.target(device: string?)
-	ui.invoke("agents.target", device or "")
 end
 
 function M.load()

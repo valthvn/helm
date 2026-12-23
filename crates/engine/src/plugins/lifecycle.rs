@@ -28,17 +28,6 @@ struct InstallParams {
     folder: Option<String>,
     #[serde(default)]
     reinstall: Option<String>,
-    #[serde(default)]
-    upload: Option<String>,
-    #[serde(default)]
-    name: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct StageParams {
-    #[serde(default)]
-    upload: Option<String>,
-    data: String,
 }
 
 #[derive(Deserialize)]
@@ -63,18 +52,10 @@ pub fn handles(method: &str) -> bool {
     matches!(
         method,
         methods::INSTALL_PLUGIN
-            | methods::STAGE_PLUGIN_PACKAGE
             | methods::CHECK_PLUGIN_UPDATES
             | methods::UPDATE_PLUGIN
             | methods::EXPORT_PLUGIN
     )
-}
-
-fn from_the_app() -> Result<(), RpcError> {
-    if zeron_rpc::caller().is_local() {
-        return Ok(());
-    }
-    Err(failed("Only Helm's own window can send a plugin file here"))
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, RpcError> {
@@ -95,48 +76,6 @@ impl Plugins {
                 }
                 let path = p.path.filter(|s| !s.trim().is_empty());
                 let url = p.url.filter(|s| !s.trim().is_empty());
-                if let Some(upload) = p.upload.filter(|s| !s.trim().is_empty()) {
-                    if path.is_some() || url.is_some() {
-                        return Err(failed("Give a package file (`path`), a link (`url`) or a file sent here (`upload`)"));
-                    }
-                    from_the_app()?;
-                    self.ensure_plugins_root_available_for_write(true)?;
-                    let upload_id = upload.trim().to_owned();
-                    let raw = lock(&self.inner.uploads).take(&upload_id)?;
-                    let backup = raw.clone();
-                    let package = blocking(move || install::parse(raw)).await?;
-                    let name = p.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(|n| {
-                        n.rsplit(['/', '\\']).next().unwrap_or(n).chars().take(200).collect::<String>()
-                    });
-                    let source = Source {
-                        kind: "file".into(),
-                        url: None,
-                        path: name,
-                        git_ref: None,
-                        commit: None,
-                        version: String::new(),
-                        installed_at: 0,
-                    };
-                    let result = self.install_package(package, source).await;
-                    if let Err(ref err) = result {
-                        let root_or_state_error = matches!(
-                            err,
-                            RpcError::Failed(msg)
-                                if msg == super::PLUGINS_ROOT_UNAVAILABLE_ERROR
-                                    || msg == super::STATE_UNREADABLE_ERROR
-                        );
-                        if root_or_state_error
-                            || !zeron_update::is_real_dir(&self.inner.plugins_dir)
-                            || self
-                                .inner
-                                .state_unreadable
-                                .load(std::sync::atomic::Ordering::SeqCst)
-                        {
-                            lock(&self.inner.uploads).restore(upload_id, backup);
-                        }
-                    }
-                    return result;
-                }
                 let (package, source) = match (path, url) {
                     (Some(path), None) => {
                         let path = PathBuf::from(path.trim());
@@ -166,12 +105,6 @@ impl Plugins {
                     _ => return Err(failed("Give a package file (`path`) or a link (`url`)")),
                 };
                 self.install_package(package, source).await
-            }
-            methods::STAGE_PLUGIN_PACKAGE => {
-                let p: StageParams = parse_params(params)?;
-                from_the_app()?;
-                let (upload, bytes) = lock(&self.inner.uploads).stage(p.upload.as_deref(), &p.data)?;
-                RpcReply::value(&json!({ "upload": upload, "bytes": bytes }))
             }
             methods::CHECK_PLUGIN_UPDATES => {
                 let p: CheckParams = parse_params(params)?;

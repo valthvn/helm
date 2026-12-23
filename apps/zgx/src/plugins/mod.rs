@@ -14,7 +14,6 @@ pub mod commands;
 pub mod db;
 pub mod settings;
 pub mod recovery;
-pub mod remote;
 pub mod templates;
 pub mod retired_themes;
 pub mod official;
@@ -242,7 +241,6 @@ pub struct Bridge {
     watches: RefCell<Vec<crate::engine::rpc::Watch>>,
     pub(crate) consent: RefCell<Option<consent::Consent>>,
     reviewed: Cell<bool>,
-    pub(crate) remote: remote::Remote,
     me: RefCell<Weak<Bridge>>,
     first_load: Cell<bool>,
 }
@@ -422,7 +420,6 @@ fn connect(b: &Rc<Bridge>, rpc: &Rpc) {
         },
     ));
     *b.watches.borrow_mut() = watches;
-    remote::load(b);
 }
 
 type Origin = (bool, Json, Json, Json);
@@ -1373,7 +1370,6 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost, uses_live_entry: bool)
         watches: RefCell::default(),
         consent: RefCell::default(),
         reviewed: Cell::new(false),
-        remote: remote::Remote::new(host.shared("plugins.remote", remote::Remote::initial())),
         me: RefCell::default(),
         first_load: Cell::new(true),
     });
@@ -2057,13 +2053,6 @@ impl Bridge {
         authoritative_item(&self.items.borrow(), id).cloned()
     }
 
-    pub(crate) fn item_on(&self, device: Option<&str>, id: &str) -> Option<Item> {
-        match device {
-            Some(device) => self.remote.item(device, id),
-            None => self.item(id),
-        }
-    }
-
     fn replaced(&self) -> Vec<Value> {
         let loaded = self.loaded.borrow();
         let active = authoritative_items(&self.items.borrow());
@@ -2159,7 +2148,7 @@ impl Bridge {
         if let Some(id) = crate::dev::switch("HELM_ADE_ZGX_REVIEW").and_then(|v| v.into_string().ok())
             && !self.reviewed.replace(true)
         {
-            consent::review(&self.me(), &id, None);
+            consent::review(&self.me(), &id);
         }
         if let Some(c) = &*self.consent.borrow() {
             c.follow(self);
@@ -3894,36 +3883,23 @@ impl Bridge {
     fn actions(&self) {
         let host = &self.host;
         let me = Rc::downgrade(&self.me());
-        host.action("plugins.target", {
-            let me = me.clone();
-            move |id| {
-                if let Some(b) = me.upgrade() {
-                    let id = text(&id);
-                    remote::retarget(&b, (!id.is_empty()).then_some(id));
-                }
-            }
-        });
         host.action("plugins.review", {
             let me = me.clone();
             move |arg| {
                 if let Some(b) = me.upgrade() {
-                    let (id, device) = remote::id_and_device(&arg);
-                    let name = arg.field("device_name").map(text).unwrap_or_default();
-                    consent::review(&b, &id, device.map(|d| (d, name)));
+                    consent::review(&b, &text(&arg));
                 }
             }
         });
-        set_off_action(host, me.clone());
+        set_off_action(host);
         host.async_action("plugins.remove", {
             let me = me.clone();
             move |arg| {
                 let me = me.clone();
                 { let allowed = crate::plugins::preview::refuse("plugins.remove"); async move { allowed?;
-                    let (id, device) = remote::id_and_device(&arg);
-                    let elsewhere = device.is_some();
-                    call_on(&me, device, "RemovePlugin", json!({ "id": id })).await?;
-                    if elsewhere {
-                    } else if let Some(b) = me.upgrade() {
+                    let id = text(&arg);
+                    call("RemovePlugin", json!({ "id": id })).await?;
+                    if let Some(b) = me.upgrade() {
                         b.settings.borrow_mut().forget(&id);
                     } else if let Some(dir) = settings::storage_dir() {
                         settings::forget_in(&dir, &id);
@@ -3963,47 +3939,31 @@ impl Bridge {
             }
         });
         host.async_action("plugins.install", {
-            let me = me.clone();
             move |arg| {
-                let me = me.clone();
                 { let allowed = crate::plugins::preview::refuse("plugins.install"); async move { allowed?;
                     let given = |name: &str| arg.field(name).map(text).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-                    let device = remote::device_of(&arg);
                     let params = match (given("path"), given("url")) {
-                        (Some(path), _) if device.is_some() => {
-                            let upload = remote::send_file(&path, |piece| call_on(&me, device.clone(), "StagePluginPackage", piece)).await?;
-                            remote::install_sent(&path, &upload)
-                        }
                         (Some(path), _) => json!({ "path": path }),
                         (None, Some(url)) => json!({ "url": url }),
                         _ => return Err("Choose a plugin file or paste a link".into()),
                     };
-                    let reply = call_on(&me, device, "InstallPlugin", params).await?;
+                    let reply = call("InstallPlugin", params).await?;
                     eprintln!("zeron-zgx: plugins: installed {}", reply["plugin"]["id"].as_str().unwrap_or("?"));
                     Ok(json_value(&reply))
                 } }
             }
         });
         host.async_action("plugins.update", {
-            let me = me.clone();
             move |arg| {
-                let me = me.clone();
                 { let allowed = crate::plugins::preview::refuse("plugins.update"); async move { allowed?;
-                    let (id, device) = remote::id_and_device(&arg);
-                    let reply = call_on(&me, device, "UpdatePlugin", json!({ "id": id })).await?;
+                    let reply = call("UpdatePlugin", json!({ "id": text(&arg) })).await?;
                     Ok(json_value(&reply))
                 } }
             }
         });
-        host.async_action("plugins.check_updates", {
-            let me = me.clone();
-            move |arg| {
-                let me = me.clone();
-                async move {
-                    let reply = call_on(&me, remote::device_of(&arg), "CheckPluginUpdates", json!({})).await?;
-                    Ok(json_value(&reply))
-                }
-            }
+        host.async_action("plugins.check_updates", |_| async move {
+            let reply = call("CheckPluginUpdates", json!({})).await?;
+            Ok(json_value(&reply))
         });
         host.async_action("plugins.new", |name| { let allowed = crate::plugins::preview::refuse("plugins.new"); async move { allowed?;
             let name = text(&name).trim().to_string();
@@ -4281,33 +4241,19 @@ async fn call(method: &str, params: Json) -> Result<Json, String> {
 
 #[cfg(test)]
 pub(crate) fn set_off_action_for_tests(host: &ScriptHost) {
-    set_off_action(host, Weak::new());
+    set_off_action(host);
 }
 
-fn set_off_action(host: &ScriptHost, me: Weak<Bridge>) {
+fn set_off_action(host: &ScriptHost) {
     host.async_action("plugins.set_off", move |arg| {
-        let me = me.clone();
         { let allowed = preview::refuse("plugins.set_off"); async move {
             allowed?;
-            let (id, device) = remote::id_and_device(&arg);
+            let id = arg.field("id").map(text).unwrap_or_default();
             let off = arg.field("off").is_some_and(Value::truthy);
             eprintln!("zeron-zgx: plugins: {id} turned {} from Settings", if off { "off" } else { "on" });
-            call_on(&me, device, "SetPluginOff", json!({ "id": id, "off": off })).await.map(|_| Value::Nil)
+            call("SetPluginOff", json!({ "id": id, "off": off })).await.map(|_| Value::Nil)
         } }
     });
-}
-
-async fn call_on(me: &Weak<Bridge>, device: Option<String>, method: &str, params: Json) -> Result<Json, String> {
-    let Some(device) = device else { return call(method, params).await };
-    call(method, remote::addressed(Some(&device), params)).await.map_err(|error| {
-        if !remote::unreachable(&error) {
-            return error;
-        }
-        if let Some(b) = me.upgrade() {
-            b.remote.failed(&device, &error);
-        }
-        "offline".to_string()
-    })
 }
 
 const MAX_PAGES: usize = 8;

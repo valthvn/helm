@@ -154,14 +154,6 @@ function M.set_project_icon(id: string, icon: ProjectIcon?): any
 	return ui.call("sessions.set_project_icon", { id = id, emoji = i.emoji, image = i.image, hue = i.hue })
 end
 
-function M.rename_device(id: string, name: string): any
-	return ui.call("sessions.rename_device", { id = id, name = name })
-end
-
-function M.remove_device(id: string): any
-	return ui.call("sessions.remove_device", id)
-end
-
 function M.rename_project_or_say(id: string, name: string): any
 	return ui.call("sessions.rename_project", { id = id, name = name })
 end

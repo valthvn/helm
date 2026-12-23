@@ -40,9 +40,9 @@ local function open(page: string?): any
 	return app
 end
 
-test("the pages list under Personal and Devices, none for an account", function()
+test("the pages list under Personal and This computer, none for an account", function()
 	local app = open()
-	for _, label in { "Personal", "Devices", "General", "Appearance", "Notifications", "Providers" } do
+	for _, label in { "Personal", "This computer", "General", "Appearance", "Notifications", "Providers" } do
 		expect(app:has(`{NAV} >> "{label}"`)).to_be(true)
 	end
 	for _, label in { "Account", "Profile", "Organization", "Members", "Cloud", "Billing" } do
@@ -104,25 +104,6 @@ test("each heading shows once, its pages under it, ahead of Archived", function(
 	expect(at("Providers") < at("Archived")).to_be(true)
 end)
 
-test("Providers shows another device's agents when it's chosen", function()
-	local app = open("Providers")
-	expect(asked(app, "agents.load")).to_be(true)
-	expect(shows(app, PAGE, "Claude Code")).to_be(true)
-	app:click(`{PAGE} >> role:button "Device"`)
-	app:frames(10)
-	app:click('role:menuitem "devbox"')
-	app:frames(20)
-	expect(asked(app, "agents.target:box")).to_be(true)
-	expect(shows(app, PAGE, "Codex")).to_be(true)
-	expect(shows(app, PAGE, "Claude Code")).to_be(false)
-	app:click(`{PAGE} >> role:button "Device"`)
-	app:frames(10)
-	app:click('role:menuitem "MacBook Pro"')
-	app:frames(20)
-	expect(asked(app, "agents.target:")).to_be(true)
-	expect(shows(app, PAGE, "Claude Code")).to_be(true)
-end)
-
 local function box(app: any, target: string): (number, number, number, number)
 	local tree: string = app:tree(target)
 	local line = string.match(tree, "[^\n]+") or ""
@@ -142,23 +123,6 @@ test("an accent chosen in Appearance is the one the window wears, kept as chosen
 	app:click(`{PAGE} >> role:radio "Theme default"`)
 	app:frames(10)
 	expect(app:state("accent")).to_be("default")
-end)
-
-test("Devices lists your computers, this one first, and renames one", function()
-	local app = open("Devices")
-	expect(shows(app, PAGE, "MacBook Pro")).to_be(true)
-	expect(shows(app, PAGE, "devbox")).to_be(true)
-	expect(shows(app, PAGE, "This device")).to_be(true)
-	local mac = node(app, PAGE, "text", "MacBook Pro")
-	app:click(`{PAGE} >> role:button "More for devbox"`)
-	app:frames(10)
-	app:click('role:menu >> role:button "Rename"')
-	app:frames(10)
-	app:fill('"Name for devbox"', "build-box")
-	app:key("Enter")
-	app:frames(10)
-	expect(asked(app, "sessions.rename_device:box:build-box")).to_be(true)
-	expect(node(app, PAGE, "text", "MacBook Pro")).to_be(mac)
 end)
 
 test("Files: the autosave delay shows while Autosave is on, each kept as set", function()

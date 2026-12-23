@@ -1216,7 +1216,7 @@
       },
       "keep_running": {
         "label": "Keep Helm running after you quit",
-        "on": "Chats keep working, and other devices can reach them.",
+        "on": "Chats keep working.",
         "off": "When you quit, Helm stops once its chats are done.",
         "terms": "background quit close engine agents running stop memory battery"
       }
@@ -1586,8 +1586,7 @@
       "dialog_body": "On {device}. Changes apply as you make them.",
       "done": "Done",
       "updates": "Updates",
-      "description": "The coding agents on a device, and the accounts they sign in with.",
-      "device": "Device",
+      "description": "The coding agents on this computer, and the accounts they sign in with.",
       "add": {
         "row_label": "Add another agent",
         "row_description": "{n, plural, one {# more agent} other {# more agents}} in the ACP registry.",
@@ -1664,12 +1663,12 @@
           "command": "Command",
           "command_hint": "The program and its arguments, as you'd run them in a terminal.",
           "env": "Environment",
-          "env_hint": "One a line. Kept on {device}, never synced.",
+          "env_hint": "One a line. Kept on {device}.",
           "failed": "Couldn't add your agent"
         },
         "env": {
           "label": "Environment",
-          "description": "Variables it starts with, one a line. Kept on {device}, never synced."
+          "description": "Variables it starts with, one a line. Kept on {device}."
         },
         "terminal": {
           "title": "Sign in to {name}",
@@ -1679,8 +1678,6 @@
         "remove_row_description": "Chats that used it stay."
       },
       "couldnt_switch": "Couldn't switch accounts",
-      "that_device": "that device",
-      "remote_key_kept": "Stored on {device} in {agent}'s settings. It goes there over your devices' link and stays only on that computer.",
       "zeron_mcp_only": {
         "label": "Only Helm's MCP servers",
         "description": "Hide {name}'s own MCP servers and connectors, so it uses the ones in Settings → MCP without duplicates or extra tokens.",
@@ -1689,44 +1686,12 @@
       }
     },
     "devices": {
-      "title": "Devices",
-      "terms": "machines computers remote this device other devices rename remove delete forget",
-      "yours": {
-        "label": "Your devices",
-        "terms": "online last seen version system"
-      },
-      "rename_one": {
-        "label": "Rename a device",
-        "terms": "name rename call"
-      },
-      "online": "Online",
-      "offline": "Offline",
-      "last_seen": "Last seen {ago}",
-      "couldnt_rename": "Couldn't rename it",
       "try_later": "Try again in a moment.",
-      "description": "The computers your sessions sync across.",
-      "empty_title": "No devices yet",
-      "empty_body": "Sign in to sync your sessions across your devices.",
-      "this_device": "This device",
-      "rename": "Rename",
-      "remove_one": {
-        "label": "Remove a device",
-        "terms": "remove delete forget old computer"
-      },
-      "more_for": "More for {name}",
-      "name_of": "Name for {name}",
-      "remove": "Remove…",
-      "remove_online": "Online now. Quit Helm on it first.",
-      "remove_title": "Remove “{name}”?",
-      "remove_body": "It disappears from your devices everywhere. Its sessions and projects stay, so you can still read them, and nothing on the computer itself is deleted. If Helm opens on it again, it comes back.",
-      "remove_confirm": "Remove device",
-      "couldnt_remove": "Couldn't remove it",
-      "online_now": "It's online now. Quit Helm on it, then try again.",
-      "offline_title": "Can't show your devices"
+      "this_device": "This device"
     },
     "projects": {
       "title": "Projects",
-      "description": "The folders your sessions work in, on each of your devices.",
+      "description": "The folders your sessions work in.",
       "terms": "projects folders repositories repos rename remove delete forget finder file manager explorer icon emoji color picture",
       "yours": {
         "label": "Your projects",
@@ -1755,7 +1720,7 @@
       "show": "Show in {platform, select, linux {File Manager} windows {Explorer} other {Finder}}",
       "remove": "Remove…",
       "remove_title": "Remove “{name}”?",
-      "remove_sessions": "{n, plural, one {Its session is deleted for good, on every device.} other {Its # sessions are deleted for good, on every device.}}",
+      "remove_sessions": "{n, plural, one {Its session is deleted for good.} other {Its # sessions are deleted for good.}}",
       "remove_none": "It has no sessions.",
       "remove_running": "{n, plural, one {One of them is running now and is stopped first.} other {# of them are running now and are stopped first.}}",
       "remove_running_only": "It's running now and is stopped first.",
@@ -1765,7 +1730,7 @@
       "couldnt_rename": "Couldn't rename it",
       "couldnt_show": "Couldn't show the folder",
       "empty_title": "No projects yet",
-      "empty_body": "Add a folder on one of your devices to start sessions in it.",
+      "empty_body": "Add a folder to start sessions in it.",
       "nothing_found": "No projects match",
       "nothing_found_body": "Try another name or folder.",
       "offline_title": "Can't show your projects"
@@ -1895,7 +1860,7 @@
       "heading": "Settings",
       "group": {
         "personal": "Personal",
-        "devices": "Devices",
+        "devices": "This computer",
         "organization": "Organization",
         "workspace": "Workspace",
         "customize": "Customize",
@@ -1997,7 +1962,7 @@
       },
       "sleep": {
         "label": "Sleep",
-        "description": "Right-click a chat and choose Sleep to put it in Asleep until a time you pick, on every device. It wakes early if it asks you something, needs an approval or fails, and comes back to the top.",
+        "description": "Right-click a chat and choose Sleep to put it in Asleep until a time you pick. It wakes early if it asks you something, needs an approval or fails, and comes back to the top.",
         "terms": "snooze later remind wake"
       },
       "archive_section": "Archiving",
@@ -3270,19 +3235,16 @@
         },
         "commands": {
           "title": "Run {list} on this computer as you",
-          "title_on": "Run {list} on {device} as you",
           "detail": "It can do whatever {list} can do with your sign-ins.",
           "detail_anything": "These can do anything you can, with your sign-ins.",
           "detail_each": "They run as you, with your sign-ins."
         },
         "native": {
           "title": "Run its own program on this computer for your agents",
-          "title_on": "Run its own program on {device} for your agents",
           "detail": "It can do anything you can."
         },
         "service": {
           "title": "Run in the background on this device",
-          "title_on": "Run in the background on {device}",
           "detail": "So its windows and your agents can use it from any of your devices. It does only what else you allow it."
         }
       },
@@ -3375,18 +3337,10 @@
       "choose_file": "Choose File",
       "offline_title": "Plugins aren't available right now",
       "offline_body": "The ones you've allowed come back when Helm is running again.",
-      "cant_reach": "Can't reach {device} right now. Try again once it's online.",
       "couldnt_switch": "Couldn't turn {name} on or off",
       "couldnt_remove": "Couldn't remove the plugin",
-      "none_body_device": "Install one from a link, or add it on that computer.",
       "install_link": "Install from a link",
-      "install_more": "Install",
-      "device_offline_title": "{device} is offline",
-      "device_offline_body": "Its plugins show here once it's online again, with Helm running.",
-      "try_again": "Try again",
-      "remove_body_device": "It stops everywhere in Helm on {device} at once. Its folder goes to the removed items in that computer's plugins folder, in case you want it back.",
-      "install_dialog_title_device": "Install a plugin on {device}",
-      "install_dialog_body_device": "Paste a link to a .zeron-plugin file, a GitHub release or a repository, or choose a file on this computer. Helm checks who signed it, and you allow what it asks before it runs there."
+      "install_more": "Install"
     },
     "consent": {
       "made_by_you": "Made by you",
@@ -3403,13 +3357,10 @@
       "mine": "It's mine…",
       "not_now": "Not now",
       "allow": "Allow",
-      "on_device": "On {device}",
       "unverified_why": "Helm can't confirm who made this. Allow it only if you trust where it came from.",
       "unverified_why_from": "Helm can't confirm who made this. Allow it only if you trust where it came from: {where}.",
       "made_on_your_device": "Made on one of your devices",
       "grew": "New since you allowed it:",
-      "allow_there": "Allowed on {device} only. Your other computers each ask for themselves.",
-      "allow_on": "Allow on {device}",
       "mine_confirm": "Sign {name} as your own? Only if you wrote it yourself: Helm will treat it as yours from now on, on this computer.",
       "mine_cancel": "Cancel",
       "mine_sign": "Sign as mine",

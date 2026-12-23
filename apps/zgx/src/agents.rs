@@ -32,7 +32,6 @@ struct Login {
     waiting: bool,
     code: bool,
     login_id: Option<String>,
-    target: Option<String>,
     note: Option<String>,
     command: Option<String>,
     page: Option<String>,
@@ -49,6 +48,9 @@ struct SignIn {
     methods: Vec<Json>,
 }
 
+/// The key this computer's accounts are kept under.
+const HERE: &str = "";
+
 struct Agents {
     shared: RefCell<Vec<Shared>>,
     look: Cell<Look>,
@@ -56,7 +58,6 @@ struct Agents {
     accounts: RefCell<BTreeMap<String, Vec<Json>>>,
     versions: RefCell<HashMap<String, String>>,
     update_status: RefCell<HashMap<String, Update>>,
-    target: RefCell<Option<String>>,
     device_accounts: RefCell<BTreeMap<String, DeviceAccounts>>,
     switch_locks: RefCell<HashMap<String, std::sync::Arc<tokio::sync::Semaphore>>>,
     device_shared: RefCell<Vec<Shared>>,
@@ -188,9 +189,8 @@ pub fn install(host: &ScriptHost) {
         });
     }
 
-    let a = agents.clone();
     host.async_action("agents.update", move |id| {
-        let params = a.addressed(json!({ "harness": text(&id) }));
+        let params = json!({ "harness": text(&id) });
         async move {
             engine::get()
                 .call("ApplyHarnessUpdate", params)
@@ -199,11 +199,10 @@ pub fn install(host: &ScriptHost) {
                 .map_err(|error| engine::outcome(&error).to_string())
         }
     });
-    let a = agents.clone();
     host.async_action("agents.set_update_policy", move |args| {
         let id = args.field("id").map(text).unwrap_or_default();
         let policy = args.field("policy").map(text).unwrap_or_default();
-        let params = a.addressed(json!({ "harness": id, "policy": policy }));
+        let params = json!({ "harness": id, "policy": policy });
         async move {
             if !matches!(policy.as_str(), "notify" | "auto-when-idle" | "off") {
                 return Err("invalid".to_string());
@@ -214,11 +213,6 @@ pub fn install(host: &ScriptHost) {
                 .map(|_| Value::Nil)
                 .map_err(|error| engine::outcome(&error).to_string())
         }
-    });
-    let a = agents.clone();
-    host.action("agents.target", move |id| {
-        let id = text(&id);
-        a.retarget(if id.is_empty() { None } else { Some(id) });
     });
     let a = agents.clone();
     host.action("agents.watch_device", move |key| a.watch_device(text(&key)));
@@ -527,7 +521,6 @@ impl Agents {
             accounts: RefCell::default(),
             versions: RefCell::default(),
             update_status: RefCell::default(),
-            target: RefCell::default(),
             device_accounts: RefCell::default(),
             switch_locks: RefCell::default(),
             device_shared: RefCell::default(),
@@ -683,11 +676,9 @@ impl Agents {
                 ])
             })
             .collect();
-        let target = self.target.borrow().as_deref().map_or(Value::Nil, Value::from);
         Value::record([
             ("state", Value::from(state)),
             ("list", Value::List(list.into())),
-            ("target", target),
         ])
     }
 
@@ -698,22 +689,9 @@ impl Agents {
         }
     }
 
-    fn addressed(&self, params: Json) -> Json {
-        addressed_to(self.target.borrow().as_deref(), params)
-    }
-
-    fn spawn_call_to(&self, target: Option<&str>, method: &'static str, params: Json) {
-        let params = addressed_to(target, params);
-        engine::get().spawn(async move {
-            if let Err(error) = engine::get().call(method, params).await {
-                eprintln!("zeron-zgx: agents: {method} failed: {error}");
-            }
-        });
-    }
-
     fn watch_updates(self: &Rc<Self>, rpc: &crate::engine::rpc::Rpc) {
         let heard = Rc::downgrade(self);
-        let watch = rpc.watch("WatchHarnessUpdates", self.addressed(json!({})), move |item| {
+        let watch = rpc.watch("WatchHarnessUpdates", json!({}), move |item| {
             if let Some(agents) = heard.upgrade() {
                 agents.heard_versions(&item);
             }
@@ -721,42 +699,7 @@ impl Agents {
         *self.updates.borrow_mut() = Some(watch);
     }
 
-    fn retarget(self: &Rc<Self>, target: Option<String>) {
-        if *self.target.borrow() == target {
-            return;
-        }
-        *self.target.borrow_mut() = target;
-        let leaving: Vec<(Option<String>, String)> = self
-            .logins
-            .borrow()
-            .values()
-            .filter(|login| login.waiting)
-            .filter_map(|login| Some((login.target.clone(), login.login_id.clone()?)))
-            .collect();
-        for (device, login_id) in leaving {
-            self.spawn_call_to(device.as_deref(), "CancelAgentLogin", json!({ "loginId": login_id }));
-        }
-        self.harnesses.borrow_mut().clear();
-        self.accounts.borrow_mut().clear();
-        self.versions.borrow_mut().clear();
-        self.update_status.borrow_mut().clear();
-        self.installing.borrow_mut().clear();
-        self.logins.borrow_mut().clear();
-        self.sign_ins.borrow_mut().clear();
-        self.resets.borrow_mut().clear();
-        self.reset_generation.set(self.reset_generation.get() + 1);
-        self.updates.borrow_mut().take();
-        self.look.set(Look::Looking);
-        self.publish();
-        if let Some(rpc) = engine::get().current() {
-            self.watch_updates(&rpc);
-        }
-        let agents = self.clone();
-        engine::get().spawn(async move { agents.load().await });
-    }
-
     fn spawn_call(&self, method: &'static str, params: Json) {
-        let params = self.addressed(params);
         engine::get().spawn(async move {
             if let Err(error) = engine::get().call(method, params).await {
                 eprintln!("zeron-zgx: agents: {method} failed: {error}");
@@ -774,7 +717,7 @@ impl Agents {
         match engine::get()
             .call(
                 "ListHarnesses",
-                self.addressed(json!({ "includeRegistry": true, "refresh": true })),
+                json!({ "includeRegistry": true, "refresh": true }),
             )
             .await
         {
@@ -810,13 +753,9 @@ impl Agents {
 
     async fn load_sign_in(self: Rc<Self>, id: String, refresh: bool) {
         let Some(registry_id) = id.strip_prefix("acp.") else { return };
-        let asked_of = self.target.borrow().clone();
         let said = engine::get()
-            .call("GetAcpAgentSignIn", self.addressed(json!({ "id": registry_id, "refresh": refresh })))
+            .call("GetAcpAgentSignIn", json!({ "id": registry_id, "refresh": refresh }))
             .await;
-        if *self.target.borrow() != asked_of {
-            return;
-        }
         match said {
             Ok(state) => {
                 let signing_out = self.sign_ins.borrow().get(&id).is_some_and(|s| s.signing_out);
@@ -839,7 +778,7 @@ impl Agents {
     async fn set_key(self: Rc<Self>, id: String, var: String, value: String) -> Result<Value, Outcome> {
         let Some(registry_id) = id.strip_prefix("acp.").map(str::to_owned) else { return Err("failed") };
         let params = json!({ "id": registry_id, "var": var, "value": value.trim() });
-        match engine::get().call("SetAcpAgentKey", self.addressed(params)).await {
+        match engine::get().call("SetAcpAgentKey", params).await {
             Ok(_) => {
                 self.clone().load_sign_in(id, true).await;
                 Ok(Value::Nil)
@@ -857,7 +796,7 @@ impl Agents {
             state.signing_out = true;
         }
         self.publish();
-        let outcome = engine::get().call("SignOutAcpAgent", self.addressed(json!({ "id": registry_id }))).await;
+        let outcome = engine::get().call("SignOutAcpAgent", json!({ "id": registry_id })).await;
         if let Some(state) = self.sign_ins.borrow_mut().get_mut(&id) {
             state.signing_out = false;
         }
@@ -875,12 +814,11 @@ impl Agents {
     }
 
     async fn load_accounts(&self, fresh_usage: bool) {
-        let params = self.addressed(json!({ "forceUsage": fresh_usage }));
-        let key = self.target.borrow().clone().unwrap_or_default();
-        let generation = self.start_device_load(&key);
+        let params = json!({ "forceUsage": fresh_usage });
+        let generation = self.start_device_load(HERE);
         match engine::get().call("ListAgentAccounts", params).await {
             Ok(snapshot) => {
-                self.keep_device_if_current(key, generation, &snapshot);
+                self.keep_device_if_current(HERE.into(), generation, &snapshot);
             }
             Err(error) => eprintln!("zeron-zgx: agents: accounts unavailable: {error}"),
         }
@@ -889,7 +827,7 @@ impl Agents {
     fn take_accounts_for(&self, key: String, snapshot: &Json) {
         self.changed(&key);
         self.invalidate_device_loads(&key);
-        if self.target.borrow().as_deref().unwrap_or_default() == key {
+        if key == HERE {
             self.apply_accounts_snapshot(key, snapshot);
         } else {
             self.keep_device(key, snapshot);
@@ -962,7 +900,7 @@ impl Agents {
         if let Some(device) = self.device_accounts.borrow_mut().get_mut(&key) {
             device.applied_load = generation;
         }
-        if self.target.borrow().as_deref().unwrap_or_default() == key {
+        if key == HERE {
             self.apply_accounts_snapshot(key, snapshot);
         } else {
             self.keep_device(key, snapshot);
@@ -1290,20 +1228,19 @@ impl Agents {
     }
 
     async fn complete(self: Rc<Self>, id: String, code: String) -> Result<Value, Outcome> {
-        let (generation, login_id, device) = match self.logins.borrow().get(&id) {
+        let (generation, login_id) = match self.logins.borrow().get(&id) {
             Some(login) if login.waiting && login.code => {
-                (login.generation, login.login_id.clone().unwrap_or_default(), login.target.clone())
+                (login.generation, login.login_id.clone().unwrap_or_default())
             }
             _ => return Err("cancelled"),
         };
-        let params = addressed_to(device.as_deref(), json!({ "loginId": login_id, "code": code.trim() }));
-        let key = device.unwrap_or_default();
+        let params = json!({ "loginId": login_id, "code": code.trim() });
         match engine::get().call("CompleteAgentLogin", params).await {
             Ok(snapshot) => {
                 if self.login_generation(&id) != generation {
                     return Err("cancelled");
                 }
-                self.take_accounts_for(key, &snapshot);
+                self.take_accounts_for(HERE.into(), &snapshot);
                 self.settle(&id, generation, false);
                 self.load_accounts(true).await;
                 Ok(Value::Nil)
@@ -1321,8 +1258,6 @@ impl Agents {
 
     async fn sign_in(self: Rc<Self>, id: String, method: Option<String>, provider: Option<String>) -> Result<Value, Outcome> {
         let provider = provider.or_else(|| login_provider(&id).map(String::from));
-        let device = self.target.borrow().clone();
-        let device = device.as_deref();
         let generation = {
             let mut logins = self.logins.borrow_mut();
             let login = logins.entry(id.clone()).or_default();
@@ -1334,7 +1269,6 @@ impl Agents {
             login.command = None;
             login.page = None;
             login.pairing = None;
-            login.target = device.map(Into::into);
             login.provider = provider.clone();
             login.generation
         };
@@ -1346,7 +1280,7 @@ impl Agents {
         if let Some(method) = method.filter(|_| id.starts_with("acp.")) {
             params["provider"] = json!(method);
         }
-        let start = match engine::get().call("StartAgentLogin", addressed_to(device, params)).await {
+        let start = match engine::get().call("StartAgentLogin", params).await {
             Ok(start) => start,
             Err(error) => {
                 eprintln!("zeron-zgx: agents: {id}'s sign-in didn't start: {error}");
@@ -1358,7 +1292,7 @@ impl Agents {
         match self.logins.borrow_mut().get_mut(&id) {
             Some(login) if login.generation == generation => login.login_id = Some(login_id.clone()),
             _ => {
-                self.spawn_call_to(device, "CancelAgentLogin", json!({ "loginId": login_id }));
+                self.spawn_call("CancelAgentLogin", json!({ "loginId": login_id }));
                 return Err("cancelled");
             }
         }
@@ -1407,11 +1341,11 @@ impl Agents {
                 return Err("cancelled");
             }
             if Instant::now() >= until {
-                self.spawn_call_to(device, "CancelAgentLogin", json!({ "loginId": login_id }));
+                self.spawn_call("CancelAgentLogin", json!({ "loginId": login_id }));
                 self.settle(&id, generation, true);
                 return Err("failed");
             }
-            let poll = match engine::get().call("PollAgentLogin", addressed_to(device, json!({ "loginId": login_id }))).await {
+            let poll = match engine::get().call("PollAgentLogin", json!({ "loginId": login_id })).await {
                 Ok(poll) => poll,
                 Err(error) => {
                     eprintln!("zeron-zgx: agents: lost {id}'s sign-in: {error}");
@@ -1492,41 +1426,30 @@ impl Agents {
         login.failed = false;
         login.code = false;
         let login_id = login.login_id.take();
-        let device = login.target.clone();
         drop(logins);
         self.publish();
         if let (true, Some(login_id)) = (was_waiting, login_id) {
-            self.spawn_call_to(device.as_deref(), "CancelAgentLogin", json!({ "loginId": login_id }));
+            self.spawn_call("CancelAgentLogin", json!({ "loginId": login_id }));
         }
     }
 
-    fn apply_harness_mutation(&self, target: Option<&str>, list: Vec<Json>) -> bool {
+    fn apply_harness_mutation(&self, list: Vec<Json>) {
         remember_icons(&list);
-        if self.target.borrow().as_deref() == target {
-            *self.harnesses.borrow_mut() = list;
-            true
-        } else {
-            false
-        }
+        *self.harnesses.borrow_mut() = list;
     }
 
     async fn set_enabled(&self, id: String, enabled: bool) -> Result<Value, Outcome> {
-        let target = self.target.borrow().clone();
         match engine::get()
             .call(
                 "SetHarnessEnabled",
-                addressed_to(
-                    target.as_deref(),
-                    json!({ "harness": id, "enabled": enabled, "includeRegistry": true }),
-                ),
+                json!({ "harness": id, "enabled": enabled, "includeRegistry": true }),
             )
             .await
         {
             Ok(Json::Array(list)) => {
-                if self.apply_harness_mutation(target.as_deref(), list) {
-                    self.publish();
-                }
-                crate::chat::harnesses_changed(target.as_deref());
+                self.apply_harness_mutation(list);
+                self.publish();
+                crate::chat::harnesses_changed();
                 Ok(Value::Nil)
             }
             Ok(_) => Ok(Value::Nil),
@@ -1541,11 +1464,10 @@ impl Agents {
     async fn add_key(&self, id: String, provider: String, key: String, name: Option<String>, base_url: Option<String>) -> Result<Value, String> {
         let mut params = json!({ "harness": id, "provider": provider, "name": name, "baseUrl": base_url });
         params[if base_url.is_some() { "endpointKey" } else { "key" }] = json!(key);
-        let asked_of = self.target.borrow().clone();
-        let before = self.change_of(asked_of.as_deref().unwrap_or_default());
-        match engine::get().call("AddAgentApiKey", addressed_to(asked_of.as_deref(), params)).await {
+        let before = self.change_of(HERE);
+        match engine::get().call("AddAgentApiKey", params).await {
             Ok(snapshot) => {
-                self.apply_change(asked_of.as_deref(), before, &snapshot).await;
+                self.apply_change(before, &snapshot).await;
                 Ok(Value::Nil)
             }
             Err(error) if engine::outcome(&error) == "offline" => Err("offline".into()),
@@ -1554,12 +1476,11 @@ impl Agents {
     }
 
     async fn rename(&self, id: String, account: String, name: String) -> Result<Value, String> {
-        let asked_of = self.target.borrow().clone();
-        let before = self.change_of(asked_of.as_deref().unwrap_or_default());
-        let params = addressed_to(asked_of.as_deref(), json!({ "harness": id, "accountId": account, "name": name }));
+        let before = self.change_of(HERE);
+        let params = json!({ "harness": id, "accountId": account, "name": name });
         match engine::get().call("RenameAgentAccount", params).await {
             Ok(snapshot) => {
-                self.apply_change(asked_of.as_deref(), before, &snapshot).await;
+                self.apply_change(before, &snapshot).await;
                 Ok(Value::Nil)
             }
             Err(error) if engine::outcome(&error) == "offline" => Err("offline".into()),
@@ -1575,20 +1496,18 @@ impl Agents {
         *self.changes.borrow_mut().entry(device.to_owned()).or_default() += 1;
     }
 
-    async fn apply_change(&self, device: Option<&str>, before: u64, snapshot: &Json) {
-        let key = device.unwrap_or_default();
-        let fresh = self.change_of(key) == before && snapshot["accounts"].is_array();
-        if fresh {
-            self.take_accounts_for(key.to_owned(), snapshot);
+    async fn apply_change(&self, before: u64, snapshot: &Json) {
+        if self.change_of(HERE) == before && snapshot["accounts"].is_array() {
+            self.take_accounts_for(HERE.into(), snapshot);
         } else {
-            self.changed(key);
-            self.invalidate_device_loads(key);
-            self.reconcile(key, false).await;
+            self.changed(HERE);
+            self.invalidate_device_loads(HERE);
+            self.reconcile(HERE, false).await;
         }
     }
 
     async fn reconcile(&self, key: &str, fresh_usage: bool) {
-        if self.target.borrow().as_deref().unwrap_or_default() == key {
+        if key == HERE {
             return self.load_accounts(fresh_usage).await;
         }
         let generation = self.start_device_load(key);
@@ -1600,16 +1519,14 @@ impl Agents {
     }
 
     async fn account_call(self: Rc<Self>, method: &'static str, id: String, account: String) -> Result<Value, String> {
-        let asked_of = self.target.borrow().clone();
-        let key = asked_of.clone().unwrap_or_default();
-        let _lock = self.lock_device_switch(&key).await;
-        let before = self.change_of(&key);
+        let _lock = self.lock_device_switch(HERE).await;
+        let before = self.change_of(HERE);
         match engine::get()
-            .call(method, addressed_to(asked_of.as_deref(), json!({ "harness": id, "accountId": account })))
+            .call(method, json!({ "harness": id, "accountId": account }))
             .await
         {
             Ok(snapshot) => {
-                self.apply_change(asked_of.as_deref(), before, &snapshot).await;
+                self.apply_change(before, &snapshot).await;
                 Ok(Value::Nil)
             }
             Err(error) => {
@@ -1626,7 +1543,6 @@ impl Agents {
         if self.resets.borrow().get(&account).is_some_and(|r| r.state == "using") {
             return Err("busy");
         }
-        let device = self.target.borrow().clone();
         let key = self
             .reset_keys
             .borrow_mut()
@@ -1640,14 +1556,9 @@ impl Agents {
             Reset { state: "using", why: None, credit: credit.clone(), at: now_ms(), generation },
         );
         self.publish();
-        let params = addressed_to(
-            device.as_deref(),
-            json!({ "accountId": account, "creditId": credit, "idempotencyKey": key }),
-        );
+        let params = json!({ "accountId": account, "creditId": credit, "idempotencyKey": key });
         let reply = engine::get().call("ConsumeCodexResetCredit", params).await;
-        if *self.target.borrow() != device
-            || self.resets.borrow().get(&account).is_none_or(|r| r.generation != generation)
-        {
+        if self.resets.borrow().get(&account).is_none_or(|r| r.generation != generation) {
             return Err("cancelled");
         }
         let (state, why) = match &reply {
@@ -1691,18 +1602,17 @@ impl Agents {
         if self.installing.borrow().contains(&id) {
             return Err("failed");
         }
-        let target = self.target.borrow().clone();
         self.installing.borrow_mut().push(id.clone());
         self.publish();
         let result = engine::get()
-            .call("InstallHarness", addressed_to(target.as_deref(), json!({ "harness": id })))
+            .call("InstallHarness", json!({ "harness": id }))
             .await;
         self.installing.borrow_mut().retain(|i| *i != id);
         match result {
             Ok(Json::Array(list)) => {
-                self.apply_harness_mutation(target.as_deref(), list);
+                self.apply_harness_mutation(list);
                 self.publish();
-                crate::chat::harnesses_changed(target.as_deref());
+                crate::chat::harnesses_changed();
                 Ok(Value::Nil)
             }
             Ok(_) => {
@@ -2458,22 +2368,6 @@ mod tests {
             "account mutations must invalidate prior in-flight reads"
         );
 
-        let settings_for_a_gen = agents.start_device_load("");
-        *agents.target.borrow_mut() = Some("device-b".into());
-        assert!(
-            agents.keep_device_if_current("".into(), settings_for_a_gen, &stale_snapshot),
-            "Settings reply for device A arriving after navigating to B must still update device A's cache"
-        );
-        assert_eq!(
-            agents.device_accounts.borrow()[""].accounts[0]["id"],
-            "old-acct"
-        );
-        assert_eq!(
-            agents.accounts.borrow()["claude-code"][0]["id"],
-            "new-acct",
-            "reply for a non-selected device must not overwrite Settings target accounts"
-        );
-
         let three_accounts = json!({
             "accounts": [
                 { "harness": "claude-code", "id": "acct-1", "active": true },
@@ -2551,25 +2445,16 @@ mod tests {
         assert_eq!(active_id(&agents).as_deref(), Some("acct-4"));
 
         *agents.harnesses.borrow_mut() = vec![json!({ "id": "codex" })];
-        assert!(!agents.apply_harness_mutation(
-            Some("device-a"),
-            vec![json!({ "id": "claude-code" })],
-        ));
-        assert_eq!(agents.harnesses.borrow()[0]["id"], "codex");
-        assert!(agents.apply_harness_mutation(
-            Some("device-b"),
-            vec![json!({ "id": "claude-code" })],
-        ));
+        agents.apply_harness_mutation(vec![json!({ "id": "claude-code" })]);
         assert_eq!(agents.harnesses.borrow()[0]["id"], "claude-code");
 
-        *agents.target.borrow_mut() = Some("device-b".into());
         let device_a_load = agents.start_device_load("device-a");
-        let device_b_load = agents.start_device_load("device-b");
+        let here_load = agents.start_device_load(HERE);
         let device_a_renamed = json!({
             "accounts": [{ "harness": "claude-code", "id": "renamed-on-a", "active": true }]
         });
-        let device_b_fresh = json!({
-            "accounts": [{ "harness": "claude-code", "id": "fresh-on-b", "active": true }]
+        let here_fresh = json!({
+            "accounts": [{ "harness": "claude-code", "id": "fresh-here", "active": true }]
         });
         agents.take_accounts_for("device-a".into(), &device_a_renamed);
         assert!(
@@ -2577,18 +2462,18 @@ mod tests {
             "mutation reply for device A must invalidate device A's older load"
         );
         assert!(
-            agents.is_current_device_load("device-b", device_b_load),
-            "mutation reply for device A arriving after switching to device B must not invalidate device B's load"
+            agents.is_current_device_load(HERE, here_load),
+            "a mutation reply for another device must not invalidate this computer's load"
         );
         assert_eq!(
             agents.device_accounts.borrow()["device-a"].accounts[0]["id"],
             "renamed-on-a"
         );
         assert!(
-            agents.keep_device_if_current("device-b".into(), device_b_load, &device_b_fresh),
-            "device B's in-flight load must still apply cleanly"
+            agents.keep_device_if_current(HERE.into(), here_load, &here_fresh),
+            "this computer's in-flight load must still apply cleanly"
         );
-        assert_eq!(agents.accounts.borrow()["claude-code"][0]["id"], "fresh-on-b");
+        assert_eq!(agents.accounts.borrow()["claude-code"][0]["id"], "fresh-here");
     }
 
     #[test]
@@ -2761,14 +2646,6 @@ mod tests {
             assert!(agents.switch_locks.borrow().is_empty());
         });
     }
-}
-
-pub(crate) fn shown_target() -> Option<String> {
-    AGENTS.with(|a| a.target.borrow().clone())
-}
-
-pub(crate) fn addressed_to_shown(params: Json) -> Json {
-    addressed_to(shown_target().as_deref(), params)
 }
 
 pub(crate) fn reload() {

@@ -179,7 +179,6 @@ export type CardProps = {
 	on_add_to: ((provider: string) -> ())?,
 	on_add_key: ((provider: string, key: string, name: string?, base_url: string?) -> any)?,
 	on_rename: ((a: Account, name: string) -> any)?,
-	keys_kept: (() -> string?)?,
 	key_request: (() -> string?)?,
 	key_request_seen: (() -> ())?,
 }
@@ -997,8 +996,7 @@ local function key_dialog(c: CardProps, open: State<boolean>, choice: State<stri
 						autofocus = true,
 						input_ref = input,
 						hint = function(): string
-							return (if c.keys_kept then c.keys_kept() else nil)
-								or locale.s("ds.provider_card.key_kept", { agent = c.provider.name })
+							return locale.s("ds.provider_card.key_kept", { agent = c.provider.name })
 						end,
 						error = function(): string?
 							local w = why:get()

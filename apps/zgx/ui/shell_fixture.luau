@@ -637,22 +637,6 @@ projects_stub.delete = function(id: string): any
 	publish()
 	return answer(nil)
 end
-stub.remove_device = function(id: string): any
-	note(`remove_device:{id}`)
-	for i, d in model.devices do
-		if d.id == id then
-			if d.here then
-				return answer({ refused = "here" })
-			elseif d.online then
-				return answer({ refused = "online" })
-			end
-			table.remove(model.devices, i)
-			break
-		end
-	end
-	publish()
-	return answer(nil)
-end
 stub.rename_project_or_say = function(id: string, name: string): any
 	stub.rename_project(id, name)
 	return answer(nil)
@@ -702,26 +686,6 @@ ui.command {
 		model.devices = {}
 		model.projects = {}
 		model.chats = {}
-		publish()
-	end,
-}
-ui.command {
-	id = "fixture.no_devices",
-	title = "Fixture: an engine that answered, with no devices",
-	run = function()
-		model.devices = {}
-		publish()
-	end,
-}
-ui.command {
-	id = "fixture.box_online",
-	title = "Fixture: devbox online now",
-	run = function()
-		for _, d in model.devices do
-			if d.id == "box" then
-				d.online = true
-			end
-		end
 		publish()
 	end,
 }
@@ -1425,8 +1389,8 @@ ui.command {
 		settings.add { id = "profile", title = "Profile", group = "Personal", before = "general", view = function(): Node
 			return ui.text { "Your profile" }
 		end }
-		settings.add { id = "devices", title = "This computer", group = "Devices", before = "archived", view = function(): Node
-			return ui.text { "This computer" }
+		settings.add { id = "devices", title = "Fixture page", group = "Devices", before = "archived", view = function(): Node
+			return ui.text { "Fixture page" }
 		end }
 	end,
 }

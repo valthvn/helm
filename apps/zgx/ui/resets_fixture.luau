@@ -81,7 +81,6 @@ local pending: string? = nil
 
 local stub = agents :: any
 stub.load = function() end
-stub.target = function() end
 stub.use_reset = function(account: string, credit: string)
 	note(`use_reset:{account}:{credit}`)
 	if account ~= codex.id then

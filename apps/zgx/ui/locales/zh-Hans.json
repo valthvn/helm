@@ -1216,7 +1216,7 @@
       },
       "keep_running": {
         "label": "退出后让 Helm 继续运行",
-        "on": "对话会继续进行，其他设备也能访问它们。",
+        "on": "对话会继续进行。",
         "off": "退出时，Helm 会在对话完成后停止。",
         "terms": "后台 退出 关闭 引擎 智能体 运行 停止 内存 电池 background quit close engine agents"
       }
@@ -1586,8 +1586,7 @@
       "dialog_body": "位于 {device}。更改立即生效。",
       "done": "完成",
       "updates": "更新",
-      "description": "设备上的编码智能体及其登录账户。",
-      "device": "设备",
+      "description": "这台电脑上的编码智能体及其登录账户。",
       "add": {
         "row_label": "添加其他智能体",
         "row_description": "{n, plural, other {ACP 注册表中还有 # 个智能体}}。",
@@ -1664,12 +1663,12 @@
           "command": "命令",
           "command_hint": "程序及其参数，与在终端中运行时相同。",
           "env": "环境变量",
-          "env_hint": "每行一个。保存在 {device} 上，不会同步。",
+          "env_hint": "每行一个。保存在 {device} 上。",
           "failed": "无法添加你的智能体"
         },
         "env": {
           "label": "环境变量",
-          "description": "启动时使用的变量，每行一个。保存在 {device} 上，不会同步。"
+          "description": "启动时使用的变量，每行一个。保存在 {device} 上。"
         },
         "terminal": {
           "title": "登录 {name}",
@@ -1679,8 +1678,6 @@
         "remove_row_description": "使用过它的对话会保留。"
       },
       "couldnt_switch": "无法切换账户",
-      "that_device": "那台设备",
-      "remote_key_kept": "保存在 {device} 上 {agent} 的设置中。它通过你的设备连接发送过去，只保存在那台电脑上。",
       "zeron_mcp_only": {
         "label": "仅使用 Helm 的 MCP 服务器",
         "description": "隐藏 {name} 自带的 MCP 服务器和连接器，让它只使用「设置 → MCP」中的服务器，避免重复和多余的 token。",
@@ -1689,44 +1686,12 @@
       }
     },
     "devices": {
-      "title": "设备",
-      "terms": "设备 电脑远程 此设备 其他设备 重命名 移除 删除 machines computers remote this device other devices rename remove delete forget",
-      "yours": {
-        "label": "你的设备",
-        "terms": "在线 上次在线 版本 系统 online last seen version system"
-      },
-      "rename_one": {
-        "label": "重命名设备",
-        "terms": "名称 重命名 name rename call"
-      },
-      "online": "在线",
-      "offline": "离线",
-      "last_seen": "上次在线：{ago}",
-      "couldnt_rename": "无法重命名",
       "try_later": "请稍后重试。",
-      "description": "同步会话的电脑。",
-      "empty_title": "暂无设备",
-      "empty_body": "登录以在设备间同步会话。",
-      "this_device": "此设备",
-      "rename": "重命名",
-      "remove_one": {
-        "label": "移除设备",
-        "terms": "移除 删除 忘记 旧电脑 remove delete forget old computer"
-      },
-      "more_for": "{name}的更多选项",
-      "name_of": "{name}的名称",
-      "remove": "移除…",
-      "remove_online": "当前在线。请先在该设备上退出 Helm。",
-      "remove_title": "移除“{name}”？",
-      "remove_body": "它会从你所有设备的列表中消失。它的会话和项目会保留，你仍可查看，该电脑上的任何内容都不会被删除。如果再次在它上面打开 Helm，它会重新出现。",
-      "remove_confirm": "移除设备",
-      "couldnt_remove": "无法移除",
-      "online_now": "它当前在线。请在该设备上退出 Helm 后重试。",
-      "offline_title": "无法显示你的设备"
+      "this_device": "此设备"
     },
     "projects": {
       "title": "项目",
-      "description": "你的会话所在的文件夹，按设备列出。",
+      "description": "你的会话所在的文件夹。",
       "terms": "项目 文件夹 仓库 重命名 移除 删除 访达 文件管理器 资源管理器 projects folders repositories repos rename remove delete forget finder file manager explorer 图标 表情 颜色 icon emoji color picture",
       "yours": {
         "label": "你的项目",
@@ -1755,7 +1720,7 @@
       "show": "在{platform, select, linux {文件管理器} windows {资源管理器} other {访达}}中显示",
       "remove": "移除…",
       "remove_title": "移除“{name}”？",
-      "remove_sessions": "{n, plural, other {它的 # 个会话将在所有设备上被永久删除。}}",
+      "remove_sessions": "{n, plural, other {它的 # 个会话将被永久删除。}}",
       "remove_none": "它没有会话。",
       "remove_running": "{n, plural, other {其中 # 个正在运行，会先被停止。}}",
       "remove_running_only": "它正在运行，会先被停止。",
@@ -1765,7 +1730,7 @@
       "couldnt_rename": "无法重命名",
       "couldnt_show": "无法显示该文件夹",
       "empty_title": "暂无项目",
-      "empty_body": "在你的某台设备上添加一个文件夹，即可在其中开始会话。",
+      "empty_body": "添加一个文件夹，即可在其中开始会话。",
       "nothing_found": "没有匹配的项目",
       "nothing_found_body": "试试其他名称或文件夹。",
       "offline_title": "无法显示你的项目"
@@ -1895,7 +1860,7 @@
       "heading": "设置",
       "group": {
         "personal": "个人",
-        "devices": "设备",
+        "devices": "此电脑",
         "organization": "组织",
         "workspace": "工作区",
         "customize": "自定义",
@@ -1997,7 +1962,7 @@
       },
       "sleep": {
         "label": "休眠",
-        "description": "右键点击会话并选择“休眠”，它会在所有设备上进入“已休眠”直到你选的时间。如果它向你提问、需要批准或失败，会提前唤醒并回到顶部。",
+        "description": "右键点击会话并选择“休眠”，它会进入“已休眠”直到你选的时间。如果它向你提问、需要批准或失败，会提前唤醒并回到顶部。",
         "terms": "稍后 提醒 唤醒"
       },
       "archive_section": "归档",
@@ -3270,19 +3235,16 @@
         },
         "commands": {
           "title": "以你的身份在此电脑上运行 {list}",
-          "title_on": "以你的身份在 {device} 上运行 {list}",
           "detail": "它可以使用你的登录身份执行 {list} 能做的任何操作。",
           "detail_anything": "这些程序可以使用你的登录做你能做的任何事。",
           "detail_each": "它们以你的身份运行，使用你的登录。"
         },
         "native": {
           "title": "在此电脑上为你的智能体运行它自己的程序",
-          "title_on": "在 {device} 上为你的智能体运行它自己的程序",
           "detail": "它可以执行你能做的任何操作。"
         },
         "service": {
           "title": "在此设备上后台运行",
-          "title_on": "在 {device} 上后台运行",
           "detail": "让它的窗口和你的智能体可以从你的任何设备使用它。它只会做你另外允许的事。"
         }
       },
@@ -3375,18 +3337,10 @@
       "choose_file": "选择文件",
       "offline_title": "插件暂不可用",
       "offline_body": "Helm 重新运行后，你已允许的插件会恢复。",
-      "cant_reach": "现在无法连接 {device}。等它上线后再试一次。",
       "couldnt_switch": "无法开启或关闭 {name}",
       "couldnt_remove": "无法移除该插件",
-      "none_body_device": "从链接安装一个，或在那台电脑上添加。",
       "install_link": "从链接安装",
-      "install_more": "安装",
-      "device_offline_title": "{device} 已离线",
-      "device_offline_body": "等它重新上线并运行 Helm 后，它的插件会显示在这里。",
-      "try_again": "重试",
-      "remove_body_device": "它会立即在 {device} 上的 Helm 各处停止。它的文件夹会移到那台电脑插件文件夹的已移除项目中，以便你想找回。",
-      "install_dialog_title_device": "在 {device} 上安装插件",
-      "install_dialog_body_device": "粘贴 .zeron-plugin 文件、GitHub 发布版或代码仓库的链接，或选择这台电脑上的文件。Helm 会检查是谁签名的，在它在那里运行前，由你允许它请求的权限。"
+      "install_more": "安装"
     },
     "consent": {
       "made_by_you": "由你制作",
@@ -3403,13 +3357,10 @@
       "mine": "这是我的…",
       "not_now": "暂不",
       "allow": "允许",
-      "on_device": "在 {device} 上",
       "unverified_why": "Helm 无法确认它的作者。只有在你信任它的来源时才允许。",
       "unverified_why_from": "Helm 无法确认它的作者。只有在你信任它的来源时才允许：{where}。",
       "made_on_your_device": "由你的另一台设备制作",
       "grew": "自你允许以来新增：",
-      "allow_there": "只在{device}上允许。你的其他电脑会各自询问。",
-      "allow_on": "在{device}上允许",
       "mine_confirm": "将{name}签名为你自己的插件？仅当它是你亲自编写的：从现在起，Helm 会在这台电脑上把它当作你的插件。",
       "mine_cancel": "取消",
       "mine_sign": "签名为我的",
