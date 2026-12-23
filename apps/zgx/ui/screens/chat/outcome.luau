@@ -33,18 +33,17 @@ end
 local function patch(id: string, change: { [string]: any })
 	local now = table.clone(M.by:peek()[id] or {} :: State) :: any
 	for k, v in change do
-		now[k] = if v == ui.null then nil else v
+		now[k] = v
 	end
 	M.by:set_key(id, now)
 end
 
 local function words(err: any): string
-	local said = if type(err) == "table" and err.message then tostring(err.message) else tostring(err)
-	return said
+	return if type(err) == "table" and err.message then tostring(err.message) else tostring(err)
 end
 
 function M.refresh(id: string)
-	ui.call("tasks.work", id):after(function(work: any)
+	sessions.task_work(id):after(function(work: any)
 		local now = table.clone(M.by:peek()[id] or {} :: State)
 		now.work = work
 		M.by:set_key(id, now)
@@ -58,7 +57,7 @@ function M.keep(id: string)
 	end
 	now.busy, now.met = true, nil
 	M.by:set_key(id, now)
-	ui.call("tasks.keep", id):after(function(result: any)
+	sessions.keep_task(id):after(function(result: any)
 		if result.status == "kept" then
 			M.by:set_key(id, { kept = result.into })
 			ds.toast.show { title = locale.s("chat.outcome.kept", { branch = result.into }), tone = "success" }
@@ -76,7 +75,7 @@ end
 
 function M.discard(id: string)
 	patch(id, { busy = true })
-	ui.call("tasks.discard", id):after(function()
+	sessions.discard_task(id):after(function()
 		M.by:set_key(id, nil)
 		ds.toast.show { title = locale.s("chat.outcome.discarded") }
 		local route = require("@app/screens/shell/route")
@@ -178,7 +177,7 @@ function M.Bar(which: () -> string?): Node
 			max_w = function(): number
 				return prefs.conversation_width:get()
 			end,
-			wrap = true,
+			flex_wrap = true,
 			gap = "$space.3",
 			px = "$space.4",
 			py = "$space.3",
@@ -238,7 +237,7 @@ function M.Bar(which: () -> string?): Node
 				},
 			},
 		},
-	}, { enter = { opacity = { 0, 1 }, duration = 160 } })
+	})
 end
 
 function M.Question(): Node

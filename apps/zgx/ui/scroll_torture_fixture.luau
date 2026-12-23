@@ -15,6 +15,9 @@ local material = require("@ds/material")
 material.frosted:set(true)
 
 local sessions = require("@account/sessions")
+;(sessions :: any).task_work = function()
+	return { after = function() end }
+end
 local route = require("@app/screens/shell/route")
 route.launched:set(true)
 require("@app/screens/shell/activity").on:set(false)

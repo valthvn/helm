@@ -52,6 +52,8 @@ pub const BLOCKED: &[&str] = &[
     "home.run_action",
     "home.save_action",
     "sessions.delete",
+    "tasks.keep",
+    "tasks.discard",
     "projects.clone",
     "projects.delete",
     "projects.image_size",
@@ -1681,7 +1683,7 @@ return ui.column {{ ui.text {{ id = "out", function() return out:get() end }} }}
             assert!(!app.text("out").contains("is a preview"), "{action} without a preview: {}", app.text("out"));
             assert_eq!(app.error(), None, "{action}");
         }
-        for action in ["sessions.delete", "plugins.set_off"] {
+        for action in ["sessions.delete", "tasks.keep", "tasks.discard", "plugins.set_off"] {
             set(Some(sleek()));
             assert!(refuse(action).is_err(), "{action}");
             set(None);
