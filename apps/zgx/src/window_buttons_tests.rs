@@ -130,9 +130,9 @@ fn the_panels_strip_clears_windows_caption_buttons_on_their_line() {
     app.frames(10);
     app.click(PANEL);
     app.frames(40);
-    let strip = app.bounds("#panel-strip");
-    assert!(strip.width > 0., "the panel's strip {strip:?}");
-    assert!(strip.y >= 32., "the panel's strip {strip:?} under the caption buttons");
+    let strip = app.bounds("#panel-places");
+    assert!(strip.width > 0., "the panel's views {strip:?}");
+    assert!(strip.y >= 32., "the panel's views {strip:?} under the caption buttons");
     let expand = app.bounds("#panel-expand");
     assert!((mid(expand) - 16.).abs() <= 0.5, "Expand {expand:?} off the caption buttons' line");
     assert!(expand.x + expand.width <= W - 138., "Expand {expand:?} under the caption buttons");

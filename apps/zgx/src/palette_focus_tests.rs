@@ -95,7 +95,7 @@ fn close(app: &mut TestApp, how: Close) {
             assert!(is_open(app), "the first Escape clears, not closes");
         }
         Close::Page => {
-            app.click("role:option ~\"New chat in\"");
+            app.click("role:option ~\"New task in\"");
             app.frames(30);
             app.key(zgx::input::Key::Escape);
             app.frames(20);

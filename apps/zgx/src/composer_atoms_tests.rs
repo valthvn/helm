@@ -882,7 +882,7 @@ fn side_chat_attach_and_drop_insert_inline_chips() {
     }
 
     let mut app = mount_fixture("lanes_fixture.luau");
-    app.click(r#"#session-lanes >> role:button "Open side chat Looking at the tests""#);
+    app.click(r#"#session-lanes >> role:button "Open side task Looking at the tests""#);
     app.frames(30);
     let from = app.bounds("#carry-paths");
     let to = app.bounds(".side-chat-tab");
