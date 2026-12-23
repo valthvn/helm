@@ -81,7 +81,7 @@ impl AgentHost for EngineAgentHost {
                 }
                 let id = crate::new_id();
                 let payload = SessionCommandPayload::Steer { prompt: text.to_owned(), message_id: Some(id.clone()) };
-                self.doc_host.queue_command_with_transfers(chat, payload, Vec::new()).map_err(failed)?;
+                self.doc_host.queue_command(chat, payload).map_err(failed)?;
                 Ok(id)
             }
             Delivery::Run => {
@@ -95,7 +95,7 @@ impl AgentHost for EngineAgentHost {
                 request.attachments = attachments;
                 let id = crate::new_id();
                 let payload = SessionCommandPayload::Run { request, message_id: id.clone() };
-                self.doc_host.queue_command_with_transfers(chat, payload, Vec::new()).map_err(failed)?;
+                self.doc_host.queue_command(chat, payload).map_err(failed)?;
                 Ok(id)
             }
         }
@@ -139,7 +139,7 @@ impl AgentHost for EngineAgentHost {
 
     fn answer(&self, chat: &str, request: &str, answers: Vec<UserInputAnswer>) -> Result<String, String> {
         let payload = SessionCommandPayload::RespondInput { request_id: request.to_owned(), answers };
-        self.doc_host.queue_command_with_transfers(chat, payload, Vec::new()).map_err(|e| e.to_string())
+        self.doc_host.queue_command(chat, payload).map_err(|e| e.to_string())
     }
 
     fn mark_sent_by(&self, chat: &str, id: &str, by: serde_json::Value) {

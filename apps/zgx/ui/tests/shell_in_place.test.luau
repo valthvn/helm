@@ -671,32 +671,6 @@ test("with no sessions at all, the sidebar says so; one arriving takes it away",
 	expect(says()).to_be(false)
 end)
 
-test("the sidebar's foot says what's wrong with the connection, as production's pill does, and nothing while it's fine", function()
-	local app = open()
-	local function says(): string?
-		local tree = app:tree("#shell-sidebar")
-		for _, words in { "Changes could not be saved", "Offline — sends are saved", "Reconnecting…" } do
-			if tree:find(words, 1, true) then
-				return words
-			end
-		end
-		return nil
-	end
-	expect(says()).to_be(nil)
-	for _, case in {
-		{ "connection_reconnecting", "Reconnecting…" },
-		{ "connection_offline", "Offline — sends are saved" },
-		{ "connection_unsaved", "Changes could not be saved" },
-	} do
-		app:command(case[1])
-		app:frames(20)
-		expect(says()).to_be(case[2])
-	end
-	app:command("connection_fine")
-	app:frames(20)
-	expect(says()).to_be(nil)
-end)
-
 test("the Archived shelf shows as asked: ten, then twenty-five more a time", function()
 	local app = open()
 	local function rows(): number

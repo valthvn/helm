@@ -44,7 +44,6 @@ struct Sessions {
     spaces: RefCell<Json>,
     devices: RefCell<Json>,
     live: RefCell<Json>,
-    connectivity: RefCell<Json>,
     confirmed: RefCell<Places>,
     places_ready: Cell<bool>,
     expected: RefCell<Places>,
@@ -627,7 +626,6 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             for (method, slot) in [
                 ("WatchSpaces", Slot::Spaces),
                 ("WatchSidebarPreferences", Slot::Places),
-                ("WatchConnectivity", Slot::Connectivity),
             ] {
                 let heard = Rc::downgrade(&s);
                 watches.push(rpc.watch(method, json!({}), move |item| {
@@ -789,7 +787,6 @@ enum Slot {
     Devices,
     Live,
     Places,
-    Connectivity,
 }
 
 impl Sessions {
@@ -822,7 +819,7 @@ impl Sessions {
                     return;
                 }
             }
-            Slot::Spaces | Slot::Places | Slot::Connectivity => return self.heard(slot, frame.list.clone()),
+            Slot::Spaces | Slot::Places => return self.heard(slot, frame.list.clone()),
         }
         self.publish();
     }
@@ -858,11 +855,6 @@ impl Sessions {
                 }
                 if self.shows_the_same() {
                     self.look_again();
-                    return;
-                }
-            }
-            Slot::Connectivity => {
-                if !replace_changed(&self.connectivity, item) {
                     return;
                 }
             }
@@ -1127,7 +1119,6 @@ impl Sessions {
                 Value::record([("pinned", ids(&places.pinned)), ("sections", Value::List(sections.into()))]),
             ),
             ("places_ready", Value::Bool(self.places_ready.get())),
-            ("connection", connection(&self.connectivity.borrow()).map_or(Value::Nil, Value::from)),
         ]);
         self.show_live(now);
         value
@@ -1687,18 +1678,6 @@ fn changes(from: &Places, to: &Places) -> Vec<Json> {
     out
 }
 
-fn connection(c: &Json) -> Option<&'static str> {
-    let unsaved = c["chats"].as_array().is_some_and(|chats| chats.iter().any(|chat| chat["syncState"] == "storageError"));
-    if unsaved {
-        return Some("unsaved");
-    }
-    match c["state"].as_str() {
-        Some("offline") => Some("offline"),
-        Some("reconnecting") => Some("reconnecting"),
-        _ => None,
-    }
-}
-
 fn local_locator(device: &str) -> String {
     zeron_notify::links::workspace_locator_of("Local", &format!("device:{device}"))
 }
@@ -1819,18 +1798,6 @@ mod tests {
     fn conversation_links_match_production() {
         assert_eq!(super::local_locator("d9"), "e2ee91fa9d910190");
         assert_eq!(super::conversation_link("c 1/x", "abc"), "helm-ade://open/chat/c%201%2Fx?workspace=abc");
-    }
-
-    #[test]
-    fn the_connection_line_follows_production() {
-        use serde_json::json;
-        assert_eq!(super::connection(&json!({ "state": "connected" })), None);
-        assert_eq!(super::connection(&json!({ "state": "disabled" })), None);
-        assert_eq!(super::connection(&Json::Null), None);
-        assert_eq!(super::connection(&json!({ "state": "offline" })), Some("offline"));
-        assert_eq!(super::connection(&json!({ "state": "reconnecting" })), Some("reconnecting"));
-        let unsaved = json!({ "state": "connected", "chats": [{ "chatId": "a", "syncState": "storageError", "connected": true }] });
-        assert_eq!(super::connection(&unsaved), Some("unsaved"));
     }
 
     use super::*;

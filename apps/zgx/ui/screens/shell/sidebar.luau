@@ -8,7 +8,6 @@ local function project_editor(): any
 	return require("@app/screens/shell/project_editor")
 end
 local PrivateText = require("@ds/private_text")
-local status = require("@ds/status")
 local route = require("@app/screens/shell/route")
 local view = require("@app/screens/shell/view")
 local fit = require("@app/screens/shell/fit")
@@ -578,60 +577,11 @@ local function user(): { name: string }
 end
 
 local star: () -> Node
-local CONNECTION: { [string]: string } = {
-	unsaved = "shell.sidebar.connection.unsaved",
-	offline = "shell.sidebar.connection.offline",
-	reconnecting = "shell.sidebar.connection.reconnecting",
-}
-local function connection(): string?
-	local c: any = sessions.connection:get()
-	return if type(c) == "string" and CONNECTION[c] then c else nil
-end
-local function connection_line(): Node
-	return ui.show(
-		function(): boolean
-			return connection() ~= nil
-		end,
-		ui.row {
-			id = "connection-line",
-			w_full = true,
-			shrink = 0,
-			px = "$space.2",
-			pb = "$space.2",
-			gap = "$zeron.space.tight",
-			items = "center",
-			ui.row {
-				shrink = 0,
-				w = 12,
-				items = "center",
-				ui.presence(function(): string
-					return if connection() == "reconnecting" then "ring" else "dot"
-				end, function(glyph: string): Node
-					if glyph == "ring" then
-						return ui.div { shrink = 0, status.StatusIcon { kind = "connecting", size = 10 } }
-					end
-					return ui.div { shrink = 0, w = 5, h = 5, rounded = "$radius.full", bg = "$warning" }
-				end),
-			},
-			ds.FadeText {
-				function(): string
-					local key = CONNECTION[connection() or ""]
-					return if key then locale.s(key) else ""
-				end,
-				grow = 1,
-				text_size = "$font.size.xs",
-				color = "$text.tertiary",
-			},
-		}
-	)
-end
-
 local function foot_notes(): Node
 	local notice_h = ui.use_state(0)
 	return ui.column {
 		w_full = true,
 		shrink = 0,
-		connection_line(),
 		ui.div {
 			w_full = true,
 			on_resize = function(size)

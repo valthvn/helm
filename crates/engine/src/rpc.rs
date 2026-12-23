@@ -120,8 +120,6 @@ struct SetHarnessUpdatePolicyParams {
 struct QueueCommandParams {
     chat_id: String,
     command: SessionCommandPayload,
-    #[serde(default)]
-    transfers: Vec<crate::uploads::AttachmentTransfer>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -140,8 +138,6 @@ struct QueueMessageParams {
     attachments: Vec<String>,
     #[serde(default)]
     hold_for_turn_end: bool,
-    #[serde(default)]
-    transfers: Vec<crate::uploads::AttachmentTransfer>,
     #[serde(default)]
     config: Option<ChatConfig>,
 }
@@ -679,12 +675,6 @@ fn decode_visual_assets(
         out.push((name.clone(), bytes));
     }
     Ok(out)
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct FetchToolBlobParams {
-    blob_ref: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1367,9 +1357,6 @@ impl EngineRpc {
             MutateParams::RemoveDevice { device_id } => {
                 if device_id == self.workspace.device_id() {
                     return Err(RpcError::BadParams("this_device".into()));
-                }
-                if self.workspace.peer_liveness(&device_id) == crate::workspace_host::PeerLiveness::Live {
-                    return Err(RpcError::Failed("device_online".into()));
                 }
                 self.workspace
                     .delete_device(&device_id)
@@ -2226,7 +2213,7 @@ impl RpcService for EngineRpc {
                 let p: QueueCommandParams = parse_params(params)?;
                 let command_id = self
                     .doc_host
-                    .queue_command_with_transfers(&p.chat_id, p.command, p.transfers)
+                    .queue_command(&p.chat_id, p.command)
                     .map_err(|e| RpcError::Failed(e.to_string()))?;
                 RpcReply::value(&serde_json::json!({ "commandId": command_id }))
             }
@@ -2448,13 +2435,6 @@ impl RpcService for EngineRpc {
                 self.viewport_focus.set(&p.viewport_id, p.focused);
                 RpcReply::value(&serde_json::json!({}))
             }
-            methods::FOCUS_CHAT => {
-                let p: ChatParams = parse_params(params)?;
-                self.doc_host
-                    .focus_chat(&p.chat_id)
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({}))
-            }
             methods::WATCH_DOC_MESSAGES => {
                 let opening_tail = params
                     .get("openingTail")
@@ -2557,7 +2537,6 @@ impl RpcService for EngineRpc {
                         &p.text,
                         p.attachments,
                         p.hold_for_turn_end,
-                        p.transfers,
                         p.config,
                     )
                     .map_err(|e| RpcError::Failed(e.to_string()))?;
@@ -2722,90 +2701,9 @@ impl RpcService for EngineRpc {
                     .map_err(|e| RpcError::Failed(e.to_string()))?;
                 RpcReply::value(&serde_json::json!({ "sent": sent }))
             }
-            methods::PROBE_SYNC => {
-                self.workspace.probe();
-                self.doc_host.probe_open_chats();
-                self.doc_host.probe_edge_reachability();
-                RpcReply::value(&serde_json::json!({}))
-            }
-            methods::SYNC_STATUS => {
-                fn room_json(s: &zeron_sync::RoomStatsSnapshot) -> serde_json::Value {
-                    serde_json::json!({
-                        "connected": s.connected,
-                        "synced": s.synced,
-                        "lastPushedMs": s.last_pushed_ms,
-                        "lastAckMs": s.last_ack_ms,
-                        "rejoins": s.rejoins,
-                        "probes": s.probes,
-                        "fullResyncs": s.full_resyncs,
-                        "disconnects": s.disconnects,
-                        "rejected": s.rejected,
-                    })
-                }
-                fn chat2_json(s: &zeron_sync::ChatStatsSnapshot) -> serde_json::Value {
-                    serde_json::json!({
-                        "connected": s.connected,
-                        "cursor": s.cursor,
-                        "headSeq": s.head_seq,
-                        "seqFloor": s.seq_floor,
-                        "checkpointSeq": s.checkpoint_seq,
-                        "checkpointSize": s.checkpoint_size,
-                        "rowCount": s.row_count,
-                        "rowBytes": s.row_bytes,
-                        "pendingPushes": s.pending_pushes,
-                        "rejoins": s.rejoins,
-                        "disconnects": s.disconnects,
-                        "rejected": s.rejected,
-                        "serverResets": s.server_resets,
-                    })
-                }
-                let workspace = self.workspace.sync_status();
-                let chats: Vec<serde_json::Value> = self
-                    .doc_host
-                    .sync_statuses()
-                    .iter()
-                    .map(|(chat_id, room)| {
-                        serde_json::json!({
-                            "chatId": chat_id,
-                            "room": room.as_ref().map(chat2_json),
-                            "state": self.doc_host.chat_sync_state(chat_id),
-                        })
-                    })
-                    .collect();
-                RpcReply::value(&serde_json::json!({
-                    "deviceId": self.doc_host.device_id(),
-                    "nowMs": crate::now_ms(),
-                    "workspace": workspace.as_ref().map(room_json),
-                    "chats": chats,
-                    "resources": self.doc_host.sync_resources(),
-                }))
-            }
-            methods::WATCH_CONNECTIVITY => Ok(RpcReply::Stream(watch_stream(
-                self.doc_host.watch_connectivity(),
-            ))),
-            methods::WATCH_TRANSFERS => Ok(RpcReply::Stream(watch_stream(
-                self.doc_host.watch_transfers(),
-            ))),
-            methods::WATCH_HELD_SENDS => Ok(RpcReply::Stream(watch_stream(
-                self.doc_host.watch_held_sends(),
-            ))),
-            methods::REMOVE_HELD_SEND => {
-                #[derive(Deserialize)]
-                #[serde(rename_all = "camelCase")]
-                struct RemoveHeldSendParams {
-                    chat_id: String,
-                    id: String,
-                }
-                let p: RemoveHeldSendParams = parse_params(params)?;
-                let removed = self
-                    .doc_host
-                    .remove_held_send(&p.chat_id, &p.id)
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "removed": removed }))
-            }
             methods::WATCH_WAITING_MESSAGES => {
                 let p: ChatParams = parse_params(params)?;
-                let (changes, held) = self
+                let changes = self
                     .doc_host
                     .watch_waiting_messages(&p.chat_id)
                     .map_err(|e| RpcError::Failed(e.to_string()))?;
@@ -2813,26 +2711,22 @@ impl RpcService for EngineRpc {
                 let chat = p.chat_id;
                 Ok(RpcReply::Stream(
                     futures::stream::unfold(
-                        (changes, held, true),
-                        move |(mut changes, mut held, first)| {
+                        (changes, true),
+                        move |(mut changes, first)| {
                             let host = host.clone();
                             let chat = chat.clone();
                             async move {
                                 if !first {
-                                    tokio::select! {
-                                        changed = changes.changed() => changed.ok()?,
-                                        changed = held.changed() => changed.ok()?,
-                                    }
+                                    changes.changed().await.ok()?;
                                 }
                                 changes.borrow_and_update();
-                                held.borrow_and_update();
                                 let items = tokio::task::spawn_blocking(move || {
                                     host.waiting_messages(&chat).unwrap_or_default()
                                 })
                                 .await
                                 .unwrap_or_default();
                                 let value = serde_json::json!({ "items": items });
-                                Some((value, (changes, held, false)))
+                                Some((value, (changes, false)))
                             }
                         },
                     )
@@ -4492,15 +4386,6 @@ impl RpcService for EngineRpc {
                     "bytes": image.size,
                 }))
             }
-            methods::FETCH_TOOL_BLOB => {
-                let p: FetchToolBlobParams = parse_params(params)?;
-                let text = self
-                    .doc_host
-                    .fetch_tool_blob(&p.blob_ref)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
-                RpcReply::value(&serde_json::json!({ "text": text }))
-            }
             other => Err(RpcError::UnknownMethod(other.to_string())),
         }
     }
@@ -4600,7 +4485,6 @@ mod tests {
             crate::EngineProfile::local(temp.path()).unwrap(),
             std::sync::Arc::new(HarnessRegistry::new()),
             HarnessId::Codex,
-            None,
         )
         .unwrap();
         let first = core.rpc_service();
@@ -4624,7 +4508,6 @@ mod tests {
             crate::EngineProfile::local(temp.path()).unwrap(),
             std::sync::Arc::new(HarnessRegistry::new()),
             HarnessId::Codex,
-            None,
         )
         .unwrap();
         let rpc = core.rpc_service();
@@ -4654,7 +4537,6 @@ mod tests {
             crate::EngineProfile::local(temp.path()).unwrap(),
             std::sync::Arc::new(HarnessRegistry::new()),
             HarnessId::Codex,
-            None,
         )
         .unwrap();
         let rpc = core.rpc_service();
@@ -4689,7 +4571,6 @@ mod tests {
             crate::EngineProfile::local(temp.path()).unwrap(),
             std::sync::Arc::new(HarnessRegistry::new()),
             HarnessId::Codex,
-            None,
         )
         .unwrap();
         let rpc = core.rpc_service();
@@ -4777,7 +4658,6 @@ mod tests {
             &root.join("engine"),
             registry.clone(),
             HarnessId::Codex,
-            None,
         )
         .unwrap();
         let rpc = core.rpc_service();
@@ -4983,7 +4863,7 @@ mod tests {
         let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
             store,
-            DocHostConfig { device_id: "viewer".into(), default_harness: zeron_proto::HarnessId::Mock, edge: None },
+            DocHostConfig { device_id: "viewer".into(), default_harness: zeron_proto::HarnessId::Mock },
         );
         let handle = host.open("kept").unwrap();
         for i in 0..300 {
@@ -5032,7 +4912,6 @@ mod tests {
             DocHostConfig {
                 device_id: "viewer".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         let handle = host.open("whale").unwrap();
@@ -5433,10 +5312,25 @@ mod context_usage_tests {
     use futures::StreamExt;
     use std::sync::Arc;
 
+    struct Incoming<'a>(&'a Arc<crate::doc_host::ChatDocHandle>);
+
+    impl Incoming<'_> {
+        fn replayed(&self, bytes: &[u8]) {
+            self.0
+                .import_transcript(|| {
+                    self.0.doc().doc().import_with(bytes, crate::transcript_history::REPLAY_ORIGIN)
+                })
+                .unwrap();
+        }
+
+        fn live(&self, bytes: &[u8]) {
+            self.0.import_transcript(|| self.0.doc().doc().import(bytes)).unwrap();
+        }
+    }
+
     #[tokio::test]
     async fn replay_cutoff_travels_with_coalesced_backfill_and_live_content() {
         use crate::doc_host::{DocHost, DocHostConfig};
-        use zeron_sync::chat_client::ChatDocSink;
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
@@ -5444,12 +5338,10 @@ mod context_usage_tests {
             DocHostConfig {
                 device_id: "viewer".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         let handle = host.open("replay-chat").unwrap();
-        let sink = crate::chat2_host::EngineChatSink::new(&handle.doc_arc(), store, "replay-chat")
-            .with_handle(Arc::downgrade(&handle));
+        let sink = Incoming(&handle);
         let mut stream = doc_messages_stream(handle.watch_messages(), handle.doc_arc(), Default::default());
         let first: zeron_doc::TranscriptUpdate =
             serde_json::from_value(stream.next().await.unwrap()).unwrap();
@@ -5474,8 +5366,7 @@ mod context_usage_tests {
                 .unwrap()
         };
         append("cached");
-        sink.apply_checkpoint(&source.export_snapshot().unwrap(), 0)
-            .unwrap();
+        sink.replayed(&source.export_snapshot().unwrap());
         let checkpoint: zeron_doc::TranscriptUpdate = serde_json::from_value(
             tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
                 .await
@@ -5493,21 +5384,19 @@ mod context_usage_tests {
 
         let version = source.doc().oplog_vv();
         append("away");
-        sink.apply_replay_row(
+        sink.replayed(
             &source
                 .doc()
                 .export(loro::ExportMode::updates(&version))
                 .unwrap(),
-            1,
         );
         let version = source.doc().oplog_vv();
         append("live");
-        sink.apply_row(
+        sink.live(
             &source
                 .doc()
                 .export(loro::ExportMode::updates(&version))
                 .unwrap(),
-            2,
         );
         let update: zeron_doc::TranscriptUpdate = serde_json::from_value(
             tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
@@ -5526,12 +5415,11 @@ mod context_usage_tests {
 
         let version = source.doc().oplog_vv();
         append("next-live");
-        sink.apply_row(
+        sink.live(
             &source
                 .doc()
                 .export(loro::ExportMode::updates(&version))
                 .unwrap(),
-            3,
         );
         let update: zeron_doc::TranscriptUpdate = serde_json::from_value(
             tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
@@ -5558,7 +5446,6 @@ mod context_usage_tests {
     #[tokio::test]
     async fn replay_metadata_and_backfill_leave_interleaved_local_content_live() {
         use crate::doc_host::{DocHost, DocHostConfig};
-        use zeron_sync::chat_client::ChatDocSink;
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
@@ -5566,17 +5453,14 @@ mod context_usage_tests {
             DocHostConfig {
                 device_id: "host".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         let handle = host.open("interleaved").unwrap();
-        let sink = crate::chat2_host::EngineChatSink::new(&handle.doc_arc(), store, "interleaved")
-            .with_handle(Arc::downgrade(&handle));
+        let sink = Incoming(&handle);
         let mut stream = doc_messages_stream(handle.watch_messages(), handle.doc_arc(), Default::default());
         stream.next().await.unwrap();
         let source = zeron_doc::SessionDoc::init("interleaved").unwrap();
-        sink.apply_checkpoint(&source.export_snapshot().unwrap(), 0)
-            .unwrap();
+        sink.replayed(&source.export_snapshot().unwrap());
         let entry = |id: &str| zeron_doc::SessionMessageEntry {
             id: id.into(),
             role: zeron_doc::MessageRole::Assistant,
@@ -5592,7 +5476,7 @@ mod context_usage_tests {
         };
         handle.doc().push_message(&entry("local-before")).unwrap();
         source.update_context_usage(Some(10), Some(100)).unwrap();
-        sink.apply_replay_row(&source.export_snapshot().unwrap(), 1);
+        sink.replayed(&source.export_snapshot().unwrap());
         let update: zeron_doc::TranscriptUpdate = serde_json::from_value(
             tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
                 .await
@@ -5610,12 +5494,11 @@ mod context_usage_tests {
         let version = source.doc().oplog_vv();
         source.push_message(&entry("historical")).unwrap();
         handle.doc().push_message(&entry("local-between")).unwrap();
-        sink.apply_replay_row(
+        sink.replayed(
             &source
                 .doc()
                 .export(loro::ExportMode::updates(&version))
                 .unwrap(),
-            2,
         );
         handle.doc().push_message(&entry("local-after")).unwrap();
         let update: zeron_doc::TranscriptUpdate = serde_json::from_value(
@@ -5636,7 +5519,6 @@ mod context_usage_tests {
     #[tokio::test]
     async fn replay_preserves_each_watchers_opening_cutoff_without_consuming_live_text() {
         use crate::doc_host::{DocHost, DocHostConfig};
-        use zeron_sync::chat_client::ChatDocSink;
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
@@ -5644,13 +5526,10 @@ mod context_usage_tests {
             DocHostConfig {
                 device_id: "viewer".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         let handle = host.open("cached-replay").unwrap();
-        let sink =
-            crate::chat2_host::EngineChatSink::new(&handle.doc_arc(), store, "cached-replay")
-                .with_handle(Arc::downgrade(&handle));
+        let sink = Incoming(&handle);
         let source = zeron_doc::SessionDoc::init("cached-replay").unwrap();
         let mut writer = zeron_doc::SegmentWriter::begin(&source, "reply", "host", 0).unwrap();
         let text = |id: &str, value: &str| zeron_doc::MessagePart::Text {
@@ -5659,8 +5538,7 @@ mod context_usage_tests {
         };
         let cached = text("body", "café histórico");
         writer.sync(&[cached.clone()]).unwrap();
-        sink.apply_checkpoint(&source.export_snapshot().unwrap(), 0)
-            .unwrap();
+        sink.replayed(&source.export_snapshot().unwrap());
         let mut first = doc_messages_stream(handle.watch_messages(), handle.doc_arc(), Default::default());
         let opening: zeron_doc::TranscriptUpdate =
             serde_json::from_value(first.next().await.unwrap()).unwrap();
@@ -5671,7 +5549,7 @@ mod context_usage_tests {
 
         let live = text("body", "café histórico y nuevo");
         writer.sync(&[live.clone()]).unwrap();
-        sink.apply_row(&source.export_snapshot().unwrap(), 1);
+        sink.live(&source.export_snapshot().unwrap());
         let update: zeron_doc::TranscriptUpdate = serde_json::from_value(
             tokio::time::timeout(std::time::Duration::from_secs(2), first.next())
                 .await
@@ -5693,7 +5571,7 @@ mod context_usage_tests {
             let id = format!("recovered-{ix}");
             parts.push(text(&id, "otro bloque histórico"));
             writer.sync(&parts).unwrap();
-            sink.apply_replay_row(&source.export_snapshot().unwrap(), 2 + ix);
+            sink.replayed(&source.export_snapshot().unwrap());
             for (stream, expected) in [
                 (&mut first, "café histórico".len()),
                 (&mut second, "café histórico y nuevo".len()),
@@ -5724,7 +5602,6 @@ mod context_usage_tests {
     #[tokio::test]
     async fn reopening_rearms_history_for_previously_live_text() {
         use crate::doc_host::{DocHost, DocHostConfig};
-        use zeron_sync::chat_client::ChatDocSink;
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
@@ -5732,12 +5609,10 @@ mod context_usage_tests {
             DocHostConfig {
                 device_id: "viewer".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         let handle = host.open("reopen").unwrap();
-        let sink = crate::chat2_host::EngineChatSink::new(&handle.doc_arc(), store, "reopen")
-            .with_handle(Arc::downgrade(&handle));
+        let sink = Incoming(&handle);
         let source = zeron_doc::SessionDoc::init("reopen").unwrap();
         let mut writer = zeron_doc::SegmentWriter::begin(&source, "reply", "host", 0).unwrap();
         let part = |text: &str| zeron_doc::MessagePart::Text {
@@ -5747,7 +5622,7 @@ mod context_usage_tests {
         let mut stream = doc_messages_stream(handle.watch_messages(), handle.doc_arc(), Default::default());
         stream.next().await.unwrap();
         writer.sync(&[part("live")]).unwrap();
-        sink.apply_row(&source.export_snapshot().unwrap(), 1);
+        sink.live(&source.export_snapshot().unwrap());
         let _: serde_json::Value =
             tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
                 .await
@@ -5757,7 +5632,7 @@ mod context_usage_tests {
         let mut stream = doc_messages_stream(handle.watch_messages(), handle.doc_arc(), Default::default());
         stream.next().await.unwrap();
         writer.sync(&[part("live plus recovered")]).unwrap();
-        sink.apply_replay_row(&source.export_snapshot().unwrap(), 2);
+        sink.replayed(&source.export_snapshot().unwrap());
         let update: zeron_doc::TranscriptUpdate = serde_json::from_value(
             tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
                 .await
@@ -5775,7 +5650,6 @@ mod context_usage_tests {
     #[tokio::test]
     async fn part_patches_carry_a_reply_s_changed_calls_alone_when_asked_for() {
         use crate::doc_host::{DocHost, DocHostConfig};
-        use zeron_sync::chat_client::ChatDocSink;
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(zeron_sync::DocsStore::open(dir.path()).unwrap());
         let host = DocHost::new(
@@ -5783,12 +5657,10 @@ mod context_usage_tests {
             DocHostConfig {
                 device_id: "viewer".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         );
         let handle = host.open("parts").unwrap();
-        let sink = crate::chat2_host::EngineChatSink::new(&handle.doc_arc(), store, "parts")
-            .with_handle(Arc::downgrade(&handle));
+        let sink = Incoming(&handle);
         let source = zeron_doc::SessionDoc::init("parts").unwrap();
         let mut writer = zeron_doc::SegmentWriter::begin(&source, "reply", "host", 0).unwrap();
         let call = |i: usize, output: Option<&str>| -> zeron_doc::MessagePart {
@@ -5802,7 +5674,7 @@ mod context_usage_tests {
         let mut calls: Vec<_> = (0..40).map(|i| call(i, Some("ok"))).collect();
         calls.push(call(40, None));
         writer.sync(&calls).unwrap();
-        sink.apply_row(&source.export_snapshot().unwrap(), 1);
+        sink.live(&source.export_snapshot().unwrap());
         let options = zeron_doc::DiffOptions { part_patches: true };
         let mut patched = doc_messages_stream(handle.watch_messages(), handle.doc_arc(), options);
         let mut whole = doc_messages_stream(handle.watch_messages(), handle.doc_arc(), Default::default());
@@ -5819,7 +5691,7 @@ mod context_usage_tests {
         calls[40] = call(40, Some("done"));
         calls.push(call(41, None));
         writer.sync(&calls).unwrap();
-        sink.apply_row(&source.export_snapshot().unwrap(), 2);
+        sink.live(&source.export_snapshot().unwrap());
         let value = next(&mut patched).await;
         assert!(value.get("upsert").is_none_or(|u| u.as_array().is_some_and(Vec::is_empty)), "{value}");
         let ids: Vec<_> = value["parts"].as_array().unwrap().iter().map(|p| p["part"]["id"].as_str().unwrap().to_owned()).collect();
@@ -5966,7 +5838,7 @@ mod cold_open_tests {
         }
         let bytes = doc.export_snapshot().unwrap();
         store
-            .save_snapshot_with_cursor(chat_id, &bytes, 0, crate::chat2_host::CHAT2_DOC_EPOCH)
+            .save_snapshot_with_cursor(chat_id, &bytes, 0, crate::chat_persistence::CHAT_DOC_EPOCH)
             .unwrap();
         bytes.len()
     }
@@ -5977,7 +5849,6 @@ mod cold_open_tests {
             DocHostConfig {
                 device_id: "viewer".into(),
                 default_harness: zeron_proto::HarnessId::Mock,
-                edge: None,
             },
         )
     }

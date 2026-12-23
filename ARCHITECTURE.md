@@ -1,25 +1,22 @@
 # Helm — Architecture
 
-Helm is a local-first, multi-device controller for coding agents (Claude Code, Codex, Cursor, OpenCode, Devin, Grok, Hermes, fx, Pi, Antigravity, Muse Code). Everything device-side is written in **Rust**, with a **[zgx](https://zgx.zeron.sh)** desktop UI (native Rust host + hot-reloading Luau interface), and optional support for Zeron's hosted edge (Cloudflare Workers + Durable Objects, not in this repository) for optional multi-device sync and Cloud sandboxes.
+Helm is a local-first controller for coding agents (Claude Code, Codex, Cursor, OpenCode, Devin, Grok, Hermes, fx, Pi, Antigravity, Muse Code). Everything device-side is written in **Rust**, with a **[zgx](https://zgx.zeron.sh)** desktop UI (native Rust host + hot-reloading Luau interface). There is no hosted service: nothing leaves the computer except what the agents themselves send to their providers.
 
 **Core pillars:**
-- **Local-first with optional CRDT sync:** sessions and workspace metadata are Loro CRDT documents persisted locally in SQLite. When signed in, the same documents sync through Cloudflare Durable Objects; offline local profiles never open online transports.
+- **Local only:** sessions and workspace metadata are Loro CRDT documents persisted locally in SQLite.
 - **ZGX desktop app (`apps/zgx`):** the desktop app for macOS (Apple silicon, macOS 13+), Linux, and Windows is built on `zgx` — a GPU-rendered Rust host running a hot-reloading Luau UI (`apps/zgx/ui/`) with first-class templates, signed plugins, and separated themes. (The earlier GPUI frontend in `crates/ui` has been retired.)
 - **Headed or headless:** the desktop app talks to a detached background `helm-ade-engine` process over localhost IPC; Linux servers run the same engine headless (`helm-ade headless`).
 
 ## 1. Topology
 
 ```
-zgx UI (Rust + Luau) ─ localhost IPC ─ engine A ══ DeviceRoom DO relay ══ engine B ─ IPC ─ zgx UI
-                                           │       optional edge Worker: auth, rooms, R2        │
-                                           ├── optional chat2 sync ── ChatRoom DO (per chat) ───┤
-                                           └── workspace registry ─── RegistryRoom DO ──────────┤
-                                                                                                │
+zgx UI (Rust + Luau) ─ localhost IPC ─ engine ─ coding agents
+                                         │
+                                         └── SQLite store, journals and uploads in the data folder
 ```
 
 - **Engine (`crates/engine`, binary `helm-ade-engine`):** pure Rust daemon that runs coding agents, owns auth, terminals, repos/worktrees, checkout-diff sync, local previews, plugin verification/services, MCP tools, and Loro doc hosting. Fully functional headless.
 - **Desktop UI (`apps/zgx`, packaged as `zeron`):** zgx viewport rendering engine state over local WebSocket IPC (`127.0.0.1`). Does not link the engine. Organized around **spaces** (device + folder pairs, grouped by git repository identity in the sidebar) with multi-pane split chats (up to 6 side-by-side in the default **Helm v3** template, or single-page in **Helm v2**), a session companion panel (files, git changes, terminals, browser, previews), customizable templates, signed plugins, and data-only themes.
-- **Edge (Zeron's service, not in this repository):** TypeScript Cloudflare Worker + `ChatRoom` DO (per chat, `chat2` row protocol; legacy `SessionRoom` DO remains deployed only for pre-cutover clients) + per-user `RegistryRoom` DO + R2 attachments + WorkOS JWKS/OAuth auth (`/auth/*`). No Postgres, Hono server, or WebRTC signaling stack.
 
 ### Headed / headless
 Packaged releases ship the ZGX app binary (`helm-ade`) alongside the engine helper (`helm-ade-engine`, built from `apps/zeron`):
@@ -27,7 +24,7 @@ Packaged releases ship the ZGX app binary (`helm-ade`) alongside the engine help
 - **CLI dispatch (`crates/cli`):** `helm-ade` handles `--version`, `update`, `daemon`, and help directly, and delegates engine subcommands (`headless`, `status`, `plugin`, `template`, etc.) to the bundled engine helper beside it (`zeron_cli::Engines::Helper`): `Helm Engine` inside `Helm.app/Contents/MacOS/` on macOS, `helm-ade-engine` beside `zeron` on Linux, and `beta/<version>/engine/helm-ade.exe` on Windows. The standalone `apps/zeron` `zeron` binary links the engine in-process (`Engines::InProcess`) for headless CLI usage and opens no window.
 - **Windowed launch (`apps/zgx/src/engine/manager.rs`, `crates/launch`):** if an engine is already listening on the IPC port (`27754` / `~/.helm-ade` in release builds; `27971` / `~/.helm-ade-staging` in dev builds by default), `zeron` connects to it. Otherwise it spawns the background engine detached (own session/process group, no inherited pipes) so on macOS privacy permissions stay attributed to the app and no background-item approval is needed. Closing or quitting the app leaves the engine and all running sessions alive. The app reconnects if the connection drops, and after an app update the engine restarts into the new bundle once no run or terminal is live (`SupersededRestart`). The engine exits once idle if its app is moved to the Trash or uninstalled, and rotates its log to `.old` past 64 MB.
 - **Updates from another device are transactions** (`crates/update/src/transaction.rs`, `crates/engine/src/update_trial.rs`). The installed version changes in one step, only once a new version has proved it's ready: `app/current` on Linux, an atomic bundle swap on macOS, a rename on Windows. Until then every start runs the old version, which is how a new binary that exits, hangs, or loses power gets undone. The old version copies the SQLite stores, leaves a watchdog, and hands over; the new one holds back what it can't take back (resuming chats, queued messages) until it has committed. A failed trial restores the stores, and `UpdateStatus.update` says which happened under the id `ApplyUpdate` answered with. Only the SQLite stores roll back. Provider CLIs update under running chats where their installer keeps old files (`UpdatePlan::while_chats_run`), and wait otherwise.
-- **Desktop notifications** are the engine's (`desktop_notify.rs`, advertised as `desktop-notifications-v1`): finished runs, questions, failures, connection loss, and agent updates keep arriving with the app closed. Preferences come from the app's settings; "only in the background" uses window focus the app reports (`SetViewportFocus`), and clicking a banner opens the chat via `helm-ade://notification/…` (`apps/zgx/src/links.rs`). The app plays chimes using the same baselines.
+- **Desktop notifications** are the engine's (`desktop_notify.rs`, advertised as `desktop-notifications-v1`): finished runs, questions, failures, and agent updates keep arriving with the app closed. Preferences come from the app's settings; "only in the background" uses window focus the app reports (`SetViewportFocus`), and clicking a banner opens the chat via `helm-ade://notification/…` (`apps/zgx/src/links.rs`). The app plays chimes using the same baselines.
 - **`helm-ade headless`** — engine only. It serves the local profile over localhost IPC.
 
 ### Local-first workspace profiles
@@ -48,23 +45,17 @@ Local sessions are never uploaded. Attachments stay jailed under the profile's u
 
 Engines don't connect to each other. The engine refuses any call whose `targetDeviceId` names another device, instead of running it here by mistake.
 
-Deferred product work in this area:
-
-1. Explicit session selection and copy between local and synced profiles, including attachment copying, provenance, and conflict behavior.
-2. Browsing both scopes simultaneously or switching the visible scope without restarting the engine.
-3. A supported self-hosted backend contract covering authentication modes, room APIs, authorization, persistence, and blob storage. Current endpoint and bearer overrides remain development/deployment seams, not a promised compatibility surface.
-
 ## 2. Data model — all Loro
 
-Two persistent doc kinds. When sync is enabled, session docs ride the `chat2` row protocol (Loro updates as append-only rows + Range-resumable checkpoints, `ChatRoom` DO) and the registry rides its own row-frame protocol; local-only profiles persist the same docs without joining rooms:
+Two persistent doc kinds, both in the profile's store:
 
 1. **Session doc** (per chat) — the transcript + durable command queue (`crates/doc`): `meta` map, `messages` list (parts as list-of-maps with **LoroText bodies** — the measured 1.03× oplog shape; never LWW value rewrites), `commands` list with ledger rules 1–3 (append-only per-device entries; host-only outcomes; dedupe/TTL/supersede evaluation). Continuation splitting at 256 KB, render-only tool parts (full inputs stay in the host's local run journal), tail/diff sidecars. Constants: `STREAM_COMMIT_MS=120`, `DO_FLUSH_MS=5s`, compaction at 8 MB, retain 30 d, tail 64.
 
-2. **Workspace registry doc** (per profile) — the `registry1` snapshot stores spaces (`id`, `deviceId`, `path`, `name?`, `gitDetected`, `checkoutId`, `repositoryId`), the chats index (`id`, `deviceId`, `title`, `archived`, `cwd`, `branch`, `checkoutId`, `spaceId`, `lastSeenAt`, `lastMessagePreview/At`, `config`), devices, session-status rows, and checkout-diff summary pointers. A space is a device+folder pair in the active profile; the owning device's `SpacesSync` stamps git presence so branch pickers and the diff sidebar can gate without another RPC, plus a repository identity (the trunk's root commit, so renames, transfers, and remote spellings don't split a repository; a shallow or empty history falls back to the normalized origin remote, then a device-scoped common-git-dir hash) that groups clones and worktrees of one repository in the sidebar's project mode. Local scope keeps the registry entirely in its profile store. Synced and development scopes join `/registry/{orgId}/ws`, backed by the private per-user room `reg1/{orgId}/{userId}`; rows are never visible to every member of an organization.
+2. **Workspace registry doc** (per profile) — the `registry1` snapshot stores spaces (`id`, `deviceId`, `path`, `name?`, `gitDetected`, `checkoutId`, `repositoryId`), the chats index (`id`, `deviceId`, `title`, `archived`, `cwd`, `branch`, `checkoutId`, `spaceId`, `lastSeenAt`, `lastMessagePreview/At`, `config`), devices, session-status rows, and checkout-diff summary pointers. A space is a device+folder pair in the active profile; the owning device's `SpacesSync` stamps git presence so branch pickers and the diff sidebar can gate without another RPC, plus a repository identity (the trunk's root commit, so renames, transfers, and remote spellings don't split a repository; a shallow or empty history falls back to the normalized origin remote, then a device-scoped common-git-dir hash) that groups clones and worktrees of one repository in the sidebar's project mode. The registry stays entirely in its profile store.
 
-   Writer discipline: each device writes its own device and session-status rows, rows for chats it hosts, and git stamps for spaces it owns. Creates, renames, archives, and seen marks are LWW sets accepted from any device. `deleteSpace` tombstones the space and every chat/session row in it in one commit. Presence uses ephemeral room frames rather than durable heartbeat writes.
+   Writer discipline: each device writes its own device and session-status rows, rows for chats it hosts, and git stamps for spaces it owns. Creates, renames, archives, and seen marks are LWW sets accepted from any device. `deleteSpace` tombstones the space and every chat/session row in it in one commit.
 
-   *Why one registry and not N tiny docs:* the sidebar needs one subscription for the whole list (grouping, resort animations, unseen markers). Its rows contain indexes rather than transcripts, so one local snapshot and, when enabled, one room connection remain bounded and cheap.
+   *Why one registry and not N tiny docs:* the sidebar needs one subscription for the whole list (grouping, resort animations, unseen markers). Its rows contain indexes rather than transcripts, so one local snapshot remains bounded and cheap.
 
 3. **Mirror layer (`crates/doc`)** — typed Rust structs over Loro with incremental application of `doc.subscribe` diffs into cached state (avoiding O(transcript) re-hydration per change) and per-entry change deltas streamed over `WatchDocMessages`.
 
@@ -91,9 +82,9 @@ zeron/
   crates/
     proto/          zeron-proto    # wire types, RPC envelopes, capabilities, pure shared view derivations
     doc/            zeron-doc      # session-doc + workspace-registry schemas, mirror layer, continuations, ledger
-    sync/           zeron-sync     # Loro room client, ephemeral presence, SQLite DocsStore
+    sync/           zeron-sync     # SQLite DocsStore (and the room clients, which nothing uses any more)
     harness/        zeron-harness  # Harness trait + native/ACP drivers for 11 agents + mock
-    engine/         zeron-engine    # sessions engine, doc host, repos/diffs, terminals, plugin host, auth, relay
+    engine/         zeron-engine    # sessions engine, doc host, repos/diffs, terminals, plugin host, auth
     rpc/            zeron-rpc      # typed req/resp/stream over WS + in-memory + device-room virtual sockets
     cli/            zeron-cli      # shared CLI parser & dispatch (`Engines::Helper` in zgx, `Engines::InProcess` in apps/zeron)
     launch/         zeron-launch   # detached engine spawning and bundle/helper resolution
@@ -139,12 +130,12 @@ Detailed developer guide: [`apps/zgx/README.md`](apps/zgx/README.md).
 Engine async runtime is **tokio** throughout:
 
 - **Sessions engine:** per-session broadcast hub, on-disk run journal (resumable `seq` replay, crash recovery with `aborted` stamps), persistent steerable sessions (steering mailbox at step/turn boundaries, background subagent/process tracking, stall/idle handling).
-- **Doc host:** per-chat handle joining rooms when synced, `chat2` row sync + VV backfill, streamed assistant writes at 120 ms commits, host-only command draining with mark-before-execute idempotence in SQLite (`docs.sqlite`), diff sidecar publishing, nudge-driven cold opens.
+- **Doc host:** per-chat handle, streamed assistant writes at 120 ms commits, host-only command draining with mark-before-execute idempotence in SQLite.
 - **Harnesses (`crates/harness`):** one `Harness` trait over native and ACP drivers plus `MockHarness`:
   - **Native drivers:** Claude Code (`claude` stream-json), Codex (`codex app-server` JSON-RPC), Cursor (pinned `@cursor/sdk` shim), OpenCode (`opencode serve` HTTP/SSE), Pi (JSONL RPC), Muse Code (`muse serve` MSP JSON-RPC).
   - **Shared ACP driver (`AcpHarness`):** Devin (`devin acp`), Grok (`grok agent stdio`), Hermes (`hermes acp`), fx (`fx acp`), Antigravity (`agy_acp_server`).
   - Explicit user-triggered CLI installation (`crates/harness/README.md`).
-- **Repos, worktrees & diffs:** `git` subprocess operations, managed worktrees under `~/.helm-ade/worktrees`, filesystem watchers (`notify`) + periodic repair, bounded checkout diffs (3 MiB cap, sha256) published to workspace registry summaries and diff sidecars, workspace search via `fff-search`.
+- **Repos, worktrees & diffs:** `git` subprocess operations, managed worktrees under `~/.helm-ade/worktrees`, filesystem watchers (`notify`) + periodic repair, bounded checkout diffs (3 MiB cap, sha256) published to workspace registry summaries, workspace search via `fff-search`.
 - **Terminals (`crates/engine/src/terminals/`):** `portable-pty` sessions (1 MB replay buffer, detach ≠ close, Job Objects on Windows).
 - **Plugin host & MCP server:** Ed25519 signature verification, snapshot staging, headless plugin services (`service.luau`), guardrails (`zeron-plugin-guard`), and Helm's MCP server (`crates/mcp`) exposing chat, device, plugin, template, theme, visual, and command tools to agents.
 - **Agent accounts & auth:** multi-account credential-slot management, usage/rate-limit probes, OAuth flows.

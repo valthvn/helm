@@ -1,4 +1,4 @@
--- What the composer says of the chat's connection, as Zeron's does (crates/ui composer.rs `link_notice`): this device's own link first (offline, reconnecting), th
+-- What the composer says when the chat's computer can't be reached and a message is on its way there.
 
 local M = {}
 
@@ -10,34 +10,15 @@ local function say(key: string, english: string, args: { [string]: any }?): stri
 end
 
 export type Link = {
-	connection: string?,
 	host_unreachable: boolean?,
 	host: string?,
 	intent: boolean?,
 }
 
-export type Notice = { text: string, tone: string?, spinner: boolean?, action: string? }
+export type Notice = { text: string }
 
 function M.of(link: Link): Notice?
-	local intent = link.intent == true
-	local c = link.connection
-	if c == "offline" then
-		return {
-			text = if intent
-				then say("offline_intent", "Offline — messages will send when you're back online.")
-				else say("offline", "Offline"),
-			tone = "warning",
-		}
-	end
-	if c == "reconnecting" then
-		return {
-			text = if intent
-				then say("reconnecting_intent", "Reconnecting — messages will send once the connection recovers.")
-				else say("reconnecting", "Reconnecting…"),
-			spinner = true,
-		}
-	end
-	if link.host_unreachable and intent then
+	if link.host_unreachable and link.intent then
 		local host = link.host or say("the_host", "the host")
 		return { text = say("unreachable", `Can't reach {host} — messages will send when it's reachable.`, { host = host }) }
 	end

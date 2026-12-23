@@ -70,4 +70,3 @@ zip.workspace = true
 tokio-tungstenite.workspace = true
 tar = "0.4"
 flate2 = "1"
-zeron-sync = { workspace = true, features = ["mock-server"] }

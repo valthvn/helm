@@ -1144,7 +1144,6 @@ mod tests {
             dir.path(),
             Arc::new(crate::HarnessRegistry::new()),
             HarnessId::Mock,
-            None,
         )
         .unwrap();
         core.workspace

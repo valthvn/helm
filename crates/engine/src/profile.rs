@@ -237,7 +237,6 @@ mod tests {
             profile,
             std::sync::Arc::new(crate::default_registry()),
             zeron_proto::HarnessId::Mock,
-            None,
         )
         .unwrap();
 
@@ -261,7 +260,6 @@ mod tests {
             dir.path(),
             std::sync::Arc::new(crate::default_registry()),
             zeron_proto::HarnessId::Mock,
-            None,
         )
         .unwrap();
 

@@ -24,7 +24,7 @@ placeholder and uses the existing 2–15 second retry ladder.
 ```sh
 cargo test -p zeron-proto -p zeron-doc
 cargo test -p zeron-engine generated_image
-cargo test -p zeron-engine --test e2e --test workspace_sync
+cargo test -p zeron-engine --test e2e --test workspace_rows
 cargo test -p zeron-harness codex
 cargo test -p zeron-harness --test codex
 cargo test -p zeron-ui transcript

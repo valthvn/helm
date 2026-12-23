@@ -43,7 +43,6 @@ fn assemble(data_dir: &Path, device_id: &str) -> EngineCore {
         data_dir,
         Arc::new(HarnessRegistry::new()),
         zeron_proto::HarnessId::Mock,
-        None,
     )
     .expect("engine assembles")
 }

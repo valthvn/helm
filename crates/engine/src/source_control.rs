@@ -2431,7 +2431,6 @@ mod tests {
             &dir.path().join("engine"),
             Arc::new(crate::HarnessRegistry::new()),
             zeron_proto::HarnessId::Mock,
-            None,
         )
         .unwrap();
         core.workspace

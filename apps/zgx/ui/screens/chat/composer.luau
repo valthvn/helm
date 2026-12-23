@@ -14,7 +14,7 @@ local art = require("@app/screens/shell/art")
 local shared = require("@app/screens/chat/shared")
 local sessions = require("@account/sessions")
 local LinkNotice = require("@app/screens/chat/link_notice")
-local Outbox = require("@app/screens/chat/outbox")
+local QueueAge = require("@app/screens/chat/queue_age")
 local Where = require("@app/screens/chat/where")
 local Warm = require("@app/screens/chat/warm")
 local DropOverlay = require("@ds/drop_overlay")
@@ -500,50 +500,17 @@ local function Composer(): Node
 			own_notice:set(nil)
 		end
 	end)
-	local outbox = ui.computed(function(): { any }?
-		local s = open()
-		return s and s.waiting
-	end)
-	local removes_held = ui.state("chat_removes_held", nil :: { chat: string, can: boolean }?)
-	ui.effect(function()
-		local chat = session_id:get()
-		if not chat or not Outbox.has(outbox:get()) then
-			return
-		end
-		local known = removes_held:peek()
-		if known and known.chat == chat then
-			return
-		end
-		removes_held:set({ chat = chat, can = false })
-		store.remove_held(chat, "zgx-asks-whether-it-can"):after(function()
-			if session_id:peek() == chat then
-				removes_held:set({ chat = chat, can = true })
-			end
-		end, function(err: any)
-			local m = if type(err) == "table" and err.message then tostring(err.message) else tostring(err)
-			if m ~= "unsupported" and session_id:peek() == chat then
-				removes_held:set(nil)
-			end
-		end)
-	end)
-	local function can_remove_held(): boolean
-		local known = removes_held:get()
-		return known ~= nil and known.chat == session_id:get() and known.can
-	end
 	local shown_queue = ui.computed(function(): { any }
 		local out: { any } = {}
 		local now = os.time()
 		for _, q in queue:get() do
-			if q.at and now - q.at > Outbox.LONG_WAIT then
+			if q.at and now - q.at > QueueAge.LONG_WAIT then
 				local row = table.clone(q)
-				row.age = Outbox.age_words(now - q.at)
+				row.age = QueueAge.words(now - q.at)
 				table.insert(out, row)
 			else
 				table.insert(out, q)
 			end
-		end
-		for _, row in Outbox.rows(outbox:get(), can_remove_held()) do
-			table.insert(out, row)
 		end
 		return out
 	end)
@@ -583,7 +550,6 @@ local function Composer(): Node
 		end
 		local intent = Draft.has_text(shared.text) or #shared.cargo:get() > 0 or #queue:get() > 0
 		return LinkNotice.of {
-			connection = sessions.connection:get(),
 			host_unreachable = host_unreachable,
 			host = host,
 			intent = intent,
@@ -1098,44 +1064,12 @@ local function Composer(): Node
 			turn_running = function(): boolean
 				return running:get()
 			end,
-			on_queue_send = function(row: string)
-				if not Outbox.id_of(row) then
-					asks.on_queue_send(row)
-				end
-			end,
-			on_queue_edit = function(row: string)
-				if not Outbox.id_of(row) then
-					edits.on_queue_edit(row)
-				end
-			end,
+			on_queue_send = asks.on_queue_send,
+			on_queue_edit = edits.on_queue_edit,
 			on_queue_save = edits.on_queue_save,
 			on_queue_cancel = edits.on_queue_cancel,
-			on_queue_remove = function(row: string)
-				local chat = session_id:peek()
-				local sent = Outbox.id_of(row)
-				if sent then
-					if chat and can_remove_held() then
-						local message = nil
-						for _, w in outbox:peek() or {} do
-							if w.id == sent then
-								message = w.message
-								break
-							end
-						end
-						store.remove_held(chat, sent, message):after(function() end, function()
-							own_notice:set { tone = "danger", key = "chat.composer.didnt_remove", dismissable = true }
-						end)
-					end
-					return
-				end
-				asks.on_queue_remove(row)
-			end,
-			on_queue_reorder = function(from: number, to: number)
-				local own = #queue:peek()
-				if from <= own and to <= own then
-					asks.on_queue_reorder(from, to)
-				end
-			end,
+			on_queue_remove = asks.on_queue_remove,
+			on_queue_reorder = asks.on_queue_reorder,
 			todos = asks.todos,
 			tasks = tasks,
 			on_open_task = function(ref: string)

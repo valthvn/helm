@@ -261,7 +261,7 @@ impl Disk {
         registry.register(Arc::new(Recording {
             requests: requests.clone(),
         }));
-        let core = EngineCore::assemble(&self.dir, Arc::new(registry), HarnessId::Mock, None)
+        let core = EngineCore::assemble(&self.dir, Arc::new(registry), HarnessId::Mock)
             .expect("an engine over a damaged store still assembles");
         core.sessions.set_no_ipc_port();
         (core, requests)
@@ -279,7 +279,7 @@ impl Disk {
             requests: requests.clone(),
         }));
         set_up(&registry);
-        let core = EngineCore::assemble(&self.dir, Arc::new(registry), HarnessId::Mock, None)
+        let core = EngineCore::assemble(&self.dir, Arc::new(registry), HarnessId::Mock)
             .expect("engine core assembles");
         core.sessions.set_no_ipc_port();
         (core, requests)
@@ -403,7 +403,7 @@ async fn a_reboot_says_it_only_once() {
     core.shutdown().await;
     drop(core);
     let registry = HarnessRegistry::new();
-    let core = EngineCore::assemble(&disk.dir, Arc::new(registry), HarnessId::Mock, None).unwrap();
+    let core = EngineCore::assemble(&disk.dir, Arc::new(registry), HarnessId::Mock).unwrap();
     core.sessions.set_no_ipc_port();
     settle().await;
     assert_eq!(error_notes(&core).len(), 1);
@@ -437,7 +437,6 @@ async fn a_resume_that_cant_start_says_so() {
         &disk.dir,
         Arc::new(HarnessRegistry::new()),
         HarnessId::Mock,
-        None,
     )
     .unwrap();
     core.sessions.set_no_ipc_port();

@@ -32,7 +32,6 @@ struct HarnessRevision {
 
 #[derive(Default)]
 struct Chats {
-    held: RefCell<Vec<Json>>,
     chats: RefCell<HashMap<String, Json>>,
     chats_heard: Cell<bool>,
     sessions: RefCell<HashMap<String, Json>>,
@@ -47,7 +46,6 @@ struct Chats {
     connect_turn: Cell<u64>,
     views: RefCell<Vec<Weak<View>>>,
     listening: RefCell<Vec<engine::lists::Listening>>,
-    held_watch: RefCell<Option<Watch>>,
     made_here: RefCell<Vec<String>>,
     /// Hosts the engine named when it made a chat, kept until WatchChats
     /// lists the chat with its own, so a snapshot from before it can't lose it.
@@ -644,8 +642,6 @@ struct Pending {
     waiting: &'static str,
     retry: Option<Json>,
     at: Option<String>,
-    held: bool,
-    row: bool,
 }
 
 impl Pending {
@@ -660,7 +656,6 @@ impl Pending {
             ("text", Value::from(words.as_str())),
             ("attachments", carried_value(&self.paths, &quotes, &picks, &comments, &chats)),
             ("waiting", Value::from(self.waiting)),
-            ("held", Value::Bool(self.held)),
             ("here", Value::Bool(true)),
             ("at", self.at.as_deref().map_or(Value::Nil, Value::from)),
             ("copy", copy_value(&words)),
@@ -1045,11 +1040,6 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
         { let allowed = crate::plugins::preview::refuse("chat.retry"); async move { allowed?; v.retry(args).await.map(|_| Value::Nil).map_err(String::from) } }
     });
     let pick = which.clone();
-    host.async_action("chat.remove_held", move |args| {
-        let v = pick(&args);
-        { let allowed = crate::plugins::preview::refuse("chat.remove_held"); async move { allowed?; v.remove_held(args).await.map_err(String::from) } }
-    });
-    let pick = which.clone();
     host.async_action("chat.queue_edit", move |args| {
         let v = pick(&args);
         { let allowed = crate::plugins::preview::refuse("chat.queue_edit"); async move { allowed?; v.begin_edit(args).await.map_err(String::from) } }
@@ -1173,15 +1163,6 @@ impl Chats {
             me.publish_views();
         }));
         *self.listening.borrow_mut() = listening;
-        let weak = Rc::downgrade(self);
-        *self.held_watch.borrow_mut() = Some(rpc.watch("WatchHeldSends", json!({}), move |item| {
-            let Some(me) = weak.upgrade() else { return };
-            let held = item.as_array().cloned().unwrap_or_default();
-            *me.held.borrow_mut() = held.clone();
-            for view in me.views() {
-                view.follow_held(&held);
-            }
-        }));
         *self.rpc.borrow_mut() = Some(rpc.clone());
         let conn_turn = self.advance_connect_turn();
         let turn = self.advance_catalog_turn();
@@ -3171,8 +3152,6 @@ impl View {
         }
         self.draft.set(draft_value("", ""));
         self.subscribe();
-        let held = chats.held.borrow().clone();
-        self.follow_held(&held);
         self.publish_messages();
         self.publish_session();
         if let Some(id) = self.open_id().filter(|id| chats.marks_seen(id)) {
@@ -3681,8 +3660,6 @@ impl View {
             waiting: "sending",
             retry: None,
             at: stamp(now_seconds()),
-            held: false,
-            row: false,
         });
         drop(pending);
         if !fresh && !chats.running(&id) {
@@ -3862,63 +3839,6 @@ impl View {
         sent
     }
 
-    fn follow_held(&self, held: &[Json]) {
-        let mut changed = false;
-        {
-            let mut pending = self.pending.borrow_mut();
-            let message_of = |send: &Json| send["messageId"].as_str().map(str::to_owned);
-            let still_held =
-                |id: &str| held.iter().any(|send| send["messageId"].as_str() == Some(id));
-            pending.retain(|_, prompts| {
-                prompts.retain_mut(|p| {
-                    if !p.held || still_held(&p.id) {
-                        return true;
-                    }
-                    changed = true;
-                    p.held = false;
-                    p.waiting = "sending";
-                    !p.row
-                });
-                !prompts.is_empty()
-            });
-            for send in held {
-                let (Some(chat), Some(message)) = (send["chatId"].as_str(), message_of(send)) else {
-                    continue;
-                };
-                let waiting = if send["failure"].is_string() { "failed" } else { "sending" };
-                let row = send["queueRow"].as_bool() == Some(true);
-                let prompts = pending.entry(chat.to_owned()).or_default();
-                match prompts.iter_mut().find(|p| p.id == message) {
-                    Some(p) => {
-                        changed |= !p.held || p.waiting != waiting;
-                        p.held = true;
-                        p.row = row;
-                        p.waiting = waiting;
-                        p.retry = None;
-                    }
-                    None => {
-                        let (words, paths) =
-                            split_attachments(send["prompt"].as_str().unwrap_or_default());
-                        prompts.push(Pending {
-                            id: message,
-                            words,
-                            paths,
-                            waiting,
-                            retry: None,
-                            at: stamp(send["createdAt"].as_i64().unwrap_or(0) / 1000),
-                            held: true,
-                            row,
-                        });
-                        changed = true;
-                    }
-                }
-            }
-        }
-        if changed {
-            self.publish_messages();
-        }
-    }
-
     fn mark_failed(&self, id: &str, message_id: &str, retry: Option<Json>) {
         if let Some(pending) = self.pending.borrow_mut().get_mut(id)
             && let Some(p) = pending.iter_mut().find(|p| p.id == message_id)
@@ -3941,42 +3861,20 @@ impl View {
         CHATS.with(|c| c.forget_pending_switch(id, message_id));
     }
 
-    async fn remove_held(self: &Rc<Self>, args: Value) -> Result<Value, Outcome> {
-        let id = args.field("id").map(text).unwrap_or_default();
-        let item = args.field("item").map(text).unwrap_or_default();
-        let reply = engine::get()
-            .call("RemoveHeldSend", json!({ "chatId": id, "id": item }))
-            .await
-            .map_err(|e| held_removal_failure(&e))?;
-        let removed = reply["removed"].as_bool() == Some(true);
-        if removed && let Some(message) = args.field("message").map(text).filter(|m| !m.is_empty()) {
-            self.forget_pending(&id, &message);
-            self.publish_messages();
-        }
-        Ok(Value::Bool(removed))
-    }
-
     async fn retry(self: &Rc<Self>, args: Value) -> Result<(), Outcome> {
         let id = args.field("id").map(text).unwrap_or_default();
         let message_id = args.field("message").map(text).unwrap_or_default();
         if self.open_id().as_deref() != Some(&id) {
             return Err("missing");
         }
-        let (run, held) = {
+        let run = {
             let mut pending = self.pending.borrow_mut();
             let prompts = pending.get_mut(&id).ok_or("missing")?;
             let p = prompts.iter_mut().find(|p| p.id == message_id).ok_or("missing")?;
             p.waiting = "sending";
-            (p.retry.clone(), p.held)
+            p.retry.clone()
         };
         self.publish_messages();
-        if held {
-            return engine::get()
-                .call("RetryDelivery", json!({ "chatId": id }))
-                .await
-                .map(|_| ())
-                .map_err(|e| engine::outcome(&e));
-        }
         let Some(run) = run else {
             self.forget_pending(&id, &message_id);
             self.publish_messages();
@@ -7174,15 +7072,6 @@ fn seconds(value: &Json) -> Option<i64> {
     Some(out)
 }
 
-fn held_removal_failure(error: &str) -> Outcome {
-    let lower = error.to_ascii_lowercase();
-    if lower.contains("unknown method") || lower.contains("unknownmethod") {
-        "unsupported"
-    } else {
-        engine::outcome(error)
-    }
-}
-
 fn waiting_value(items: &[Json]) -> Value {
     let secs = |v: &Json| v.as_f64().map_or(Value::Nil, |ms| Value::Num(ms / 1000.));
     let s = |v: &Json| v.as_str().filter(|t| !t.is_empty()).map_or(Value::Nil, Value::from);
@@ -7202,8 +7091,6 @@ fn waiting_value(items: &[Json]) -> Value {
                     ("text", words(&w["prompt"])),
                     ("sent", secs(&w["sentAt"])),
                     ("expires", secs(&w["expiresAt"])),
-                    ("held", Value::Bool(w["held"].as_bool() == Some(true))),
-                    ("failure", s(&w["failure"])),
                 ])
             })
             .collect::<Vec<_>>()
@@ -9609,42 +9496,30 @@ mod tests {
     }
 
     #[test]
-    fn waiting_messages_read_in_seconds_with_their_failure() {
+    fn waiting_messages_read_in_seconds() {
         let items = vec![
             json!({ "id": "c1", "chatId": "s2", "messageId": "m1", "prompt": "Ship it", "issuedBy": "mac",
                 "sentAt": 1_800_000_000_000_i64, "expiresAt": 1_800_604_800_000_i64 }),
-            json!({ "id": "o1", "chatId": "s2", "prompt": "With files", "issuedBy": "mac", "sentAt": 1_800_000_000_000_i64,
-                "held": true, "failure": "too many files are waiting; retry later" }),
+            json!({ "id": "o1", "chatId": "s2", "prompt": "With files", "issuedBy": "mac", "sentAt": 1_800_000_000_000_i64 }),
         ];
         let out: Json = serde_json::from_str(&super::waiting_value(&items).to_json()).unwrap();
         assert_eq!(out[0]["text"], "Ship it");
         assert_eq!(out[0]["message"], "m1");
         assert_eq!(out[0]["sent"], 1_800_000_000.0);
         assert_eq!(out[0]["expires"], 1_800_604_800.0);
-        assert_eq!(out[0]["held"], false);
-        assert!(out[0]["failure"].is_null());
-        assert_eq!(out[1]["held"], true);
         assert!(out[1]["expires"].is_null());
-        assert!(out[1]["failure"].as_str().unwrap().starts_with("too many files"));
     }
 
     #[test]
-    fn an_outbox_send_reads_as_its_words_or_its_files() {
+    fn a_waiting_message_reads_as_its_words_or_its_files() {
         let trailer = "\n\nAttached images (local files — open them to view):\n- /tmp/up/a.png\n- /tmp/up/b.pdf";
         let items = vec![
-            json!({ "id": "o1", "prompt": format!("Look at these{trailer}"), "held": true }),
-            json!({ "id": "o2", "prompt": format!("See the attached image(s).{trailer}"), "held": true }),
+            json!({ "id": "o1", "prompt": format!("Look at these{trailer}") }),
+            json!({ "id": "o2", "prompt": format!("See the attached image(s).{trailer}") }),
         ];
         let out: Json = serde_json::from_str(&super::waiting_value(&items).to_json()).unwrap();
         assert_eq!(out[0]["text"], "Look at these");
         assert_eq!(out[1]["text"], "a.png, b.pdf");
-    }
-
-    #[test]
-    fn an_engine_without_removal_says_so() {
-        assert_eq!(super::held_removal_failure("unknown method: RemoveHeldSend"), "unsupported");
-        assert_eq!(super::held_removal_failure("offline"), "offline");
-        assert_eq!(super::held_removal_failure("chat not found"), "failed");
     }
 
     #[test]
@@ -9969,8 +9844,6 @@ mod tests {
                 waiting: "sending",
                 retry: None,
                 at: None,
-                held: false,
-                row: false,
             }],
         );
         let ids = || -> Vec<String> {

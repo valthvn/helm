@@ -31,8 +31,6 @@ pub fn builtin_plugins_digest() -> &'static str {
 }
 mod change_request_store;
 pub mod change_requests;
-mod chat2_checkpoint;
-pub mod chat2_host;
 mod chat_persistence;
 pub mod commands;
 pub mod commit_credit;
@@ -83,11 +81,11 @@ mod worktree_settings;
 pub use agent_accounts::{AgentAccounts, AgentAccountsConfig};
 pub use change_requests::{ChangeRequestCacheKey, CheckoutChangeRequests};
 pub use diff_sync::{
-    CheckoutDiffSync, DiffFileTextPair, DiffSidecar, DiffSnapshot, TreeSnapshot, TurnSnapshot,
+    CheckoutDiffSync, DiffFileTextPair, DiffSnapshot, TreeSnapshot, TurnSnapshot,
     capture_commit_diff, capture_diff, capture_diff_against, capture_turn_diff,
     discard_working_tree, merge_base, read_diff_file_text, snapshot_tree, working_diff_base,
 };
-pub use doc_host::{ChatDocHandle, DocHost, DocHostConfig, EdgeConfig};
+pub use doc_host::{ChatDocHandle, DocHost, DocHostConfig};
 pub use instance_lock::InstanceLock;
 pub use mcp_servers::McpServers;
 pub use profile::EngineProfile;
@@ -194,43 +192,28 @@ impl EngineCore {
         data_dir: &Path,
         registry: Arc<HarnessRegistry>,
         default_harness: HarnessId,
-        edge: Option<EdgeConfig>,
     ) -> Result<Self, EngineError> {
         let org_id = env_or("HELM_ADE_ORG_ID", DEFAULT_ORG_ID);
         let user_id = env_or("HELM_ADE_USER_ID", DEFAULT_USER_ID);
         let profile = EngineProfile::development(data_dir, &org_id, &user_id);
-        Self::assemble_with_profile(profile, registry, default_harness, edge)
-    }
-
-    pub fn assemble_with_identity(
-        data_dir: &Path,
-        registry: Arc<HarnessRegistry>,
-        default_harness: HarnessId,
-        edge: Option<EdgeConfig>,
-        org_id: &str,
-        user_id: &str,
-    ) -> Result<Self, EngineError> {
-        let profile = EngineProfile::development(data_dir, org_id, user_id);
-        Self::assemble_with_profile(profile, registry, default_harness, edge)
+        Self::assemble_with_profile(profile, registry, default_harness)
     }
 
     pub fn assemble_with_profile(
         profile: EngineProfile,
         registry: Arc<HarnessRegistry>,
         default_harness: HarnessId,
-        edge: Option<EdgeConfig>,
     ) -> Result<Self, EngineError> {
         let data_dir = profile.device_root();
         std::fs::create_dir_all(data_dir)?;
         let lock = InstanceLock::acquire(data_dir)?;
-        Self::assemble_with_profile_locked(profile, registry, default_harness, edge, lock)
+        Self::assemble_with_profile_locked(profile, registry, default_harness, lock)
     }
 
     pub fn assemble_with_profile_locked(
         profile: EngineProfile,
         registry: Arc<HarnessRegistry>,
         default_harness: HarnessId,
-        edge: Option<EdgeConfig>,
         lock: InstanceLock,
     ) -> Result<Self, EngineError> {
         let data_dir = profile.device_root();
@@ -249,7 +232,6 @@ impl EngineCore {
             DocHostConfig {
                 device_id: device_id.clone(),
                 default_harness,
-                edge: edge.clone(),
             },
         );
         let holds_work = zeron_update::transaction::in_trial();
@@ -264,8 +246,6 @@ impl EngineCore {
                 platform: std::env::consts::OS.into(),
                 org_id: profile.org_id().to_string(),
                 user_id: profile.user_id().to_string(),
-                edge: edge.clone(),
-                local_only: matches!(profile.scope(), WorkspaceScope::Local),
             },
         )?;
         doc_host.set_workspace(workspace.clone());
@@ -379,7 +359,7 @@ impl EngineCore {
             registry.clone(),
             repos.clone(),
         ));
-        let diff_sync = CheckoutDiffSync::start(repos.clone(), workspace.clone(), &device_id, edge);
+        let diff_sync = CheckoutDiffSync::start(repos.clone(), workspace.clone(), &device_id);
         let turn_diff = diff_sync.clone();
         sessions.set_turn_listener(Arc::new(move |chat_id, cwd| {
             turn_diff.note_turn_start(chat_id, cwd);
@@ -471,12 +451,6 @@ impl EngineCore {
         Arc::new(rpc)
     }
 
-    pub fn disconnect_edge(&self) {
-        self.previews.stop();
-        self.doc_host.disconnect_edge();
-        self.workspace.disconnect_edge();
-    }
-
     pub async fn shutdown(&self) {
         self.plugins.shutdown().await;
         self.mcp_servers.shutdown();
@@ -545,11 +519,7 @@ impl EngineRuntime {
 
     pub async fn shutdown(&self) {
         self.stop_notifier();
-        self.core
-            .doc_host
-            .checkpoint_relayed_chats_before_stop(std::time::Duration::from_secs(5))
-            .await;
-        self.core.disconnect_edge();
+        self.core.previews.stop();
         self.core.shutdown().await;
     }
 
@@ -609,7 +579,6 @@ impl Engine {
             EngineProfile::local(&config.data_dir)?,
             registry,
             config.default_harness,
-            None,
             lock,
         )?;
         core.registry

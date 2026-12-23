@@ -59,7 +59,6 @@ pub mod methods {
     pub const RETRY_DELIVERY: &str = "RetryDelivery";
     pub const FORK_SIDE_CHAT: &str = "ForkSideChat";
     pub const WATCH_DOC_MESSAGES: &str = "WatchDocMessages";
-    pub const FOCUS_CHAT: &str = "FocusChat";
     pub const SET_VIEWPORT_FOCUS: &str = "SetViewportFocus";
     pub const WATCH_QUEUE: &str = "WatchQueue";
     pub const QUEUE_MESSAGE: &str = "QueueMessage";
@@ -71,13 +70,7 @@ pub mod methods {
     pub const REMOVE_QUEUED_MESSAGE: &str = "RemoveQueuedMessage";
     pub const SEND_QUEUED_MESSAGE_NOW: &str = "SendQueuedMessageNow";
     pub const STEER_QUEUED_MESSAGE_NOW: &str = "SteerQueuedMessageNow";
-    pub const PROBE_SYNC: &str = "ProbeSync";
-    pub const SYNC_STATUS: &str = "SyncStatus";
-    pub const WATCH_CONNECTIVITY: &str = "WatchConnectivity";
-    pub const WATCH_TRANSFERS: &str = "WatchTransfers";
-    pub const WATCH_HELD_SENDS: &str = "WatchHeldSends";
     pub const WATCH_WAITING_MESSAGES: &str = "WatchWaitingMessages";
-    pub const REMOVE_HELD_SEND: &str = "RemoveHeldSend";
     pub const WATCH_CHATS: &str = "WatchChats";
     pub const WATCH_SIDEBAR_PREFERENCES: &str = "WatchSidebarPreferences";
     pub const WATCH_DEVICES: &str = "WatchDevices";
@@ -181,7 +174,6 @@ pub mod methods {
     pub const READ_CHAT_IMAGE_CHUNK: &str = "ReadChatImageChunk";
     pub const PUBLISH_VISUAL: &str = "PublishVisual";
     pub const PUBLISH_IMAGE: &str = "PublishImage";
-    pub const FETCH_TOOL_BLOB: &str = "FetchToolBlob";
     pub const UPDATE_STATUS: &str = "UpdateStatus";
     pub const APPLY_UPDATE: &str = "ApplyUpdate";
     pub const WATCH_HARNESS_UPDATES: &str = "WatchHarnessUpdates";

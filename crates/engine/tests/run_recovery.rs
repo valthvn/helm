@@ -246,7 +246,7 @@ impl Harness for HoldingHarness {
 fn assemble(dir: &std::path::Path, harness: impl Harness + 'static) -> EngineCore {
     let registry = HarnessRegistry::new();
     registry.register(Arc::new(harness));
-    let core = EngineCore::assemble(dir, Arc::new(registry), HarnessId::Mock, None)
+    let core = EngineCore::assemble(dir, Arc::new(registry), HarnessId::Mock)
         .expect("engine core assembles");
     core.sessions.set_ipc_port(27699);
     core
@@ -1047,7 +1047,7 @@ async fn a_rejected_resume_in_a_switched_chat_starts_fresh_and_says_so() {
             }),
         },
     }));
-    let core = EngineCore::assemble(&dir, Arc::new(registry), HarnessId::Mock, None)
+    let core = EngineCore::assemble(&dir, Arc::new(registry), HarnessId::Mock)
         .expect("engine core assembles");
     pre_title(&core);
     let turn = |harness, prompt: &'static str, id: &'static str, replies| {

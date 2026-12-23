@@ -61,8 +61,6 @@ async fn app_watches(
         "WatchSessions",
         "WatchSpaces",
         "WatchSidebarPreferences",
-        "WatchConnectivity",
-        "WatchHeldSends",
         "WatchPlugins",
         "WatchHarnessUpdates",
         "WatchThemes",

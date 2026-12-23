@@ -41,10 +41,6 @@ enum Command {
     Engine,
     #[command(about = "Show the data folder and the engine's status.")]
     Status,
-    #[command(
-        about = "Live sync introspection from the running engine: per-room connection state, last pushed-frame/ack ages, rejoin/probe/resync counters."
-    )]
-    Sync,
     #[cfg(target_os = "linux")]
     #[command(about = "Trigger an Appshot in the running headed instance (desktop shortcut fallback).")]
     Appshot,
@@ -372,7 +368,6 @@ pub enum EngineCommand {
     Headless,
     Engine,
     Status,
-    Sync,
     Mcp,
     McpServers(McpCommand),
     McpPool(Vec<String>),
@@ -467,7 +462,6 @@ pub fn run(version: &'static str, engines: Engines) -> Launch {
         Some(Command::Headless) => engine(EngineCommand::Headless),
         Some(Command::Engine) => engine(EngineCommand::Engine),
         Some(Command::Status) => engine(EngineCommand::Status),
-        Some(Command::Sync) => engine(EngineCommand::Sync),
         Some(Command::Mcp { command: None }) => engine(EngineCommand::Mcp),
         Some(Command::Mcp { command: Some(McpCommand::Servers { args }) }) => {
             let mut full = vec!["servers".to_owned()];
@@ -523,7 +517,6 @@ impl Command {
             Self::Headless
             | Self::Engine
             | Self::Status
-            | Self::Sync
             | Self::Mcp { .. }
             | Self::Tool { .. }
             | Self::Plugin { .. }
@@ -600,7 +593,6 @@ mod tests {
             &["headless"][..],
             &["engine"],
             &["status"],
-            &["sync"],
             &["mcp"],
             &["mcp", "list"],
             &["mcp", "add"],
@@ -631,7 +623,6 @@ mod tests {
             &["headless"][..],
             &["engine"],
             &["status"],
-            &["sync"],
             &["mcp"],
             &["plugin", "list"],
             &["plugin", "export", "focus"],

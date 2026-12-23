@@ -255,7 +255,6 @@ local function publish()
 		archived = archived,
 		places = { pinned = table.clone(model.places.pinned), sections = sections },
 		places_ready = true,
-		connection = (model :: any).connection,
 		children = (model :: any).children,
 	} :: any)
 end
@@ -866,16 +865,6 @@ ui.command {
 		publish()
 	end,
 }
-for _, word in { "unsaved", "offline", "reconnecting", "fine" } do
-	ui.command {
-		id = `connection_{word}`,
-		title = `Connection: {word}`,
-		run = function()
-			(model :: any).connection = if word == "fine" then nil else word
-			publish()
-		end,
-	}
-end
 local function day_start(at: number): number
 	local d = os.date("*t", at) :: any
 	d.hour, d.min, d.sec = 0, 0, 0
