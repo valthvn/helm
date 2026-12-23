@@ -99,7 +99,6 @@ pub mod methods {
     pub const SET_BACKGROUND_SETTINGS: &str = "SetBackgroundSettings";
     pub const QUIT_CHECK: &str = "QuitCheck";
     pub const APP_QUITTING: &str = "AppQuitting";
-    pub const QUIESCE_FOR_SLEEP: &str = "QuiesceForSleep";
     pub const AUTH_STATUS: &str = "AuthStatus";
     pub const SIGN_IN: &str = "SignIn";
     pub const SIGN_IN_HEADLESS: &str = "SignInHeadless";
@@ -211,35 +210,6 @@ pub mod methods {
     pub const CANCEL_HARNESS_UPDATE: &str = "CancelHarnessUpdate";
     pub const DISMISS_HARNESS_UPDATE: &str = "DismissHarnessUpdate";
     pub const SET_HARNESS_UPDATE_POLICY: &str = "SetHarnessUpdatePolicy";
-    pub const CLOUD_STATUS: &str = "CloudStatus";
-    pub const CLOUD_ENABLE: &str = "CloudEnable";
-    pub const CLOUD_DELETE: &str = "CloudDelete";
-    pub const CLOUD_SESSIONS: &str = "CloudSessions";
-    pub const CLOUD_SET_MACHINE: &str = "CloudSetMachine";
-    pub const CLOUD_SET_REACH: &str = "CloudSetReach";
-    pub const CLOUD_SESSION_SET_REACH: &str = "CloudSessionSetReach";
-    pub const CLOUD_SESSION_WAKE: &str = "CloudSessionWake";
-    pub const CLOUD_SESSION_SLEEP: &str = "CloudSessionSleep";
-    pub const CLOUD_SESSION_RETRY: &str = "CloudSessionRetry";
-    pub const CLOUD_SESSION_DELETE: &str = "CloudSessionDelete";
-    pub const CLOUD_USAGE: &str = "CloudUsage";
-    pub const BILLING_STATUS: &str = "BillingStatus";
-    pub const BILLING_CHECKOUT: &str = "BillingCheckout";
-    pub const BILLING_PORTAL: &str = "BillingPortal";
-    pub const VAULT_STATUS: &str = "VaultStatus";
-    pub const VAULT_CONNECT_CODEX: &str = "VaultConnectCodex";
-    pub const VAULT_CONNECT_CLAUDE: &str = "VaultConnectClaude";
-    pub const VAULT_PUT_API_KEY: &str = "VaultPutApiKey";
-    pub const VAULT_AUTHORIZE: &str = "VaultAuthorize";
-    pub const VAULT_DISCONNECT: &str = "VaultDisconnect";
-    pub const VAULT_REVOKE_DEVICE: &str = "VaultRevokeDevice";
-    pub const GITHUB_CONNECT_START: &str = "GithubConnectStart";
-    pub const GITHUB_CONNECT_POLL: &str = "GithubConnectPoll";
-    pub const GITHUB_ACCOUNTS: &str = "GithubAccounts";
-    pub const GITHUB_ACCOUNT_FORGET: &str = "GithubAccountForget";
-    pub const GITHUB_ACCOUNT_ACTIVATE: &str = "GithubAccountActivate";
-    pub const LIST_GITHUB_REPOS: &str = "ListGithubRepos";
-    pub const LIST_CLOUD_BRANCHES: &str = "ListCloudBranches";
 
     pub const LIST_PLUGINS: &str = "ListPlugins";
     pub const WATCH_PLUGINS: &str = "WatchPlugins";
@@ -354,8 +324,6 @@ pub fn local_only(method: &str) -> bool {
             | methods::SET_BUILTIN_PLUGINS
             | methods::POST_NOTIFICATION
             | methods::EXPORT_PLUGIN
-            | methods::CLOUD_SET_REACH
-            | methods::CLOUD_SESSION_SET_REACH
             | methods::UPSERT_MCP_SERVER
             | methods::SET_MCP_SERVER_ENABLED
             | methods::DELETE_MCP_SERVER
@@ -613,15 +581,6 @@ mod tests {
                 )),
                 other => Err(RpcError::UnknownMethod(other.into())),
             }
-        }
-    }
-
-    #[test]
-    fn what_a_cloud_chat_reaches_is_set_by_this_devices_app_alone() {
-        for method in [methods::CLOUD_SET_REACH, methods::CLOUD_SESSION_SET_REACH] {
-            assert!(local_only(method), "{method}");
-            assert!(peer_refused(method, &serde_json::Value::Null), "{method}");
-            assert!(!agent_allowed(method), "{method}");
         }
     }
 

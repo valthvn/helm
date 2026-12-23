@@ -2112,15 +2112,6 @@ pub async fn stage_headless(
     manifest: &Manifest,
     app_root: &Path,
 ) -> anyhow::Result<PathBuf> {
-    stage_headless_on(edge_url, manifest, app_root, on_cloud()).await
-}
-
-async fn stage_headless_on(
-    edge_url: &str,
-    manifest: &Manifest,
-    app_root: &Path,
-    cloud: bool,
-) -> anyhow::Result<PathBuf> {
     require_managed_update_platform()?;
     let version = &manifest.version;
     anyhow::ensure!(
@@ -2154,9 +2145,6 @@ async fn stage_headless_on(
             bail!("tarball {file} did not contain a Helm binary");
         }
         verify_staged_binary(&unpacked.join("helm-ade"), version).await?;
-        if cloud {
-            strip_cloud_unused(&unpacked);
-        }
         match std::fs::rename(&unpacked, &dest) {
             Ok(()) => {}
             Err(_) if dest.join("helm-ade").exists() => {}
@@ -2209,51 +2197,7 @@ pub fn apply_headless(app_root: &Path, version: &str) -> anyhow::Result<()> {
 }
 
 pub fn older_versions_kept() -> usize {
-    older_versions_kept_on(std::env::var("HELM_ADE_DEVICE_PLATFORM").ok().as_deref())
-}
-
-fn older_versions_kept_on(platform: Option<&str>) -> usize {
-    if on_cloud_platform(platform) { 0 } else { 1 }
-}
-
-fn on_cloud_platform(platform: Option<&str>) -> bool {
-    platform == Some("cloud")
-}
-
-fn on_cloud() -> bool {
-    on_cloud_platform(std::env::var("HELM_ADE_DEVICE_PLATFORM").ok().as_deref())
-}
-
-pub const CLOUD_UNUSED_FILES: &[&str] = &[];
-
-pub fn strip_cloud_unused(dir: &Path) {
-    for name in CLOUD_UNUSED_FILES {
-        let path = dir.join(name);
-        if std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file())
-            && let Err(err) = std::fs::remove_file(&path)
-        {
-            tracing::warn!(path = %path.display(), error = %err, "couldn't remove an unused release file");
-        }
-    }
-}
-
-pub fn strip_cloud_unused_installed(app_root: &Path) {
-    if on_cloud() {
-        strip_unused_from_versions(app_root);
-    }
-}
-
-fn strip_unused_from_versions(app_root: &Path) {
-    let Ok(entries) = std::fs::read_dir(app_root) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let named_like_a_version =
-            entry.file_name().to_str().is_some_and(|name| parse_version(name).is_some());
-        if named_like_a_version && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-            strip_cloud_unused(&entry.path());
-        }
-    }
+    1
 }
 
 #[cfg(unix)]
@@ -2509,59 +2453,16 @@ fn in_service_cgroup(cgroups: &str, unit: &str) -> bool {
         .any(|path| path.split('/').any(|part| part == unit))
 }
 
-pub const CLOUD_SERVICE_UNIT: &str = "helm-ade-cloud.service";
-
 pub fn service_unit() -> String {
-    resolve_service_unit(
-        std::env::var("HELM_ADE_SERVICE_UNIT").ok().as_deref(),
-        std::env::var("HELM_ADE_DEVICE_PLATFORM").ok().as_deref(),
-    )
+    std::env::var("HELM_ADE_SERVICE_UNIT")
+        .ok()
+        .filter(|unit| !unit.trim().is_empty())
+        .unwrap_or_else(|| "helm-ade.service".to_owned())
 }
 
-fn resolve_service_unit(unit: Option<&str>, platform: Option<&str>) -> String {
-    match unit.filter(|unit| !unit.trim().is_empty()) {
-        Some(unit) => unit.to_owned(),
-        None if platform == Some("cloud") => CLOUD_SERVICE_UNIT.to_owned(),
-        None => "helm-ade.service".to_owned(),
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ServiceScope {
-    User,
-    System,
-}
-
-impl ServiceScope {
-    pub fn of(unit: &str) -> Self {
-        if unit == CLOUD_SERVICE_UNIT {
-            Self::System
-        } else {
-            Self::User
-        }
-    }
-}
-
-pub fn systemctl_action(unit: &str) -> std::process::Command {
-    match ServiceScope::of(unit) {
-        ServiceScope::User => {
-            let mut command = std::process::Command::new("systemctl");
-            command.arg("--user");
-            command
-        }
-        ServiceScope::System => {
-            let mut command = std::process::Command::new("sudo");
-            command.args(["-n", "systemctl"]);
-            command
-        }
-    }
-}
-
-pub fn systemctl_query(unit: &str) -> std::process::Command {
+pub fn user_systemctl() -> std::process::Command {
     let mut command = std::process::Command::new("systemctl");
-    if ServiceScope::of(unit) == ServiceScope::User {
-        command.arg("--user");
-    }
+    command.arg("--user");
     command
 }
 
@@ -2584,7 +2485,7 @@ pub fn restart_service() -> anyhow::Result<()> {
 }
 
 fn ask_systemd_to_restart(unit: &str) -> anyhow::Result<()> {
-    let output = systemctl_action(unit)
+    let output = user_systemctl()
         .args(["--no-block", "restart", unit])
         .output()
         .context("running systemctl")?;
@@ -4002,41 +3903,6 @@ mod tests {
     }
 
     #[test]
-    fn a_cloud_machine_restarts_its_own_system_unit() {
-        let cloud = resolve_service_unit(None, Some("cloud"));
-        assert_eq!(cloud, CLOUD_SERVICE_UNIT);
-        assert_eq!(ServiceScope::of(&cloud), ServiceScope::System);
-        assert!(in_service_cgroup(
-            "0::/system.slice/helm-ade-cloud.service\n",
-            &cloud
-        ));
-
-        let action = systemctl_action(&cloud);
-        assert_eq!(action.get_program(), "sudo");
-        assert_eq!(
-            action.get_args().collect::<Vec<_>>(),
-            ["-n", "systemctl"],
-            "never --user: that's where it logged \"service restart failed\""
-        );
-        let query = systemctl_query(&cloud);
-        assert_eq!(query.get_program(), "systemctl");
-        assert_eq!(query.get_args().count(), 0);
-
-        let laptop = resolve_service_unit(None, None);
-        assert_eq!(laptop, "helm-ade.service");
-        assert_eq!(ServiceScope::of(&laptop), ServiceScope::User);
-        let action = systemctl_action(&laptop);
-        assert_eq!(action.get_program(), "systemctl");
-        assert_eq!(action.get_args().collect::<Vec<_>>(), ["--user"]);
-
-        assert_eq!(
-            resolve_service_unit(Some("zeron-test.service"), Some("cloud")),
-            "zeron-test.service"
-        );
-        assert_eq!(resolve_service_unit(Some("  "), None), "helm-ade.service");
-    }
-
-    #[test]
     fn a_restart_that_kills_its_own_systemctl_still_counts() {
         assert!(restart_outcome(None, b"").is_ok());
         assert!(restart_outcome(Some(0), b"").is_ok());
@@ -4529,17 +4395,13 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_cloud_machine_keeps_only_the_version_it_runs() {
-        assert_eq!(older_versions_kept_on(Some("cloud")), 0);
-        assert_eq!(older_versions_kept_on(Some("linux")), 1);
-        assert_eq!(older_versions_kept_on(None), 1);
-
+    fn keeping_no_older_version_leaves_the_running_one() {
         let tmp = tempfile::tempdir().unwrap();
         let app_root = tmp.path().join("app");
         versions_installed(&app_root, &["0.2.155", "0.2.156", "0.2.157", "0.2.158"]);
         apply_headless(&app_root, "0.2.158").unwrap();
 
-        prune_installed_versions(&app_root, older_versions_kept_on(Some("cloud")), None);
+        prune_installed_versions(&app_root, 0, None);
 
         assert_eq!(folders(&app_root), ["0.2.158", "current"]);
         assert!(prune_installed_versions(&app_root, 0, None).is_empty());
@@ -4570,28 +4432,6 @@ mod tests {
         std::os::unix::fs::symlink(app_root.join("0.2.12"), app_root.join("current")).unwrap();
         assert!(prune_installed_versions(&app_root, 0, None).is_empty());
         assert_eq!(folders(&app_root), ["0.2.10", "0.2.11", "0.2.12", "current"]);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_cloud_machine_keeps_the_engine_its_headless_runs() {
-        let tmp = tempfile::tempdir().unwrap();
-        let app_root = tmp.path().join("app");
-        versions_installed(&app_root, &["0.2.10", "0.2.11"]);
-        for ver in ["0.2.10", "0.2.11"] {
-            std::fs::write(app_root.join(ver).join("helm-ade-engine"), "desktop").unwrap();
-        }
-        std::fs::create_dir_all(app_root.join("notes")).unwrap();
-        std::fs::write(app_root.join("notes").join("helm-ade-engine"), "not a version").unwrap();
-        apply_headless(&app_root, "0.2.11").unwrap();
-
-        strip_unused_from_versions(&app_root);
-
-        for ver in ["0.2.10", "0.2.11"] {
-            assert!(app_root.join(ver).join("helm-ade-engine").exists(), "{ver}");
-            assert!(app_root.join(ver).join("helm-ade").exists(), "{ver}");
-        }
-        assert!(app_root.join("notes").join("helm-ade-engine").exists());
     }
 
     #[cfg(target_os = "linux")]
@@ -5181,7 +5021,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn a_cloud_machine_stages_a_release_with_its_engine() {
+    async fn a_staged_release_keeps_its_engine() {
         let tmp = tempfile::tempdir().unwrap();
         let pkg = tmp.path().join("pkg");
         std::fs::create_dir_all(pkg.join("zeron-pkg")).unwrap();
@@ -5198,15 +5038,13 @@ mod tests {
             .into(),
             ..Manifest::default()
         };
-        for (cloud, kept) in [(true, true), (false, true)] {
-            let app_root = tmp.path().join(format!("app-{cloud}"));
-            std::fs::create_dir_all(&app_root).unwrap();
-            let (base, server) = serve_forever(bytes.clone()).await;
-            let staged = stage_headless_on(&base, &manifest, &app_root, cloud).await.unwrap();
-            server.abort();
-            assert!(staged.join("helm-ade").is_file(), "cloud {cloud}");
-            assert_eq!(staged.join("helm-ade-engine").exists(), kept, "cloud {cloud}");
-        }
+        let app_root = tmp.path().join("app");
+        std::fs::create_dir_all(&app_root).unwrap();
+        let (base, server) = serve_forever(bytes).await;
+        let staged = stage_headless(&base, &manifest, &app_root).await.unwrap();
+        server.abort();
+        assert!(staged.join("helm-ade").is_file());
+        assert!(staged.join("helm-ade-engine").exists());
     }
 
     #[test]

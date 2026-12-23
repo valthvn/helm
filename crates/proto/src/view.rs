@@ -200,22 +200,6 @@ pub fn project_key(space: &Space) -> String {
     }
 }
 
-pub fn cloud_repository_id(spaces: &[Space], github_repo: &str) -> String {
-    spaces
-        .iter()
-        .filter(|s| !s.device_id.starts_with(crate::CLOUD_DEVICE_PREFIX))
-        .filter(|s| {
-            s.github_repo
-                .as_deref()
-                .is_some_and(|repo| repo.eq_ignore_ascii_case(github_repo))
-        })
-        .filter_map(|s| s.repository_id.as_deref().map(|id| (s, id)))
-        .filter(|(_, id)| !id.strip_prefix("commit:").unwrap_or(id).contains(':'))
-        .min_by_key(|(s, id)| (!id.starts_with("commit:"), s.created_at, s.id.as_str()))
-        .map(|(_, id)| id.to_string())
-        .unwrap_or_else(|| format!("github.com/{}", github_repo.to_lowercase()))
-}
-
 pub fn representative_space<'a>(spaces: &'a [Space], space: &'a Space) -> &'a Space {
     let Some(repository_id) = space.repository_id.as_deref() else {
         return space;
@@ -283,33 +267,6 @@ mod project_tests {
             icon: None,
             created_at: DateTime::<Utc>::UNIX_EPOCH + chrono::TimeDelta::minutes(minutes),
         }
-    }
-
-    #[test]
-    fn a_cloud_project_takes_the_identity_of_a_clone_of_its_repository() {
-        let github = |mut s: Space, repo: &str| {
-            s.github_repo = Some(repo.into());
-            s
-        };
-        assert_eq!(cloud_repository_id(&[], "Acme/App"), "github.com/acme/app");
-        let spaces = vec![
-            github(
-                space("shallow", "vps", Some("github.com/acme/app"), 0),
-                "acme/app",
-            ),
-            github(space("full", "mac", Some("commit:abc"), 1), "Acme/App"),
-            github(space("sub", "mac", Some("commit:abc:web"), 0), "acme/app"),
-            github(
-                space("cloud", "cloud-1", Some("github.com/acme/app"), 0),
-                "acme/app",
-            ),
-            github(space("other", "mac", Some("commit:def"), 0), "acme/other"),
-        ];
-        assert_eq!(cloud_repository_id(&spaces, "acme/app"), "commit:abc");
-        assert_eq!(
-            cloud_repository_id(&spaces[..1], "acme/app"),
-            "github.com/acme/app"
-        );
     }
 
     #[test]
@@ -748,9 +705,6 @@ fn tool_chip_content_raw(call: &crate::ToolCall) -> (&'static str, String) {
             ("Todo", format!("{done}/{} done", items.len()))
         }
         ToolCall::Mcp { server, tool, .. } => ("MCP", format!("{server} · {tool}")),
-        call @ ToolCall::Unknown { name, .. } if crate::cloud_setup_step(call).is_some() => {
-            ("Cloud", name.clone())
-        }
         ToolCall::Unknown { name, .. } => match name.strip_prefix("Agent: ") {
             Some(description) => ("Agent", description.to_owned()),
             None if name == "Agent" => ("Agent", String::new()),
@@ -761,24 +715,6 @@ fn tool_chip_content_raw(call: &crate::ToolCall) -> (&'static str, String) {
 
 pub fn tool_group_summary(tools: &[(crate::ToolCall, bool)]) -> String {
     use crate::ToolCall;
-    if !tools.is_empty() {
-        let steps: Option<Vec<&str>> = tools
-            .iter()
-            .map(|(call, _)| crate::cloud_setup_step(call))
-            .collect();
-        if let Some(steps) = steps {
-            let mut summary = if steps.contains(&"wake") {
-                "Woke the Cloud machine".to_string()
-            } else {
-                "Set up the Cloud machine".to_string()
-            };
-            let failed = tools.iter().filter(|(_, is_error)| *is_error).count();
-            if failed > 0 {
-                summary.push_str(&format!(" · {failed} failed"));
-            }
-            return summary;
-        }
-    }
     let mut commands = 0usize;
     let mut edited: Vec<&str> = Vec::new();
     let mut reads = 0usize;
@@ -1208,52 +1144,3 @@ mod input_outcome_tests {
     }
 }
 
-#[cfg(test)]
-mod cloud_setup_tests {
-    use super::*;
-    use crate::ToolCall;
-
-    fn step(step: &str, name: &str) -> ToolCall {
-        ToolCall::Unknown {
-            name: name.into(),
-            input: Some(
-                serde_json::json!({ crate::CLOUD_SETUP_KEY: step, "command": "git clone x" }),
-            ),
-        }
-    }
-
-    #[test]
-    fn cloud_setup_steps_read_as_what_happened_to_the_machine() {
-        let start = step("start", "Started a machine");
-        let clone = step("clone", "Cloned acme/app");
-        assert_eq!(crate::cloud_setup_step(&clone), Some("clone"));
-        assert_eq!(
-            tool_chip_content(&clone),
-            ("Cloud", "Cloned acme/app".to_string())
-        );
-        assert_eq!(
-            tool_group_summary(&[(start.clone(), false), (clone.clone(), false)]),
-            "Set up the Cloud machine"
-        );
-        assert_eq!(
-            tool_group_summary(&[(step("wake", "Woke the machine"), false)]),
-            "Woke the Cloud machine"
-        );
-        assert_eq!(
-            tool_group_summary(&[(start, false), (clone.clone(), true)]),
-            "Set up the Cloud machine · 1 failed"
-        );
-        let exec = ToolCall::Exec {
-            command: "ls".into(),
-        };
-        assert_eq!(
-            tool_group_summary(&[(clone, false), (exec, false)]),
-            "Ran 1 command · called 1 tool"
-        );
-        let other = ToolCall::Unknown {
-            name: "x".into(),
-            input: Some(serde_json::json!({"a": 1})),
-        };
-        assert_eq!(crate::cloud_setup_step(&other), None);
-    }
-}

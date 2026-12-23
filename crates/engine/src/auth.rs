@@ -16,10 +16,7 @@ const SIGN_IN_TTL: Duration = Duration::from_secs(15 * 60);
 const TOKEN_SLACK: Duration = Duration::from_secs(30);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(15);
 const REFRESH_RETRY_BASE: Duration = Duration::from_secs(1);
-const RUNNER_RETRY_BASE: Duration = Duration::from_millis(250);
-const RUNNER_CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const REFRESH_RETRY_CAP: Duration = Duration::from_secs(5);
-const RUNNER_REJECTED_RETRY: Duration = Duration::from_secs(60);
 
 type RefreshFlight =
     futures::future::Shared<futures::future::BoxFuture<'static, Result<Option<String>, String>>>;
@@ -210,15 +207,6 @@ impl AccessEntry {
         }
     }
 
-    fn with_ttl(token: String, ttl: Duration) -> Self {
-        Self {
-            token,
-            ttl,
-            got_at: Instant::now(),
-            got_wall: std::time::SystemTime::now(),
-        }
-    }
-
     fn remaining(&self) -> Duration {
         let monotonic = self.got_at.elapsed();
         let wall = std::time::SystemTime::now()
@@ -244,8 +232,6 @@ struct AuthInner {
     refresh_retry: Mutex<RefreshRetry>,
     retry_tx: watch::Sender<u64>,
     loopback: tokio::sync::Mutex<Option<u16>>,
-    runner: Option<Arc<crate::runner::RunnerIdentity>>,
-    runner_rejected: std::sync::atomic::AtomicBool,
     step_up: Mutex<Option<(String, Instant)>>,
     step_up_states: Mutex<std::collections::HashSet<String>>,
     fresh_ticket: Mutex<Option<FreshTicketHook>>,
@@ -332,19 +318,7 @@ impl Auth {
             (Some(_), None) => AuthState::SignedOut,
         };
         let loaded_workos_session = workos.is_some() && stored.is_some();
-        Self::assemble(config, workos, loaded_workos_session, stored, initial, None)
-    }
-
-    pub fn new_runner(config: AuthConfig, identity: Arc<crate::runner::RunnerIdentity>) -> Self {
-        let initial = AuthState::SignedIn {
-            user: AuthUser {
-                id: identity.user_id().to_string(),
-                email: String::new(),
-                name: None,
-            },
-            org_id: Some(identity.org_id().to_string()),
-        };
-        Self::assemble(config, None, false, None, initial, Some(identity))
+        Self::assemble(config, workos, loaded_workos_session, stored, initial)
     }
 
     fn assemble(
@@ -353,16 +327,14 @@ impl Auth {
         loaded_workos_session: bool,
         stored: Option<StoredSession>,
         initial: AuthState,
-        runner: Option<Arc<crate::runner::RunnerIdentity>>,
     ) -> Self {
         let (state_tx, _) = watch::channel(initial);
         let (token_tx, _) = watch::channel(0);
         let (retry_tx, _) = watch::channel(0);
-        let mut http = reqwest::Client::builder().timeout(HTTP_TIMEOUT);
-        if runner.is_some() {
-            http = http.connect_timeout(RUNNER_CONNECT_TIMEOUT);
-        }
-        let http = http.build().unwrap_or_else(|_| reqwest::Client::new());
+        let http = reqwest::Client::builder()
+            .timeout(HTTP_TIMEOUT)
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
         Self {
             inner: Arc::new(AuthInner {
                 config,
@@ -380,27 +352,11 @@ impl Auth {
                 refresh_retry: Mutex::new(RefreshRetry::default()),
                 retry_tx,
                 loopback: tokio::sync::Mutex::new(None),
-                runner,
-                runner_rejected: std::sync::atomic::AtomicBool::new(false),
                 step_up: Mutex::new(None),
                 step_up_states: Mutex::new(std::collections::HashSet::new()),
                 fresh_ticket: Mutex::new(None),
             }),
         }
-    }
-
-    pub fn is_runner(&self) -> bool {
-        self.inner.runner.is_some()
-    }
-
-    pub fn runner_identity(&self) -> Option<Arc<crate::runner::RunnerIdentity>> {
-        self.inner.runner.clone()
-    }
-
-    fn runner_rejected(&self) -> bool {
-        self.inner
-            .runner_rejected
-            .load(std::sync::atomic::Ordering::SeqCst)
     }
 
     pub async fn detect(mut config: AuthConfig) -> Self {
@@ -456,9 +412,6 @@ impl Auth {
     }
 
     pub fn user_id(&self) -> Option<String> {
-        if let Some(runner) = &self.inner.runner {
-            return Some(runner.user_id().to_string());
-        }
         if self.inner.workos.is_none() {
             let dev = &self.inner.config.dev_user_id;
             return Some(dev.split('@').next().unwrap_or(dev).to_string());
@@ -467,9 +420,6 @@ impl Auth {
     }
 
     pub async fn access_token(&self) -> Result<String, TokenError> {
-        if self.inner.runner.is_some() {
-            return self.runner_access_token().await;
-        }
         if self.inner.workos.is_none() {
             return Ok(self.inner.config.dev_user_id.clone());
         }
@@ -506,7 +456,7 @@ impl Auth {
     pub fn spawn_refresh_loop(&self) -> tokio::task::JoinHandle<()> {
         let auth = self.clone();
         tokio::spawn(async move {
-            if auth.inner.workos.is_none() && auth.inner.runner.is_none() {
+            if auth.inner.workos.is_none() {
                 return;
             }
             let mut state_rx = auth.watch_state();
@@ -704,10 +654,6 @@ impl Auth {
     }
 
     pub fn sign_out(&self) {
-        if self.is_runner() {
-            tracing::info!("auth: sign-out ignored on a Cloud runner");
-            return;
-        }
         let mut sign_in = lock(&self.inner.sign_in);
         self.clear_session(&mut sign_in);
     }
@@ -1020,19 +966,10 @@ impl Auth {
             match &result {
                 Err(err) if organization_id.is_none() => {
                     retry.failures = retry.failures.saturating_add(1);
-                    let base = if self.inner.runner.is_some() {
-                        RUNNER_RETRY_BASE
-                    } else {
-                        REFRESH_RETRY_BASE
-                    };
-                    let backoff = base.saturating_mul(1 << (retry.failures - 1).min(8));
+                    let backoff = REFRESH_RETRY_BASE.saturating_mul(1 << (retry.failures - 1).min(8));
                     let jitter =
                         Duration::from_millis(u64::from(uuid::Uuid::new_v4().as_bytes()[0]));
-                    let delay = if self.runner_rejected() {
-                        RUNNER_REJECTED_RETRY
-                    } else {
-                        (backoff + jitter).min(REFRESH_RETRY_CAP)
-                    };
+                    let delay = (backoff + jitter).min(REFRESH_RETRY_CAP);
                     tracing::warn!(error = %err, retry_ms = delay.as_millis() as u64,
                         "auth: refresh failed; cooling down");
                     retry.failure = Some(RefreshFailure {
@@ -1056,9 +993,6 @@ impl Auth {
         &self,
         organization_id: Option<&str>,
     ) -> Result<Option<String>, EngineError> {
-        if let Some(runner) = self.inner.runner.clone() {
-            return self.refresh_runner_locked(&runner).await;
-        }
         let (generation, refresh_token) = {
             let sign_in = lock(&self.inner.sign_in);
             let Some(refresh_token) = lock(&self.inner.stored)
@@ -1164,125 +1098,6 @@ impl Auth {
             .token_tx
             .send_modify(|epoch| *epoch = epoch.wrapping_add(1));
         Ok(Some(tokens.access_token))
-    }
-
-    async fn runner_access_token(&self) -> Result<String, TokenError> {
-        let fresh = || {
-            lock(&self.inner.access)
-                .as_ref()
-                .filter(|entry| entry.remaining() > TOKEN_SLACK)
-                .map(|entry| entry.token.clone())
-        };
-        if let Some(token) = fresh() {
-            return Ok(token);
-        }
-        let result = self.refresh(None).await;
-        if let Some(token) = fresh() {
-            return Ok(token);
-        }
-        match result {
-            Ok(Some(token)) => Ok(token),
-            _ if self.runner_rejected() => Err(TokenError::SignedOut),
-            Ok(None) => Err(TokenError::TemporarilyUnavailable(
-                "runner token unavailable".into(),
-            )),
-            Err(err) => Err(TokenError::TemporarilyUnavailable(err.to_string())),
-        }
-    }
-
-    async fn refresh_runner_locked(
-        &self,
-        runner: &crate::runner::RunnerIdentity,
-    ) -> Result<Option<String>, EngineError> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct RunnerToken {
-            access_token: String,
-            #[serde(default)]
-            expires_at: Option<i64>,
-        }
-        let url = format!("{}/runner/token", runner.edge_url());
-        let mut attempt = 0;
-        let res = loop {
-            attempt += 1;
-            let res = self
-                .inner
-                .http
-                .post(&url)
-                .json(&runner.token_request())
-                .send()
-                .await
-                .map_err(|err| {
-                    EngineError::Other(format!(
-                        "could not reach the edge for a runner token: {}",
-                        describe_http_error(err)
-                    ))
-                })?;
-            let status = res.status().as_u16();
-            if res.status().is_success() {
-                crate::wake_trace::mark(crate::wake_trace::Stage::Token);
-                break res;
-            }
-            let body = crate::runner::EdgeErrorBody::read(res).await;
-            if body.error == "stale" && attempt == 1 {
-                continue;
-            }
-            if (400..500).contains(&status) && !matches!(status, 408 | 429) && body.error != "stale"
-            {
-                if !self
-                    .inner
-                    .runner_rejected
-                    .swap(true, std::sync::atomic::Ordering::SeqCst)
-                {
-                    tracing::error!(
-                        status,
-                        detail = %body.describe(),
-                        device = %runner.device_id(),
-                        "auth: the edge REJECTED this Cloud runner's key — the device was \
-                         deleted or revoked; it stays offline until re-provisioned"
-                    );
-                }
-                *lock(&self.inner.access) = None;
-                return Err(EngineError::Other(format!(
-                    "runner credentials rejected ({status}): {}",
-                    body.describe()
-                )));
-            }
-            return Err(EngineError::Other(format!(
-                "runner token request failed ({status}): {}",
-                body.describe()
-            )));
-        };
-        let token: RunnerToken = res.json().await.map_err(|err| {
-            EngineError::Other(format!(
-                "malformed runner token response: {}",
-                describe_http_error(err)
-            ))
-        })?;
-        if self
-            .inner
-            .runner_rejected
-            .swap(false, std::sync::atomic::Ordering::SeqCst)
-        {
-            tracing::info!("auth: runner credentials accepted again");
-        }
-        let jwt_ttl = jwt_claims(&token.access_token).and_then(|c| match (c.exp, c.iat) {
-            (Some(exp), Some(iat)) if exp > iat => Some(Duration::from_secs((exp - iat) as u64)),
-            _ => None,
-        });
-        let ttl = jwt_ttl.unwrap_or_else(|| {
-            let remaining_ms = token
-                .expires_at
-                .map(|at| at - crate::now_ms())
-                .unwrap_or(240_000);
-            Duration::from_millis(remaining_ms.max(60_000) as u64)
-        });
-        tracing::info!(ttl_s = ttl.as_secs(), "auth: runner token refreshed");
-        *lock(&self.inner.access) = Some(AccessEntry::with_ttl(token.access_token.clone(), ttl));
-        self.inner
-            .token_tx
-            .send_modify(|epoch| *epoch = epoch.wrapping_add(1));
-        Ok(Some(token.access_token))
     }
 
     fn session_file(&self) -> PathBuf {

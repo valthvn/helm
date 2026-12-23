@@ -132,7 +132,7 @@ impl AgentAccountsConfig {
             Some(dir) => dir.join(".claude.json"),
             None => home_dir().join(".claude.json"),
         };
-        let keychain = cfg!(target_os = "macos") && !crate::runner::is_cloud_platform();
+        let keychain = cfg!(target_os = "macos");
         Self {
             data_dir: data_dir.to_path_buf(),
             claude_keychain_service: keychain
@@ -4866,7 +4866,7 @@ impl AgentAccounts {
     }
 
     async fn claude_key_usage(&self, slot: &Slot) -> Result<UsageSnapshot, ProbeError> {
-        let base = crate::cloud_client::claude_base_url(true, slot.credentials["baseUrl"].as_str())
+        let base = api_keys::claude_base_url(true, slot.credentials["baseUrl"].as_str())
             .map_err(|_| ProbeError::UntrustedEndpoint)?
             .ok_or(ProbeError::NoCredentials { why: NoCredentials::ApiKey })?;
         let key = slot.credentials["key"].as_str()
@@ -5396,15 +5396,6 @@ mod keychain {
         let cancel_sup = cancel.clone();
         let (result_tx, result_rx) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
-            if crate::runner::is_cloud_platform() {
-                let _ = result_tx.send(ExecOutput {
-                    code: None,
-                    stdout: String::new(),
-                    stderr: "a Cloud device has no keychain".into(),
-                    timed_out: false,
-                });
-                return;
-            }
             use tokio::io::AsyncReadExt;
             let Ok(mut child) = tokio::process::Command::new(security_bin())
                 .args(&owned_args)
@@ -5735,9 +5726,6 @@ mod keychain {
         target: &KeychainItemTarget,
         json: &str,
     ) -> WriteExistingResult {
-        if crate::runner::is_cloud_platform() {
-            return WriteExistingResult::Failed("a Cloud device has no keychain".into());
-        }
         match lookup_target(service).await {
             TargetLookup::Present(current) if current == *target => {}
             TargetLookup::Present(_) | TargetLookup::Absent => {
@@ -6917,19 +6905,6 @@ fn short_duration(ms: i64) -> String {
     } else {
         format!("{}h", (secs + 3599) / 3600)
     }
-}
-
-pub(crate) fn usage_windows_from_reply(
-    harness: HarnessId,
-    body: &serde_json::Value,
-) -> Option<(Vec<AgentUsageWindow>, Option<String>)> {
-    let snapshot = match harness {
-        HarnessId::ClaudeCode => claude_usage_windows(body),
-        HarnessId::Codex => codex_usage_snapshot(body),
-        HarnessId::Antigravity => antigravity_usage_snapshot(body),
-        _ => None,
-    }?;
-    Some((snapshot.windows, snapshot.plan_label))
 }
 
 fn antigravity_usage_snapshot(body: &serde_json::Value) -> Option<UsageSnapshot> {

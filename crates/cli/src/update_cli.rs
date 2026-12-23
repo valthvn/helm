@@ -126,7 +126,7 @@ pub async fn update(edge_url: &str, check_only: bool) -> anyhow::Result<()> {
 fn service_running() -> bool {
     let unit = zeron_update::service_unit();
     cfg!(target_os = "linux")
-        && zeron_update::systemctl_query(&unit)
+        && zeron_update::user_systemctl()
             .args(["--quiet", "is-active", &unit])
             .status()
             .is_ok_and(|status| status.success())

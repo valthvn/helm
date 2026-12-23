@@ -79,12 +79,6 @@ Delegation is one level deep: a chat that has a parent creates no chats at all,
 and a new chat's parent (the origin, or an explicit `parent`) must be top-level.
 Standalone sessions have no parent.
 
-`cloud: true` runs the child on a Cloud machine of its own (Codex or Claude
-Code), cloning the project's GitHub repository; from a Cloud chat, the parent's
-repository. Without it, a child of a Cloud chat shares the parent's machine. A
-Cloud machine starts children only for the chat it runs, and sees and manages
-only those children.
-
 For children, `parent` (id, prefix, or title) overrides the origin (`ZERON_CHAT_ID`).
 `list_chats { parent }` returns children, and chat summaries carry `parentChatId`.
 Rows from older engines read as parentless; a dangling parent id is tolerated.

@@ -5,7 +5,7 @@ Helm is a local-first, multi-device controller for coding agents (Claude Code, C
 **Core pillars:**
 - **Local-first with optional CRDT sync:** sessions and workspace metadata are Loro CRDT documents persisted locally in SQLite. When signed in, the same documents sync through Cloudflare Durable Objects; offline local profiles never open online transports.
 - **ZGX desktop app (`apps/zgx`):** the desktop app for macOS (Apple silicon, macOS 13+), Linux, and Windows is built on `zgx` — a GPU-rendered Rust host running a hot-reloading Luau UI (`apps/zgx/ui/`) with first-class templates, signed plugins, and separated themes. (The earlier GPUI frontend in `crates/ui` has been retired.)
-- **Headed or headless:** the desktop app talks to a detached background `helm-ade-engine` process over localhost IPC; Linux servers and Cloud sandboxes run the same engine headless (`helm-ade headless`).
+- **Headed or headless:** the desktop app talks to a detached background `helm-ade-engine` process over localhost IPC; Linux servers run the same engine headless (`helm-ade headless`).
 
 ## 1. Topology
 
@@ -20,7 +20,6 @@ zgx UI (Rust + Luau) ─ localhost IPC ─ engine A ══ DeviceRoom DO relay �
 - **Engine (`crates/engine`, binary `helm-ade-engine`):** pure Rust daemon that runs coding agents, owns auth, terminals, repos/worktrees, checkout-diff sync, local previews, plugin verification/services, MCP tools, and Loro doc hosting. Fully functional headless.
 - **Desktop UI (`apps/zgx`, packaged as `zeron`):** zgx viewport rendering engine state over local WebSocket IPC (`127.0.0.1`). Does not link the engine. Organized around **spaces** (device + folder pairs, grouped by git repository identity in the sidebar) with multi-pane split chats (up to 6 side-by-side in the default **Helm v3** template, or single-page in **Helm v2**), a session companion panel (files, git changes, terminals, browser, previews), customizable templates, signed plugins, and data-only themes.
 - **Edge (Zeron's service, not in this repository):** TypeScript Cloudflare Worker + `ChatRoom` DO (per chat, `chat2` row protocol; legacy `SessionRoom` DO remains deployed only for pre-cutover clients) + `DeviceRoom` DO (per device) + per-user `RegistryRoom` DO + `PreviewRoom` DO + R2 attachments + WorkOS JWKS/OAuth auth (`/auth/*`). No Postgres, Hono server, or WebRTC signaling stack.
-- **Cloud:** a checkout option — a session in any project whose GitHub repository the Zeron GitHub App reaches can run on its own hosted sandbox, with Cloud's own providers — an ordinary headless engine provisioned per session by the edge's `CloudAccount` DO + Workflows behind a provider-neutral sandbox interface, sleeping when idle, authenticated with its own device key (runner tokens scoped to that one session's device), and fed provider credentials by the separate service-binding-only `zeron-vault` Worker (`edge/vault/`, one Durable Object per account serializes refreshes, so parallel sessions never race a refresh token).
 
 ### Headed / headless
 Packaged releases ship the ZGX app binary (`helm-ade`) alongside the engine helper (`helm-ade-engine`, built from `apps/zeron`):

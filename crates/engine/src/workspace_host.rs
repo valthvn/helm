@@ -88,9 +88,6 @@ fn new_projectless_cwd(
 
 fn device_capabilities() -> Vec<String> {
     let mut capabilities = zeron_proto::capabilities::current();
-    if crate::runner::session().is_some() {
-        capabilities.push(zeron_proto::CLOUD_SESSION_CAPABILITY.to_string());
-    }
     if crate::doc_host::relay_layer_enabled() {
         capabilities.push(zeron_proto::relay_gen::CHAT_RELAY_CAPABILITY.to_string());
     }
@@ -597,14 +594,6 @@ impl WorkspaceHost {
         Ok(self.read(|doc| doc.read_sessions())?)
     }
 
-    pub fn cloud_agent_choices(&self, harness: HarnessId) -> zeron_doc::CloudAgentChoices {
-        self.read(|doc| doc.cloud_agent_choices(harness.as_str()))
-    }
-
-    pub fn set_cloud_agent_choice(&self, harness: HarnessId, choice: zeron_doc::CloudAgentChoice, on: bool) {
-        self.mutate(|doc| doc.set_cloud_agent_choice(harness.as_str(), choice, on));
-    }
-
     pub fn change_sidebar_pin(
         &self,
         change: &zeron_proto::SidebarPinChange,
@@ -978,48 +967,6 @@ impl WorkspaceHost {
         Ok(())
     }
 
-    pub fn create_cloud_space(
-        &self,
-        space_id: &str,
-        device_id: &str,
-        path: &str,
-        name: Option<String>,
-        github_repo: &str,
-    ) -> Result<(), EngineError> {
-        if !device_id.starts_with(zeron_proto::CLOUD_DEVICE_PREFIX) {
-            return Err(EngineError::Other(
-                "Only Cloud projects name their repository.".into(),
-            ));
-        }
-        let spaces = self.read(|doc| doc.read_spaces())?;
-        if spaces.iter().any(|s| {
-            s.id == space_id
-                || (s.device_id == device_id
-                    && (s.path == path
-                        || s.github_repo
-                            .as_deref()
-                            .is_some_and(|repo| repo.eq_ignore_ascii_case(github_repo))))
-        }) {
-            return Ok(());
-        }
-        self.mutate(|doc| {
-            doc.upsert_space(&Space {
-                id: space_id.to_string(),
-                device_id: device_id.to_string(),
-                path: path.to_string(),
-                name,
-                git_detected: true,
-                git_checked_at: Some(Utc::now()),
-                checkout_id: None,
-                repository_id: Some(zeron_proto::view::cloud_repository_id(&spaces, github_repo)),
-                github_repo: Some(github_repo.to_string()),
-                icon: None,
-                created_at: Utc::now(),
-            })
-        })?;
-        Ok(())
-    }
-
     pub fn rename_space(&self, space_id: &str, name: Option<&str>) -> Result<bool, EngineError> {
         Ok(self.mutate(|doc| doc.rename_space(space_id, name))?)
     }
@@ -1082,50 +1029,6 @@ impl WorkspaceHost {
             }
             None => Ok(false),
         }
-    }
-
-    pub fn align_cloud_spaces(
-        &self,
-        github_repo: &str,
-        repository_id: &str,
-    ) -> Result<usize, EngineError> {
-        if !repository_id.starts_with("commit:") || repository_id["commit:".len()..].contains(':') {
-            return Ok(0);
-        }
-        let stale: Vec<Space> = self
-            .read(|doc| doc.read_spaces())?
-            .into_iter()
-            .filter(|s| s.device_id.starts_with(zeron_proto::CLOUD_DEVICE_PREFIX))
-            .filter(|s| {
-                s.github_repo
-                    .as_deref()
-                    .is_some_and(|repo| repo.eq_ignore_ascii_case(github_repo))
-            })
-            .filter(|s| {
-                s.repository_id.as_deref() != Some(repository_id)
-                    && !s
-                        .repository_id
-                        .as_deref()
-                        .is_some_and(|id| id.starts_with("commit:"))
-            })
-            .collect();
-        if stale.is_empty() {
-            return Ok(0);
-        }
-        self.mutate(|doc| {
-            for space in &stale {
-                doc.set_space_git(
-                    &space.id,
-                    space.git_detected,
-                    space.checkout_id.as_deref(),
-                    Some(repository_id),
-                    space.github_repo.as_deref(),
-                    space.git_checked_at.unwrap_or_else(Utc::now),
-                )?;
-            }
-            Ok::<_, zeron_doc::DocError>(true)
-        })?;
-        Ok(stale.len())
     }
 
     pub fn read_spaces(&self) -> Result<Vec<Space>, EngineError> {
@@ -1262,7 +1165,6 @@ impl WorkspaceHostInner {
         if registry_synced {
             self.registry_synced_tx.send_if_modified(|synced| !std::mem::replace(synced, true));
         }
-        let owns_sidebar = self.config.platform != zeron_proto::CLOUD_PLATFORM;
         let mut published = lock(&self.published);
         let mut doc = lock(&self.reg);
         let now = PublishedVersions {
@@ -1280,14 +1182,14 @@ impl WorkspaceHostInner {
         let spaces = changed(|v| v.spaces).then(|| doc.read_spaces());
         let reconciled = match &chats {
             Some(Ok(chats)) => doc.reconcile_sidebar_pins_with(
-                registry_synced && owns_sidebar,
+                registry_synced,
                 chats.iter().map(|c| c.id.as_str()),
             ),
-            Some(Err(_)) => doc.reconcile_sidebar_pins(registry_synced && owns_sidebar),
+            Some(Err(_)) => doc.reconcile_sidebar_pins(registry_synced),
             None => {
                 let current = self.chats_tx.borrow();
                 doc.reconcile_sidebar_pins_with(
-                    registry_synced && owns_sidebar,
+                    registry_synced,
                     current.iter().map(|c| c.id.as_str()),
                 )
             }

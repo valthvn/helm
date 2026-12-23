@@ -37,7 +37,6 @@ fn checkpoint_fits(bytes: usize) -> bool {
 
 pub const QUEUE_EDIT_LEASE_MS: i64 = 60_000;
 
-const WAKE_BOOT_MARGIN_MS: i64 = 60 * 60 * 1000;
 
 const WARM_DOC_CAP: usize = 12;
 
@@ -55,7 +54,6 @@ const SYNC_PASS_SPACING: std::time::Duration = std::time::Duration::from_millis(
 const SYNC_CATCH_UP_QUANTUM_MS: i64 = 300_000;
 const REOPEN_REFRESH_SPACING_MS: i64 = 15_000;
 const REOPEN_REFRESH_DEADLINE_MS: i64 = 20_000;
-const QUIESCE_LEASE: std::time::Duration = std::time::Duration::from_secs(180);
 
 #[cfg(test)]
 static SYNC_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -274,8 +272,6 @@ struct DocHostInner {
     config: DocHostConfig,
     sessions: Mutex<Option<SessionsEngine>>,
     quiesced: AtomicBool,
-    boot_recovery_finished: AtomicBool,
-    quiesce_generation: AtomicU64,
     #[cfg(test)]
     wake_checks: AtomicUsize,
     dispatching: Arc<AtomicUsize>,
@@ -574,7 +570,6 @@ pub struct ChatDocHandle {
     held_sends: Mutex<HashMap<String, zeron_proto::RunRequest>>,
     stopped_by: Mutex<Option<String>>,
     queue_paused: AtomicBool,
-    queue_frozen_by_recovery: AtomicBool,
     mirror_dirty: AtomicBool,
     last_access: AtomicI64,
     last_focus: AtomicU64,
@@ -1678,8 +1673,6 @@ impl DocHost {
                 config,
                 sessions: Mutex::new(None),
                 quiesced: AtomicBool::new(false),
-                boot_recovery_finished: AtomicBool::new(false),
-                quiesce_generation: AtomicU64::new(0),
                 #[cfg(test)]
                 wake_checks: AtomicUsize::new(0),
                 dispatching: Arc::new(AtomicUsize::new(0)),
@@ -1771,59 +1764,11 @@ impl DocHost {
         (!self.inner.quiesced.load(Ordering::SeqCst)).then_some(guard)
     }
 
-    pub async fn quiesce_for_sleep(&self) -> Result<(), String> {
-        let generation = self.inner.quiesce_generation.fetch_add(1, Ordering::SeqCst) + 1;
-        self.inner.quiesced.store(true, Ordering::SeqCst);
-        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
-        while self.inner.dispatching.load(Ordering::SeqCst) > 0 {
-            if tokio::time::Instant::now() >= deadline {
-                self.lift_quiesce();
-                return Err("work is still being dispatched".into());
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
-        let running = self
-            .sessions()
-            .map_or(0, |sessions| sessions.active_count());
-        let background = self
-            .sessions()
-            .map_or(0, |sessions| sessions.background_count());
-        let busy = if running > 0 {
-            Some(format!("{running} chat(s) have a turn in flight"))
-        } else if background > 0 {
-            Some(format!("{background} chat(s) have background work running"))
-        } else if self.has_waiting_commands() {
-            Some("a message is waiting to run".to_string())
-        } else {
-            None
-        };
-        if let Some(why) = busy {
-            self.lift_quiesce();
-            return Err(why);
-        }
-        if let Err(why) = self.checkpoint_relayed_chats_for_sleep().await {
-            self.lift_quiesce();
-            return Err(why);
-        }
-        let host = self.clone();
-        self.spawn_worker(async move {
-            tokio::time::sleep(QUIESCE_LEASE).await;
-            if host.inner.quiesce_generation.load(Ordering::SeqCst) == generation {
-                tracing::warn!(
-                    "quiesced for a sleep that never stopped this engine; resuming work"
-                );
-                host.lift_quiesce();
-            }
-        });
-        Ok(())
-    }
-
     pub fn hold_work(&self) {
         self.inner.quiesced.store(true, Ordering::SeqCst);
     }
 
     pub fn lift_quiesce(&self) {
-        self.inner.boot_recovery_finished.store(true, Ordering::Release);
         if !self.inner.quiesced.swap(false, Ordering::SeqCst) {
             return;
         }
@@ -1835,85 +1780,6 @@ impl DocHost {
                 host.drain_queue(&handle).await;
             });
         }
-    }
-
-    async fn settle_rolled_back_turn(&self, weak: Weak<ChatDocHandle>) {
-        const CATCH_UP_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
-        let deadline = tokio::time::Instant::now() + CATCH_UP_WAIT;
-        let handle = loop {
-            let Some(handle) = weak.upgrade() else {
-                return;
-            };
-            let caught_up = self.inner.config.edge.is_none()
-                || lock(&handle.chat2).as_ref().is_some_and(|c| c.caught_up());
-            if caught_up {
-                break handle;
-            }
-            drop(handle);
-            if tokio::time::Instant::now() >= deadline {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-        };
-        let Some(sessions) = self.sessions() else {
-            return;
-        };
-        if !self.is_host(&handle.chat_id)
-            || sessions.has_run(&handle.chat_id)
-            || sessions.reviving(&handle.chat_id)
-        {
-            return;
-        }
-        let Ok(commands) = handle.doc.read_commands() else {
-            return;
-        };
-        let is_processed = |id: &str| self.inner.store.is_processed(id).unwrap_or(true);
-        if commands.iter().any(|c| {
-            c.status == SessionCommandStatus::Pending || lock(&self.inner.executing).contains(&c.id)
-        }) {
-            return;
-        }
-        let stamped = match handle.mark_abandoned_streams(ROLLED_BACK_NOTE) {
-            Ok(stamped) => stamped,
-            Err(err) => {
-                tracing::warn!(chat = %handle.chat_id, error = %err, "settling a lost turn failed");
-                return;
-            }
-        };
-        if !stamped.is_empty() {
-            tracing::warn!(chat = %handle.chat_id, "a turn was lost with this machine's disk");
-            return;
-        }
-        let Ok(entries) = handle.doc.read_entries_shared() else {
-            return;
-        };
-        let Some(last) = entries.last().filter(|entry| entry.role == MessageRole::User) else {
-            return;
-        };
-        let lost = commands.iter().any(|c| {
-            matches!(&c.payload, SessionCommandPayload::Run { message_id, .. } if *message_id == last.id)
-                && c.status == SessionCommandStatus::Applied
-                && !is_processed(&c.id)
-        });
-        if lost {
-            tracing::warn!(chat = %handle.chat_id, "a turn was lost with this machine's disk");
-            if let Err(err) = handle.note_turn_failure(&last.id, ROLLED_BACK_NOTE) {
-                tracing::warn!(chat = %handle.chat_id, error = %err, "noting a lost turn failed");
-            }
-        }
-    }
-
-    pub(crate) fn has_waiting_commands(&self) -> bool {
-        let handles: Vec<_> = lock(&self.inner.handles).values().cloned().collect();
-        let is_processed = |id: &str| self.inner.store.is_processed(id).unwrap_or(false);
-        handles.iter().any(|handle| {
-            self.is_host(&handle.chat_id)
-                && handle.doc.read_commands().is_ok_and(|commands| {
-                    commands
-                        .iter()
-                        .any(|c| c.status == SessionCommandStatus::Pending && !is_processed(&c.id))
-                })
-        })
     }
 
     pub fn set_sessions(&self, sessions: SessionsEngine) {
@@ -2004,24 +1870,6 @@ impl DocHost {
 
     pub fn set_links(&self, links: Arc<zeron_rpc::LinkCache>) {
         let _ = self.inner.links.set(links);
-    }
-
-    pub fn boot_recovery_finished(&self) {
-        self.inner.boot_recovery_finished.store(true, Ordering::Release);
-        self.kick_drains();
-    }
-
-    fn thaw_recovered_queue(&self, handle: &ChatDocHandle, sessions: &SessionsEngine) {
-        if !handle.queue_frozen_by_recovery.load(Ordering::Acquire)
-            || !zeron_proto::is_cloud_device(&self.inner.config.device_id, "")
-            || !self.inner.boot_recovery_finished.load(Ordering::Acquire)
-            || sessions.revival_pending(&handle.chat_id)
-        {
-            return;
-        }
-        if handle.queue_frozen_by_recovery.swap(false, Ordering::AcqRel) {
-            handle.queue_paused.store(false, Ordering::Release);
-        }
     }
 
     pub fn kick_drains(&self) {
@@ -2457,7 +2305,6 @@ impl DocHost {
             held_sends: Mutex::new(HashMap::new()),
             stopped_by: Mutex::new(None),
             queue_paused: AtomicBool::new(recovered_queue_pending),
-            queue_frozen_by_recovery: AtomicBool::new(recovered_queue_pending),
             mirror_dirty: AtomicBool::new(true),
             last_access: AtomicI64::new(now_ms()),
             last_focus: AtomicU64::new(0),
@@ -5034,7 +4881,6 @@ impl DocHost {
             return;
         }
         let _drain = handle.drain_lock.lock().await;
-        self.thaw_recovered_queue(handle, &sessions);
         if handle.queue_paused.load(Ordering::Acquire) {
             return;
         }
@@ -5217,7 +5063,6 @@ impl DocHost {
         {
             return Ok(!delegated.is_empty());
         }
-        handle.queue_frozen_by_recovery.store(false, Ordering::Release);
         handle.queue_paused.store(true, Ordering::Release);
         self.cancel_held_sends(handle);
         match sessions.interrupt(&handle.chat_id).await {
@@ -5517,21 +5362,6 @@ impl DocHost {
     }
 
     pub fn retry_delivery(&self, chat_id: &str) -> Result<(), EngineError> {
-        self.retry_delivery_within(chat_id, 0)
-    }
-
-    pub fn restart_waiting_clocks(&self, chat_id: &str) -> Result<(), EngineError> {
-        let known = self
-            .workspace()
-            .and_then(|w| w.chat(chat_id).ok().flatten())
-            .is_some();
-        if !known {
-            return Ok(());
-        }
-        self.retry_delivery_within(chat_id, WAKE_BOOT_MARGIN_MS)
-    }
-
-    fn retry_delivery_within(&self, chat_id: &str, ending_within: i64) -> Result<(), EngineError> {
         let handle = self.open(chat_id)?;
         if let Some(chat2) = lock(&handle.chat2).as_ref() {
             chat2.redial();
@@ -5543,9 +5373,9 @@ impl DocHost {
         self.retry_held_sends(chat_id)?;
         let peer_transfers = self.peer_transfers_needed(chat_id);
         let commands = handle.doc.read_commands()?;
-        let ends_by = now_ms() + ending_within;
+        let now = now_ms();
         let ending = |c: &SessionCommandEntry| {
-            c.status == SessionCommandStatus::Pending && c.effective_expiry() <= ends_by
+            c.status == SessionCommandStatus::Pending && c.effective_expiry() <= now
         };
         let pending: Vec<SessionCommandEntry> = commands
             .iter()
@@ -6362,7 +6192,6 @@ impl DocHost {
                         entry.payload,
                         SessionCommandPayload::Run { .. } | SessionCommandPayload::Steer { .. }
                     ) {
-                        crate::wake_trace::mark_command(entry.issued_at);
                         tracing::debug!(target: "first_word", chat = %handle.chat_id, "drain picked the run");
                         self.await_earlier_controls(handle, &entry.id).await;
                     }
@@ -7718,9 +7547,6 @@ mod queued_message_prompt_tests {
     }
 }
 
-const ROLLED_BACK_NOTE: &str =
-    "The Cloud machine stopped during this turn and lost its place. Send a message to continue.";
-
 async fn chat_task(host: DocHost, weak: Weak<ChatDocHandle>, mut changed_rx: watch::Receiver<u64>) {
     let control_host = host.clone();
     let control_weak = weak.clone();
@@ -7737,11 +7563,6 @@ async fn chat_task(host: DocHost, weak: Weak<ChatDocHandle>, mut changed_rx: wat
             }
         }
     });
-    if crate::runner::session().is_some() {
-        let settling = host.clone();
-        let settling_weak = weak.clone();
-        host.spawn_worker(async move { settling.settle_rolled_back_turn(settling_weak).await });
-    }
     {
         let Some(handle) = weak.upgrade() else { return };
         host.drain_commands(&handle).await;
