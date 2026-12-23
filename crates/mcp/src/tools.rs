@@ -2860,7 +2860,7 @@ mod tests {
         let start = SHOW_VISUAL_GUIDE.find("local s = ui.state").unwrap();
         let end = start
             + SHOW_VISUAL_GUIDE[start..]
-                .find("\n\nZeron runs the script")
+                .find("\n\nHelm runs the script")
                 .unwrap();
         let report = zeron_visual::check(&SHOW_VISUAL_GUIDE[start..end], 1).unwrap();
         assert_eq!(report.interactions, 2, "both tabs");

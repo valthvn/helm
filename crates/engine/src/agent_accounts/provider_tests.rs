@@ -3381,7 +3381,7 @@ async fn hermes_lists_only_what_hermes_itself_would_use() {
         })
         .to_string(),
     );
-    write(&config.hermes_home.join(".env"), "HELM_ADE_TEST_HERMES_DEEPSEEK=sk-live\nZERON_TEST_HERMES_GONE=\n");
+    write(&config.hermes_home.join(".env"), "HELM_ADE_TEST_HERMES_DEEPSEEK=sk-live\nHELM_ADE_TEST_HERMES_GONE=\n");
     let hermes = rows(&accounts.list(false).await.unwrap(), HarnessId::Hermes);
     let providers: Vec<_> = hermes.iter().map(|a| a.provider.clone().unwrap()).collect();
     assert_eq!(providers, ["openai-codex", "deepseek"]);

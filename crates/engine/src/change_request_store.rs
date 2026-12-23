@@ -330,7 +330,7 @@ mod tests {
         store
             .save(
                 "me",
-                "Acme/Helm",
+                "Acme/Zeron",
                 all,
                 &page(vec![item(2, "two"), item(1, "one")], now),
             )
