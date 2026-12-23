@@ -24,7 +24,7 @@ foreach ($d in $data, $home_, "$home_\AppData\Roaming", "$home_\AppData\Local", 
 
 $vars = @{
   HELM_ADE_DATA_DIR = $data; HELM_ADE_IPC_PORT = "$Port"
-  HELM_ADE_EDGE_URL = "http://127.0.0.1:1"; HELM_ADE_DISABLE_NOTIFICATIONS = "1"; HELM_ADE_AUTO_UPDATE = "0"
+  HELM_ADE_DISABLE_NOTIFICATIONS = "1"; HELM_ADE_AUTO_UPDATE = "0"
   HELM_ADE_NO_LOGIN_SHELL = "1"
   USERPROFILE = $home_; HOME = $home_
   APPDATA = "$home_\AppData\Roaming"; LOCALAPPDATA = "$home_\AppData\Local"

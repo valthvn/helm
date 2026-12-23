@@ -43,8 +43,6 @@ await new Promise(r => server.close(r));
 const env = { ...process.env, HELM_ADE_IPC_PORT: String(port), HELM_ADE_DATA_DIR: `${output}/engine`,
   HELM_ADE_HARNESS: harness, HELM_ADE_FRAME_STATS: process.env.HELM_ADE_FRAME_STATS ?? '1', RUST_LOG: 'warn',
   HELM_ADE_MOCK_CHARS: '24', HELM_ADE_MOCK_DELAY_MS: '20' };
-delete env.HELM_ADE_EDGE_TOKEN;
-delete env.HELM_ADE_ORG_ID;
 const processes = [];
 function start(args, name, extra = {}) {
   const log = openSync(`${output}/${name}.log`, 'w');
