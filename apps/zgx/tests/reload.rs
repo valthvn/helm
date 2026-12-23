@@ -432,7 +432,7 @@ fn a_reload_keeps_the_panel_where_it_was_scrolled() {
     app.frames(20);
     app.click("#titlebar >> role:button \"Panel\"");
     app.frames(60);
-    let tabs = |app: &mut TestApp| app.tree().matches(" tab \"").count();
+    let tabs = |app: &mut TestApp| app.tree().matches(" #panel-tab-tab").count();
     for n in 1..=9 {
         if n > 1 {
             app.click("#panel-strip >> role:button \"New Tab\"");
