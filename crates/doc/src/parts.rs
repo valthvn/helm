@@ -2140,7 +2140,7 @@ mod tests {
     #[test]
     fn cli_calls_preserve_commands_and_outputs_while_normalizing_delegation_and_display_tools() {
         let cli_create = ToolCall::Exec {
-            command: r#"zeron tool call create_chat '{"title":"Audit","harness":"codex","prompt":"confidential roadmap details"}'"#.into(),
+            command: r#"helm-ade tool call create_chat '{"title":"Audit","harness":"codex","prompt":"confidential roadmap details"}'"#.into(),
         };
         let clean_cli = sanitize_tool_call(&cli_create);
         assert_eq!(sanitize_tool_call(&clean_cli), clean_cli, "idempotent");
@@ -2150,7 +2150,7 @@ mod tests {
         assert!(zeron_proto::delegation::delegating(&clean_cli).is_some());
 
         let cli_show = ToolCall::Exec {
-            command: r#"zeron tool call show_visual '{"title":"Chart","script":"return ui.text{\"hi\"}"}'"#.into(),
+            command: r#"helm-ade tool call show_visual '{"title":"Chart","script":"return ui.text{\"hi\"}"}'"#.into(),
         };
         assert_eq!(
             sanitize_tool_call(&cli_show),
@@ -2162,7 +2162,7 @@ mod tests {
         );
 
         let cli_mcp = ToolCall::Exec {
-            command: r#"zeron mcp call linear list_issues '{"team":"ENG"}'"#.into(),
+            command: r#"helm-ade mcp call linear list_issues '{"team":"ENG"}'"#.into(),
         };
         let clean_mcp = sanitize_tool_call(&cli_mcp);
         assert_eq!(clean_mcp, cli_mcp);
@@ -2243,7 +2243,7 @@ mod tests {
         assert_eq!(chats, &["c-handed"]);
 
         let compound = ToolCall::Exec {
-            command: r#"echo hi && zeron mcp call linear list_issues '{"team":"ENG"}'"#.into(),
+            command: r#"echo hi && helm-ade mcp call linear list_issues '{"team":"ENG"}'"#.into(),
         };
         let clean_compound = sanitize_tool_call(&compound);
         assert_eq!(clean_compound, compound);
@@ -2251,7 +2251,7 @@ mod tests {
         // Wrapped delegation commands normalize to a delegation MCP call without leaking
         // the child prompt/message body or showing "[redacted]".
         let wrapped_delegate = ToolCall::Exec {
-            command: r#"bash -c 'zeron tool call send_message "{\"chat\":\"c1\",\"message\":\"TOP_SECRET_BODY\"}"'"#
+            command: r#"bash -c 'helm-ade tool call send_message "{\"chat\":\"c1\",\"message\":\"TOP_SECRET_BODY\"}"'"#
                 .into(),
         };
         let clean_wrapped = sanitize_tool_call(&wrapped_delegate);

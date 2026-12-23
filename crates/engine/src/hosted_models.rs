@@ -340,7 +340,7 @@ pub struct HostedModels {
 
 impl HostedModels {
     pub fn for_engine(data_dir: &Path) -> Arc<Self> {
-        let edge = std::env::var("ZERON_EDGE_URL")
+        let edge = std::env::var("HELM_ADE_EDGE_URL")
             .ok()
             .filter(|v| !v.trim().is_empty())
             .unwrap_or_else(|| DEFAULT_EDGE.into());
@@ -388,7 +388,7 @@ impl HostedModels {
                 .https_only(!insecure_for_tests)
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(TIMEOUT)
-                .user_agent(concat!("zeron-engine/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("helm-ade-engine/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .ok()
         });

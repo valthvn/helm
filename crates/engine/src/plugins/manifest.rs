@@ -44,7 +44,7 @@ pub const KNOWN_PERMISSIONS: &[&str] = &[
 
 pub const RESERVED_IDS: &[&str] = &["templates", "zeron", "app"];
 
-pub const RESERVED_ID_ERROR: &str = "Zeron already uses that name";
+pub const RESERVED_ID_ERROR: &str = "Helm already uses that name";
 
 pub fn check_id(id: &str) -> Result<(), String> {
     let bytes = id.as_bytes();
@@ -113,7 +113,7 @@ pub fn change_target_problem(target: &str) -> Option<String> {
                 return refuse("it isn't a selector (#id, .class, hook:name, role:name or \"name\")");
             }
             if class && name.starts_with("plugin-") {
-                return refuse("plugins' tabs, pages and badges are their own and Zeron's");
+                return refuse("plugins' tabs, pages and badges are their own and Helm's");
             }
         }
     }
@@ -393,7 +393,7 @@ impl Manifest {
             .find(|p| !KNOWN_PERMISSIONS.contains(&p.as_str()))
         {
             return Some(format!(
-                "It asks for \"{unknown}\", which isn't a permission Zeron knows"
+                "It asks for \"{unknown}\", which isn't a permission Helm knows"
             ));
         }
         let asks = |p: &str| self.permissions.iter().any(|have| have == p);
@@ -435,7 +435,7 @@ impl Manifest {
             _ => {}
         }
         if !self.ui.change.is_empty() && !asks("ui.change") {
-            return Some("It changes parts of Zeron but doesn't ask for \"ui.change\"".into());
+            return Some("It changes parts of Helm but doesn't ask for \"ui.change\"".into());
         }
         if let Some(problem) = self.ui.change.iter().find_map(|t| change_target_problem(t)) {
             return Some(problem);
@@ -446,7 +446,7 @@ impl Manifest {
         for screen in &self.ui.replace {
             if !screen.starts_with("@app/screens/") {
                 return Some(format!(
-                    "It can only replace Zeron's screens, not \"{screen}\""
+                    "It can only replace Helm's screens, not \"{screen}\""
                 ));
             }
             let protected = ["@app/screens/plugins", "@app/screens/shell/settings"];

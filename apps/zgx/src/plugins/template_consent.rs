@@ -136,7 +136,7 @@ pub fn review(bridge: &Rc<Bridge>, pending: &str) {
     let window = bridge.windows.open(options(), move |cx| {
         let Some(bridge) = weak.upgrade() else { return };
         let host = host(cx, &bridge, names.clone(), slot.clone(), gen_.clone(), last_.clone());
-        crate::serve_sheet(cx, host, "template_consent.luau", crate::dev::switch("ZERON_ZGX_TEMPLATE_REVIEW").is_some());
+        crate::serve_sheet(cx, host, "template_consent.luau", crate::dev::switch("HELM_ADE_ZGX_TEMPLATE_REVIEW").is_some());
         cx.on_closed(move || {
             OPEN.with(|open| open.borrow_mut().take());
         });
@@ -268,7 +268,7 @@ fn host(
 
 fn said(error: &str) -> String {
     match error {
-        "offline" | "closed" => "Zeron isn't running right now. Try again in a moment.".into(),
+        "offline" | "closed" => "Helm isn't running right now. Try again in a moment.".into(),
         other => other.to_string(),
     }
 }

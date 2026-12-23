@@ -26,7 +26,7 @@ pub fn install(host: &ScriptHost, platform: Rc<RefCell<Option<PlatformService>>>
 }
 
 pub(crate) fn folder() -> PathBuf {
-    std::env::temp_dir().join("zeron-zgx-pasted")
+    std::env::temp_dir().join("helm-ade-pasted")
 }
 
 fn write_png(dir: &Path, w: u32, h: u32, pixels: &[u8]) -> Result<PathBuf, String> {

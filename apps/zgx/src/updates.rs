@@ -314,7 +314,7 @@ impl Updates {
             Ok(answer) => answer,
             Err(error) => {
                 let error = error.to_string();
-                eprintln!("zeron-zgx: updates: Zeron on {device}: {error}");
+                eprintln!("zeron-zgx: updates: Helm on {device}: {error}");
                 if let Some(d) = self.devices.borrow_mut().get_mut(&device) {
                     d.updating_from = None;
                     d.update_id = None;
@@ -652,7 +652,7 @@ mod tests {
         let z = d.zeron.as_mut().unwrap();
         z.can_apply = Some(false);
         z.why_not = Some("It was started by hand".into());
-        z.manual_command = Some("zeron update".into());
+        z.manual_command = Some("helm-ade update".into());
         let row = zeron_row("m", &d).unwrap();
         assert_eq!(row.field("action").map(text).as_deref(), Some("copy"));
         assert_eq!(row.field("why_not").map(text).as_deref(), Some("It was started by hand"));

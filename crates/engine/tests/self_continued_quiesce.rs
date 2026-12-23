@@ -21,8 +21,8 @@ fn init_env() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         unsafe {
-            std::env::set_var("ZERON_TURN_QUIESCE_MS", QUIESCE_MS.to_string());
-            std::env::set_var("ZERON_SELF_TURN_QUIESCE_MS", SELF_QUIESCE_MS.to_string());
+            std::env::set_var("HELM_ADE_TURN_QUIESCE_MS", QUIESCE_MS.to_string());
+            std::env::set_var("HELM_ADE_SELF_TURN_QUIESCE_MS", SELF_QUIESCE_MS.to_string());
         }
     });
 }

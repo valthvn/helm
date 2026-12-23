@@ -14,7 +14,7 @@ concurrency:
 
 env:
   NEXTEST_PROFILE: ci
-  ZERON_STRESS_ROUNDS: '14'
+  HELM_ADE_STRESS_ROUNDS: '14'
   LUAU_CXXFLAGS: -DNDEBUG
 
 jobs:

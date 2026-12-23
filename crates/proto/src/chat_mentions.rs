@@ -90,7 +90,7 @@ pub fn chat_mention_prompt(text: &str) -> String {
     for link in chat_mention_links(text) {
         out.push_str(&text[at..link.range.start]);
         out.push_str(&format!(
-            "the Zeron chat \"{}\" (chat id {}; read it with the Zeron read_chat tool)",
+            "the Helm chat \"{}\" (chat id {}; read it with the Helm read_chat tool)",
             link.title, link.chat_id
         ));
         at = link.range.end;
@@ -115,8 +115,8 @@ mod tests {
         assert_eq!(&text[links[0].range.clone()], link);
         assert_eq!(
             chat_mention_prompt(&text),
-            "Compare the Zeron chat \"Brief Hello Interaction\" (chat id 0fd51606-ab; \
-             read it with the Zeron read_chat tool) with this one"
+            "Compare the Helm chat \"Brief Hello Interaction\" (chat id 0fd51606-ab; \
+             read it with the Helm read_chat tool) with this one"
         );
         let marked = chat_mention_link("a1", "[x](y) `z`").unwrap();
         assert_eq!(chat_mention_links(&marked)[0].title, "[x](y) `z`");

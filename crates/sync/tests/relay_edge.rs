@@ -11,7 +11,7 @@ use zeron_sync::chat_relay::{RelayEvent, RelayHandle, RelayImport, RelayPolicy};
 const TOKEN: &str = "relay-e2e@org1";
 
 fn ws_base() -> String {
-    std::env::var("ZERON_EDGE_WS").unwrap_or_else(|_| "ws://127.0.0.1:27640".into())
+    std::env::var("HELM_ADE_EDGE_WS").unwrap_or_else(|_| "ws://127.0.0.1:27640".into())
 }
 
 fn http_base() -> String {

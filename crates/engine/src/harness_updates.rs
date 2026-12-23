@@ -599,7 +599,7 @@ fn manual_update_command(harness: HarnessId, executable: &Path, can_apply: bool)
     if harness == HarnessId::Antigravity
         && zeron_harness::acp::is_managed_antigravity_server(executable)
     {
-        return Some("Update Zeron to install this release".into());
+        return Some("Update Helm to install this release".into());
     }
     if let Some(package) = homebrew_package(executable).filter(|package| !package.is_node_runtime())
     {
@@ -816,7 +816,7 @@ impl HarnessUpdateCoordinator {
                 worker: Mutex::new(None),
                 antigravity_release: Mutex::new(None),
                 client: reqwest::Client::builder()
-                    .user_agent(concat!("zeron/", env!("CARGO_PKG_VERSION")))
+                    .user_agent(concat!("helm-ade/", env!("CARGO_PKG_VERSION")))
                     .timeout(COMMAND_TIMEOUT)
                     .build()
                     .unwrap_or_default(),
@@ -1855,7 +1855,7 @@ impl HarnessUpdateCoordinator {
             Ok(now) if same_launcher && now != executable => {
                 let _ = self.install_changed(harness);
                 Err(format!(
-                    "the update ran, but Zeron now finds the CLI at {} instead of {}",
+                    "the update ran, but Helm now finds the CLI at {} instead of {}",
                     now.display(),
                     executable.display()
                 ))
@@ -3226,7 +3226,7 @@ async fn run_command_output_watched(
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .env("NO_COLOR", "1")
-        .env("CLAUDE_CODE_ENTRYPOINT", "zeron");
+        .env("CLAUDE_CODE_ENTRYPOINT", "helm-ade");
     for (key, value) in NONINTERACTIVE_ENV.iter().chain(env) {
         if *key != "PATH" {
             command.env(*key, *value);

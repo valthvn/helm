@@ -66,7 +66,7 @@ const MAX_FAILED_CAPTURES: usize = 3;
 
 #[cfg(unix)]
 fn disabled_by_env() -> bool {
-    std::env::var_os("ZERON_NO_LOGIN_SHELL").is_some_and(|v| !v.is_empty())
+    std::env::var_os("HELM_ADE_NO_LOGIN_SHELL").is_some_and(|v| !v.is_empty())
 }
 
 #[cfg(unix)]
@@ -376,7 +376,7 @@ mod unix {
     const EXIT_FLUSH_GRACE: Duration = Duration::from_millis(250);
 
     pub(super) fn capture() -> CaptureOutcome {
-        if std::env::var_os("ZERON_NO_LOGIN_SHELL").is_some_and(|v| !v.is_empty()) {
+        if std::env::var_os("HELM_ADE_NO_LOGIN_SHELL").is_some_and(|v| !v.is_empty()) {
             return CaptureOutcome::Failed;
         }
         let deadline = Instant::now() + TOTAL_BUDGET;
@@ -541,7 +541,7 @@ mod unix {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .env("ZERON_RESOLVING_ENVIRONMENT", "1")
+            .env("HELM_ADE_RESOLVING_ENVIRONMENT", "1")
             .env("TERM", "dumb");
         unsafe {
             cmd.pre_exec(|| {

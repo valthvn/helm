@@ -83,7 +83,7 @@ pub(crate) fn remote_error(device: &Device, error: RpcError, now: DateTime<Utc>)
             .map(|v| format!(" ({v})"))
             .unwrap_or_default();
         return RpcError::Failed(format!(
-            "{}'s Zeron{version} is too old to report stats. Update Zeron there.",
+            "{}'s Helm{version} is too old to report stats. Update Helm there.",
             device.name
         ));
     }
@@ -152,7 +152,7 @@ mod tests {
             let said = remote_error(&device(Some("0.2.100"), None), error, now).to_string();
             assert_eq!(
                 said,
-                "devbox's Zeron (0.2.100) is too old to report stats. Update Zeron there."
+                "devbox's Helm (0.2.100) is too old to report stats. Update Helm there."
             );
         }
     }

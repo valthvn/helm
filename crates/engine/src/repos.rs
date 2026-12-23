@@ -143,8 +143,8 @@ impl Repos {
         Self::with_worktree_preferences(
             data_dir,
             device_id,
-            home_dir().join(".zeron").join("worktrees"),
-            std::env::var_os("ZERON_WORKTREES_DIR")
+            home_dir().join(".helm-ade").join("worktrees"),
+            std::env::var_os("HELM_ADE_WORKTREES_DIR")
                 .filter(|s| !s.is_empty())
                 .map(PathBuf::from),
         )
@@ -171,7 +171,7 @@ impl Repos {
                 ),
                 http: reqwest::Client::builder()
                     .timeout(GITHUB_AVATAR_TIMEOUT)
-                    .user_agent("Comet-Git-History")
+                    .user_agent("Helm-Git-History")
                     .build()
                     .unwrap_or_else(|_| reqwest::Client::new()),
                 github_avatars: std::sync::Mutex::new(HashMap::new()),
@@ -1274,7 +1274,7 @@ impl Repos {
                 ADJECTIVES[(seed % ADJECTIVES.len() as u64) as usize],
                 NOUNS[((seed / 31) % NOUNS.len() as u64) as usize]
             );
-            if !base.join(&candidate).exists() && !existing.contains(&format!("zeron/{candidate}"))
+            if !base.join(&candidate).exists() && !existing.contains(&format!("helm/{candidate}"))
             {
                 name = Some(candidate);
                 break;
@@ -1286,7 +1286,7 @@ impl Repos {
         #[cfg(windows)]
         validate_windows_worktree_path(&path.to_string_lossy())?;
         std::fs::create_dir_all(&base)?;
-        let branch_name = format!("zeron/{name}");
+        let branch_name = format!("helm/{name}");
         #[cfg(windows)]
         self.add_worktree_in_two_steps(repo_path, &path, &branch_name, branch)
             .await?;
@@ -1421,7 +1421,7 @@ impl Repos {
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
-        if current != expected_branch || expected_branch != format!("zeron/{folder}") {
+        if current != expected_branch || expected_branch != format!("helm/{folder}") {
             return Ok(current);
         }
         let preferred = worktree_branch_from_title(title);
@@ -1476,7 +1476,7 @@ impl Repos {
             }
         }
         let _ = self.git(&["worktree", "prune"], Some(repo_path)).await;
-        if branch.starts_with("zeron/") {
+        if branch.starts_with("helm/") {
             let _ = self.git(&["branch", "-D", &branch], Some(repo_path)).await;
         }
         Ok(())
@@ -1587,7 +1587,7 @@ async fn disposable_worker<T: Send + 'static>(
 fn list_folders_blocking(target: &Path) -> Result<FolderListing, EngineError> {
     let read = std::fs::read_dir(target).map_err(|e| match e.kind() {
         std::io::ErrorKind::PermissionDenied => {
-            EngineError::Other("Zeron doesn't have access to this folder on the device.".into())
+            EngineError::Other("Helm doesn't have access to this folder on the device.".into())
         }
         _ => EngineError::Other(format!("could not read that folder: {e}")),
     })?;
@@ -2149,7 +2149,7 @@ pub fn worktree_branch_from_title(title: &str) -> String {
     }
     slug.truncate(48);
     let slug = slug.trim_matches('-');
-    format!("zeron/{}", if slug.is_empty() { "update" } else { slug })
+    format!("helm/{}", if slug.is_empty() { "update" } else { slug })
 }
 
 fn bounded_field(value: &str, max_chars: usize) -> String {
@@ -2413,7 +2413,7 @@ mod tests {
                 .await
                 .unwrap()
                 .iter()
-                .all(|b| !b.starts_with("zeron/"))
+                .all(|b| !b.starts_with("helm/"))
         );
 
         let sibling =
@@ -2476,7 +2476,7 @@ mod tests {
         let (tmp, repos, repo) = two_step_fixture(0).await;
         let path = tmp.path().join("new checkout");
         repos
-            .add_worktree_in_two_steps(&repo, &path, "zeron/test", "main")
+            .add_worktree_in_two_steps(&repo, &path, "helm/test", "main")
             .await
             .unwrap();
         let head = repos
@@ -2519,7 +2519,7 @@ mod tests {
             .unwrap();
         let path = tmp.path().join("failed checkout");
         let error = repos
-            .add_worktree_in_two_steps(&repo, &path, "zeron/failed", "main")
+            .add_worktree_in_two_steps(&repo, &path, "helm/failed", "main")
             .await
             .unwrap_err();
         assert!(error.to_string().contains("smudge"), "{error}");
@@ -2543,7 +2543,7 @@ mod tests {
         let path = tmp.path().join("hook failure");
         assert!(
             repos
-                .add_worktree_in_two_steps(&repo, &path, "zeron/hook-failure", "main")
+                .add_worktree_in_two_steps(&repo, &path, "helm/hook-failure", "main")
                 .await
                 .is_err()
         );

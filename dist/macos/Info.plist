@@ -5,19 +5,19 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Zeron</string>
+    <string>Helm</string>
     <key>CFBundleExecutable</key>
-    <string>zeron</string>
+    <string>helm-ade</string>
     <key>CFBundleIconFile</key>
-    <string>zeron.icns</string>
+    <string>helm-ade.icns</string>
     <key>CFBundleIconName</key>
-    <string>Zeron</string>
+    <string>Helm</string>
     <key>CFBundleIdentifier</key>
-    <string>sh.zeron.app</string>
+    <string>io.github.valthvn.helm-ade</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Zeron</string>
+    <string>Helm</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -30,17 +30,17 @@
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>sh.zeron.app.conversation</string>
+            <string>io.github.valthvn.helm-ade.conversation</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>zeron</string>
+                <string>helm-ade</string>
             </array>
         </dict>
     </array>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Zeron uses your microphone for on-device dictation and for voice sessions you start. Voice sessions stream your audio to OpenAI through your ChatGPT-authenticated Codex account.</string>
+    <string>Helm uses your microphone for on-device dictation and for voice sessions you start. Voice sessions stream your audio to OpenAI through your ChatGPT-authenticated Codex account.</string>
     <key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key>
     <true/>
     <key>NSHighResolutionCapable</key>

@@ -12,7 +12,7 @@ const W: f32 = 1400.;
 const H: f32 = 860.;
 
 fn ui() -> PathBuf {
-    std::env::var_os("ZERON_ZGX_TEST_UI")
+    std::env::var_os("HELM_ADE_ZGX_TEST_UI")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui"))
 }
@@ -449,10 +449,10 @@ fn zeron_v2_is_installed_as_zeron_s_and_runs_one_page() {
     let listed = live::installed(&t);
     let ids: Vec<&str> = listed.iter().map(|i| i.id.as_str()).collect();
     assert_eq!(&ids[..2], [live::BUILTIN, "zeron-v2"]);
-    assert_eq!((listed[0].name.as_str(), listed[1].name.as_str()), ("Zeron v3", "Zeron v2"));
-    assert_eq!(listed[1].description, "The single-page layout from before Zeron v3.");
+    assert_eq!((listed[0].name.as_str(), listed[1].name.as_str()), ("Helm v3", "Helm v2"));
+    assert_eq!(listed[1].description, "The single-page layout from before Helm v3.");
     assert!(listed[1].official.is_some() && !listed[1].out_of_date);
-    assert!(preview::trusted_at(&t, "zeron-v2", &root.join("approvals.json")), "no consent asked of Zeron's own");
+    assert!(preview::trusted_at(&t, "zeron-v2", &root.join("approvals.json")), "no consent asked of Helm's own");
     assert!(official::verified(&t.join("zeron-v2")).is_some());
 
     let live_dir = compose(&t, live::BUILTIN);

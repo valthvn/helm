@@ -403,7 +403,7 @@ end
 
 local CHIP_PADDING = { 2, 7, 2 }
 local CHIP_PADDING_TIGHT = { 2, 7, 3 }
-local CHIP_RADIUS = ui.raw(5, "Zeron's inline chip corner (chip.rs)")
+local CHIP_RADIUS = ui.raw(5, "Helm's inline chip corner (chip.rs)")
 local function chip_padding(span: { [any]: any }): { number }
 	return if span.text_size ~= nil then CHIP_PADDING_TIGHT else CHIP_PADDING
 end
@@ -712,7 +712,7 @@ local function runs_now(list: { MarkdownRun }, style: { [string]: any }?, ctx: C
 			span.bg = "$zeron.prose.code_wash"
 			span.color = accented_ink(span.color)
 			span.padding = { 4, 1 }
-			span.radius = ui.raw(4.5, "Zeron's inline code corner")
+			span.radius = ui.raw(4.5, "Helm's inline code corner")
 			span.text_size = inline
 		end
 		local pending = r.a == PENDING_LINK

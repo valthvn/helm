@@ -132,7 +132,7 @@ use zgx_desktop::{
 };
 use zgx_script::{ScriptHost, Shared, Value};
 
-const APP_ID: &str = if cfg!(feature = "beta") { "zeron" } else { "zeron-zgx" };
+const APP_ID: &str = if cfg!(feature = "beta") { "helm-ade" } else { "helm-ade-dev" };
 
 const ONBOARDING_SIZE: (f64, f64) = (680., 500.);
 
@@ -279,7 +279,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if cfg!(feature = "beta") {
         application = application
-            .application_id("sh.zeron.app")?
+            .application_id("io.github.valthvn.helm-ade")?
             .on_application_event(|event, _| {
                 if let zgx_desktop::ApplicationEvent::OpenUrls(urls) = event {
                     for url in urls {
@@ -579,16 +579,16 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
         });
     }
     host.shared("platform", std::env::consts::OS);
-    if let Ok(step) = std::env::var("ZERON_ZGX_STEP") {
+    if let Ok(step) = std::env::var("HELM_ADE_ZGX_STEP") {
         host.shared("onboarding.start", step.as_str());
     }
     if WELCOME.load(std::sync::atomic::Ordering::Relaxed) {
         host.shared("onboarding.welcome", true);
     }
-    if std::env::var_os("ZERON_ZGX_REPLAY").is_some() {
+    if std::env::var_os("HELM_ADE_ZGX_REPLAY").is_some() {
         host.shared("onboarding.replay", true);
     }
-    if std::env::var("ZERON_ZGX_TRACE_TRANSCRIPT").is_ok_and(|v| v == "1") {
+    if std::env::var("HELM_ADE_ZGX_TRACE_TRANSCRIPT").is_ok_and(|v| v == "1") {
         host.shared("trace.transcript", true);
     }
     desktop_blur::install(cx, &host);
@@ -1002,7 +1002,7 @@ fn run_menu_command(host: &ScriptHost, id: &str) {
 
 fn intro_window() -> WindowOptions {
     WindowOptions {
-        title: "Zeron".into(),
+        title: "Helm".into(),
         transparent: true,
         decorations: false,
         resizable: false,
@@ -1019,7 +1019,7 @@ fn zeron_glass() -> Glass {
 
 fn zeron_window(width: f64, height: f64) -> WindowOptions {
     WindowOptions {
-        title: "Zeron".into(),
+        title: "Helm".into(),
         width,
         height,
         decorations: cfg!(target_os = "macos"),
@@ -1040,13 +1040,13 @@ fn onboarding_window() -> WindowOptions {
 fn main_window() -> WindowOptions {
     placed(WindowOptions {
         min_size: Some((760., 500.)),
-        frame_autosave: Some("zeron-zgx-main".into()),
+        frame_autosave: Some("helm-ade-main".into()),
         ..zeron_window(1240., 820.)
     })
 }
 
 fn placed(mut options: WindowOptions) -> WindowOptions {
-    let Some(frame) = std::env::var("ZERON_ZGX_FRAME").ok() else {
+    let Some(frame) = std::env::var("HELM_ADE_ZGX_FRAME").ok() else {
         return options;
     };
     let n: Vec<f64> = frame.split(',').filter_map(|v| v.trim().parse().ok()).collect();
@@ -1065,13 +1065,13 @@ fn placed(mut options: WindowOptions) -> WindowOptions {
 fn gallery_window() -> WindowOptions {
     WindowOptions {
         min_size: Some((900., 560.)),
-        frame_autosave: Some("zeron-zgx-gallery".into()),
+        frame_autosave: Some("helm-ade-gallery".into()),
         ..zeron_window(1240., 820.)
     }
 }
 
 fn ui_dir() -> PathBuf {
-    match dev::smoke_switch("ZERON_ZGX_UI") {
+    match dev::smoke_switch("HELM_ADE_ZGX_UI") {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir),
         _ => bundled_ui().unwrap_or_else(fallback_ui_dir),
     }
@@ -1118,7 +1118,7 @@ fn fallback_ui_dir() -> PathBuf {
 /// `--features beta` builds).
 pub(crate) fn is_dev_builtin_root() -> bool {
     !cfg!(feature = "beta")
-        && (dev::smoke_switch("ZERON_ZGX_UI").is_some() || bundled_ui().is_none())
+        && (dev::smoke_switch("HELM_ADE_ZGX_UI").is_some() || bundled_ui().is_none())
 }
 
 #[cfg(any(not(all(windows, feature = "beta")), test))]
@@ -1166,7 +1166,7 @@ fn resolve_windows_engine_for(
     let root = resolve_windows_root_for(exe, canonical_exe, windows_installed_at, version)?;
     let version_dir = root.join("beta").join(version);
     zeron_update::windows_version_files_complete(&version_dir)
-        .then(|| version_dir.join("engine").join("zeron.exe"))
+        .then(|| version_dir.join("engine").join("helm-ade.exe"))
 }
 
 /// Metadata-only CLI invocations (`--version`, `--help`, `help`) that clap
@@ -1219,7 +1219,7 @@ fn windows_verified_version_dir() -> Option<PathBuf> {
 
 #[cfg(all(windows, feature = "beta"))]
 fn windows_engine_path() -> Option<PathBuf> {
-    windows_verified_version_dir().map(|version_dir| version_dir.join("engine").join("zeron.exe"))
+    windows_verified_version_dir().map(|version_dir| version_dir.join("engine").join("helm-ade.exe"))
 }
 
 #[cfg(any(not(all(windows, feature = "beta")), test))]
@@ -1329,7 +1329,7 @@ fn is_verify_package_command(argv: &[String]) -> bool {
 
 #[cfg(any(target_os = "linux", test))]
 fn linux_engine_helper_valid(resource_root: &std::path::Path) -> bool {
-    let engine = resource_root.join("zeron-engine");
+    let engine = resource_root.join("helm-ade-engine");
     let Ok(meta) = std::fs::symlink_metadata(&engine) else {
         return false;
     };
@@ -1428,7 +1428,7 @@ fn linux_engine_helper_starts_within(
 
     if !linux_engine_helper_valid(resource_root) {
         return Err(format!(
-            "Zeron {} couldn't find an executable zeron-engine helper next to this executable. Reinstall Zeron and try again.",
+            "Helm {} couldn't find an executable helm-ade-engine helper next to this executable. Reinstall Helm and try again.",
             about::APP_VERSION
         ));
     }
@@ -1436,7 +1436,7 @@ fn linux_engine_helper_starts_within(
     if expected_version.is_empty() {
         return Err("package-manifest.json has an empty engine_version".into());
     }
-    let engine = resource_root.join("zeron-engine");
+    let engine = resource_root.join("helm-ade-engine");
     let mut cmd = std::process::Command::new(&engine);
     cmd.arg("--version")
         .stdin(std::process::Stdio::null())
@@ -1508,7 +1508,7 @@ fn linux_engine_helper_starts_within(
                     let stdout = stdout.trim();
                     let stderr = String::from_utf8_lossy(&stderr_buf);
                     let stderr = stderr.trim();
-                    let expected = format!("zeron-engine {expected_version}");
+                    let expected = format!("helm-ade-engine {expected_version}");
                     if status.success() && !stdout_truncated && stdout == expected {
                         return Ok(());
                     }
@@ -1594,14 +1594,14 @@ fn missing_bundled_ui_message() -> String {
         let exe_name = std::env::current_exe()
             .ok()
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-            .unwrap_or_else(|| "zeron.exe".into());
+            .unwrap_or_else(|| "helm-ade.exe".into());
         format!(
-            "Zeron {version} couldn't find its packaged interface files (beta\\{version}\\ui) next to {exe_name}.\n\nIf you downloaded the ZIP archive, extract all files before running zeron.exe. Otherwise, install Zeron using the Windows installer (zeron-{version}-windows-{}-setup.exe).",
+            "Helm {version} couldn't find its packaged interface files (beta\\{version}\\ui) next to {exe_name}.\n\nIf you downloaded the ZIP archive, extract all files before running helm-ade.exe. Otherwise, install Helm using the Windows installer (helm-ade-{version}-windows-{}-setup.exe).",
             std::env::consts::ARCH
         )
     } else {
         format!(
-            "Zeron {version} couldn't find its packaged interface files next to this executable. Reinstall Zeron and try again."
+            "Helm {version} couldn't find its packaged interface files next to this executable. Reinstall Helm and try again."
         )
     }
 }
@@ -2316,7 +2316,7 @@ mod bundled_ui_tests {
 
     fn write_complete_windows_pkg(version_dir: &std::path::Path) {
         std::fs::create_dir_all(version_dir.join("engine")).unwrap();
-        std::fs::write(version_dir.join("engine/zeron.exe"), "engine").unwrap();
+        std::fs::write(version_dir.join("engine/helm-ade.exe"), "engine").unwrap();
         write_complete_ui(&version_dir.join("ui"));
         let mut builtins = serde_json::Map::new();
         let mut builtins_sha256 = serde_json::Map::new();
@@ -2369,8 +2369,8 @@ mod bundled_ui_tests {
         let evil_pkg = evil.join("beta/0.3.23");
         write_complete_windows_pkg(&evil_pkg);
 
-        let installed_exe = installed.join("zeron.exe");
-        let staged_exe = stage.join("zeron.exe");
+        let installed_exe = installed.join("helm-ade.exe");
+        let staged_exe = stage.join("helm-ade.exe");
         std::fs::write(&installed_exe, "").unwrap();
         std::fs::write(&staged_exe, "").unwrap();
 
@@ -2403,7 +2403,7 @@ mod bundled_ui_tests {
         // empty, relative, or non-staged standalone exe) is ignored.
         let standalone_dir = root.join("standalone");
         std::fs::create_dir_all(&standalone_dir).unwrap();
-        let standalone_exe = standalone_dir.join("zeron.exe");
+        let standalone_exe = standalone_dir.join("helm-ade.exe");
         std::fs::write(&standalone_exe, "").unwrap();
         for env_val in [
             Some(installed.as_os_str()),
@@ -2451,12 +2451,12 @@ mod bundled_ui_tests {
         );
         assert_eq!(
             resolve_windows_engine_for(&standalone_exe, Some(&installed_exe), None, "0.3.23"),
-            Some(installed_pkg.join("engine/zeron.exe"))
+            Some(installed_pkg.join("engine/helm-ade.exe"))
         );
         // Verified staged trial resolves BOTH UI and engine from the managed install.
         assert_eq!(
             resolve_windows_engine_for(&staged_exe, Some(&staged_exe), Some(installed.as_os_str()), "0.3.23"),
-            Some(installed_pkg.join("engine/zeron.exe"))
+            Some(installed_pkg.join("engine/helm-ade.exe"))
         );
 
         // Replacing `<install>/beta` with a symlink to a complete external tree
@@ -2525,15 +2525,15 @@ mod bundled_ui_tests {
         };
 
         let root = temp_dir("unix");
-        let mac_res = root.join("Zeron.app/Contents/Resources");
+        let mac_res = root.join("Helm.app/Contents/Resources");
         let mac_ui = mac_res.join("ui");
         write_packaged(&mac_res);
-        let mac_exe = root.join("Zeron.app/Contents/MacOS/zeron");
+        let mac_exe = root.join("Helm.app/Contents/MacOS/helm-ade");
         assert_eq!(
             resolve_bundled_ui_for(Platform::MacOs, &mac_exe, None, None, "0.3.23"),
             Some(mac_ui.clone())
         );
-        let shim = root.join("bin/zeron");
+        let shim = root.join("bin/helm-ade");
         assert_eq!(
             resolve_bundled_ui_for(Platform::MacOs, &shim, Some(&mac_exe), None, "0.3.23"),
             Some(mac_ui.clone())
@@ -2556,7 +2556,7 @@ mod bundled_ui_tests {
         // back to an intact bundle beside a launcher symlink/alias!
         let mac_alias_res = root.join("Alias.app/Contents/Resources");
         write_packaged(&mac_alias_res);
-        let mac_alias_exe = root.join("Alias.app/Contents/MacOS/zeron");
+        let mac_alias_exe = root.join("Alias.app/Contents/MacOS/helm-ade");
         std::fs::remove_file(mac_ui.join("intro.luau")).unwrap();
         assert_eq!(
             resolve_bundled_ui_for(Platform::MacOs, &mac_exe, None, None, "0.3.23"),
@@ -2576,7 +2576,7 @@ mod bundled_ui_tests {
         let linux_res = root.join("linux");
         let linux_ui = linux_res.join("ui");
         write_packaged(&linux_res);
-        let linux_exe = linux_res.join("zeron");
+        let linux_exe = linux_res.join("helm-ade");
         assert_eq!(
             resolve_bundled_ui_for(Platform::Other, &linux_exe, None, None, "0.3.23"),
             Some(linux_ui.clone())
@@ -2585,7 +2585,7 @@ mod bundled_ui_tests {
         // and MUST NOT fall back to an intact portable package beside a symlink alias!
         let linux_alias_res = root.join("linux-alias");
         write_packaged(&linux_alias_res);
-        let linux_alias_exe = linux_alias_res.join("zeron");
+        let linux_alias_exe = linux_alias_res.join("helm-ade");
         std::fs::remove_file(linux_ui.join("ds/transcript.luau")).unwrap();
         assert_eq!(
             resolve_bundled_ui_for(Platform::Other, &linux_exe, None, None, "0.3.23"),
@@ -2604,7 +2604,7 @@ mod bundled_ui_tests {
         // Metadata-only CLI commands skip packaged verification altogether.
         for flag in ["--version", "-V", "--help", "-h", "help"] {
             assert!(
-                is_metadata_cli_command(&["zeron.exe".into(), flag.into()]),
+                is_metadata_cli_command(&["helm-ade.exe".into(), flag.into()]),
                 "{flag} should be classified as a metadata-only CLI command"
             );
         }
@@ -2614,9 +2614,9 @@ mod bundled_ui_tests {
             &["engine"][..],
             &["--safe-mode"][..],
             &["--verify-package"][..],
-            &["zeron://open"][..],
+            &["helm-ade://open"][..],
         ] {
-            let mut cmd = vec!["zeron.exe".to_owned()];
+            let mut cmd = vec!["helm-ade.exe".to_owned()];
             cmd.extend(args.iter().map(|s| (*s).to_owned()));
             assert!(
                 !is_metadata_cli_command(&cmd),
@@ -2625,15 +2625,15 @@ mod bundled_ui_tests {
         }
 
         assert!(is_verify_package_command(&[
-            "zeron".into(),
+            "helm-ade".into(),
             "--verify-package".into()
         ]));
         assert!(!is_verify_package_command(&[
-            "zeron".into(),
+            "helm-ade".into(),
             "--version".into()
         ]));
         assert!(!is_verify_package_command(&[
-            "zeron".into(),
+            "helm-ade".into(),
             "--verify-package".into(),
             "extra".into()
         ]));
@@ -2642,27 +2642,27 @@ mod bundled_ui_tests {
         let helper_root = root.join("linux-helper");
         std::fs::create_dir_all(&helper_root).unwrap();
         assert!(!linux_engine_helper_valid(&helper_root));
-        let engine_path = helper_root.join("zeron-engine");
+        let engine_path = helper_root.join("helm-ade-engine");
         std::fs::write(&engine_path, b"").unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
             std::fs::set_permissions(&engine_path, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        assert!(!linux_engine_helper_valid(&helper_root), "empty zeron-engine must be rejected");
+        assert!(!linux_engine_helper_valid(&helper_root), "empty helm-ade-engine must be rejected");
         std::fs::write(&engine_path, b"#!/bin/sh\nexit 0\n").unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
             std::fs::set_permissions(&engine_path, std::fs::Permissions::from_mode(0o644)).unwrap();
-            assert!(!linux_engine_helper_valid(&helper_root), "non-executable zeron-engine must be rejected");
+            assert!(!linux_engine_helper_valid(&helper_root), "non-executable helm-ade-engine must be rejected");
             std::fs::set_permissions(&engine_path, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         assert!(linux_engine_helper_valid(&helper_root));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
-            std::fs::write(&engine_path, b"#!/bin/sh\necho 'zeron-engine 0.3.23'\n").unwrap();
+            std::fs::write(&engine_path, b"#!/bin/sh\necho 'helm-ade-engine 0.3.23'\n").unwrap();
             std::fs::set_permissions(&engine_path, std::fs::Permissions::from_mode(0o755)).unwrap();
             assert!(linux_engine_helper_starts(&helper_root, "0.3.23").is_ok());
             let mismatch = linux_engine_helper_starts(&helper_root, "0.3.24").unwrap_err();
@@ -2692,7 +2692,7 @@ mod bundled_ui_tests {
 
             std::fs::write(
                 &engine_path,
-                b"#!/bin/sh\necho 'zeron-engine 0.3.23'\nsleep 30 &\nexit 0\n",
+                b"#!/bin/sh\necho 'helm-ade-engine 0.3.23'\nsleep 30 &\nexit 0\n",
             )
             .unwrap();
             std::fs::set_permissions(&engine_path, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -2714,11 +2714,11 @@ mod bundled_ui_tests {
             );
 
             let target = root.join("external-engine");
-            std::fs::write(&target, b"#!/bin/sh\necho 'zeron-engine 0.3.23'\n").unwrap();
+            std::fs::write(&target, b"#!/bin/sh\necho 'helm-ade-engine 0.3.23'\n").unwrap();
             std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755)).unwrap();
             std::fs::remove_file(&engine_path).unwrap();
             std::os::unix::fs::symlink(&target, &engine_path).unwrap();
-            assert!(!linux_engine_helper_valid(&helper_root), "symlinked zeron-engine must be rejected");
+            assert!(!linux_engine_helper_valid(&helper_root), "symlinked helm-ade-engine must be rejected");
             assert!(linux_engine_helper_starts(&helper_root, "0.3.23").is_err());
         }
 
@@ -2728,29 +2728,29 @@ mod bundled_ui_tests {
     #[test]
     fn strip_verbatim_prefix_only_strips_short_drive_paths() {
         assert_eq!(
-            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\C:\Users\alice\Zeron\zeron.exe")),
-            PathBuf::from(r"C:\Users\alice\Zeron\zeron.exe")
+            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\C:\Users\alice\Helm\helm-ade.exe")),
+            PathBuf::from(r"C:\Users\alice\Helm\helm-ade.exe")
         );
         assert_eq!(
-            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\UNC\server\share\zeron.exe")),
-            PathBuf::from(r"\\?\UNC\server\share\zeron.exe")
+            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\UNC\server\share\helm-ade.exe")),
+            PathBuf::from(r"\\?\UNC\server\share\helm-ade.exe")
         );
         assert_eq!(
-            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\zeron.exe")),
-            PathBuf::from(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\zeron.exe")
+            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\helm-ade.exe")),
+            PathBuf::from(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\helm-ade.exe")
         );
         assert_eq!(
-            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\GLOBALROOT\Device\HarddiskVolume1\zeron.exe")),
-            PathBuf::from(r"\\?\GLOBALROOT\Device\HarddiskVolume1\zeron.exe")
+            zeron_update::strip_verbatim_prefix(PathBuf::from(r"\\?\GLOBALROOT\Device\HarddiskVolume1\helm-ade.exe")),
+            PathBuf::from(r"\\?\GLOBALROOT\Device\HarddiskVolume1\helm-ade.exe")
         );
-        let long_path = format!(r"\\?\C:\{}\zeron.exe", "a".repeat(250));
+        let long_path = format!(r"\\?\C:\{}\helm-ade.exe", "a".repeat(250));
         assert_eq!(
             zeron_update::strip_verbatim_prefix(PathBuf::from(&long_path)),
             PathBuf::from(&long_path)
         );
         assert_eq!(
-            zeron_update::strip_verbatim_prefix(PathBuf::from("/Applications/Zeron.app")),
-            PathBuf::from("/Applications/Zeron.app")
+            zeron_update::strip_verbatim_prefix(PathBuf::from("/Applications/Helm.app")),
+            PathBuf::from("/Applications/Helm.app")
         );
     }
 

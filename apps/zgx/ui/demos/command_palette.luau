@@ -291,7 +291,7 @@ end
 for _, item in SESSIONS do
 	table.insert(ITEMS, item)
 end
-local ROOT: CommandPalette.Page = { id = "root", title = "Zeron", items = ITEMS }
+local ROOT: CommandPalette.Page = { id = "root", title = "Helm", items = ITEMS }
 
 ui.command {
 	id = "command-palette",

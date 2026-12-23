@@ -121,8 +121,8 @@ struct BundledInstallSpec {
 /// tree (with `apps/zgx/plugins-sdk/zeron.luau` overlaid as each plugin's
 /// `zeron.luau`, excluding dot-named entries), computed by `crates/engine/build.rs`.
 /// Used to authenticate `package-manifest.json` before auto-trusting built-ins.
-pub(crate) const EMBEDDED_BUILTIN_PLUGINS_DIGEST: &str = env!("ZERON_BUILTIN_PLUGINS_DIGEST");
-pub(super) const EMBEDDED_BUILTIN_PLUGIN_IDS: &str = env!("ZERON_BUILTIN_PLUGIN_IDS");
+pub(crate) const EMBEDDED_BUILTIN_PLUGINS_DIGEST: &str = env!("HELM_ADE_BUILTIN_PLUGINS_DIGEST");
+pub(super) const EMBEDDED_BUILTIN_PLUGIN_IDS: &str = env!("HELM_ADE_BUILTIN_PLUGIN_IDS");
 
 fn embedded_builtin_plugin_ids() -> impl Iterator<Item = String> {
     EMBEDDED_BUILTIN_PLUGIN_IDS
@@ -291,7 +291,7 @@ fn detect_bundled_install_for(
 ) -> Option<BundledInstallSpec> {
     match os {
         "macos" => {
-            if exe.file_name()?.to_str()? != "Zeron Engine" {
+            if exe.file_name()?.to_str()? != "Helm Engine" {
                 return None;
             }
             let macos = exe.parent()?;
@@ -306,7 +306,7 @@ fn detect_bundled_install_for(
             if !bundle.extension().is_some_and(|e| e == "app") {
                 return None;
             }
-            if !zeron_update::is_real_file(&macos.join("zeron")) {
+            if !zeron_update::is_real_file(&macos.join("helm-ade")) {
                 return None;
             }
             let resource_root = contents.join("Resources");
@@ -318,7 +318,7 @@ fn detect_bundled_install_for(
             })
         }
         "windows" => {
-            if !exe.file_name()?.eq_ignore_ascii_case("zeron.exe") {
+            if !exe.file_name()?.eq_ignore_ascii_case("helm-ade.exe") {
                 return None;
             }
             let engine_dir = exe.parent()?;
@@ -332,7 +332,7 @@ fn detect_bundled_install_for(
                 return None;
             }
             let install_dir = beta_dir.parent()?;
-            if !zeron_update::is_real_file(&install_dir.join("zeron.exe"))
+            if !zeron_update::is_real_file(&install_dir.join("helm-ade.exe"))
                 || !zeron_update::is_real_file(&install_dir.join("zeron-update.json"))
             {
                 return None;
@@ -345,13 +345,13 @@ fn detect_bundled_install_for(
             })
         }
         _ => {
-            if exe.file_name()?.to_str()? != "zeron-engine" {
+            if exe.file_name()?.to_str()? != "helm-ade-engine" {
                 return None;
             }
             let dir = exe.parent()?;
             let has_explicit_marker = zeron_update::is_real_file(&dir.join("zgx-package"));
-            let has_desktop_markers = zeron_update::is_real_file(&dir.join("zeron"))
-                && zeron_update::is_real_file(&dir.join("zeron.desktop"));
+            let has_desktop_markers = zeron_update::is_real_file(&dir.join("helm-ade"))
+                && zeron_update::is_real_file(&dir.join("helm-ade.desktop"));
             // Distinguish zgx Linux desktop packages from legacy (non-zgx)
             // Linux packages built without `ZGX_VERSION`, which also ship
             // `zeron`, `zeron-engine`, and `zeron.desktop` but no zgx assets.
@@ -427,7 +427,7 @@ fn packaged_layout_matches_typed(
                     "macOS bundle must end in .app".into(),
                 ));
             }
-            check_real_file_typed(&contents.join("MacOS").join("zeron"))?;
+            check_real_file_typed(&contents.join("MacOS").join("helm-ade"))?;
             match zeron_update::bundle_engine_version_checked(bundle)? {
                 Some(ver) if ver.trim() == engine_version => Ok(()),
                 _ => Err(zeron_update::PackageVerifyError::Integrity(
@@ -454,15 +454,15 @@ fn packaged_layout_matches_typed(
                     "Windows beta folder has no install root".into(),
                 ));
             };
-            check_real_file_typed(&install_dir.join("zeron.exe"))?;
+            check_real_file_typed(&install_dir.join("helm-ade.exe"))?;
             check_real_file_typed(&install_dir.join("zeron-update.json"))?;
-            check_real_file_typed(&resource_root.join("engine").join("zeron.exe"))?;
+            check_real_file_typed(&resource_root.join("engine").join("helm-ade.exe"))?;
             Ok(())
         }
         _ => {
-            check_real_file_typed(&resource_root.join("zeron"))?;
-            check_real_file_typed(&resource_root.join("zeron.desktop"))?;
-            check_real_file_typed(&resource_root.join("zeron-engine"))?;
+            check_real_file_typed(&resource_root.join("helm-ade"))?;
+            check_real_file_typed(&resource_root.join("helm-ade.desktop"))?;
+            check_real_file_typed(&resource_root.join("helm-ade-engine"))?;
             Ok(())
         }
     }
@@ -487,7 +487,7 @@ fn packaged_layout_matches_typed(
 /// Environment opt-in that allows an unpackaged (non-bundled) engine built in
 /// release mode to register a development built-in plugins folder (`dev: true`).
 /// Packaged engines (`bundled_install.is_some()`) always remain verified-only.
-pub(crate) const DEV_BUILTIN_PLUGINS_ENV: &str = "ZERON_DEV_BUILTIN_PLUGINS";
+pub(crate) const DEV_BUILTIN_PLUGINS_ENV: &str = "HELM_ADE_DEV_BUILTIN_PLUGINS";
 
 fn allow_dev_builtin_registration(
     debug_or_test: bool,
@@ -511,11 +511,11 @@ fn resolve_builtin_registration(
     existing_packaged: Option<&PackagedBuiltinSpec>,
 ) -> Result<BuiltinRoot, String> {
     if !dir.is_absolute() || !zeron_update::is_real_dir(dir) {
-        return Err("Zeron's own plugins: that isn't a real folder".into());
+        return Err("Helm's own plugins: that isn't a real folder".into());
     }
     if dev_mode {
         if !allow_dev || bundled_install.is_some() {
-            return Err("Zeron's own plugins: development folders aren't allowed in release builds".into());
+            return Err("Helm's own plugins: development folders aren't allowed in release builds".into());
         }
         return Ok(BuiltinRoot {
             dir: dir.to_path_buf(),
@@ -530,7 +530,7 @@ fn resolve_builtin_registration(
             .is_some_and(|id| id == own_spec.dir_identity);
         if !same_dir {
             return Err(
-                "Zeron's own plugins: packaged folder doesn't match this engine's installation"
+                "Helm's own plugins: packaged folder doesn't match this engine's installation"
                     .into(),
             );
         }
@@ -540,10 +540,10 @@ fn resolve_builtin_registration(
             &own_spec.engine_version,
         )
         .map_err(|_| {
-            "Zeron's own plugins: packaged resources failed integrity verification".to_string()
+            "Helm's own plugins: packaged resources failed integrity verification".to_string()
         })?;
         if reverified.packaged.as_ref() != Some(own_spec) {
-            return Err("Zeron's own plugins: packaged resources failed integrity verification".into());
+            return Err("Helm's own plugins: packaged resources failed integrity verification".into());
         }
         return Ok(own.clone());
     }
@@ -554,7 +554,7 @@ fn resolve_builtin_registration(
             .is_some_and(|(a, b)| a == b);
         if !same_install {
             return Err(
-                "Zeron's own plugins: packaged folder doesn't match this engine's installation"
+                "Helm's own plugins: packaged folder doesn't match this engine's installation"
                     .into(),
             );
         }
@@ -564,12 +564,12 @@ fn resolve_builtin_registration(
             &install.engine_version,
         )
         .map_err(|_| {
-            "Zeron's own plugins: packaged resources failed integrity verification".to_string()
+            "Helm's own plugins: packaged resources failed integrity verification".to_string()
         })?;
         if let (Some(prev), Some(next)) = (existing_packaged, verified.packaged.as_ref())
             && next != prev
         {
-            return Err("Zeron's own plugins: packaged resources changed after registration".into());
+            return Err("Helm's own plugins: packaged resources changed after registration".into());
         }
         return Ok(verified);
     }
@@ -580,20 +580,20 @@ fn resolve_builtin_registration(
         dir_name == "plugins-builtin"
     };
     if !name_ok {
-        return Err("Zeron's own plugins: packaged folder must be plugins-builtin".into());
+        return Err("Helm's own plugins: packaged folder must be plugins-builtin".into());
     }
     let resource_root = dir
         .parent()
-        .ok_or_else(|| "Zeron's own plugins: packaged folder has no resource root".to_string())?;
+        .ok_or_else(|| "Helm's own plugins: packaged folder has no resource root".to_string())?;
     match zeron_update::read_package_manifest_checked(resource_root) {
         Ok(Some(_)) => {}
         Ok(None) | Err(_) => {
-            return Err("Zeron's own plugins: package manifest is missing or invalid".into());
+            return Err("Helm's own plugins: package manifest is missing or invalid".into());
         }
     }
     let verified = verify_packaged_builtin_package(resource_root, os, engine_version).map_err(
         |_| {
-            "Zeron's own plugins: packaged resources don't match this engine version or inventory"
+            "Helm's own plugins: packaged resources don't match this engine version or inventory"
                 .to_string()
         },
     )?;
@@ -601,7 +601,7 @@ fn resolve_builtin_registration(
         && (next.dir_identity == prev.dir_identity || next.resource_root == prev.resource_root)
         && next != prev
     {
-        return Err("Zeron's own plugins: packaged resources changed after registration".into());
+        return Err("Helm's own plugins: packaged resources changed after registration".into());
     }
     Ok(verified)
 }
@@ -5560,18 +5560,18 @@ impl Plugins {
                 let p: BuiltinParams = parse_params(params)?;
                 let dir = PathBuf::from(p.dir.trim());
                 if self.inner.shut_down.load(Ordering::SeqCst) {
-                    return Err(failed("Zeron is shutting down"));
+                    return Err(failed("Helm is shutting down"));
                 }
                 let guard = Arc::clone(&self.inner.scan_lock).lock_owned().await;
                 if self.inner.shut_down.load(Ordering::SeqCst) {
-                    return Err(failed("Zeron is shutting down"));
+                    return Err(failed("Helm is shutting down"));
                 }
                 let this = self.clone();
                 let dev = p.dev;
                 let dev_env = std::env::var(DEV_BUILTIN_PLUGINS_ENV).ok();
                 let value = tokio::spawn(async move {
                     if this.inner.shut_down.load(Ordering::SeqCst) {
-                        return Err(failed("Zeron is shutting down"));
+                        return Err(failed("Helm is shutting down"));
                     }
                     let bundled_install = this.inner.bundled_install.clone();
                     let bundled_package = this.inner.bundled_package.clone();
@@ -5597,9 +5597,9 @@ impl Plugins {
                         )
                     })
                     .await
-                    .map_err(|_| failed("Zeron's own plugins: couldn't verify folder"))?;
+                    .map_err(|_| failed("Helm's own plugins: couldn't verify folder"))?;
                     if this.inner.shut_down.load(Ordering::SeqCst) {
-                        return Err(failed("Zeron is shutting down"));
+                        return Err(failed("Helm is shutting down"));
                     }
                     let root = match resolved {
                         Ok(root) => root,
@@ -5617,7 +5617,7 @@ impl Plugins {
                     Ok(this.list_value())
                 })
                 .await
-                .map_err(|_| failed("Zeron's own plugins: couldn't verify folder"))??;
+                .map_err(|_| failed("Helm's own plugins: couldn't verify folder"))??;
                 RpcReply::value(&value)
             }
             methods::SET_PLUGIN_OFF => {
@@ -5780,15 +5780,15 @@ impl Plugins {
                     .find(|x| !manifest::KNOWN_PERMISSIONS.contains(&x.as_str()))
                 {
                     return Err(failed(format!(
-                        "\"{unknown}\" isn't a permission Zeron knows"
+                        "\"{unknown}\" isn't a permission Helm knows"
                     )));
                 }
                 if self.inner.shut_down.load(Ordering::SeqCst) {
-                    return Err(failed("Zeron is shutting down"));
+                    return Err(failed("Helm is shutting down"));
                 }
                 let scan_guard = Arc::clone(&self.inner.scan_lock).lock_owned().await;
                 if self.inner.shut_down.load(Ordering::SeqCst) {
-                    return Err(failed("Zeron is shutting down"));
+                    return Err(failed("Helm is shutting down"));
                 }
                 let this = self.clone();
                 let id = p.id.clone();
@@ -5798,7 +5798,7 @@ impl Plugins {
                 tokio::spawn(async move {
                     let scan_guard = scan_guard;
                     if this.inner.shut_down.load(Ordering::SeqCst) {
-                        return Err(failed("Zeron is shutting down"));
+                        return Err(failed("Helm is shutting down"));
                     }
                     let this_block = this.clone();
                     tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -5880,11 +5880,11 @@ impl Plugins {
                 }
                 let id = Some(id);
                 if self.inner.shut_down.load(Ordering::SeqCst) {
-                    return Err(failed("Zeron is shutting down"));
+                    return Err(failed("Helm is shutting down"));
                 }
                 let scan_guard = Arc::clone(&self.inner.scan_lock).lock_owned().await;
                 if self.inner.shut_down.load(Ordering::SeqCst) {
-                    return Err(failed("Zeron is shutting down"));
+                    return Err(failed("Helm is shutting down"));
                 }
                 let this = self.clone();
                 let id_for_task = id.clone();
@@ -5892,7 +5892,7 @@ impl Plugins {
                 let files = tokio::spawn(async move {
                     let scan_guard = scan_guard;
                     if this.inner.shut_down.load(Ordering::SeqCst) {
-                        return Err(failed("Zeron is shutting down"));
+                        return Err(failed("Helm is shutting down"));
                     }
                     this.ensure_state_readable()?;
                     if let Some(id) = &id_for_task
@@ -6188,7 +6188,7 @@ impl Plugins {
                     && p.path.as_deref().is_some_and(|path| !path.trim().is_empty())
                 {
                     return Err(failed(
-                        "Agents export to Zeron's exports folder: leave out `path` (the reply says where it went)",
+                        "Agents export to Helm's exports folder: leave out `path` (the reply says where it went)",
                     ));
                 }
                 let dir = self.inner.data_dir.join(TEMPLATES_DIR);
@@ -6276,7 +6276,7 @@ impl Plugins {
                     }
                     Err(CallError::NotOpen) => {
                         out["open"] = serde_json::json!(false);
-                        out["note"] = serde_json::json!("Zeron's window isn't open on this device: open it to see where the plugin shows.");
+                        out["note"] = serde_json::json!("Helm's window isn't open on this device: open it to see where the plugin shows.");
                     }
                     Err(CallError::TimedOut) => {
                         out["open"] = serde_json::json!(true);
@@ -6292,10 +6292,10 @@ impl Plugins {
             methods::DESCRIBE_ELEMENTS => {
                 let path = self.inner.plugins_dir.join(ELEMENTS_FILE);
                 let text = tokio::fs::read_to_string(&path).await.map_err(|_| {
-                    failed("Zeron's window hasn't said where plugins can go yet: open Zeron, then ask again.")
+                    failed("Helm's window hasn't said where plugins can go yet: open Helm, then ask again.")
                 })?;
                 let mut map: serde_json::Value = serde_json::from_str(&text)
-                    .map_err(|_| failed("Zeron's map of where plugins can go couldn't be read."))?;
+                    .map_err(|_| failed("Helm's map of where plugins can go couldn't be read."))?;
                 let (guide, _) = guides::ensure(&self.inner.data_dir);
                 map["guide"] = serde_json::json!(guide.display().to_string());
                 map["guide_summary"] = serde_json::json!(guides::PLUGINS_SUMMARY);
@@ -6470,7 +6470,7 @@ impl Plugins {
         {
             Ok(value) => RpcReply::value(&serde_json::json!({ "ok": true, "value": value })),
             Err(CallError::NotOpen) => Err(failed(format!(
-                "Open Zeron on {} to use {tool}",
+                "Open Helm on {} to use {tool}",
                 self.device_name(&self.inner.device_id)
             ))),
             Err(CallError::TimedOut) => Err(failed(format!("{plugin_name} didn't answer in time"))),
@@ -6660,7 +6660,7 @@ impl service::Hooks for ServiceHooks {
 
     fn agents(&self, plugin: &str, args: serde_json::Value, done: service::vm::Done) {
         let (Some(inner), Ok(runtime)) = (self.inner.upgrade(), tokio::runtime::Handle::try_current()) else {
-            return done(Err("Zeron is stopping".into()));
+            return done(Err("Helm is stopping".into()));
         };
         let (agents, plugin) = (inner.agents.clone(), plugin.to_owned());
         drop(inner);
@@ -6704,7 +6704,7 @@ impl service::Hooks for ServiceHooks {
                     runtime.spawn(async move { Plugins { inner }.rescan().await });
                 }
                 Err(format!(
-                    "its files changed since you allowed it ({why}); Zeron is checking it again"
+                    "its files changed since you allowed it ({why}); Helm is checking it again"
                 ))
             }
         }
@@ -6861,7 +6861,7 @@ impl Plugins {
             Ok(Ok(value)) => value,
             Ok(Err(RpcError::UnknownMethod(_))) => Refusal::new(
                 reason::OLD_ENGINE,
-                format!("{name} runs a Zeron from before plugins could read usage: update Zeron there"),
+                format!("{name} runs a Helm from before plugins could read usage: update Helm there"),
             )
             .to_json(),
             Ok(Err(error)) => {
@@ -7045,7 +7045,7 @@ impl Plugins {
             Ok(Ok(value)) => value,
             Ok(Err(RpcError::UnknownMethod(_))) => Refusal::new(
                 reason::OLD_ENGINE,
-                format!("{name} runs a Zeron from before plugin services: update Zeron there"),
+                format!("{name} runs a Helm from before plugin services: update Helm there"),
             )
             .to_json(),
             Ok(Err(RpcError::BadParams(why))) => Refusal::new(reason::BAD_CALL, why).to_json(),

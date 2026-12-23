@@ -36,7 +36,7 @@ pub fn written_by_zeron(templates: &Path, id: &str) -> Option<String> {
     let base = format!("theme-{key}");
     let at_its_id = id == base || id.strip_prefix(&format!("{base}-")).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
     let palette = std::fs::read_to_string(dir.join(FILE)).ok().and_then(|t| zeron_theme::luau_data::parse(&t));
-    (at_its_id && manifest["author"] == "Zeron" && palette.is_some()).then(|| key.to_string())
+    (at_its_id && manifest["author"] == "Helm" && palette.is_some()).then(|| key.to_string())
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -100,7 +100,7 @@ mod tests {
         write(
             templates,
             &format!("{id}/zeron-template.json"),
-            &format!(r#"{{ "id": "{id}", "name": "{key}", "description": "Its colours on Zeron's interface.", "author": "Zeron", "version": "0.2.131", "zeron_version": "0.2.131", "builtin_theme": "{key}" }}"#),
+            &format!(r#"{{ "id": "{id}", "name": "{key}", "description": "Its colours on Helm's interface.", "author": "Helm", "version": "0.2.131", "zeron_version": "0.2.131", "builtin_theme": "{key}" }}"#),
         );
         write(templates, &format!("{id}/theme.luau"), "-- Its colours.\nreturn {\n\tname = \"Theme\",\n\tdark = { background = \"#282828\" },\n}\n");
     }

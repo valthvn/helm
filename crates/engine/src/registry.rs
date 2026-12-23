@@ -1530,7 +1530,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn antigravity_detection_subprocess() {
-        let Ok(expected) = std::env::var("ZERON_TEST_AGY_INSTALLED") else {
+        let Ok(expected) = std::env::var("HELM_ADE_TEST_AGY_INSTALLED") else {
             return;
         };
         let registry = HarnessRegistry::new();
@@ -1571,8 +1571,8 @@ mod tests {
                 .env("HOME", home.path())
                 .env("PATH", &bin)
                 .env_remove("ANTIGRAVITY_ACP_EXECUTABLE")
-                .env("ZERON_NO_LOGIN_SHELL", "1")
-                .env("ZERON_TEST_AGY_INSTALLED", installed.to_string())
+                .env("HELM_ADE_NO_LOGIN_SHELL", "1")
+                .env("HELM_ADE_TEST_AGY_INSTALLED", installed.to_string())
                 .output()
                 .unwrap();
             assert!(

@@ -285,7 +285,7 @@ impl AccentPreset {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Zeron => "Zeron",
+            Self::Zeron => "Helm",
             Self::Orange => "Orange",
             Self::Amber => "Amber",
             Self::Green => "Green",
@@ -543,7 +543,7 @@ impl ThemeRegistry {
                     "zeron-light"
                 })
             })
-            .expect("the built-in registry always contains both Zeron variants")
+            .expect("the built-in registry always contains both Helm variants")
     }
 
     pub fn validate(&self) -> Vec<ValidationIssue> {

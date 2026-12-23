@@ -74,15 +74,15 @@ impl Notice {
         let (body, tone, stays) = match reason {
             preview::SafeReason::Held => (
                 if cfg!(target_os = "macos") {
-                    "You held ⌥ as Zeron opened. Pick a template in Settings → Templates to use it again."
+                    "You held ⌥ as Helm opened. Pick a template in Settings → Templates to use it again."
                 } else {
-                    "You held Alt as Zeron opened. Pick a template in Settings → Templates to use it again."
+                    "You held Alt as Helm opened. Pick a template in Settings → Templates to use it again."
                 },
                 Tone::Neutral,
                 false,
             ),
             preview::SafeReason::Crashed => (
-                "Your template closed Zeron twice as it opened. Pick it again in Settings → Templates once it's fixed.",
+                "Your template closed Helm twice as it opened. Pick it again in Settings → Templates once it's fixed.",
                 Tone::Warning,
                 true,
             ),
@@ -141,7 +141,7 @@ pub fn view(cx: &mut WindowContext, locale: zgx::reactive::Signal<zgx_script::Va
 }
 
 pub fn dev_toasts(cx: &mut WindowContext) -> Option<View> {
-    if !cfg!(debug_assertions) || std::env::var_os("ZERON_ZGX_HOST_TOASTS").is_none() {
+    if !cfg!(debug_assertions) || std::env::var_os("HELM_ADE_ZGX_HOST_TOASTS").is_none() {
         return None;
     }
     preview::set(Some(preview::Preview { id: "inset".into(), name: "Inset".into() }));
@@ -409,7 +409,7 @@ fn toasts(runtime: &zgx::reactive::Runtime, locale: zgx::reactive::Signal<zgx_sc
         },
     );
     component(move |_| {
-        modal("Zeron", shown)
+        modal("Helm", shown)
             .top_layer()
             .autofocus(false)
             .p(0.)

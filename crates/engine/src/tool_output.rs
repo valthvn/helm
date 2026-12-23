@@ -327,7 +327,7 @@ mod tests {
     #[test]
     fn zeron_cli_commands_allow_redacted_full_output_reads() {
         let (_dir, journal) = journal(&[
-            exec("t1", r#"zeron tool call list_devices"#),
+            exec("t1", r#"helm-ade tool call list_devices"#),
             result(
                 "t1",
                 "ubuntu-xeon online\nAuthorization: Bearer sk-secret-123456\n",
@@ -345,12 +345,12 @@ mod tests {
         let (_dir, journal) = journal(&[
             exec(
                 "t1",
-                r#"zeron tool call send_message '{"chat":"c1","message":"private body"}'"#,
+                r#"helm-ade tool call send_message '{"chat":"c1","message":"private body"}'"#,
             ),
             result("t1", "PRIVATE_DELEGATION_RESULT", Some(0)),
             exec(
                 "t2",
-                r#"bash -c 'zeron tool call create_chat "{\"prompt\":\"secret task\"}"'"#,
+                r#"bash -c 'helm-ade tool call create_chat "{\"prompt\":\"secret task\"}"'"#,
             ),
             result("t2", "PRIVATE_WRAPPED_RESULT", Some(0)),
         ]);

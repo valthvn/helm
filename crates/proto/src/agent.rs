@@ -700,12 +700,12 @@ impl std::fmt::Debug for McpHttp {
 }
 
 impl McpServer {
-    pub const URL_ENV: &'static str = "ZERON_MCP_URL";
-    pub const TOKEN_ENV: &'static str = "ZERON_MCP_TOKEN";
-    pub const TOKEN_FILE_ENV: &'static str = "ZERON_MCP_TOKEN_FILE";
-    pub const RUN_FILE_ENV: &'static str = "ZERON_RUN_FILE";
+    pub const URL_ENV: &'static str = "HELM_ADE_MCP_URL";
+    pub const TOKEN_ENV: &'static str = "HELM_ADE_MCP_TOKEN";
+    pub const TOKEN_FILE_ENV: &'static str = "HELM_ADE_MCP_TOKEN_FILE";
+    pub const RUN_FILE_ENV: &'static str = "HELM_ADE_RUN_FILE";
 
-    pub const SIDE_CHATS_ONLY_ENV: &'static str = "ZERON_SIDE_CHATS_ONLY";
+    pub const SIDE_CHATS_ONLY_ENV: &'static str = "HELM_ADE_SIDE_CHATS_ONLY";
 
     pub fn side_chats_only(&self) -> bool {
         self.env
@@ -713,11 +713,11 @@ impl McpServer {
             .is_some_and(|value| value == "1")
     }
 
-    pub const ASYNC_DELEGATION_ENV: &'static str = "ZERON_ASYNC_DELEGATION";
+    pub const ASYNC_DELEGATION_ENV: &'static str = "HELM_ADE_ASYNC_DELEGATION";
 
-    pub const CHAT_ID_ENV: &'static str = "ZERON_CHAT_ID";
+    pub const CHAT_ID_ENV: &'static str = "HELM_ADE_CHAT_ID";
 
-    pub const WAITS_ON_BACKGROUND_ENV: &'static str = "ZERON_WAITS_ON_BACKGROUND";
+    pub const WAITS_ON_BACKGROUND_ENV: &'static str = "HELM_ADE_WAITS_ON_BACKGROUND";
 
     pub fn waits_on_background(&self) -> bool {
         self.env.get(Self::CHAT_ID_ENV).is_some_and(|id| !id.is_empty())
@@ -1649,7 +1649,7 @@ mod todo_item_tests {
         let mut stamped = req;
         stamped.mcp = Some(McpServer {
             name: "zeron".into(),
-            command: "/usr/local/bin/zeron".into(),
+            command: "/usr/local/bin/helm-ade".into(),
             args: vec!["mcp".into()],
             ..Default::default()
         });

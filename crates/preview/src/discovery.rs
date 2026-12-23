@@ -22,7 +22,7 @@ pub struct Listener {
     pub test_run: bool,
 }
 
-pub const SIGN_IN_ENV: &str = "ZERON_LOGIN_URL_FILE";
+pub const SIGN_IN_ENV: &str = "HELM_ADE_LOGIN_URL_FILE";
 
 const TEST_RUNNERS: &[&str] = &[
     "vitest",
@@ -1429,7 +1429,7 @@ mod tests {
                 _ => words(&["node", "server.js"]),
             })
         };
-        let marked = |_| Some(environment(&["ZERON_ORIGIN=chat:a"]));
+        let marked = |_| Some(environment(&["HELM_ADE_ORIGIN=chat:a"]));
         let mut origins = Origins::default();
         let mut listeners: Vec<Listener> =
             [103, 104, 105, 106].into_iter().map(listener_of).collect();
@@ -1510,8 +1510,8 @@ mod tests {
         let mut read = |pid: u32| {
             reads.borrow_mut().push(pid);
             Some(match pid {
-                100 => environment(&["PATH=/bin", "ZERON_ORIGIN=chat:a"]),
-                101 => environment(&["PATH=/bin", "ZERON_ORIGIN=terminal:b"]),
+                100 => environment(&["PATH=/bin", "HELM_ADE_ORIGIN=chat:a"]),
+                101 => environment(&["PATH=/bin", "HELM_ADE_ORIGIN=terminal:b"]),
                 _ => environment(&["PATH=/bin"]),
             })
         };
@@ -1553,8 +1553,8 @@ mod tests {
         .into();
         let read = |pid: u32| {
             Some(match pid {
-                100 => environment(&["ZERON_ORIGIN=chat:a"]),
-                101 => environment(&["ZERON_LOGIN_URL_FILE=/tmp/x/browser-url"]),
+                100 => environment(&["HELM_ADE_ORIGIN=chat:a"]),
+                101 => environment(&["HELM_ADE_LOGIN_URL_FILE=/tmp/x/browser-url"]),
                 _ => environment(&["PATH=/bin"]),
             })
         };
@@ -1563,7 +1563,7 @@ mod tests {
         origins.attribute(&mut listeners, &processes, read, |_| None);
         assert!(listeners[0].zeron_owned && listeners[0].signing_in, "the sign-in's callback");
         assert!(listeners[1].zeron_owned && !listeners[1].signing_in, "a dev server beside it");
-        assert!(has_variable(&environment(&["A=1", "ZERON_LOGIN_URL_FILE="]), SIGN_IN_ENV));
+        assert!(has_variable(&environment(&["A=1", "HELM_ADE_LOGIN_URL_FILE="]), SIGN_IN_ENV));
         assert!(!has_variable(&environment(&["XZERON_LOGIN_URL_FILE=1"]), SIGN_IN_ENV));
     }
     #[test]
@@ -1583,7 +1583,7 @@ mod tests {
         origins.attribute(
             &mut listeners,
             &processes,
-            |_| Some(environment(&["ZERON_ORIGIN=chat:c"])),
+            |_| Some(environment(&["HELM_ADE_ORIGIN=chat:c"])),
             |_| None,
         );
         assert_eq!(listeners[0].origin.as_deref(), Some("chat:c"));
@@ -1601,7 +1601,7 @@ mod tests {
             reads.borrow_mut().push(pid);
             Some(match (pid, scan.get()) {
                 (200, 0) | (300, _) => Vec::new(),
-                _ => environment(&["ZERON_ORIGIN=chat:a"]),
+                _ => environment(&["HELM_ADE_ORIGIN=chat:a"]),
             })
         };
         let mut origins = Origins::default();
@@ -1649,8 +1649,8 @@ mod tests {
         let read = |pid: u32| {
             reads.borrow_mut().push(pid);
             match pid {
-                100 | 110 => Some(environment(&["ZERON_ORIGIN=chat:a"])),
-                200 => Some(environment(&["ZERON_ORIGIN=chat:z"])),
+                100 | 110 => Some(environment(&["HELM_ADE_ORIGIN=chat:a"])),
+                200 => Some(environment(&["HELM_ADE_ORIGIN=chat:z"])),
                 500 => None,
                 _ => Some(environment(&["PATH=/bin"])),
             }
@@ -1684,12 +1684,12 @@ mod tests {
     #[test]
     fn origin_marker_matches_the_whole_name() {
         assert_eq!(
-            origin_marker(&environment(&["XZERON_ORIGIN=no", "ZERON_ORIGIN=yes"])),
+            origin_marker(&environment(&["XZERON_ORIGIN=no", "HELM_ADE_ORIGIN=yes"])),
             Some("yes".into())
         );
-        assert_eq!(origin_marker(&environment(&["ZERON_ORIGIN_X=no"])), None);
+        assert_eq!(origin_marker(&environment(&["HELM_ADE_ORIGIN_X=no"])), None);
         assert_eq!(
-            origin_marker(&environment(&["ZERON_ORIGIN="])),
+            origin_marker(&environment(&["HELM_ADE_ORIGIN="])),
             Some(String::new())
         );
     }

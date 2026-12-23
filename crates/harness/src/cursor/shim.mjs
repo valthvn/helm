@@ -64,7 +64,7 @@ try {
 const { Agent, Cursor, FileCredentialStore, JsonlLocalAgentStore } = sdk;
 
 const STATE_BASE =
-  process.env.ZERON_CURSOR_STATE_DIR || path.join(os.homedir(), ".zeron", "cursor-state");
+  process.env.HELM_ADE_CURSOR_STATE_DIR || path.join(os.homedir(), ".helm-ade", "cursor-state");
 
 function agentDirMarker(agentId) {
   return path.join(STATE_BASE, "by-agent", String(agentId));
@@ -133,7 +133,7 @@ async function recoverInterruptedRun(agentId) {
   if (interruptedRun && ["queued", "running"].includes(interruptedRun.status)) {
     await ownedStore.runs.update({run: {
       ...interruptedRun, status: "cancelled", endedAt: Date.now(), updatedAt: Date.now(),
-      error: "The previous Zeron process stopped before completing this turn.",
+      error: "The previous Helm process stopped before completing this turn.",
     }});
   }
   await ownedStore.agents.update({agent: {
@@ -400,7 +400,7 @@ let steerPump = null;
 let turnActive = false;
 let preempting = false;
 let preemptedRun = null;
-const NATIVE_STEER_ONLY = process.env.ZERON_CURSOR_NATIVE_STEER_ONLY === "1";
+const NATIVE_STEER_ONLY = process.env.HELM_ADE_CURSOR_NATIVE_STEER_ONLY === "1";
 function preemptForSteer() {
   if (NATIVE_STEER_ONLY) return false;
   if (!turnActive || !run || activeTools.size || preempting || interrupted || stopping || closing) return false;

@@ -1040,7 +1040,7 @@ async fn target_device_id_routes_over_the_relay() {
                 "targetDeviceId": "device-b",
                 "action": {
                     "name": "Lint",
-                    "command": "printf 'remote-action\\n' > action-marker; if [ -n \"$ZERON_WORKTREE_PATH\" ]; then printf 'ROOT=%s\\nWT=%s\\nCWD=%s\\n' \"$ZERON_PROJECT_ROOT\" \"$ZERON_WORKTREE_PATH\" \"$PWD\" > setup-marker; fi; printf 'remote-action\\n'",
+                    "command": "printf 'remote-action\\n' > action-marker; if [ -n \"$HELM_ADE_WORKTREE_PATH\" ]; then printf 'ROOT=%s\\nWT=%s\\nCWD=%s\\n' \"$HELM_ADE_PROJECT_ROOT\" \"$HELM_ADE_WORKTREE_PATH\" \"$PWD\" > setup-marker; fi; printf 'remote-action\\n'",
                     "icon": "lint",
                     "runOnWorktreeCreate": true,
                 },
@@ -1958,7 +1958,7 @@ async fn files_with_no_words_queued_on_another_device_reach_the_host() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_run_from_another_device_names_the_hosts_copy_of_its_upload() {
     const CHAT: &str = "chat-foreign-path";
-    const THEIRS: &str = r"C:\Users\ADMIN\AppData\Local\Zeron\uploads\2fbd2b3b-image.png";
+    const THEIRS: &str = r"C:\Users\ADMIN\AppData\Local\Helm\uploads\2fbd2b3b-image.png";
     let (relay_url, _relay) = fake_device_room().await;
     let dirs = tempfile::tempdir().expect("tempdir");
     let core_b = assemble(&dirs.path().join("b"), "device-b");
@@ -2756,7 +2756,7 @@ async fn device_stats_of_an_older_zeron_say_it_is_too_old() {
         .await
         .unwrap_err()
         .to_string();
-    assert_eq!(error, "old-device-name's Zeron (0.2.100) is too old to report stats. Update Zeron there.");
+    assert_eq!(error, "old-device-name's Helm (0.2.100) is too old to report stats. Update Helm there.");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

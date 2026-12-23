@@ -1228,24 +1228,24 @@ mod stderr_tests {
     #[test]
     fn with_system_instructions_wraps_only_fresh_non_slash_prompts() {
         assert_eq!(
-            super::with_system_instructions(Some("use zeron tool"), true, "hello"),
-            "<zeron_cli>\nuse zeron tool\n</zeron_cli>\n\nhello"
+            super::with_system_instructions(Some("use helm-ade tool"), true, "hello"),
+            "<zeron_cli>\nuse helm-ade tool\n</zeron_cli>\n\nhello"
         );
         assert_eq!(
-            super::with_system_instructions(Some("use zeron tool"), false, "hello"),
+            super::with_system_instructions(Some("use helm-ade tool"), false, "hello"),
             "hello"
         );
         assert_eq!(
-            super::with_system_instructions(Some("use zeron tool"), true, "/compact"),
+            super::with_system_instructions(Some("use helm-ade tool"), true, "/compact"),
             "/compact"
         );
         assert_eq!(
             super::with_system_instructions(
-                Some("use zeron tool"),
+                Some("use helm-ade tool"),
                 true,
                 "/Users/me/repo/main.rs fix this"
             ),
-            "<zeron_cli>\nuse zeron tool\n</zeron_cli>\n\n/Users/me/repo/main.rs fix this"
+            "<zeron_cli>\nuse helm-ade tool\n</zeron_cli>\n\n/Users/me/repo/main.rs fix this"
         );
         assert_eq!(super::with_system_instructions(None, true, "hello"), "hello");
     }

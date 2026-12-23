@@ -58,12 +58,12 @@ pub fn reason_of(error: &str) -> Option<&str> {
 }
 
 pub const WORDS: Words = Words {
-    not_a_package: "not_a_package: That isn't a Zeron plugin",
+    not_a_package: "not_a_package: That isn't a Helm plugin",
     unsigned: "unsigned: It isn't signed, so there's no telling who made it",
     tampered: "tampered: Its files don't match its signature: it was changed after it was signed",
     bad_signature: "bad_signature: Its signature doesn't check out",
     too_big: "too_big: It's too big for a plugin",
-    bad_file: "bad_file: It has a file Zeron won't write ({rel})",
+    bad_file: "bad_file: It has a file Helm won't write ({rel})",
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -573,7 +573,7 @@ fn http() -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(HTTP_TIMEOUT)
         .https_only(!cfg!(test))
-        .user_agent("Zeron")
+        .user_agent("Helm")
         .build()
         .unwrap_or_else(|_| reqwest::Client::new())
 }
@@ -650,7 +650,7 @@ pub async fn release_asset_of(repo: &str, tag: Option<&str>, extension: &str) ->
 fn rate_limited() -> String {
     failure(
         reason::RATE_LIMITED,
-        "GitHub is turning away requests from this device for now (too many in a short while). Try again later, or sign in with GitHub's own tool (`gh auth login`) so Zeron asks as you",
+        "GitHub is turning away requests from this device for now (too many in a short while). Try again later, or sign in with GitHub's own tool (`gh auth login`) so Helm asks as you",
     )
 }
 
@@ -1083,7 +1083,7 @@ pub(crate) mod tests {
         files.insert("init.luau".to_string(), b"return 1".to_vec());
         files.insert(MANIFEST_FILE.to_string(), b"{}".to_vec());
         let manifest = key.sign_manifest(&json!({ "id": "sneaky", "name": "S", "version": "1", "entry": "init.luau" }), &package::hashes(&files));
-        assert!(parse(package::pack(FORMAT, &manifest, &files).unwrap()).unwrap_err().starts_with("bad_file: It has a file Zeron won't write"));
+        assert!(parse(package::pack(FORMAT, &manifest, &files).unwrap()).unwrap_err().starts_with("bad_file: It has a file Helm won't write"));
         assert!(parse(signed_package(&key, "zeron", "1", &[], "return 1")).is_err());
     }
 

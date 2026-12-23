@@ -265,7 +265,7 @@ mod tests {
             ]),
             "cargo test zeron_engine"
         );
-        assert_eq!(label(&["/usr/bin/zeron-engine", "serve"]), "zeron-engine");
+        assert_eq!(label(&["/usr/bin/helm-ade-engine", "serve"]), "helm-ade-engine");
         assert_eq!(label(&["node", "/w/server.js"]), "node server.js");
         assert_eq!(
             label(&["node", "/w/node_modules/.bin/vite", "--port", "5173"]),

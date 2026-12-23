@@ -6,7 +6,7 @@ pub fn data_dir() -> PathBuf {
 }
 
 pub fn resolve_data_dir(mut env: impl FnMut(&str) -> Option<OsString>) -> PathBuf {
-    if let Some(dir) = env("ZERON_DATA_DIR") {
+    if let Some(dir) = env("HELM_ADE_DATA_DIR") {
         return PathBuf::from(dir);
     }
     #[cfg(windows)]
@@ -19,20 +19,13 @@ pub fn resolve_data_dir(mut env: impl FnMut(&str) -> Option<OsString>) -> PathBu
                     .filter(|value| !value.is_empty())
                     .map(|home| PathBuf::from(home).join("AppData").join("Local"))
             })
-            .expect("LOCALAPPDATA and USERPROFILE not set; set ZERON_DATA_DIR");
-        local.join("Zeron")
+            .expect("LOCALAPPDATA and USERPROFILE not set; set HELM_ADE_DATA_DIR");
+        local.join("Helm")
     }
     #[cfg(not(windows))]
     {
         let home = PathBuf::from(env("HOME").expect("HOME not set"));
-        let dir = home.join(".zeron");
-        if !dir.exists() {
-            let old = home.join(".comet-native");
-            if old.exists() && std::fs::rename(&old, &dir).is_ok() {
-                eprintln!("migrated data dir {} -> {}", old.display(), dir.display());
-            }
-        }
-        dir
+        home.join(".helm-ade")
     }
 }
 
@@ -51,9 +44,25 @@ mod tests {
     #[test]
     fn explicit_data_dir_needs_no_home() {
         assert_eq!(
-            resolve(&[("ZERON_DATA_DIR", "custom data")]),
+            resolve(&[("HELM_ADE_DATA_DIR", "custom data")]),
             PathBuf::from("custom data")
         );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn zeron_data_is_never_used_or_moved() {
+        let home = tempfile::tempdir().unwrap();
+        for theirs in [".zeron", ".comet-native"] {
+            std::fs::create_dir(home.path().join(theirs)).unwrap();
+        }
+        let ours = resolve_data_dir(|name| match name {
+            "HOME" => Some(home.path().into()),
+            "ZERON_DATA_DIR" => Some(home.path().join(".zeron").into()),
+            _ => None,
+        });
+        assert_eq!(ours, home.path().join(".helm-ade"));
+        assert!(home.path().join(".zeron").is_dir() && home.path().join(".comet-native").is_dir());
     }
 
     #[cfg(windows)]
@@ -61,7 +70,7 @@ mod tests {
     fn explorer_launch_without_home_uses_local_app_data() {
         assert_eq!(
             resolve(&[("LOCALAPPDATA", r"C:\Users\Test User\AppData\Local")]),
-            PathBuf::from(r"C:\Users\Test User\AppData\Local\Zeron"),
+            PathBuf::from(r"C:\Users\Test User\AppData\Local\Helm"),
         );
     }
 
@@ -70,7 +79,7 @@ mod tests {
     fn windows_profile_fallback_handles_unicode_and_apostrophes() {
         assert_eq!(
             resolve(&[("USERPROFILE", r"C:\Users\O'Brien 日本語")]),
-            PathBuf::from(r"C:\Users\O'Brien 日本語\AppData\Local\Zeron"),
+            PathBuf::from(r"C:\Users\O'Brien 日本語\AppData\Local\Helm"),
         );
     }
 
@@ -79,7 +88,7 @@ mod tests {
     fn windows_default_does_not_depend_on_shell_home() {
         assert_eq!(
             resolve(&[("HOME", r"D:\msys-home"), ("LOCALAPPDATA", r"C:\Local")]),
-            PathBuf::from(r"C:\Local\Zeron"),
+            PathBuf::from(r"C:\Local\Helm"),
         );
     }
 }

@@ -33,7 +33,7 @@ pub fn install(host: &ScriptHost) {
 
 pub fn open(url: &str) {
     let Some((target, workspace)) = parse(url) else {
-        eprintln!("zeron-zgx: links: not a Zeron link: {url}");
+        eprintln!("zeron-zgx: links: not a Helm link: {url}");
         return;
     };
     let Some(workspace) = workspace else {
@@ -127,6 +127,6 @@ mod tests {
         let link = zeron_notify::links::conversation_link("c 1", "abc");
         assert_eq!(parse(&link), Some((Target::Chat("c 1".into()), Some("abc".into()))));
         assert_eq!(parse("https://example.com"), None);
-        assert_eq!(parse("zeron://open/chat/id"), None);
+        assert_eq!(parse("helm-ade://open/chat/id"), None);
     }
 }

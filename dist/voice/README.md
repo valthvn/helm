@@ -1,6 +1,6 @@
 # Development media runtime
 
-Zeron packages do not contain the Codex voice runtime. On macOS, Linux and
+Helm packages do not contain the Codex voice runtime. On macOS, Linux and
 Windows, local and remote voice run the `codex-voice-host` helper of the user's
 own standalone Codex installation (layout 1, version 0.159 or later), resolved
 from the same `codex` executable the harness uses. npm installations do not
@@ -23,7 +23,7 @@ replaced), the dependency notices and sources manifest, and adds
 `a956835d020762cb2b570053af06f643a11c0ecc`:
 https://github.com/openai/codex/blob/a956835d020762cb2b570053af06f643a11c0ecc/LICENSE
 
-Point `ZERON_VOICE_MEDIA_DIR` at the projected directory to override the
+Point `HELM_ADE_VOICE_MEDIA_DIR` at the projected directory to override the
 installed helper for remote voice. Do not ship a projected runtime: its
 GStreamer/GLib (LGPL-2.1), Opus, other native libraries and, on Windows, the
 Microsoft Visual C++ runtime carry their own redistribution obligations.

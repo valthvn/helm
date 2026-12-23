@@ -66,7 +66,7 @@ pub fn set_keep_chats_local(data_dir: &std::path::Path, on: bool) -> std::io::Re
 
 pub fn error_reporting_disabled_by_env() -> bool {
     matches!(
-        std::env::var("ZERON_DISABLE_ERROR_REPORTING")
+        std::env::var("HELM_ADE_DISABLE_ERROR_REPORTING")
             .ok()
             .as_deref()
             .map(str::trim),

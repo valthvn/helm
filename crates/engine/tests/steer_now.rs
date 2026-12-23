@@ -1188,7 +1188,7 @@ async fn carried_over_exec_tool_result_publishes_and_persists_output() {
                     .send(Ok(AgentEvent::ToolCall {
                         id: "bg-secret-1".into(),
                         call: ToolCall::Exec {
-                            command: "zeron tool call get_secret".into(),
+                            command: "helm-ade tool call get_secret".into(),
                         },
                     }))
                     .await;

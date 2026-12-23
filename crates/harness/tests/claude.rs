@@ -2329,7 +2329,7 @@ async fn processes_the_cli_started_end_with_the_run() {
     let pidfile = dir.path().join("grandchild.pid");
     let mut req = request("scenario:grandchild");
     req.env.insert(
-        "ZERON_TEST_PIDFILE".into(),
+        "HELM_ADE_TEST_PIDFILE".into(),
         pidfile.to_string_lossy().into_owned(),
     );
     let (controls, _steer, _token) = controls("A");

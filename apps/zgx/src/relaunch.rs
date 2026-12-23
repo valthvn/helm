@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-pub const PREDECESSOR: &str = "ZERON_ZGX_RELAUNCHED_FROM";
+pub const PREDECESSOR: &str = "HELM_ADE_ZGX_RELAUNCHED_FROM";
 
 const NOT_PASSED_ON: [&str; 3] = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID", PREDECESSOR];
 
@@ -182,8 +182,8 @@ mod tests {
 
     fn launch() -> Launch {
         let pairs = [
-            ("ZERON_ZGX_ENV", "production"),
-            ("ZERON_ZGX_ENGINE_PORT", "27881"),
+            ("HELM_ADE_ZGX_ENV", "production"),
+            ("HELM_ADE_ZGX_ENGINE_PORT", "27881"),
             ("XDG_ACTIVATION_TOKEN", "spent"),
             ("DESKTOP_STARTUP_ID", "spent"),
             (PREDECESSOR, "7"),
@@ -222,8 +222,8 @@ mod tests {
         assert_eq!(command.get_current_dir(), Some(Path::new("/work/apps/zgx")));
         let envs = envs(&command);
         let get = |key: &str| envs.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
-        assert_eq!(get("ZERON_ZGX_ENV"), Some(Some("production".into())));
-        assert_eq!(get("ZERON_ZGX_ENGINE_PORT"), Some(Some("27881".into())));
+        assert_eq!(get("HELM_ADE_ZGX_ENV"), Some(Some("production".into())));
+        assert_eq!(get("HELM_ADE_ZGX_ENGINE_PORT"), Some(Some("27881".into())));
         assert_eq!(get(PREDECESSOR), Some(Some("4242".into())));
         assert_eq!(envs.iter().filter(|(k, _)| k == PREDECESSOR).count(), 1);
         assert_eq!(get("XDG_ACTIVATION_TOKEN"), None);

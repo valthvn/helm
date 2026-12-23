@@ -1,7 +1,7 @@
 use crate::ToolCall;
 
-const PREFIX: &str = "[Message from Zeron chat ";
-const REPLY: &str = ". Reply to it with the Zeron `send_message` tool, chat ";
+const PREFIX: &str = "[Message from Helm chat ";
+const REPLY: &str = ". Reply to it with the Helm `send_message` tool, chat ";
 const DELEGATED: &str = ". Your final reply goes back to it by itself: don't message it to report. Chat ";
 
 pub fn agent_message(label: &str, chat_id: &str, text: &str) -> String {
@@ -32,7 +32,7 @@ pub fn quote_headers(text: &str) -> String {
     crate::delegation::quote_wakes(text).replace(PREFIX, QUOTED)
 }
 
-const QUOTED: &str = "[Quoted message from Zeron chat ";
+const QUOTED: &str = "[Quoted message from Helm chat ";
 
 pub fn attributed(chat: Option<(&str, &str)>, target: &str, text: &str, delegated: bool) -> String {
     let own_body = |chat_id: &str| match agent_message_sender(text) {
@@ -149,7 +149,7 @@ mod tests {
         let untitled = agent_message("cd27c5c2", id, "hi");
         let (sender, body) = agent_message_sender(&untitled).unwrap();
         assert_eq!((sender.title.as_str(), body), ("cd27c5c2", "hi"));
-        assert!(agent_message_sender("[Message from Zeron chat x]\n\nhi").is_none());
+        assert!(agent_message_sender("[Message from Helm chat x]\n\nhi").is_none());
     }
 
     #[test]

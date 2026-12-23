@@ -713,7 +713,7 @@ fn is_zeron_ips_filename(name: &str) -> bool {
     let Some(proc_name) = ips_filename_process(name) else {
         return false;
     };
-    (proc_name.starts_with("Zeron") || proc_name.starts_with("zeron"))
+    (proc_name.starts_with("Helm") || proc_name.starts_with("helm-ade"))
         && !is_cargo_test_binary_name(proc_name)
 }
 
@@ -870,7 +870,7 @@ pub(crate) fn parse_macos_ips(raw: &str, install_id: &str, fallback_ts_ms: i64) 
         .get("procName")
         .and_then(|v| v.as_str())
         .or(header_app_name)
-        .unwrap_or("Zeron");
+        .unwrap_or("Helm");
     let proc_path = body.get("procPath").and_then(|v| v.as_str());
     if is_cargo_test_ips(proc_name, header_app_name, proc_path, None) {
         return None;
@@ -990,14 +990,14 @@ pub(crate) fn parse_macos_ips(raw: &str, install_id: &str, fallback_ts_ms: i64) 
                 first_location = Some(loc_str.clone());
             }
             if app_location.is_none()
-                && (img_name.starts_with("Zeron") || img_name.starts_with("zeron"))
+                && (img_name.starts_with("Helm") || img_name.starts_with("helm-ade"))
             {
                 app_location = Some(loc_str);
             }
         }
     }
 
-    let source = if proc_name == "zeron-engine" || proc_name == "zeron" || proc_name == "Zeron Engine" {
+    let source = if proc_name == "helm-ade-engine" || proc_name == "helm-ade" || proc_name == "Helm Engine" {
         "engine"
     } else {
         "desktop"
@@ -1259,7 +1259,7 @@ mod tests {
 
     #[test]
     fn scrubs_user_paths_and_tokens() {
-        let raw = "panic at /Users/alice/dev/zeron/a.rs and /home/bob/.zeron and C:\\Users\\carol\\AppData with Bearer supersecrettoken12345 and ghp_abcdefghij12345";
+        let raw = "panic at /Users/alice/dev/zeron/a.rs and /home/bob/.helm-ade and C:\\Users\\carol\\AppData with Bearer supersecrettoken12345 and ghp_abcdefghij12345";
         let cleaned = scrub_text(raw);
         assert!(!cleaned.contains("alice"), "{cleaned}");
         assert!(!cleaned.contains("bob"), "{cleaned}");
@@ -1267,7 +1267,7 @@ mod tests {
         assert!(!cleaned.contains("supersecrettoken12345"), "{cleaned}");
         assert!(!cleaned.contains("ghp_abcdefghij12345"), "{cleaned}");
         assert!(cleaned.contains("/Users/<redacted>/dev/zeron/a.rs"), "{cleaned}");
-        assert!(cleaned.contains("/home/<redacted>/.zeron"), "{cleaned}");
+        assert!(cleaned.contains("/home/<redacted>/.helm-ade"), "{cleaned}");
         assert!(cleaned.contains("C:\\Users\\<redacted>\\AppData"), "{cleaned}");
         assert!(cleaned.contains("Bearer <redacted>"), "{cleaned}");
     }
@@ -1299,16 +1299,16 @@ mod tests {
     #[test]
     fn parses_macos_ips_crash_report() {
         let ips = concat!(
-            "{\"app_name\":\"Zeron\",\"app_version\":\"0.3.16\",\"bug_type\":\"309\",\"os_version\":\"macOS 15.3 (24D60)\"}\n",
+            "{\"app_name\":\"Helm\",\"app_version\":\"0.3.16\",\"bug_type\":\"309\",\"os_version\":\"macOS 15.3 (24D60)\"}\n",
             "{\n",
-            "  \"procName\": \"Zeron\",\n",
+            "  \"procName\": \"Helm\",\n",
             "  \"cpuType\": \"ARM-64\",\n",
             "  \"exception\": {\"type\": \"EXC_BAD_ACCESS\", \"signal\": \"SIGSEGV\", \"subtype\": \"KERN_INVALID_ADDRESS at 0x0000000000000018\"},\n",
             "  \"termination\": {\"indicator\": \"Segmentation fault: 11\", \"namespace\": \"SIGNAL\", \"code\": 11},\n",
             "  \"faultingThread\": 0,\n",
             "  \"usedImages\": [\n",
             "    {\"name\": \"libsystem_platform.dylib\"},\n",
-            "    {\"name\": \"Zeron\"}\n",
+            "    {\"name\": \"Helm\"}\n",
             "  ],\n",
             "  \"threads\": [\n",
             "    {\n",
@@ -1329,14 +1329,14 @@ mod tests {
         assert_eq!(ev["platform"], "macos");
         assert_eq!(ev["arch"], "aarch64");
         assert_eq!(ev["osVersion"], "macOS 15.3 (24D60)");
-        assert_eq!(ev["location"], "Zeron!zgx::gpu::submit_frame");
+        assert_eq!(ev["location"], "Helm!zgx::gpu::submit_frame");
         assert!(ev["message"].as_str().unwrap().contains("EXC_BAD_ACCESS (SIGSEGV)"));
         assert!(ev["stack"].as_str().unwrap().contains("zgx::gpu::submit_frame + 144"));
     }
 
     #[test]
     fn skips_non_crash_ips_reports() {
-        let ips = "{\"app_name\":\"Zeron\",\"bug_type\":\"210\"}\n{\"procName\":\"Zeron\"}\n";
+        let ips = "{\"app_name\":\"Helm\",\"bug_type\":\"210\"}\n{\"procName\":\"Helm\"}\n";
         assert!(parse_macos_ips(ips, "install_abc", 1_700_000_000_000).is_none());
     }
 
@@ -1371,12 +1371,12 @@ mod tests {
     #[test]
     fn filters_cargo_test_binaries_from_macos_ips_filenames() {
         for real in [
-            "Zeron-2026-12-08-142310.ips",
-            "Zeron-2026-12-08-142310.0001.ips",
-            "Zeron Engine-2026-12-08-142310.ips",
+            "Helm-2026-12-08-142310.ips",
+            "Helm-2026-12-08-142310.0001.ips",
+            "Helm Engine-2026-12-08-142310.ips",
             "zeron-2026-12-08-142310.ips",
             "zeron-zgx-2026-12-08-142310.ips",
-            "zeron-engine-2026-12-08-142310.ips",
+            "helm-ade-engine-2026-12-08-142310.ips",
             "zeron-cli-2026-12-08-142310.ips",
         ] {
             assert!(is_zeron_ips_filename(real), "real binary must match: {real}");
@@ -1386,10 +1386,10 @@ mod tests {
             "zeron_engine-f50230cf502c6356-2026-12-08-142310.ips",
             "zeron_zgx-0123456789abcdef-2026-12-08-142310.ips",
             "zeron-2dfe404747a0a20d-2026-12-08-142310.ips",
-            "zeron-engine-2dfe404747a0a20d-2026-12-08-142310.ips",
+            "helm-ade-engine-2dfe404747a0a20d-2026-12-08-142310.ips",
             "zeron_engine-2026-12-08-142310.ips",
             "Safari-2026-12-08-142310.ips",
-            "Zeron-2026-12-08-142310.txt",
+            "Helm-2026-12-08-142310.txt",
         ] {
             assert!(
                 !is_zeron_ips_filename(ignored),
@@ -1435,7 +1435,7 @@ mod tests {
             "{\"app_name\":\"zeron\",\"bug_type\":\"309\"}\n",
             "{\n",
             "  \"procName\": \"zeron\",\n",
-            "  \"procPath\": \"/Users/dev/zeron/target/aarch64-apple-darwin/release/deps/zeron-engine-abcd\",\n",
+            "  \"procPath\": \"/Users/dev/zeron/target/aarch64-apple-darwin/release/deps/helm-ade-engine-abcd\",\n",
             "  \"exception\": {\"type\": \"EXC_CRASH\", \"signal\": \"SIGABRT\"},\n",
             "  \"faultingThread\": 0,\n",
             "  \"threads\": [{\"triggered\": true, \"queue\": \"com.apple.main-thread\", \"frames\": []}]\n",
@@ -1445,10 +1445,10 @@ mod tests {
 
         // Real production `Zeron Engine` report still parses and maps to `engine`.
         let prod_engine_ips = concat!(
-            "{\"app_name\":\"Zeron Engine\",\"app_version\":\"0.3.27\",\"bug_type\":\"309\"}\n",
+            "{\"app_name\":\"Helm Engine\",\"app_version\":\"0.3.27\",\"bug_type\":\"309\"}\n",
             "{\n",
-            "  \"procName\": \"Zeron Engine\",\n",
-            "  \"procPath\": \"/Applications/Zeron.app/Contents/MacOS/Zeron Engine\",\n",
+            "  \"procName\": \"Helm Engine\",\n",
+            "  \"procPath\": \"/Applications/Helm.app/Contents/MacOS/Helm Engine\",\n",
             "  \"cpuType\": \"ARM-64\",\n",
             "  \"exception\": {\"type\": \"EXC_BAD_ACCESS\", \"signal\": \"SIGSEGV\"},\n",
             "  \"faultingThread\": 0,\n",
@@ -1456,7 +1456,7 @@ mod tests {
             "}\n"
         );
         let ev = parse_macos_ips(prod_engine_ips, "install_abc", 1_700_000_000_000)
-            .expect("real Zeron Engine crash must parse");
+            .expect("real Helm Engine crash must parse");
         assert_eq!(ev["source"], "engine");
     }
 

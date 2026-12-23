@@ -12,7 +12,7 @@ test-group = 'preview-discovery'
 [profile.ci]
 default-filter = '''
 not (
-  (package(zeron-engine) & (
+  (package(helm-ade-engine) & (
     test(=doc_host::sync_lifecycle_tests::cold_jobs_get_a_real_timed_turn_without_any_writer_ending)
     | test(=doc_host::sync_lifecycle_tests::slow_checkpoints_survive_idle_grace_with_all_slots_occupied)
     | test(/^doc_host::sync_lifecycle_tests::forty_eight_/)))

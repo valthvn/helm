@@ -10,8 +10,9 @@ local M = {}
 M.ID = "about"
 M.TITLE = "About & updates"
 
-M.RELEASES = "https://github.com/zeronsh/comet/releases"
-M.WEBSITE = "https://zeron.sh"
+M.RELEASES = "https://github.com/valthvn/helm/releases"
+M.WEBSITE = "https://github.com/valthvn/helm"
+M.ZERON = "https://github.com/zeronsh/zeron"
 
 search.index(M.ID, ui.t("settings.about.title"), ui.t("settings.about.terms"), {
 	{ key = "version", title = ui.t("settings.about.version.label"), terms = ui.t("settings.about.version.terms") },
@@ -34,6 +35,7 @@ search.index(M.ID, ui.t("settings.about.title"), ui.t("settings.about.terms"), {
 		terms = ui.t("settings.about.beta.terms"),
 	},
 	{ key = "website", title = ui.t("settings.about.website.label"), section = ui.t("settings.about.links_section"), terms = ui.t("settings.about.website.terms") },
+	{ key = "zeron", title = ui.t("settings.about.zeron.label"), section = ui.t("settings.about.links_section"), terms = ui.t("settings.about.zeron.terms") },
 	{ key = "copy_version", title = ui.t("settings.about.copy_version.label"), terms = ui.t("settings.about.copy_version.terms") },
 })
 
@@ -211,7 +213,7 @@ end
 
 function M.summary(a: About): string
 	local lines = {
-		`Zeron engine: {a.engine_version or "not connected"}`,
+		`Helm engine: {a.engine_version or "not connected"}`,
 	}
 	if a.engine_build then
 		table.insert(lines, `Engine build: {a.engine_build}`)
@@ -248,7 +250,7 @@ function M.view(): Node
 		ds.Settings.Section {
 			ds.Settings.Group {
 				row("version", {
-					label = "Zeron",
+					label = "Helm",
 					description = function(): string
 						return M.build(M.now:get().engine_build) or ui.t("settings.about.version.description"):get()
 					end,
@@ -369,11 +371,19 @@ function M.view(): Node
 				}),
 				row("website", {
 					label = ui.t("settings.about.website.label"),
-					description = "zeron.sh",
+					description = "github.com/valthvn/helm",
 					on_click = function()
 						host.invoke("open_url", M.WEBSITE)
 					end,
 					href = M.WEBSITE,
+				}),
+				row("zeron", {
+					label = ui.t("settings.about.zeron.label"),
+					description = ui.t("settings.about.zeron.description"),
+					on_click = function()
+						host.invoke("open_url", M.ZERON)
+					end,
+					href = M.ZERON,
 				}),
 			},
 		},

@@ -754,7 +754,7 @@ async fn external_proxy_routes_enforces_auth_and_passes_headers_and_sse() {
     assert_eq!(status, 403, "external capability rejected on /mcp");
     assert!(
         grant_linear.run_file().is_err(),
-        "external capability must never be written to ZERON_RUN_FILE"
+        "external capability must never be written to HELM_ADE_RUN_FILE"
     );
 
     let (status, head, _) = exchange_path(port, "POST", "/mcp/server/linear", &[], "{}").await;

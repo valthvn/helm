@@ -1319,7 +1319,7 @@ impl SessionDoc {
         }
         let messages = self.doc.get_list("messages");
         let redacted_call = serde_json::to_value(&zeron_proto::ToolCall::Exec {
-            command: "zeron [redacted]".into(),
+            command: "helm-ade [redacted]".into(),
         })?;
         let mut mutated = false;
         for i in 0..messages.len() {

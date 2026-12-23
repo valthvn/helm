@@ -19,7 +19,7 @@ fn main() {
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "unknown".into());
-    println!("cargo:rustc-env=ZERON_GIT_COMMIT={commit}");
+    println!("cargo:rustc-env=HELM_ADE_GIT_COMMIT={commit}");
 
     let manifest_dir = PathBuf::from(
         std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR must be set"),
@@ -32,8 +32,8 @@ fn main() {
         .as_deref()
         .and_then(compute_builtin_plugins_metadata)
         .unwrap_or_default();
-    println!("cargo:rustc-env=ZERON_BUILTIN_PLUGINS_DIGEST={builtin_digest}");
-    println!("cargo:rustc-env=ZERON_BUILTIN_PLUGIN_IDS={builtin_ids}");
+    println!("cargo:rustc-env=HELM_ADE_BUILTIN_PLUGINS_DIGEST={builtin_digest}");
+    println!("cargo:rustc-env=HELM_ADE_BUILTIN_PLUGIN_IDS={builtin_ids}");
 
     // (Run again only when this script or the packaged built-in plugin inputs
     // change: the build's own time is the executable's, read as it runs.)

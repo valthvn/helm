@@ -966,15 +966,15 @@ fn forward_request_with_deadline(
     if !answered {
         let why = if endpoint.should_listen_for_changes() {
             match result {
-                Ok(401) => "the legacy Zeron MCP server is no longer active for this run (it has been replaced by the `zeron` CLI) — use `zeron tool list`, `zeron tool call <name> --stdin`, and `zeron mcp call <server> <tool> --stdin` in your shell instead".to_owned(),
-                Ok(status) => format!("the Zeron engine answered HTTP {status}; if you are calling legacy Zeron MCP tools, use the `zeron` CLI in your shell instead (`zeron tool list`, `zeron tool call <name> --stdin`)"),
-                Err(err) => format!("the legacy Zeron MCP server is no longer active ({err}) — use the `zeron` CLI in your shell instead (`zeron tool list`, `zeron tool call <name> --stdin`, `zeron mcp call <server> <tool> --stdin`)"),
+                Ok(401) => "the legacy Helm MCP server is no longer active for this run (it has been replaced by the `helm-ade` CLI) — use `helm-ade tool list`, `helm-ade tool call <name> --stdin`, and `helm-ade mcp call <server> <tool> --stdin` in your shell instead".to_owned(),
+                Ok(status) => format!("the Helm engine answered HTTP {status}; if you are calling legacy Helm MCP tools, use the `helm-ade` CLI in your shell instead (`helm-ade tool list`, `helm-ade tool call <name> --stdin`)"),
+                Err(err) => format!("the legacy Helm MCP server is no longer active ({err}) — use the `helm-ade` CLI in your shell instead (`helm-ade tool list`, `helm-ade tool call <name> --stdin`, `helm-ade mcp call <server> <tool> --stdin`)"),
             }
         } else {
             match result {
-                Ok(401) => "the Zeron engine no longer knows this agent's run (it restarted?)".to_owned(),
-                Ok(status) => format!("the Zeron engine answered HTTP {status}"),
-                Err(err) => format!("the Zeron engine can't be reached: {err}"),
+                Ok(401) => "the Helm engine no longer knows this agent's run (it restarted?)".to_owned(),
+                Ok(status) => format!("the Helm engine answered HTTP {status}"),
+                Err(err) => format!("the Helm engine can't be reached: {err}"),
             }
         };
         write_line(out, &failure(id, why));

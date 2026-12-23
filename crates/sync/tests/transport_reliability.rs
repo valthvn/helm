@@ -134,7 +134,7 @@ async fn delayed_registry_survives_blackout_and_reset_without_losing_writes() {
         }
     }
     client.nudge();
-    let blackout_secs: u64 = std::env::var("ZERON_BLACKOUT_SECS")
+    let blackout_secs: u64 = std::env::var("HELM_ADE_BLACKOUT_SECS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(2);

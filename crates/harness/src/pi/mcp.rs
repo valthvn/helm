@@ -75,23 +75,23 @@ mod tests {
             "the bridge defines the private CONFIG_FILE sentinel"
         );
         assert!(
-            !include_str!("mcp.mjs").contains("ZERON_PI_MCP"),
+            !include_str!("mcp.mjs").contains("HELM_ADE_PI_MCP"),
             "the bridge must never read credentials from Pi's shared process.env"
         );
         let zeron = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp-proxy".into()],
-            env: [("ZERON_MCP_TOKEN".into(), "tok-zeron-secret".into())]
+            env: [("HELM_ADE_MCP_TOKEN".into(), "tok-zeron-secret".into())]
                 .into_iter()
                 .collect(),
             http: None,
         };
         let extra = zeron_proto::McpServer {
             name: "linear".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp-proxy".into()],
-            env: [("ZERON_MCP_TOKEN".into(), "tok-linear-secret".into())]
+            env: [("HELM_ADE_MCP_TOKEN".into(), "tok-linear-secret".into())]
                 .into_iter()
                 .collect(),
             http: None,
@@ -110,7 +110,7 @@ mod tests {
         for (k, v) in cmd.as_std().get_envs() {
             let key = k.to_string_lossy();
             let val = v.map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            assert!(!key.contains("ZERON_PI_MCP"), "unexpected env var {key}");
+            assert!(!key.contains("HELM_ADE_PI_MCP"), "unexpected env var {key}");
             assert!(!val.contains("tok-zeron-secret"), "token leaked into env {key}");
             assert!(!val.contains("tok-linear-secret"), "token leaked into env {key}");
         }

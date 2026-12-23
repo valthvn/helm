@@ -1060,7 +1060,7 @@ impl AgentAccounts {
     ) -> Result<AgentAccountsSnapshot, EngineError> {
         if harness == HarnessId::Hermes {
             return Err(EngineError::Other(
-                "Hermes picks from its own credential pool — zeron doesn't reorder it. Use \
+                "Hermes picks from its own credential pool — Helm doesn't reorder it. Use \
                  `hermes auth` to manage it."
                     .into(),
             ));
@@ -1846,7 +1846,7 @@ impl AgentAccounts {
                 &[("Content-Type", "text/html; charset=utf-8")],
                 &format!(
                     "<!doctype html><title>Sign-in failed</title><p>{}</p>\
-                     <p>Return to Zeron to try again.</p>",
+                     <p>Return to Helm to try again.</p>",
                     html_escape(&zeron_harness::redact::redact_output(&error.to_string()))
                 ),
             ),
@@ -2740,7 +2740,7 @@ impl AgentAccounts {
                             .save_new_login(HarnessId::Antigravity, &detected)
                             .await
                             .map_err(|e| e.to_string()),
-                        None => Err("Antigravity saved a Google login zeron can't read.".into()),
+                        None => Err("Antigravity saved a Google login Helm can't read.".into()),
                     }
                 }
                 Err(message) => Err(message),
@@ -3068,7 +3068,7 @@ impl AgentAccounts {
                 }
                 let email = self.antigravity_email(&token).await;
                 let detected = antigravity_file_login(&token, email).ok_or_else(|| {
-                    EngineError::Other("Antigravity saved a Google login zeron can't read.".into())
+                    EngineError::Other("Antigravity saved a Google login Helm can't read.".into())
                 })?;
                 // Keep the committing flow registered while waiting for the ops lock so
                 // cancel_login can still cancel this save before it commits.
@@ -6889,7 +6889,7 @@ fn usage_error_message(
         ProbeError::Http { status, .. } => format!("Usage check failed ({status})"),
         ProbeError::Network { timeout: true } => format!("{provider} didn't respond{retry}"),
         ProbeError::Network { .. } => format!("Couldn't reach {provider}{retry}"),
-        ProbeError::Schema => "Usage format changed — update zeron".to_string(),
+        ProbeError::Schema => "Usage format changed — update Helm".to_string(),
         ProbeError::NoCredentials {
             why: NoCredentials::ApiKey,
         } => "API keys have no plan usage".to_string(),
@@ -6903,7 +6903,7 @@ fn usage_error_message(
             why: NoCredentials::Unsupported,
         } => "No usage view for this login".to_string(),
         ProbeError::UntrustedEndpoint => {
-            "Usage skipped — this login names a server zeron doesn't recognize".to_string()
+            "Usage skipped — this login names a server Helm doesn't recognize".to_string()
         }
     })
 }
@@ -7122,8 +7122,8 @@ fn ensure_noop_browser(root: &Path) -> Option<PathBuf> {
 
 #[cfg(unix)]
 fn ensure_recording_browser(root: &Path) -> Option<PathBuf> {
-    const SCRIPT: &str = "#!/bin/sh\numask 077\n[ -n \"$ZERON_LOGIN_URL_FILE\" ] && \
-                          printf '%s\\n' \"$1\" >> \"$ZERON_LOGIN_URL_FILE\"\nexit 0\n";
+    const SCRIPT: &str = "#!/bin/sh\numask 077\n[ -n \"$HELM_ADE_LOGIN_URL_FILE\" ] && \
+                          printf '%s\\n' \"$1\" >> \"$HELM_ADE_LOGIN_URL_FILE\"\nexit 0\n";
     let path = root.join(".record-browser");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(SCRIPT) {
         std::fs::write(&path, SCRIPT).ok()?;

@@ -1841,7 +1841,7 @@ fn shown_to(caller: &zeron_rpc::Caller, mut snapshot: McpServersSnapshot) -> Mcp
 fn build_http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(HTTP_TIMEOUT)
-        .user_agent(concat!("zeron/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("helm-ade/", env!("CARGO_PKG_VERSION")))
         .build()
         .unwrap_or_else(|_| reqwest::Client::new())
 }
@@ -2189,7 +2189,7 @@ mod tests {
                 methods::UPSERT_MCP_SERVER,
                 serde_json::json!({
                     "id": "zeron",
-                    "name": "Zeron",
+                    "name": "Helm",
                     "transport": "http",
                     "url": "https://example.com/mcp",
                     "authKind": "none"
@@ -2888,7 +2888,7 @@ mod tests {
     #[test]
     fn agent_names_are_never_zeron_alike_or_long() {
         let mut servers = [
-            view("zeron-1", "Zeron", None, None),
+            view("zeron-1", "Helm", None, None),
             view("a", "Sentry", Some("sentry"), Some("Work")),
             view("b", "Sentry", Some("sentry"), Some("work")),
             view("c", "Sentry", Some("sentry"), Some("an account name far longer than any tool name allows")),

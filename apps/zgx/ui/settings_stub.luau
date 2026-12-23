@@ -93,8 +93,8 @@ local engine: { [string]: any } = {
 	GetCommitCredit = { enabled = false, cloud = false },
 	GetWorktreeSettings = {
 		settings = { useCustomDirectory = false },
-		defaultDirectory = "~/.zeron/worktrees",
-		effectiveDirectory = "~/.zeron/worktrees",
+		defaultDirectory = "~/.helm-ade/worktrees",
+		effectiveDirectory = "~/.helm-ade/worktrees",
 	},
 	GetTitleSettings = {},
 	GetNativeSubagents = { switchable = { "claude-code" }, off = {} },
@@ -407,7 +407,7 @@ stub.invoke = function(name: string, arg: any?)
 end
 stub.open_files = function(_opts: any): any
 	log("open_files")
-	return settled({ { path = "assets/favicons/zeron.png", name = "zeron.png", size = 1, type = "image/png" } })
+	return settled({ { path = "assets/favicons/zeron.png", name = "helm-ade.png", size = 1, type = "image/png" } })
 end
 
 local apis = api :: any

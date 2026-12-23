@@ -611,7 +611,7 @@ fn convert(theme: NormalizedTheme, options: ImportOptions) -> Result<ImportResul
     };
     let mut output = registry
         .variant(base_id)
-        .expect("Zeron base theme exists")
+        .expect("Helm base theme exists")
         .clone();
     let fallback_background = output.colors.background;
     output.id = options.id.clone();
@@ -629,7 +629,7 @@ fn convert(theme: NormalizedTheme, options: ImportOptions) -> Result<ImportResul
         ..ImportReport::default()
     };
     report.fallbacks.push(
-        "surface treatment inferred as opaque because VS Code palettes target solid workbench backgrounds; the user's Zeron surface preference can override it"
+        "surface treatment inferred as opaque because VS Code palettes target solid workbench backgrounds; the user's Helm surface preference can override it"
             .into(),
     );
     macro_rules! apply {
@@ -643,7 +643,7 @@ fn convert(theme: NormalizedTheme, options: ImportOptions) -> Result<ImportResul
                 });
             } else {
                 report.fallbacks.push(format!(
-                    "{} retained the Zeron {} fallback",
+                    "{} retained the Helm {} fallback",
                     $role,
                     if options.appearance.is_dark() {
                         "dark"
@@ -822,7 +822,7 @@ fn convert(theme: NormalizedTheme, options: ImportOptions) -> Result<ImportResul
     } else {
         report
             .fallbacks
-            .push("accent.* retained the Zeron fallback; curate a native accent".into());
+            .push("accent.* retained the Helm fallback; curate a native accent".into());
     }
 
     apply!(

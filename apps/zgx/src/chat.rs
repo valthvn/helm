@@ -564,7 +564,7 @@ fn room_to_keep() -> bool {
 
 fn keeping_chats() -> bool {
     thread_local! {
-        static ON: bool = std::env::var("ZERON_ZGX_KEEP_CHATS").map_or(true, |v| v != "0");
+        static ON: bool = std::env::var("HELM_ADE_ZGX_KEEP_CHATS").map_or(true, |v| v != "0");
     }
     ON.with(|on| *on)
 }
@@ -1666,7 +1666,7 @@ impl Chats {
             return;
         }
         self.catalog_state.set(CatalogState::Loading);
-        let mock = std::env::var("ZERON_ZGX_MOCK").is_ok_and(|v| v == "1");
+        let mock = std::env::var("HELM_ADE_ZGX_MOCK").is_ok_and(|v| v == "1");
         let list = match fetch_with_retry(
             || {
                 let rpc = rpc.clone();
@@ -1805,7 +1805,7 @@ impl Chats {
         if self.catalog_turn.get() != turn || rpc.is_closed() {
             return;
         }
-        let mock = std::env::var("ZERON_ZGX_MOCK").is_ok_and(|v| v == "1");
+        let mock = std::env::var("HELM_ADE_ZGX_MOCK").is_ok_and(|v| v == "1");
         let list = match fetch_with_retry(
             || {
                 let rpc = rpc.clone();
@@ -4525,7 +4525,7 @@ fn run_request(config: &Json, cwd: &str) -> Json {
 }
 
 async fn warm(args: Value) -> Result<Value, Outcome> {
-    if std::env::var("ZERON_WARM_START").is_ok_and(|v| v == "0") {
+    if std::env::var("HELM_ADE_WARM_START").is_ok_and(|v| v == "0") {
         return Ok(Value::Nil);
     }
     let id = args.field("id").map(text).filter(|id| plain_id(id)).ok_or("missing")?;
@@ -6998,7 +6998,7 @@ fn call_text(part: &Json) -> Option<String> {
 
 fn is_redacted_placeholder(command: &str) -> bool {
     let trimmed = command.trim();
-    trimmed == "zeron [redacted]" || trimmed.ends_with(" [redacted]")
+    trimmed == "helm-ade [redacted]" || trimmed.ends_with(" [redacted]")
 }
 
 fn base(path: &str) -> String {
@@ -9339,7 +9339,7 @@ mod tests {
         assert!(is(sender.field("title"), "Layout pass"));
         assert!(is(m.field("text"), "All done."));
         assert!(is(m.field("copy"), "All done."));
-        let typed = "[Message from Zeron chat x]\n\nhi";
+        let typed = "[Message from Helm chat x]\n\nhi";
         let m = message(&said(typed.to_owned()), None).unwrap();
         assert!(m.field("sender").is_none_or(|s| matches!(s, Value::Nil)));
         assert!(is(m.field("text"), typed));
@@ -9999,7 +9999,7 @@ mod tests {
         use std::cell::{Cell, RefCell};
         use std::rc::Rc;
         use zgx_script::{ScriptHost, Value, testing::TestApp};
-        let Ok(path) = std::env::var("ZERON_RESET_FRAME") else { return };
+        let Ok(path) = std::env::var("HELM_ADE_RESET_FRAME") else { return };
         let bytes = std::fs::read(&path).unwrap();
         let start = std::time::Instant::now();
         let whole: serde_json::Value = serde_json::from_slice(&bytes).unwrap();

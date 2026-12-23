@@ -105,7 +105,7 @@ impl SessionFixture {
             include_str!("fixtures/fake-cursor-sdk.mjs"),
         )
         .unwrap();
-        let source = std::env::var_os("ZERON_CURSOR_TEST_SHIM")
+        let source = std::env::var_os("HELM_ADE_CURSOR_TEST_SHIM")
             .map(|path| std::fs::read_to_string(path).unwrap())
             .unwrap_or_else(|| include_str!("../src/cursor/shim.mjs").to_owned());
         std::fs::write(dir.path().join("shim.mjs"), source).unwrap();
@@ -152,9 +152,9 @@ impl SessionFixture {
         use tokio::io::AsyncWriteExt;
         let mut child = tokio::process::Command::new("node")
             .arg(self.dir.path().join("shim.mjs"))
-            .env("ZERON_CURSOR_STATE_DIR", self.dir.path().join("state"))
+            .env("HELM_ADE_CURSOR_STATE_DIR", self.dir.path().join("state"))
             .env(
-                "ZERON_CURSOR_NATIVE_STEER_ONLY",
+                "HELM_ADE_CURSOR_NATIVE_STEER_ONLY",
                 if native_only { "1" } else { "0" },
             )
             .stdin(Stdio::piped())
@@ -218,7 +218,7 @@ async fn stress_100_interrupted_sessions_recover_without_losing_history_or_repla
     );
     assert_eq!(frame(&mut lines).await["status"], "finished");
     finish(&mut child, stdin).await;
-    let rounds: usize = std::env::var("ZERON_STRESS_ROUNDS")
+    let rounds: usize = std::env::var("HELM_ADE_STRESS_ROUNDS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(100);
@@ -325,7 +325,7 @@ async fn engine_death_does_not_leave_an_orphan_owning_the_conversation() {
     let mut engine = tokio::process::Command::new("node")
         .arg(parent)
         .arg(fixture.dir.path().join("shim.mjs"))
-        .env("ZERON_CURSOR_STATE_DIR", fixture.dir.path().join("state"))
+        .env("HELM_ADE_CURSOR_STATE_DIR", fixture.dir.path().join("state"))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
@@ -538,7 +538,7 @@ async fn mcp_injection_reaches_sdk_on_create_and_resume_with_fresh_identity() {
                 resume,
                 serde_json::json!({
                     "name": "zeron", "command": "/path with spaces/zeron", "args": ["mcp"],
-                    "env": {"ZERON_CHAT_ID": chat, "ZERON_IPC_PORT": "27699"},
+                    "env": {"HELM_ADE_CHAT_ID": chat, "HELM_ADE_IPC_PORT": "27699"},
                 }),
             )
             .await;
@@ -559,9 +559,9 @@ async fn mcp_injection_reaches_sdk_on_create_and_resume_with_fresh_identity() {
             options["mcpServers"]["zeron"]["args"],
             serde_json::json!(["mcp"])
         );
-        assert_eq!(options["mcpServers"]["zeron"]["env"]["ZERON_CHAT_ID"], chat);
+        assert_eq!(options["mcpServers"]["zeron"]["env"]["HELM_ADE_CHAT_ID"], chat);
         assert_eq!(
-            options["mcpServers"]["zeron"]["env"]["ZERON_IPC_PORT"],
+            options["mcpServers"]["zeron"]["env"]["HELM_ADE_IPC_PORT"],
             "27699"
         );
         assert_eq!(
@@ -876,7 +876,7 @@ impl SessionFixture {
         use tokio::io::AsyncWriteExt;
         let mut child = tokio::process::Command::new("node")
             .arg(self.dir.path().join("shim.mjs"))
-            .env("ZERON_CURSOR_STATE_DIR", self.dir.path().join("state"))
+            .env("HELM_ADE_CURSOR_STATE_DIR", self.dir.path().join("state"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

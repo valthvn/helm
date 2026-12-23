@@ -2244,7 +2244,7 @@ async fn untrusted_endpoints_in_credentials_are_never_sent_a_secret() {
     let devin = rows(&snapshot, HarnessId::Devin);
     assert_eq!(
         devin[0].usage_error.as_deref(),
-        Some("Usage skipped — this login names a server zeron doesn't recognize")
+        Some("Usage skipped — this login names a server Helm doesn't recognize")
     );
     let hermes = rows(&snapshot, HarnessId::Hermes);
     assert_eq!(hermes[0].usage_error, devin[0].usage_error);
@@ -2298,7 +2298,7 @@ fn the_accounts_root_and_sign_in_homes_are_owner_only() {
     for file in [&devin.url_file, &missing] {
         let status = std::process::Command::new(&browser)
             .arg("https://app.devin.ai/auth/cli/continue")
-            .env("ZERON_LOGIN_URL_FILE", file)
+            .env("HELM_ADE_LOGIN_URL_FILE", file)
             .status()
             .unwrap();
         assert!(status.success());
@@ -2350,7 +2350,7 @@ async fn a_self_hosted_ghes_login_switches_away_and_back_without_the_network() {
     assert!(ghes_row.active && ghes_row.switchable);
     assert_eq!(
         ghes_row.usage_error.as_deref(),
-        Some("Usage skipped — this login names a server zeron doesn't recognize")
+        Some("Usage skipped — this login names a server Helm doesn't recognize")
     );
     let ghes_id = ghes_row.id.clone();
     let slot = accounts.read_slot(HarnessId::Opencode, &ghes_id).unwrap();
@@ -3371,17 +3371,17 @@ async fn hermes_lists_only_what_hermes_itself_would_use() {
                 ],
                 "deepseek": [
                     { "id": "d1", "label": "DEEPSEEK_API_KEY", "auth_type": "api_key", "priority": 0,
-                      "source": "env:ZERON_TEST_HERMES_DEEPSEEK", "access_token": "sk-ds" },
+                      "source": "env:HELM_ADE_TEST_HERMES_DEEPSEEK", "access_token": "sk-ds" },
                 ],
                 "xai": [
                     { "id": "x1", "label": "XAI_API_KEY", "auth_type": "api_key", "priority": 0,
-                      "source": "env:ZERON_TEST_HERMES_GONE", "access_token": "xai-gone" },
+                      "source": "env:HELM_ADE_TEST_HERMES_GONE", "access_token": "xai-gone" },
                 ],
             }
         })
         .to_string(),
     );
-    write(&config.hermes_home.join(".env"), "ZERON_TEST_HERMES_DEEPSEEK=sk-live\nZERON_TEST_HERMES_GONE=\n");
+    write(&config.hermes_home.join(".env"), "HELM_ADE_TEST_HERMES_DEEPSEEK=sk-live\nZERON_TEST_HERMES_GONE=\n");
     let hermes = rows(&accounts.list(false).await.unwrap(), HarnessId::Hermes);
     let providers: Vec<_> = hermes.iter().map(|a| a.provider.clone().unwrap()).collect();
     assert_eq!(providers, ["openai-codex", "deepseek"]);

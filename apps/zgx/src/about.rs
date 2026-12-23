@@ -12,7 +12,7 @@ use zgx_script::{ScriptHost, Shared, Value};
 
 use crate::engine::{self, rpc::Watch};
 
-pub const APP_VERSION: &str = env!("ZERON_APP_VERSION");
+pub const APP_VERSION: &str = env!("HELM_ADE_APP_VERSION");
 
 #[derive(Default)]
 struct About {

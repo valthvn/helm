@@ -292,7 +292,7 @@ public final class Relay implements AutoCloseable {
 S.csharp = [==[
 using System.Text.Json;
 
-namespace Zeron.Sync;
+namespace Helm.Sync;
 
 #nullable enable
 public sealed record Device(string Id, string Name, bool Online = false);
@@ -383,7 +383,7 @@ jobs:
 S.markdown = [==[
 # Release notes
 
-Zeron **0.2.129** reports itself as `CLAUDE_CODE_ENTRYPOINT` for every
+Helm **0.2.129** reports itself as `CLAUDE_CODE_ENTRYPOINT` for every
 Claude it starts. See [the changelog](https://zeron.sh/changelog) and
 the _plan mode_ notes.
 
@@ -421,7 +421,7 @@ if [[ -z "$HOST" ]]; then
 fi
 
 cargo build --release -p zeron-engine 2>/dev/null | tee build.log
-scp target/release/zeron "$HOST":~/.local/bin/zeron
+scp target/release/helm-ade "$HOST":~/.local/bin/helm-ade
 ssh "$HOST" bash <<-EOF
 	systemctl --user restart zeron
 	echo "deployed $VERSION"
@@ -434,7 +434,7 @@ S.html = [==[
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Zeron &mdash; agents everywhere</title>
+  <title>Helm &mdash; agents everywhere</title>
   <style>
     body { font: 15px/1.6 "Geist", sans-serif; color: #1b1b1d; }
   </style>

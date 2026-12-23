@@ -38,9 +38,9 @@ use wire::{
 
 const WAIT_ON_BACKGROUND_NOTE: &str = "\
 When you start background work you will come back to once it finishes (a test run, a build, a \
-long check) and you end your turn before it finishes, call the Zeron tool wait_on_background \
+long check) and you end your turn before it finishes, call the Helm tool wait_on_background \
 with its task id first, so the person sees this chat waiting rather than finished. Never for work \
-you leave running on purpose (a dev server, a watcher). Zeron tools may be deferred: load it \
+you leave running on purpose (a dev server, a watcher). Helm tools may be deferred: load it \
 with tool search first.";
 
 fn resolve_claude_executable() -> Option<PathBuf> {
@@ -2460,7 +2460,7 @@ mod tests {
         };
         let server = |env: &[(&str, &str)]| McpServer {
             name: "zeron".into(),
-            command: "zeron-engine".into(),
+            command: "helm-ade-engine".into(),
             args: vec!["mcp".into()],
             env: env.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
             http: None,
@@ -2489,7 +2489,7 @@ mod tests {
             resume: None,
             env: Default::default(),
             extra_mcp: Vec::new(),
-            system_instructions: Some("use zeron tool".into()),
+            system_instructions: Some("use helm-ade tool".into()),
             disable_native_subagents: true,
         };
         let cmd = ClaudeHarness::build_command(std::path::Path::new("claude"), &cli_req, false);
@@ -2499,7 +2499,7 @@ mod tests {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         let prompt_idx = args.iter().position(|a| a == "--append-system-prompt").unwrap();
-        assert_eq!(args[prompt_idx + 1], "use zeron tool");
+        assert_eq!(args[prompt_idx + 1], "use helm-ade tool");
         assert!(args.iter().any(|a| a == "--disallowedTools=Agent,Task,Workflow"));
         if !managed_mcp_config() {
             let cfg_idx = args.iter().position(|a| a == "--mcp-config").unwrap();
@@ -2783,7 +2783,7 @@ mod mcp_injection_tests {
     fn engine_served() -> zeron_proto::McpServer {
         zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron-engine".into(),
+            command: "/opt/zeron/helm-ade-engine".into(),
             args: vec!["mcp-proxy".into()],
             env: [
                 (McpServer::CHAT_ID_ENV.to_owned(), "chat-1".to_owned()),
@@ -2913,21 +2913,21 @@ mod mcp_injection_tests {
     fn mcp_config_arg_spells_the_server_the_way_the_cli_reads_it() {
         let mcp = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp".into()],
-            env: [("ZERON_CHAT_ID".to_owned(), "chat-1".to_owned())]
+            env: [("HELM_ADE_CHAT_ID".to_owned(), "chat-1".to_owned())]
                 .into_iter()
                 .collect(),
             http: None,
         };
         let parsed: Value = serde_json::from_str(&mcp_config_arg(&mcp)).unwrap();
-        assert_eq!(parsed["mcpServers"]["zeron"]["command"], "/opt/zeron/zeron");
+        assert_eq!(parsed["mcpServers"]["zeron"]["command"], "/opt/zeron/helm-ade");
         assert_eq!(
             parsed["mcpServers"]["zeron"]["args"],
             serde_json::json!(["mcp"])
         );
         assert_eq!(
-            parsed["mcpServers"]["zeron"]["env"]["ZERON_CHAT_ID"],
+            parsed["mcpServers"]["zeron"]["env"]["HELM_ADE_CHAT_ID"],
             "chat-1"
         );
     }
@@ -2935,7 +2935,7 @@ mod mcp_injection_tests {
     fn mcp_servers_config_arg_adds_plugin_servers_beside_zeron() {
         let zeron = zeron_proto::McpServer {
             name: "zeron".into(),
-            command: "/opt/zeron/zeron".into(),
+            command: "/opt/zeron/helm-ade".into(),
             args: vec!["mcp".into()],
             env: Default::default(),
             http: None,
@@ -2952,7 +2952,7 @@ mod mcp_injection_tests {
             &mcp_servers_config_arg(Some(&zeron), std::slice::from_ref(&extra)).unwrap(),
         )
         .unwrap();
-        assert_eq!(both["mcpServers"]["zeron"]["command"], "/opt/zeron/zeron");
+        assert_eq!(both["mcpServers"]["zeron"]["command"], "/opt/zeron/helm-ade");
         let plugin = &both["mcpServers"]["plugin-focus"];
         assert_eq!(
             plugin["command"],

@@ -193,13 +193,13 @@ test("a file link: Open, Reveal in Finder on this computer, Copy path", function
 	expect(app:error()).to_be(nil)
 end)
 
-test("a chat mentioned: Open, Copy link (its Zeron link)", function()
+test("a chat mentioned: Open, Copy link (its Helm link)", function()
 	local app = setup()
 	menu(app, 'role:link ~"Long chat"')
 	expect(shows(app, "Open")).to_be(true)
 	expect(shows(app, "Copy path")).to_be(false)
 	pick(app, "Copy link")
-	expect(app:clipboard()).to_be("zeron://open/chat/s1?workspace=w1")
+	expect(app:clipboard()).to_be("helm-ade://open/chat/s1?workspace=w1")
 	local _, before = string.gsub(app:state("calls"), "open:s1", "")
 	menu(app, 'role:link ~"Long chat"')
 	pick(app, "Open")
@@ -232,7 +232,7 @@ test("a settings link (About's rows): Open, as its click, and Copy link", functi
 	pick(app, "Open")
 	local asked = false
 	for _, c in (app:state("settings_stub_calls") :: any) or {} do
-		asked = asked or c == "open_url:https://github.com/zeronsh/comet/releases/tag/v0.2.131"
+		asked = asked or c == "open_url:https://github.com/valthvn/helm/releases/tag/v0.2.131"
 	end
 	expect(asked).to_be(true)
 	expect(app:error()).to_be(nil)

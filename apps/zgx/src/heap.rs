@@ -16,10 +16,10 @@ pub fn install(cx: &mut WindowContext) {
     if INSTALLED.with(|i| i.replace(true)) {
         return;
     }
-    if std::env::var("ZERON_ZGX_HEAP_COLLECT").is_ok_and(|v| v == "0") {
+    if std::env::var("HELM_ADE_ZGX_HEAP_COLLECT").is_ok_and(|v| v == "0") {
         return;
     }
-    let stats = std::env::var("ZERON_ZGX_HEAP_STATS").is_ok_and(|v| v == "1");
+    let stats = std::env::var("HELM_ADE_ZGX_HEAP_STATS").is_ok_and(|v| v == "1");
     cx.tasks.spawn(async move {
         let mut waited = Duration::ZERO;
         for at in AFTER {

@@ -434,7 +434,7 @@ mod tests {
                 parts: vec![MessagePart::Tool {
                     id: "t1".into(),
                     call: ToolCall::Exec {
-                        command: r#"command zeron tool call send_message '{"chat":"c1","text":"SECRET_MSG"}'"#.into(),
+                        command: r#"command helm-ade tool call send_message '{"chat":"c1","text":"SECRET_MSG"}'"#.into(),
                     },
                     is_error: false,
                     resolved: true,
@@ -598,7 +598,7 @@ mod tests {
                     MessagePart::Tool {
                         id: "t-cli".into(),
                         call: ToolCall::Exec {
-                            command: "zeron tool call list_devices".into(),
+                            command: "helm-ade tool call list_devices".into(),
                         },
                         is_error: false,
                         resolved: true,

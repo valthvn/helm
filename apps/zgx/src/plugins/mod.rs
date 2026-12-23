@@ -402,7 +402,7 @@ fn connect(b: &Rc<Bridge>, rpc: &Rpc) {
                     }
                 }
                 Err(error) => {
-                    eprintln!("zeron-zgx: Zeron's own plugins weren't loaded: {error}");
+                    eprintln!("zeron-zgx: Helm's own plugins weren't loaded: {error}");
                 }
             }
         });
@@ -1007,7 +1007,7 @@ fn reconcile_list(
                     let mut broken = old.clone();
                     broken.json["status"] = json!("broken");
                     broken.json["error"] =
-                        json!("Zeron's built-in plugins failed integrity verification");
+                        json!("Helm's built-in plugins failed integrity verification");
                     broken.json["allowed"] = json!([]);
                     broken.json["permissions"] = json!([]);
                     broken.json["network_hosts"] = json!([]);
@@ -1598,7 +1598,7 @@ pub(crate) fn reset_live_fallback() {
 
 fn fallback_use_template_error(uses_live_entry: bool, id: &str) -> Option<&'static str> {
     (!uses_live_entry && id != live::BUILTIN).then_some(
-        "Template choice saved; relaunch Zeron to switch templates because this window started on the bundled fallback interface",
+        "Template choice saved; relaunch Helm to switch templates because this window started on the bundled fallback interface",
     )
 }
 
@@ -1648,10 +1648,10 @@ fn prepare_live_in(ui: &Path, root: &Path, data: Option<&Path>) -> PreparedLive 
     }
     if let Err(error) = live::sync_zeron(ui, root) {
         reset_live_fallback();
-        eprintln!("zeron-zgx: Zeron's own interface wasn't copied ({error}); running it from ui/");
+        eprintln!("zeron-zgx: Helm's own interface wasn't copied ({error}); running it from ui/");
         return fallback();
     }
-    zgx::profile::mark("Zeron's own interface copied");
+    zgx::profile::mark("Helm's own interface copied");
     let template_before = live::LaunchStamp::now(ui, root, &id).template;
     let copy = if id == live::BUILTIN {
         None
@@ -1660,7 +1660,7 @@ fn prepare_live_in(ui: &Path, root: &Path, data: Option<&Path>) -> PreparedLive 
             Ok(copy) => Some(copy),
             Err(error) => {
                 reset_live_fallback();
-                eprintln!("zeron-zgx: the template wasn't copied ({error}); running Zeron's own from ui/");
+                eprintln!("zeron-zgx: the template wasn't copied ({error}); running Helm's own from ui/");
                 return fallback();
             }
         }
@@ -1698,14 +1698,14 @@ fn prepare_live_in(ui: &Path, root: &Path, data: Option<&Path>) -> PreparedLive 
         Ok(_) => {
             reset_live_fallback();
             eprintln!(
-                "zeron-zgx: {} wasn't created; running Zeron's own from ui/",
+                "zeron-zgx: {} wasn't created; running Helm's own from ui/",
                 live_dir.join("app.luau").display()
             );
             fallback()
         }
         Err(error) => {
             reset_live_fallback();
-            eprintln!("zeron-zgx: the template wasn't laid down ({error}); running Zeron's own from ui/");
+            eprintln!("zeron-zgx: the template wasn't laid down ({error}); running Helm's own from ui/");
             fallback()
         }
     }
@@ -1784,7 +1784,7 @@ pub(crate) fn shortcut_notice(lost: &[crate::menu_bar::Dropped], name_of: impl F
     let first = &lost[0];
     let key = shortcut_words(&first.key);
     let mut words = match &first.why {
-        Why::Zerons(title) => format!("Its {key} for “{}” is already Zeron's ({title}), so it's in the menu bar without one.", first.title),
+        Why::Zerons(title) => format!("Its {key} for “{}” is already Helm's ({title}), so it's in the menu bar without one.", first.title),
         Why::Plugins(other) => format!("Its {key} for “{}” is already {}'s, so it's in the menu bar without one.", first.title, name_of(other)),
         Why::NoKey => format!("Its {key} for “{}” isn't a key a menu can show, so it's in the menu bar without one.", first.title),
         Why::NoModifier => format!("Its {key} for “{}” has no ⌘, ⌃ or ⌥, so it would take that key from everything you type in. It's in the menu bar without one.", first.title),
@@ -1830,7 +1830,7 @@ pub fn builtin_dir() -> PathBuf {
 }
 
 pub fn dev_plugins(host: &ScriptHost) {
-    let Some(dirs) = crate::dev::switch("ZERON_ZGX_DEV_PLUGINS") else { return };
+    let Some(dirs) = crate::dev::switch("HELM_ADE_ZGX_DEV_PLUGINS") else { return };
     serve_surface(host);
     let mut plugins = Vec::new();
     for dir in std::env::split_paths(&dirs) {
@@ -1878,11 +1878,11 @@ pub fn dev_plugins(host: &ScriptHost) {
 }
 
 fn dev_github(host: &ScriptHost, id: &str) {
-    let Some(path) = crate::dev::switch("ZERON_ZGX_DEV_GITHUB") else { return };
+    let Some(path) = crate::dev::switch("HELM_ADE_ZGX_DEV_GITHUB") else { return };
     let answers: Json = match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
         Ok(json) => json,
         Err(error) => {
-            eprintln!("zeron-zgx: ZERON_ZGX_DEV_GITHUB: {error}");
+            eprintln!("zeron-zgx: HELM_ADE_ZGX_DEV_GITHUB: {error}");
             return;
         }
     };
@@ -1917,11 +1917,11 @@ fn dev_github(host: &ScriptHost, id: &str) {
 }
 
 fn dev_service(host: &ScriptHost, id: &str) {
-    let Some(path) = crate::dev::switch("ZERON_ZGX_DEV_SERVICE") else { return };
+    let Some(path) = crate::dev::switch("HELM_ADE_ZGX_DEV_SERVICE") else { return };
     let answers: Json = match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
         Ok(json) => json,
         Err(error) => {
-            eprintln!("zeron-zgx: ZERON_ZGX_DEV_SERVICE: {error}");
+            eprintln!("zeron-zgx: HELM_ADE_ZGX_DEV_SERVICE: {error}");
             return;
         }
     };
@@ -1965,7 +1965,7 @@ pub fn use_zeron_template() {
     if let Some(root) = templates_root()
         && let Err(error) = live::set_active(&root, live::BUILTIN)
     {
-        eprintln!("zeron-zgx: Zeron's template wasn't chosen: {error}");
+        eprintln!("zeron-zgx: Helm's template wasn't chosen: {error}");
     }
     if let Some(b) = BRIDGE.with(|b| b.borrow().upgrade()) {
         b.chose.set(true);
@@ -2176,7 +2176,7 @@ impl Bridge {
             self.forget(id, old, *had_sidebar_filter);
         }
         self.state.set("ready");
-        if let Some(id) = crate::dev::switch("ZERON_ZGX_REVIEW").and_then(|v| v.into_string().ok())
+        if let Some(id) = crate::dev::switch("HELM_ADE_ZGX_REVIEW").and_then(|v| v.into_string().ok())
             && !self.reviewed.replace(true)
         {
             consent::review(&self.me(), &id, None);
@@ -2507,7 +2507,7 @@ impl Bridge {
             self.template_broken(error);
             return;
         }
-        eprintln!("zeron-zgx: template {id}: {rel} failed, showing Zeron's own: {}", recovery::first_line(error));
+        eprintln!("zeron-zgx: template {id}: {rel} failed, showing Helm's own: {}", recovery::first_line(error));
         let what = if rel.ends_with(".luau") { templates::title(&templates::module_of(rel)) } else { rel.to_string() };
         self.request("template_failed", &what, Value::from(rel));
         self.look();
@@ -2522,7 +2522,7 @@ impl Bridge {
         if !self.broken.borrow_mut().fail(&id, &live::template_stamp(&root.join(&id)), error) {
             return;
         }
-        eprintln!("zeron-zgx: template {id} can't run, showing Zeron's own: {}", recovery::first_line(error));
+        eprintln!("zeron-zgx: template {id} can't run, showing Helm's own: {}", recovery::first_line(error));
         let name = template_name(&root, &id);
         self.request("template_broken", &name, Value::from(id.as_str()));
         self.look();
@@ -2565,7 +2565,7 @@ impl Bridge {
             return;
         }
         if let Err(error) = &survey.synced {
-            eprintln!("zeron-zgx: Zeron's own interface wasn't copied: {error}");
+            eprintln!("zeron-zgx: Helm's own interface wasn't copied: {error}");
             return;
         }
         let id = survey.id.clone();
@@ -2627,12 +2627,12 @@ impl Bridge {
                 Ok(n) => changed = n,
                 Err(error) => {
                     was_laid = false;
-                    eprintln!("zeron-zgx: the template wasn't laid over Zeron's own: {error}");
+                    eprintln!("zeron-zgx: the template wasn't laid over Helm's own: {error}");
                 }
             }
         } else if compose {
             was_laid = false;
-            eprintln!("zeron-zgx: the template wasn't laid over Zeron's own: it couldn't be copied");
+            eprintln!("zeron-zgx: the template wasn't laid over Helm's own: it couldn't be copied");
         }
         self.publish_templates();
         self.publish_page();
@@ -2674,7 +2674,7 @@ impl Bridge {
         match lay_down(&root, id, source, failed, whole, then, judged, &self.laid, &self.trust, &self.overlay).await {
             Ok(_) => true,
             Err(error) => {
-                eprintln!("zeron-zgx: the template wasn't laid over Zeron's own: {error}");
+                eprintln!("zeron-zgx: the template wasn't laid over Helm's own: {error}");
                 false
             }
         }
@@ -2980,7 +2980,7 @@ impl Bridge {
     }
 
     fn tool_call(&self, call: &Json) {
-        if std::env::var_os("ZERON_ZGX_PLUGIN_LOG").is_some() {
+        if std::env::var_os("HELM_ADE_ZGX_PLUGIN_LOG").is_some() {
             eprintln!("zeron-zgx: plugins: a tool call: {call}");
         }
         let id = call["callId"].as_str().unwrap_or("").to_string();
@@ -3000,7 +3000,7 @@ impl Bridge {
         let loaded = self.loaded.borrow().iter().any(|p| p.name == plugin && plugin != "templates");
         if !loaded {
             let name = self.item(&plugin).map(|i| i.name().to_string()).unwrap_or(plugin.clone());
-            answer_tool(id, false, Json::Null, format!("{name} isn't on in Zeron right now"));
+            answer_tool(id, false, Json::Null, format!("{name} isn't on in Helm right now"));
             return;
         }
         let mut fields = vec![
@@ -3014,7 +3014,7 @@ impl Bridge {
     }
 
     fn result(&self, plugin: &str, answer: &Value) {
-        if std::env::var_os("ZERON_ZGX_PLUGIN_LOG").is_some() {
+        if std::env::var_os("HELM_ADE_ZGX_PLUGIN_LOG").is_some() {
             eprintln!("zeron-zgx: plugins: {plugin} answered {}", answer.to_json());
         }
         let id = answer.field("id").map(text).unwrap_or_default();
@@ -3151,7 +3151,7 @@ impl Bridge {
                     }
                     let reply = call("CallPluginService", params).await.map_err(|e| {
                         if e.contains("unknown method") {
-                            "old_engine: This device's Zeron is from before plugin services".to_string()
+                            "old_engine: This device's Helm is from before plugin services".to_string()
                         } else {
                             e
                         }
@@ -3185,7 +3185,7 @@ impl Bridge {
                     }
                     let reply = call("PluginAgents", params).await.map_err(|e| {
                         if e.contains("unknown method") {
-                            "old_engine: This device's Zeron is from before plugins could read usage".to_string()
+                            "old_engine: This device's Helm is from before plugins could read usage".to_string()
                         } else {
                             e
                         }
@@ -3194,7 +3194,7 @@ impl Bridge {
                         return Err(format!(
                             "{}: {}",
                             reply["reason"].as_str().unwrap_or("failed"),
-                            reply["message"].as_str().unwrap_or("Zeron didn't answer")
+                            reply["message"].as_str().unwrap_or("Helm didn't answer")
                         ));
                     }
                     let value = &reply["value"];
@@ -3878,7 +3878,7 @@ impl Bridge {
         let region = surfaces::around(&found, 24., bounds.width, bounds.height)
             .ok_or("None of its nodes shows now, so there's nothing of it to picture")?;
         let (w, h, pixels) = surfaces::crop(image.pixels(), image.width(), image.height(), region, scale);
-        let dir = engine::data_dir().ok_or("Zeron's data folder isn't known")?.join("plugins").join(".snapshots");
+        let dir = engine::data_dir().ok_or("Helm's data folder isn't known")?.join("plugins").join(".snapshots");
         let path = dir.join(format!("{plugin}.png"));
         surfaces::save_png(&path, w, h, &pixels)?;
         Ok(json!({
@@ -4362,7 +4362,7 @@ fn answer_tool(id: String, ok: bool, value: Json, error: String) {
             params["error"] = Json::String(error);
         }
         let said = engine::get().call("PluginToolResult", params).await;
-        if std::env::var_os("ZERON_ZGX_PLUGIN_LOG").is_some() {
+        if std::env::var_os("HELM_ADE_ZGX_PLUGIN_LOG").is_some() {
             eprintln!("zeron-zgx: plugins: the answer went: {said:?}");
         }
         if let Err(e) = said {
@@ -5663,7 +5663,7 @@ mod menu_tests {
     fn the_host_s_menu_always_has_a_way_back_to_zeron_s_template() {
         let menus = format!("{:?}", crate::menu_bar::Bar::of(&[], &[], &[], None).menus);
         assert!(menus.contains("View"), "{menus}");
-        assert!(menus.contains("Use Zeron v3"), "{menus}");
+        assert!(menus.contains("Use Helm v3"), "{menus}");
         assert!(menus.contains(super::USE_ZERON_TEMPLATE), "{menus}");
     }
 
@@ -5683,7 +5683,7 @@ mod menu_tests {
         let shown = format!("{bar:?}");
         assert!(zgx_desktop::app_menu_bar(bar, |_| {}).is_ok(), "the platform takes the bar: {shown}");
         assert_eq!(shown.matches(super::USE_ZERON_TEMPLATE).count(), 1, "{shown}");
-        assert!(shown.contains("Use Zeron v3") && !shown.contains("Stay Here") && !shown.contains("Keep Me"), "{shown}");
+        assert!(shown.contains("Use Helm v3") && !shown.contains("Stay Here") && !shown.contains("Keep Me"), "{shown}");
         assert!(!shown.contains("zeron.anything") && shown.contains("New Chat"), "{shown}");
     }
 }

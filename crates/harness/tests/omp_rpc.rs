@@ -148,7 +148,7 @@ async fn terminal_contract_follows_prompt_results_and_local_completions() {
 
 #[tokio::test]
 async fn agent_dir_is_forced_only_when_explicit() {
-    const CASE: &str = "ZERON_OMP_AGENT_DIR_CASE";
+    const CASE: &str = "HELM_ADE_OMP_AGENT_DIR_CASE";
     let explicit = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("omp-rpc-agent");
     let run = || async {
         let dir = tempfile::tempdir().unwrap();
@@ -246,7 +246,7 @@ async fn an_unreadable_message_ends_the_turn_with_omps_parse_error() {
     assert_eq!(dones(&events), vec![DoneStatus::Errored], "{events:?}");
     let shown = format!("{events:?}");
     assert!(
-        shown.contains("could not read a message from Zeron")
+        shown.contains("could not read a message from Helm")
             && shown.contains("Failed to parse command"),
         "{shown}"
     );
@@ -979,7 +979,7 @@ async fn an_auto_answered_form_leaves_a_notice_in_the_transcript() {
     let transcript = text(&events);
     assert!(
         transcript.contains(
-            "\nOh My Pi asked a question that Zeron cannot show yet. The form's default answers were used.\n"
+            "\nOh My Pi asked a question that Helm cannot show yet. The form's default answers were used.\n"
         ),
         "{transcript}"
     );

@@ -21,7 +21,7 @@ const IDLE_MS: u64 = 400;
 fn init_env() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        unsafe { std::env::set_var("ZERON_SESSION_IDLE_MS", IDLE_MS.to_string()) };
+        unsafe { std::env::set_var("HELM_ADE_SESSION_IDLE_MS", IDLE_MS.to_string()) };
     });
 }
 
