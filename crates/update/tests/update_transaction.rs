@@ -454,7 +454,7 @@ mod versioned {
         rig.run_until_settled();
         rig.assert_updated(&id);
         rig.app_settles_to(&["1.0.0", "2.0.0", "current"]);
-        rig.install_old(&["0.8.0", "1.0.0"]);
+        rig.install_old(&["0.8.0", "0.9.0"]);
         rig.start(None);
         rig.app_settles_to(&["1.0.0", "2.0.0", "current"]);
     }
