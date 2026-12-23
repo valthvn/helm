@@ -89,15 +89,6 @@ enum Command {
         about = "Watches a new version while it proves itself after an update: started by the old version just before it hands over."
     )]
     UpdateWatchdog,
-    #[command(
-        name = "discover-models",
-        hide = true,
-        about = "An agent's models, discovered now with the credentials this process's environment points it at, as JSON on stdout: what a Cloud sign-in on this computer keeps as the new account's (started by the engine)."
-    )]
-    DiscoverModels {
-        #[arg(help = "The agent (`antigravity`, `grok`, …).")]
-        harness: String,
-    },
 }
 
 #[derive(Subcommand)]
@@ -374,7 +365,6 @@ pub enum EngineCommand {
     Tool(Vec<String>),
     Plugin(PluginCommand),
     Template(TemplateCommand),
-    DiscoverModels(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -445,7 +435,6 @@ pub fn run(version: &'static str, engines: Engines) -> Launch {
                         | Command::Tool { .. }
                         | Command::Plugin { .. }
                         | Command::Template { .. }
-                        | Command::DiscoverModels { .. }
                 )
             ),
         );
@@ -485,7 +474,6 @@ pub fn run(version: &'static str, engines: Engines) -> Launch {
         }
         Some(Command::Mcp { command: Some(command) }) => engine(EngineCommand::McpServers(command)),
         Some(Command::Tool { args }) => engine(EngineCommand::Tool(args)),
-        Some(Command::DiscoverModels { harness }) => engine(EngineCommand::DiscoverModels(harness)),
         Some(Command::Plugin { command }) => engine(EngineCommand::Plugin(command)),
         Some(Command::Template { command }) => engine(EngineCommand::Template(command)),
         #[cfg(target_os = "linux")]
@@ -520,8 +508,7 @@ impl Command {
             | Self::Mcp { .. }
             | Self::Tool { .. }
             | Self::Plugin { .. }
-            | Self::Template { .. }
-            | Self::DiscoverModels { .. } => true,
+            | Self::Template { .. } => true,
             #[cfg(target_os = "linux")]
             Self::Appshot => false,
             Self::Update { .. } | Self::UpdateWatchdog | Self::Daemon { .. } => false,
