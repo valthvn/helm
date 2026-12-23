@@ -5,8 +5,6 @@ local ds = require("@ds")
 local agents = require("@account/agents")
 local toast = require("@ds/toast")
 local search = require("@app/screens/settings/search")
-local devices_page = require("@app/screens/settings/devices")
-local sessions = require("@account/sessions")
 local visits = require("@app/screens/settings/visits")
 local prefs = require("@app/screens/settings/prefs")
 local registry = require("@account/registry")
@@ -111,41 +109,8 @@ local function missing(): { agents.Agent }
 	return out
 end
 
-local function computers(): { sessions.Device }
-	return sessions.computers(sessions.devices:get(), true)
-end
-local function here(): string?
-	for _, d in sessions.now:peek().devices or {} do
-		if d.here then
-			return d.id
-		end
-	end
-	return nil
-end
-local function shown_device(): string?
-	return now().target or here()
-end
 local function device_name(): string
-	local id = shown_device()
-	for _, d in computers() do
-		if d.id == id then
-			return if d.here then ui.t("settings.providers.this_mac"):get() else d.name
-		end
-	end
 	return ui.t("settings.providers.this_mac"):get()
-end
-local function remote_name(): string
-	local id = now().target
-	for _, d in computers() do
-		if d.id == id then
-			return d.name
-		end
-	end
-	return ui.t("settings.providers.that_device"):get()
-end
-local function choose_device(id: string)
-	agents.target(if id == here() then nil else id)
-	registry.load()
 end
 
 local view = ui.state("settings_providers_view", "agents")
@@ -177,61 +142,29 @@ local open_settings = ui.state("settings_agent_open", "")
 local shown_settings = ui.state("settings_agent_shown", "")
 local subagents = ui.state("settings_subagents", nil :: { switchable: { string }, off: { string } }?)
 
-local function engine_params(params: { [string]: any }): { [string]: any }
-	local target = now().target
-	if target then
-		params.targetDeviceId = target
-	end
-	return params
-end
-
 local function load_subagents()
-	host.call("settings.engine", { method = "GetNativeSubagents", params = engine_params({}) }):after(function(v: any)
+	host.call("settings.engine", { method = "GetNativeSubagents", params = {} }):after(function(v: any)
 		subagents:set({ switchable = v.switchable or {}, off = v.off or {} })
 	end, function() end)
 end
 
 local code_modes = ui.state("settings_code_modes", nil :: { supported: { string }, enabled: { string } }?)
-local code_modes_device: string? = nil
 
 local function load_code_modes()
-	local requested = shown_device()
-	if requested ~= code_modes_device then
-		code_modes:set(nil)
-	end
-	host.call("settings.engine", { method = "GetCodeMode", params = engine_params({}) }):after(function(v: any)
-		if shown_device() ~= requested then
-			return
-		end
-		code_modes_device = requested
+	host.call("settings.engine", { method = "GetCodeMode", params = {} }):after(function(v: any)
 		code_modes:set({ supported = v.supported or {}, enabled = v.enabled or {} })
 	end, function()
-		if shown_device() == requested then
-			code_modes_device = nil
-			code_modes:set(nil)
-		end
+		code_modes:set(nil)
 	end)
 end
 
 local zeron_only = ui.state("settings_zeron_mcp_only", nil :: { supported: { string }, on: { string } }?)
-local zeron_only_device: string? = nil
 
 local function load_zeron_only()
-	local requested = shown_device()
-	if requested ~= zeron_only_device then
-		zeron_only:set(nil)
-	end
-	host.call("settings.engine", { method = "GetZeronMcpOnly", params = engine_params({}) }):after(function(v: any)
-		if shown_device() ~= requested then
-			return
-		end
-		zeron_only_device = requested
+	host.call("settings.engine", { method = "GetZeronMcpOnly", params = {} }):after(function(v: any)
 		zeron_only:set({ supported = v.supported or {}, on = v.on or {} })
 	end, function()
-		if shown_device() == requested then
-			zeron_only_device = nil
-			zeron_only:set(nil)
-		end
+		zeron_only:set(nil)
 	end)
 end
 
@@ -354,7 +287,6 @@ local function card(row: State<agents.Agent>): Node
 					id = id,
 					name = first.name,
 					command = command,
-					device = now().target,
 					device_name = device_name(),
 				}
 			end
@@ -412,12 +344,6 @@ local function card(row: State<agents.Agent>): Node
 		end,
 		on_rename = function(acc, name: string): any
 			return agents.rename(id, acc.id, name)
-		end,
-		keys_kept = function(): string?
-			if now().target then
-				return ui.t("settings.providers.remote_key_kept", { device = remote_name(), agent = first.name }):get()
-			end
-			return nil
 		end,
 		key_request = function(): string?
 			local agent, provider = string.match(agents.key_request:get(), "^([^:]+):(.+)$")
@@ -479,7 +405,7 @@ local function cards(): Node
 				return card(row)
 			end, {
 				key = function(a: agents.Agent): string
-					return `{now().target or ""}|{a.id}`
+					return a.id
 				end,
 			}),
 		}
@@ -889,8 +815,6 @@ local function agents_page(): Node
 	return ds.Settings.Page {
 		title = ui.t("settings.providers.title"),
 		description = ui.t("settings.providers.description"),
-		trail = devices_page.picker(shown_device, choose_device),
-		trail_top = true,
 		ui.presence(kind, body, { w_full = true, enter = { opacity = { 0, 1 }, duration = 120 }, exit = { opacity = 0, duration = 60 }, mode = "wait" }),
 	}
 end

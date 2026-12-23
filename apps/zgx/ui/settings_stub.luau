@@ -82,7 +82,7 @@ local answers: { [string]: (arg: any) -> any } = {
 			end
 			local get = "Get" .. string.sub(m, 4)
 			if m == "SetZeronMcpOnly" or m == "SetCodeMode" or m == "SetNativeSubagents" then
-				log(`settings.engine:{m}:{arg.params.harness}:{arg.params.targetDeviceId or ""}`)
+				log(`settings.engine:{m}:{arg.params.harness}:`)
 			end
 			if m == "SetCommitCredit" then
 				engine[get] = { enabled = arg.params.enabled }
@@ -197,17 +197,14 @@ stub.open_files = function(_opts: any): any
 end
 
 local agents = require("@account/agents")
-local function agents_of(target: string?): any
-	local name = if target then "Codex" else "Claude Code"
-	local id = if target then "codex" else "claude-code"
+local function agents_of(): any
 	return {
 		state = "ready",
-		target = target,
 		list = {
 			{
-				id = id,
-				name = name,
-				mark = if target then "openai" else "claude",
+				id = "claude-code",
+				name = "Claude Code",
+				mark = "claude",
 				installed = true,
 				can_install = true,
 				enabled = true,
@@ -222,11 +219,7 @@ end
 local agent_stub = agents :: any
 agent_stub.load = function()
 	log("agents.load")
-	agents.now:set(agents_of(agents.now:peek().target))
-end
-agent_stub.target = function(device: string?)
-	log(`agents.target:{device or ""}`)
-	agents.now:set(agents_of(device))
+	agents.now:set(agents_of())
 end
 local function set_login(id: string, login: string, account: any?)
 	local now = table.clone(agents.now:peek())
@@ -268,12 +261,6 @@ end
 agent_stub.complete = function(id: string, code: string)
 	log(`agents.complete:{id}:{code}`)
 	set_login(id, "idle", { id = "acc_1", email = "ada@example.net", plan = "Max", session = 0.2, week = 0.4, active = true })
-end
-
-local sessions_stub = require("@account/sessions") :: any
-sessions_stub.rename_device = function(id: string, name: string): any
-	log(`sessions.rename_device:{id}:{name}`)
-	return change(nil)
 end
 
 local window_theme = ui.state("settings_stub_window_theme", {} :: { [string]: any })

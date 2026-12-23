@@ -326,7 +326,6 @@ local function act(r: any, close: () -> ())
 	end
 	if a == "steps" then
 		close()
-		pcall(ui.invoke, "agents.target", if r.here then nil else r.device)
 		route.settings("providers")
 		return
 	end

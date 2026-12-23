@@ -1994,21 +1994,9 @@ impl Chats {
         }
     }
 
-    fn harnesses_changed(self: &Rc<Self>, device: Option<&str>) {
-        let here = self.here.borrow().clone();
-        let target = device.filter(|d| !d.is_empty() && here.as_deref() != Some(*d));
-        match target {
-            None => {
-                let me = self.clone();
-                engine::get().spawn(async move { me.load_catalog(true, false).await });
-            }
-            Some(device) => {
-                self.invalidate_remote(device);
-                if self.showing_remote(device) {
-                    self.reload_remote();
-                }
-            }
-        }
+    fn harnesses_changed(self: &Rc<Self>) {
+        let me = self.clone();
+        engine::get().spawn(async move { me.load_catalog(true, false).await });
     }
 
     fn showing_remote(&self, device: &str) -> bool {
@@ -2696,8 +2684,8 @@ pub(crate) fn accounts_changed(device: &str, harness: &str) {
     CHATS.with(|c| c.clone().accounts_changed(device, harness));
 }
 
-pub(crate) fn harnesses_changed(device: Option<&str>) {
-    CHATS.with(|c| c.clone().harnesses_changed(device));
+pub(crate) fn harnesses_changed() {
+    CHATS.with(|c| c.clone().harnesses_changed());
 }
 
 #[derive(Debug, PartialEq, Eq)]

@@ -5,7 +5,7 @@ local api = require("@app/screens/panel/terminal_api")
 
 local M = {}
 
-export type Who = { id: string, name: string, command: string, device: string?, device_name: string }
+export type Who = { id: string, name: string, command: string, device_name: string }
 
 local open = ui.state("settings_sign_in_terminal_open", false)
 local who = ui.state("settings_sign_in_terminal_who", nil :: Who?)
@@ -22,11 +22,11 @@ local Terminal = ui.component(function(props: { who: Who, key: string, on_termin
 	local bridge = ui.use_state("")
 	local failed = ui.use_state("")
 	ui.after(0, function()
-		api.start({ chat = `acp-sign-in:{w.id}`, device = w.device }):after(function(r: any)
+		api.start({ chat = `acp-sign-in:{w.id}` }):after(function(r: any)
 			bridge:set(r.command)
 			api.claimed(r.claim):after(function(terminal: string)
 				props.on_terminal(terminal)
-				api.write(terminal, w.device, w.command .. "\n"):after(function() end, function() end)
+				api.write(terminal, nil, w.command .. "\n"):after(function() end, function() end)
 			end, function(err: any)
 				failed:set(if type(err) == "table" then tostring(err.message) else tostring(err))
 			end)
@@ -100,7 +100,7 @@ function M.Dialog(on_done: (id: string) -> ()): Node
 				end
 			end
 			if terminal and w then
-				api.close(terminal, w.device):after(function() end, function() end)
+				api.close(terminal, nil):after(function() end, function() end)
 			end
 			terminal, session = nil, nil
 			if w then

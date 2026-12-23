@@ -693,33 +693,6 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             }
         }
     });
-    let a = s.clone();
-    host.async_action("sessions.rename_device", move |args| {
-        let a = a.clone();
-        let id = args.field("id").map(text).unwrap_or_default();
-        let name = args.field("name").map(text).unwrap_or_default();
-        let params = json!({ "op": "renameDevice", "deviceId": id, "name": name.trim() });
-        async move {
-            if name.trim().is_empty() {
-                return Err("invalid".to_string());
-            }
-            a.mutate(params).await.map_err(String::from)
-        }
-    });
-    host.async_action("sessions.remove_device", move |id| {
-        let id = text(&id);
-        let params = json!({ "op": "removeDevice", "deviceId": id });
-        { let allowed = crate::plugins::preview::refuse("sessions.remove_device"); async move {
-            allowed?;
-            if id.trim().is_empty() {
-                return Err("invalid".to_string());
-            }
-            match engine::get().call("Mutate", params).await {
-                Ok(_) => Ok(Value::Nil),
-                Err(error) => Err(removal_refused(&error).to_string()),
-            }
-        } }
-    });
     host.async_action("sessions.link", move |id| {
         let id = text(&id);
         async move {
@@ -1324,18 +1297,6 @@ impl Sessions {
     }
 }
 
-fn removal_refused(error: &str) -> Outcome {
-    if error.contains("this_device") {
-        "here"
-    } else if error.contains("device_online") {
-        "online"
-    } else if error.contains("unknown variant") {
-        "outdated"
-    } else {
-        fail(error)
-    }
-}
-
 fn icon_fail(error: &str) -> Outcome {
     if error.contains("unknown variant") && error.contains("setSpaceIcon") {
         return "outdated";
@@ -1780,18 +1741,6 @@ mod tests {
         assert_eq!(super::deleted_with(all, "p"), (2, 2));
         assert_eq!(super::deleted_with(all, "others"), (0, 0));
         assert_eq!(super::deleted_with(all, "gone"), (0, 0));
-    }
-
-    #[test]
-    fn a_refused_removal_says_why() {
-        assert_eq!(super::removal_refused("bad params: this_device"), "here");
-        assert_eq!(super::removal_refused("device_online"), "online");
-        assert_eq!(
-            super::removal_refused("bad params: unknown variant `removeDevice`, expected one of `createChat`"),
-            "outdated"
-        );
-        assert_eq!(super::removal_refused("offline"), "offline");
-        assert_eq!(super::removal_refused("disk full"), "failed");
     }
 
     #[test]

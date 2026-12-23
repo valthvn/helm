@@ -130,7 +130,6 @@ local function groups_of(a: any, accounts: { any }): { any }?
 	return out
 end
 
-local target = ui.state("groups_target", nil :: string?)
 
 local function publish()
 	local list = {}
@@ -144,7 +143,7 @@ local function publish()
 		item.groups = groups_of(a, accounts)
 		table.insert(list, item)
 	end
-	agents.now:set({ state = "ready", list = list, target = target:peek() } :: any)
+	agents.now:set({ state = "ready", list = list } :: any)
 end
 
 local said: { string } = {}
@@ -156,7 +155,6 @@ end
 
 local stub = agents :: any
 stub.load = function() end
-stub.target = function() end
 stub.sign_in = function(id: string)
 	note(`sign_in:{id}`)
 	local a = find(id)
@@ -303,14 +301,6 @@ ui.command {
 			end
 			a.accounts = kept
 		end
-		publish()
-	end,
-}
-ui.command {
-	id = "groups.remote",
-	title = "Show another device's agents",
-	run = function()
-		target:set("box")
 		publish()
 	end,
 }

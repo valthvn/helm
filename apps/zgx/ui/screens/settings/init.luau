@@ -1,4 +1,4 @@
--- Settings' pages: General, Appearance, and Notifications (yours); Providers (this Mac's agents), Devices and Projects (the folders
+-- Settings' pages: General, Appearance, and Notifications (yours); Providers (this computer's agents) and Projects (the folders
 
 local settings = require("@app/screens/shell/settings")
 local search = require("@app/screens/settings/search")
@@ -10,7 +10,6 @@ local activity_page = require("@app/screens/settings/activity")
 local notifications = require("@app/screens/settings/notifications")
 local providers = require("@app/screens/settings/providers")
 local mcp_page = require("@app/screens/settings/mcp")
-local devices = require("@app/screens/settings/devices")
 local projects_page = require("@app/screens/settings/projects")
 local files = require("@app/screens/settings/files")
 local browser = require("@app/screens/settings/browser")
@@ -54,7 +53,6 @@ add(browser, "global", "Browser")
 add(browser_history, "clock-circle", "Browser")
 add(providers, "widget", "Devices")
 add(mcp_page, "remote-server", "Devices")
-add(devices, "laptop", "Devices")
 add(projects_page, "folder-with-files", "Devices")
 settings.add {
 	id = about.ID,

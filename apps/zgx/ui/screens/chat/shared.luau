@@ -1221,12 +1221,11 @@ function M.model_accounts(device: () -> string?): any
 				return nil
 			end
 			local key = account_key(device())
-			if offer and offer.login then
+			if offer and offer.login and key == "" then
 				return {
 					name = name,
 					add = locale.s("ds.provider_card.add_named_account", { name = offer.login }),
 					on_add = function()
-						agents.target(if key == "" then nil else key)
 						route.settings("providers")
 						agents.sign_in_to(harness, provider)
 					end,
@@ -1236,7 +1235,6 @@ function M.model_accounts(device: () -> string?): any
 					name = name,
 					add = locale.s("ds.model_picker.add_key", { name = offer.key }),
 					on_add = function()
-						agents.target(nil)
 						route.settings("providers")
 						agents.key_request:set(`{harness}:{provider}`)
 					end,
