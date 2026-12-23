@@ -3652,8 +3652,8 @@ async fn plugins_unreadable_state_json_is_not_overwritten_by_builtin_migration_a
         );
     }
 
-    // Explicit state mutations, create/remove, AND upload install must refuse
-    // BEFORE mutating files on disk or consuming staged uploads.
+    // Explicit state mutations, create/remove AND install must refuse
+    // BEFORE mutating files on disk.
     let off_err = call(
         &plugins,
         methods::SET_PLUGIN_OFF,
@@ -3695,20 +3695,10 @@ async fn plugins_unreadable_state_json_is_not_overwritten_by_builtin_migration_a
         plugins_dir.join("mine/init.luau").is_file(),
         "RemovePlugin must NOT delete plugin files before checking unreadable state"
     );
-    // Stage an upload and attempt InstallPlugin while state is unreadable:
-    // must fail BEFORE consuming the staged upload!
-    let staged_upload = call(
-        &plugins,
-        methods::STAGE_PLUGIN_PACKAGE,
-        serde_json::json!({ "data": "dGVzdA==" }),
-    )
-    .await
-    .unwrap();
-    let upload_id = staged_upload["upload"].as_str().unwrap().to_owned();
     let install_err = call(
         &plugins,
         methods::INSTALL_PLUGIN,
-        serde_json::json!({ "upload": &upload_id }),
+        serde_json::json!({ "path": dir.path().join("mine.zeron-plugin") }),
     )
     .await
     .unwrap_err();
@@ -3818,20 +3808,6 @@ async fn plugins_unreadable_state_json_is_not_overwritten_by_builtin_migration_a
     assert_eq!(github["status"], "off");
     assert_eq!(parallax["status"], "on");
     assert!(parallax["snapshot"].as_str().is_some());
-
-    // The upload staged while state was unreadable was NOT consumed: retrying
-    // with the same upload ID reaches package parsing rather than "That upload is gone".
-    let retry_err = call(
-        &plugins,
-        methods::INSTALL_PLUGIN,
-        serde_json::json!({ "upload": &upload_id }),
-    )
-    .await
-    .unwrap_err();
-    assert!(
-        !retry_err.contains("That upload is gone"),
-        "InstallPlugin must NOT consume a staged upload when state is unreadable: {retry_err}"
-    );
 
     let migrated_on_disk: super::status::State =
         serde_json::from_slice(&std::fs::read(&state_path).unwrap()).unwrap();
@@ -4220,10 +4196,8 @@ async fn plugins_symlinked_user_root_reports_user_unready_and_preserves_prior_ro
 }
 
 #[tokio::test]
-async fn plugins_missing_initialized_root_preserves_staged_upload_for_retry() {
-    use base64::Engine as _;
+async fn plugins_install_waits_for_a_missing_initialized_root() {
     let f = fixture();
-    // Initialize `plugins/` with readable `.state.json`.
     f.plugins
         .update_state(|state| {
             state.builtin_off.insert("git".into());
@@ -4234,48 +4208,30 @@ async fn plugins_missing_initialized_root_preserves_staged_upload_for_retry() {
         .unwrap();
     assert_eq!(initial["roots"]["state_unreadable"], false);
 
-    // Stage a valid signed `.zeron-plugin` upload.
     let (key, _) = signing::SigningKey::generate().unwrap();
-    let raw = signed_package(&key, "uploaded-ok", "1.0.0", &[], "return 1");
-    let staged = call(
-        &f.plugins,
-        methods::STAGE_PLUGIN_PACKAGE,
-        serde_json::json!({
-            "data": base64::engine::general_purpose::STANDARD.encode(&raw),
-        }),
-    )
-    .await
-    .unwrap();
-    let upload_id = staged["upload"].as_str().unwrap().to_owned();
+    let file = f.data.join("focus-file.zeron-plugin");
+    std::fs::write(&file, signed_package(&key, "from-file", "1.0.0", &[], "return 1")).unwrap();
 
     // Move the initialized `plugins/` root aside and attempt InstallPlugin:
-    // must fail without recreating `plugins/` and without consuming the upload!
-    let away = f.data.join("plugins-away-upload");
+    // must fail without recreating `plugins/`.
+    let away = f.data.join("plugins-away-install");
     std::fs::rename(f.plugins.plugins_dir(), &away).unwrap();
-    let err = call(
-        &f.plugins,
-        methods::INSTALL_PLUGIN,
-        serde_json::json!({ "upload": &upload_id }),
-    )
-    .await
-    .unwrap_err();
+    let err = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": file }))
+        .await
+        .unwrap_err();
     assert_eq!(err, super::PLUGINS_ROOT_UNAVAILABLE_ERROR);
     assert!(
         !f.plugins.plugins_dir().exists(),
         "InstallPlugin must NOT recreate a moved-aside initialized plugins root"
     );
 
-    // Restore `plugins/` and retry with the exact same upload ID: must succeed!
+    // Once `plugins/` is back, the same install succeeds.
     std::fs::rename(&away, f.plugins.plugins_dir()).unwrap();
-    let installed = call(
-        &f.plugins,
-        methods::INSTALL_PLUGIN,
-        serde_json::json!({ "upload": &upload_id, "name": "uploaded-ok.zeron-plugin" }),
-    )
-    .await
-    .unwrap();
-    assert_eq!(installed["plugin"]["id"], "uploaded-ok");
-    assert!(f.plugins.plugins_dir().join("uploaded-ok/init.luau").is_file());
+    let installed = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": file }))
+        .await
+        .unwrap();
+    assert_eq!(installed["plugin"]["id"], "from-file");
+    assert!(f.plugins.plugins_dir().join("from-file/init.luau").is_file());
 }
 
 #[tokio::test]

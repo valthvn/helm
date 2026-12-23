@@ -224,7 +224,6 @@ pub mod methods {
     pub const PLUGIN_STATUS: &str = "PluginStatus";
     pub const SET_BUILTIN_PLUGINS: &str = "SetBuiltinPlugins";
     pub const INSTALL_PLUGIN: &str = "InstallPlugin";
-    pub const STAGE_PLUGIN_PACKAGE: &str = "StagePluginPackage";
     pub const CHECK_PLUGIN_UPDATES: &str = "CheckPluginUpdates";
     pub const UPDATE_PLUGIN: &str = "UpdatePlugin";
     pub const EXPORT_PLUGIN: &str = "ExportPlugin";
@@ -494,7 +493,7 @@ mod tests {
             assert!(agent_allowed(method), "{method}");
         }
         assert!(!agent_allowed(methods::RESOLVE_MCP_REQUEST));
-        for method in [methods::PLUGIN_AGENTS, methods::REVIEW_PLUGIN, methods::STAGE_PLUGIN_PACKAGE, methods::DECIDE_PLUGIN, methods::ADD_AGENT_API_KEY] {
+        for method in [methods::PLUGIN_AGENTS, methods::REVIEW_PLUGIN, methods::DECIDE_PLUGIN, methods::ADD_AGENT_API_KEY] {
             assert!(!agent_allowed(method), "{method}");
         }
     }
@@ -807,7 +806,6 @@ mod tests {
         for method in [
             methods::DECIDE_PLUGIN,
             methods::REVIEW_PLUGIN,
-            methods::STAGE_PLUGIN_PACKAGE,
             methods::SIGN_PLUGIN,
             methods::PLUGIN_SIGNING_KEY,
             methods::DECIDE_TEMPLATE,

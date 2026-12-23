@@ -18,7 +18,6 @@ pub mod status;
 pub mod template_packages;
 pub mod templates;
 pub mod themes;
-pub mod uploads;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -1037,7 +1036,6 @@ struct Inner {
     notifier: Mutex<Option<NotifyFn>>,
     folders: Mutex<Option<FoldersFn>>,
     reviews: Mutex<reviews::Reviews>,
-    uploads: Mutex<uploads::Uploads>,
     step_up: Mutex<Option<StepUpFn>>,
     new_keys: Mutex<Vec<keys::KeyRow>>,
     /// When this device's own key was last looked up on a peer's word
@@ -1679,7 +1677,6 @@ impl Plugins {
                 transient_retry: Mutex::new(RetryState::default()),
                 written: Mutex::new(HashMap::new()),
                 reviews: Mutex::new(reviews::Reviews::default()),
-                uploads: Mutex::new(uploads::Uploads::default()),
                 tools: Arc::new(ToolBroker::default()),
                 channel: Arc::new(Slot::default()),
                 themes: Arc::new(Slot::default()),
@@ -3808,7 +3805,7 @@ impl Plugins {
     }
 
     /// Verify `<data>/plugins` is available for a write without creating it
-    /// yet (used before consuming a staged upload or starting a remote fetch).
+    /// yet (used before starting a remote fetch).
     fn ensure_plugins_root_available_for_write(
         &self,
         allow_create_fresh: bool,

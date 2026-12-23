@@ -1,19 +1,15 @@
 --!strict
 
 local ds = require("@ds")
-local sessions = require("@account/sessions")
 local state = require("@app/screens/plugins/state")
 local words = require("@app/screens/plugins/words")
 local plugin_settings = require("@app/screens/plugins/settings")
-local devices_page = require("@app/screens/settings/devices")
-local visits = require("@app/screens/settings/visits")
 
 local M = {}
 
 local tab = ui.state("plugins_tab", "installed")
 local query = ui.state("plugins_query", "")
 local removing = ui.state("plugins_removing", nil :: string?)
-local removing_on = ui.state("plugins_removing_on", nil :: string?)
 local removing_open = ui.state("plugins_removing_open", false)
 local naming = ui.state("plugins_naming", false)
 local new_name = ui.state("plugins_new_name", "")
@@ -21,64 +17,18 @@ local installing = ui.state("plugins_installing", false)
 local install_link = ui.state("plugins_install_link", "")
 local install_busy = ui.state("plugins_install_busy", false)
 local updating = ui.state("plugins_updating", nil :: string?)
-local checked_at = ui.state("plugins_checked_at", {} :: { [string]: number })
-
-local function device(): string?
-	return state.device()
-end
-
-local function shown_device(): sessions.Device?
-	local id = device()
-	for _, d in sessions.devices:get() or {} do
-		if (id and d.id == id) or (not id and d.here) then
-			return d
-		end
-	end
-	return nil
-end
-
-local function device_name(): string
-	local d = shown_device()
-	if d == nil or d.here then
-		return ui.t("settings.providers.this_mac"):get()
-	end
-	return d.name
-end
-
-local function away(): boolean
-	if not device() then
-		return false
-	end
-	local d = shown_device()
-	return state.remote:get().state == "offline" or (d ~= nil and d.online == false)
-end
-
-local function device_now(): string?
-	local d = state.remote:peek().device
-	return if type(d) == "string" and d ~= "" then d else nil
-end
-
-local function choose(id: string)
-	local here = false
-	for _, d in sessions.now:peek().devices or {} do
-		if d.id == id then
-			here = d.here
-		end
-	end
-	state.target(if here then nil else id)
-end
+local checked_at = ui.state("plugins_checked_at", 0)
 
 local function package_filter(): { any }
 	return { { ui.t("plugins.page.package_filter"):get(), { "zeron-plugin" } } }
 end
 
 local function failed(title: string | Message): (err: any) -> ()
-	local where = device_name()
 	return function(err: any)
 		local message = if type(err) == "table" and err.message then tostring(err.message) else nil
 		ds.toast.show {
 			title = title,
-			body = if message == "offline" then ui.t("plugins.page.cant_reach", { device = where }) elseif message then words.failure(message) else nil,
+			body = if message then words.failure(message) else nil,
 			tone = "warning",
 		}
 	end
@@ -101,7 +51,7 @@ local function settled(plain: string, versioned: string): (done: any) -> ()
 	end
 end
 
-local function install(from: { path: string?, url: string?, device: string? })
+local function install(from: { path: string?, url: string? })
 	local p: any = state.install(from)
 	if p == nil then
 		installing:set(false)
@@ -127,14 +77,14 @@ local function choose_file()
 		local files = ui.open_files({ title = ui.t("plugins.page.install_title"):get(), filters = package_filter() }):await()
 		local file = files and files[1]
 		if file then
-			install { path = file.path, device = device() }
+			install { path = file.path }
 		end
 	end)
 end
 
 local function update(id: string, name: string)
 	updating:set(id)
-	local p: any = state.update(id, device())
+	local p: any = state.update(id)
 	if p == nil then
 		updating:set(nil)
 		return
@@ -149,16 +99,11 @@ local function update(id: string, name: string)
 end
 
 local function check_updates()
-	local at = checked_at:peek()
-	local on = device_now()
-	local key = on or ""
-	if os.time() - (at[key] or 0) <= 600 then
+	if os.time() - checked_at:peek() <= 600 then
 		return
 	end
-	local next = table.clone(at)
-	next[key] = os.time()
-	checked_at:set(next)
-	local p: any = state.check_updates(on)
+	checked_at:set(os.time())
+	local p: any = state.check_updates()
 	if p ~= nil then
 		p:after(function(_: any) end, function(_: any) end)
 	end
@@ -176,7 +121,7 @@ local found = ui.computed(function(): { state.Item }
 	local q = string.lower(query:get())
 	local mine = tab:get() == "yours"
 	local out: { state.Item } = {}
-	for _, p in state.shown:get() do
+	for _, p in state.list:get() do
 		if (not mine or p.own or p.author.kind == "you") and matches(p, q) then
 			table.insert(out, p)
 		end
@@ -186,11 +131,8 @@ end)
 
 local function count(which: string): () -> number
 	return function(): number
-		if device() and (away() or state.remote:get().state ~= "ready") then
-			return "–" :: any
-		end
 		local n = 0
-		for _, p in state.shown:get() do
+		for _, p in state.list:get() do
 			if which == "installed" or p.own or p.author.kind == "you" then
 				n += 1
 			end
@@ -214,8 +156,8 @@ end
 
 local SETTLE_MS = 260
 
-local Control = ui.component(function(props: { now: State<any>, on: string? }): Node
-	local now, on_device = props.now, props.on
+local Control = ui.component(function(props: { now: State<any> }): Node
+	local now = props.now
 	local on = ui.use_state(now:peek().status == "on")
 	ui.effect(function()
 		local want = now:get().status == "on"
@@ -225,7 +167,6 @@ local Control = ui.component(function(props: { now: State<any>, on: string? }): 
 	end)
 	local function remove()
 		removing:set(now:peek().id)
-		removing_on:set(on_device)
 		removing_open:set(true)
 	end
 	return ui.row {
@@ -237,7 +178,7 @@ local Control = ui.component(function(props: { now: State<any>, on: string? }): 
 			end,
 			shrink = 0,
 			ui.show(function(): boolean
-				return on_device == nil and plugin_settings.has(now:get().id)
+				return plugin_settings.has(now:get().id)
 			end, ds.IconButton {
 			icon = "settings-minimalistic",
 			label = function(): string
@@ -264,7 +205,7 @@ local Control = ui.component(function(props: { now: State<any>, on: string? }): 
 						if on:peek() ~= value then
 							return
 						end
-						local p: any = state.set_off(id, not value, on_device)
+						local p: any = state.set_off(id, not value)
 						if p ~= nil then
 							p:after(function(_: any) end, function(err: any)
 								on:set(now:peek().status == "on")
@@ -278,20 +219,18 @@ local Control = ui.component(function(props: { now: State<any>, on: string? }): 
 				tone = "accent",
 				size = "sm",
 				on_click = function()
-					state.review(now:peek().id, on_device, if on_device then device_name() else nil)
+					state.review(now:peek().id)
 				end,
 				ui.t("plugins.page.review"),
 			},
-			broken = if on_device == nil
-				then ds.Button {
-					tone = "secondary",
-					size = "sm",
-					on_click = function()
-						state.open_folder(now:peek().id)
-					end,
-					ui.t("plugins.page.show_folder"),
-				}
-				else ui.div {},
+			broken = ds.Button {
+				tone = "secondary",
+				size = "sm",
+				on_click = function()
+					state.open_folder(now:peek().id)
+				end,
+				ui.t("plugins.page.show_folder"),
+			},
 		}),
 		ds.IconButton {
 			icon = "trash-bin-minimalistic",
@@ -388,58 +327,21 @@ local function row(p: state.Item, _i: number, now: State<any>): Node
 				tone = "neutral",
 				tabular = true,
 			},
-			Control { now = now, on = device_now() },
+			Control { now = now },
 		},
 	}
 end
 
 local function none(which: string): Node
-	local title = if which == "yours" then ui.t("plugins.page.none_yours") else ui.t("plugins.page.none")
-	return ui.switch(function(): string
-		return if device() then "elsewhere" else "here"
-	end, {
-		here = ds.EmptyState {
-			icon = "widget",
-			title = title,
-			body = ui.t("plugins.page.none_body"),
-			size = "sm",
-			action = {
-				label = ui.t("plugins.page.show_plugins_folder"),
-				on_click = function()
-					state.open_folder(nil)
-				end,
-			},
-		},
-		elsewhere = ds.EmptyState {
-			icon = "widget",
-			title = title,
-			body = ui.t("plugins.page.none_body_device"),
-			size = "sm",
-			action = {
-				label = ui.t("plugins.page.install_link"),
-				on_click = function()
-					installing:set(true)
-				end,
-			},
-		},
-	})
-end
-
-local function away_notice(): Node
-	return ds.Callout {
-		tone = "neutral",
-		icon = "wifi-off",
-		title = function(): string
-			return ui.t("plugins.page.device_offline_title", { device = device_name() }):get()
-		end,
-		body = ui.t("plugins.page.device_offline_body"),
+	return ds.EmptyState {
+		icon = "widget",
+		title = if which == "yours" then ui.t("plugins.page.none_yours") else ui.t("plugins.page.none"),
+		body = ui.t("plugins.page.none_body"),
+		size = "sm",
 		action = {
-			label = ui.t("plugins.page.try_again"),
+			label = ui.t("plugins.page.show_plugins_folder"),
 			on_click = function()
-				local d = device()
-				if d then
-					state.target(d)
-				end
+				state.open_folder(nil)
 			end,
 		},
 	}
@@ -450,19 +352,15 @@ local function dialogs(): { Node }
 		ds.Dialog {
 			open = removing_open,
 			title = ui.t("plugins.page.remove_title"),
-			body = function(): string
-				return if removing_on:get()
-					then ui.t("plugins.page.remove_body_device", { device = device_name() }):get()
-					else ui.t("plugins.page.remove_body"):get()
-			end,
+			body = ui.t("plugins.page.remove_body"),
 			tone = "danger",
 			confirm = {
 				label = ui.t("common.remove"),
 				on_click = function()
-					local id, on = removing:peek(), removing_on:peek()
+					local id = removing:peek()
 					removing:set(nil)
 					if id then
-						local p: any = state.remove(id, on)
+						local p: any = state.remove(id)
 						if p ~= nil then
 							p:after(function(_: any) end, failed(ui.t("plugins.page.couldnt_remove")))
 						end
@@ -495,14 +393,8 @@ local function dialogs(): { Node }
 		},
 		ds.Dialog {
 			open = installing,
-			title = function(): string
-				return if device()
-					then ui.t("plugins.page.install_dialog_title_device", { device = device_name() }):get()
-					else ui.t("plugins.page.install_dialog_title"):get()
-			end,
-			body = function(): string
-				return if device() then ui.t("plugins.page.install_dialog_body_device"):get() else ui.t("plugins.page.install_dialog_body"):get()
-			end,
+			title = ui.t("plugins.page.install_dialog_title"),
+			body = ui.t("plugins.page.install_dialog_body"),
 			size = "sm",
 			confirm = {
 				label = ui.t("plugins.page.install"),
@@ -513,7 +405,7 @@ local function dialogs(): { Node }
 				on_click = function()
 					local link = string.match(install_link:peek(), "^%s*(.-)%s*$") or ""
 					if link ~= "" then
-						install { url = link, device = device() }
+						install { url = link }
 					end
 				end,
 			},
@@ -539,34 +431,10 @@ local function dialogs(): { Node }
 end
 
 function M.View(): Node
-	visits.once("plugins", function()
-		local d = device()
-		if d then
-			state.target(d)
-		end
-	end)
-	local shown_id = ui.computed(function(): string
-		return device() or ""
-	end)
-	ui.effect(function()
-		shown_id:get()
-		check_updates()
-	end)
-	local was_online: boolean? = nil
-	ui.effect(function()
-		local d = shown_device()
-		local id = device()
-		local online = d ~= nil and d.online ~= false
-		if id and online and was_online == false and state.remote:peek().state == "offline" then
-			state.target(id)
-		end
-		was_online = if id then online else nil
-	end)
+	ui.effect(check_updates)
 	return ds.Settings.Catalog {
 		title = ui.t("plugins.page.title"),
 		description = ui.t("plugins.page.description"),
-		trail = devices_page.picker(device, choose),
-		trail_top = true,
 		search = { value = query, placeholder = ui.t("plugins.page.search") },
 		tabs = {
 			value = tab,
@@ -583,12 +451,6 @@ function M.View(): Node
 			end,
 		},
 		status = function(): string
-			if device() then
-				if away() then
-					return "away"
-				end
-				return if state.remote:get().state == "ready" then "ready" else "loading"
-			end
 			return state.now:get().state
 		end,
 		states = {
@@ -599,12 +461,11 @@ function M.View(): Node
 					body = ui.t("plugins.page.offline_body"),
 				}
 			end,
-			away = away_notice,
 		},
 		found = found,
 		row = row,
 		key = function(p: state.Item): string
-			return `{device() or ""}/{p.id}`
+			return p.id
 		end,
 		none = none,
 		overlays = dialogs(),

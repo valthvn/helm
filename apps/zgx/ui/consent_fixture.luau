@@ -175,8 +175,8 @@ local function note(what: string)
 	calls:set(table.concat(said, ","))
 end
 
-local function show(id: string?, on: string?)
-	shown:set({ busy = false, item = if id then table.clone(PLUGINS[id]) else nil, device_name = on } :: any)
+local function show(id: string?)
+	shown:set({ busy = false, item = if id then table.clone(PLUGINS[id]) else nil } :: any)
 end
 
 ui.actions {
@@ -219,7 +219,6 @@ ui.command {
 ui.command { id = "wide", title = "Show Composer kit", run = function() show("wide") end }
 ui.command { id = "grown", title = "Show Gh helper, grown", run = function() show("grown") end }
 ui.command { id = "long", title = "Show Everything", run = function() show("long") end }
-ui.command { id = "sync_devbox", title = "Show Checkout sync, on Devbox", run = function() show("sync", "Devbox") end }
 ui.command {
 	id = "tamper",
 	title = "Ping, edited after it was allowed",

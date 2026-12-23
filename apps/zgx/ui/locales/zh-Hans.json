@@ -3270,19 +3270,16 @@
         },
         "commands": {
           "title": "以你的身份在此电脑上运行 {list}",
-          "title_on": "以你的身份在 {device} 上运行 {list}",
           "detail": "它可以使用你的登录身份执行 {list} 能做的任何操作。",
           "detail_anything": "这些程序可以使用你的登录做你能做的任何事。",
           "detail_each": "它们以你的身份运行，使用你的登录。"
         },
         "native": {
           "title": "在此电脑上为你的智能体运行它自己的程序",
-          "title_on": "在 {device} 上为你的智能体运行它自己的程序",
           "detail": "它可以执行你能做的任何操作。"
         },
         "service": {
           "title": "在此设备上后台运行",
-          "title_on": "在 {device} 上后台运行",
           "detail": "让它的窗口和你的智能体可以从你的任何设备使用它。它只会做你另外允许的事。"
         }
       },
@@ -3375,18 +3372,10 @@
       "choose_file": "选择文件",
       "offline_title": "插件暂不可用",
       "offline_body": "Helm 重新运行后，你已允许的插件会恢复。",
-      "cant_reach": "现在无法连接 {device}。等它上线后再试一次。",
       "couldnt_switch": "无法开启或关闭 {name}",
       "couldnt_remove": "无法移除该插件",
-      "none_body_device": "从链接安装一个，或在那台电脑上添加。",
       "install_link": "从链接安装",
-      "install_more": "安装",
-      "device_offline_title": "{device} 已离线",
-      "device_offline_body": "等它重新上线并运行 Helm 后，它的插件会显示在这里。",
-      "try_again": "重试",
-      "remove_body_device": "它会立即在 {device} 上的 Helm 各处停止。它的文件夹会移到那台电脑插件文件夹的已移除项目中，以便你想找回。",
-      "install_dialog_title_device": "在 {device} 上安装插件",
-      "install_dialog_body_device": "粘贴 .zeron-plugin 文件、GitHub 发布版或代码仓库的链接，或选择这台电脑上的文件。Helm 会检查是谁签名的，在它在那里运行前，由你允许它请求的权限。"
+      "install_more": "安装"
     },
     "consent": {
       "made_by_you": "由你制作",
@@ -3403,13 +3392,10 @@
       "mine": "这是我的…",
       "not_now": "暂不",
       "allow": "允许",
-      "on_device": "在 {device} 上",
       "unverified_why": "Helm 无法确认它的作者。只有在你信任它的来源时才允许。",
       "unverified_why_from": "Helm 无法确认它的作者。只有在你信任它的来源时才允许：{where}。",
       "made_on_your_device": "由你的另一台设备制作",
       "grew": "自你允许以来新增：",
-      "allow_there": "只在{device}上允许。你的其他电脑会各自询问。",
-      "allow_on": "在{device}上允许",
       "mine_confirm": "将{name}签名为你自己的插件？仅当它是你亲自编写的：从现在起，Helm 会在这台电脑上把它当作你的插件。",
       "mine_cancel": "取消",
       "mine_sign": "签名为我的",

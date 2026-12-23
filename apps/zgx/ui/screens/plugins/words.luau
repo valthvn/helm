@@ -287,22 +287,12 @@ function M.permission(item: any, permission: string): Line
 	elseif permission == "devices" then
 		return line(false, "smartphone", "plugins.words.permission.devices.title")
 	elseif permission == "service" then
-		local on = (item :: any).on_device
-		return line(
-			false,
-			"action-play",
-			if type(on) == "string" then "plugins.words.permission.service.title_on" else "plugins.words.permission.service.title",
-			"plugins.words.permission.service.detail",
-			function()
-				return { device = on }
-			end
-		)
+		return line(false, "action-play", "plugins.words.permission.service.title", "plugins.words.permission.service.detail")
 	elseif permission == "commands" then
 		local names = {}
 		for _, c in item.commands or {} do
 			table.insert(names, c)
 		end
-		local on = (item :: any).on_device
 		local said = programs_said(names, item.commands_anything, item.commands_full_control)
 		local detail = "plugins.words.permission.commands.detail"
 		if said.full or (said.anything and said.plain) then
@@ -313,24 +303,15 @@ function M.permission(item: any, permission: string): Line
 		return line(
 			true,
 			"terminal",
-			if type(on) == "string" then "plugins.words.permission.commands.title_on" else "plugins.words.permission.commands.title",
+			"plugins.words.permission.commands.title",
 			detail,
 			function()
-				return { list = if #names > 0 then table.concat(names, ", ") else s("plugins.words.programs"), device = on }
+				return { list = if #names > 0 then table.concat(names, ", ") else s("plugins.words.programs") }
 			end,
 			{ literal = if said.full or said.anything then said.list else nil }
 		)
 	elseif permission == "native" then
-		local on = (item :: any).on_device
-		return line(
-			true,
-			"danger-triangle",
-			if type(on) == "string" then "plugins.words.permission.native.title_on" else "plugins.words.permission.native.title",
-			"plugins.words.permission.native.detail",
-			function()
-				return { device = on }
-			end
-		)
+		return line(true, "danger-triangle", "plugins.words.permission.native.title", "plugins.words.permission.native.detail")
 	end
 	return { title = permission, risky = true, icon = "danger-triangle" }
 end
@@ -406,10 +387,6 @@ function M.diff(item: any): { Line }
 		table.insert(calm, l)
 	end
 	return calm
-end
-
-function M.on_device(item: any, name: string): any
-	return setmetatable({ on_device = name }, { __index = item })
 end
 
 function M.lines(item: any, permissions: { string }?): { Line }
