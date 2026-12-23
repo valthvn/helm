@@ -383,7 +383,7 @@ where
 
 impl Chat {
     pub fn is_top_level(&self) -> bool {
-        self.parent_chat_id.is_none() && !crate::voice::is_orchestrator_chat(&self.id)
+        self.parent_chat_id.is_none() && !crate::nemo::is_lead_chat(&self.id)
     }
 
     pub fn on_chat2(&self) -> bool {
@@ -1465,6 +1465,16 @@ pub struct AgentAccount {
     pub saved_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+}
+
+impl AgentAccount {
+    /// What is left of the subscription, by its tightest window. None when no window is known, which is not full.
+    pub fn left_fraction(&self) -> Option<f32> {
+        self.usage_windows
+            .iter()
+            .map(|w| (1.0 - w.used_fraction).clamp(0.0, 1.0))
+            .min_by(f32::total_cmp)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

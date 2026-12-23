@@ -22,10 +22,36 @@ fn refused(message: impl Into<String>) -> RpcError {
     RpcError::Failed(message.into())
 }
 
+/// All that Nemo's agent can ask of the engine, whatever tools it was given.
+fn nemo_may(method: &str, params: &Value) -> bool {
+    match method {
+        methods::ENGINE_INFO
+        | methods::LOCAL_DEVICE
+        | methods::WATCH_DEVICES
+        | methods::WATCH_SPACES
+        | methods::WATCH_CHATS
+        | methods::WATCH_SESSIONS
+        | methods::WATCH_DOC_MESSAGES
+        | methods::LIST_HARNESSES
+        | methods::LIST_MODELS
+        | methods::LIST_AGENT_ACCOUNTS
+        | methods::REGISTER_DELEGATED_TASK
+        | methods::UPDATE_DELEGATED_TASK
+        | methods::NOTE_HANDED
+        | methods::LIST_DELEGATED_TASKS => true,
+        methods::MUTATE => matches!(params["op"].as_str(), Some("createChat" | "renameChat")),
+        methods::QUEUE_COMMAND => matches!(
+            params["command"]["kind"].as_str(),
+            Some("run" | "steer" | "respondInput" | "interrupt")
+        ),
+        _ => false,
+    }
+}
+
 impl EngineRpc {
     fn calling(&self, chat_id: &str, chats: &[Chat]) -> Calling {
         let chat = chats.iter().find(|c| c.id == chat_id);
-        let ceiling = if zeron_proto::voice::is_orchestrator_chat(chat_id) {
+        let ceiling = if zeron_proto::nemo::is_lead_chat(chat_id) {
             None
         } else {
             Some(match chat.and_then(|c| c.config.as_ref()) {
@@ -45,6 +71,10 @@ impl EngineRpc {
         let Caller::Agent { chat } = zeron_rpc::caller() else {
             return Ok(params);
         };
+        let nemo = chat.as_deref().is_some_and(zeron_proto::nemo::is_nemo_chat);
+        if nemo && !nemo_may(method, &params) {
+            return Err(refused("Nemo starts and follows tasks: it can't do this itself"));
+        }
         if matches!(
             method,
             methods::AWAIT_BACKGROUND
@@ -69,7 +99,7 @@ impl EngineRpc {
         let chats = self.workspace.read_chats().unwrap_or_default();
         let calling = chat.as_deref().map(|id| self.calling(id, &chats));
         let attributed = |target: &str, text: &str| {
-            let delegated = calling.as_ref().is_some_and(|c| {
+            let delegated = nemo || calling.as_ref().is_some_and(|c| {
                 chats.iter().any(|chat| {
                     chat.id == target
                         && chat.child_kind == Some(zeron_proto::ChildKind::Subagent)

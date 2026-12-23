@@ -2487,6 +2487,48 @@ async fn code_mode_thread_starts_with_feature_flag() {
 }
 
 #[tokio::test]
+async fn nemo_gets_helms_tools_and_none_of_codexs() {
+    let fixture =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-codex-voice.py");
+    let driver = CodexHarness::new()
+        .with_executable(fixture)
+        .with_graces(Duration::from_millis(10), Duration::from_millis(100));
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("config-read.json"),
+        r#"{"config": {"mcp_servers": {"files": {"command": "npx"}}}}"#,
+    )
+    .unwrap();
+    let mut req = request("start two tasks");
+    req.cwd = dir.path().display().to_string();
+    req.access = zeron_proto::AccessMode::FullAccess;
+    req.env.insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+    let (controls, _steer, token) = controls("Yes");
+    let mut stream = driver.run(req, controls).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(event) = stream.next().await {
+            if matches!(event.unwrap(), AgentEvent::Done { .. }) {
+                break;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    token.cancel();
+    drop(stream);
+    let wire = std::fs::read_to_string(dir.path().join("voice-wire.jsonl")).unwrap();
+    let frames: Vec<serde_json::Value> = wire.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let sent = |method: &str| frames.iter().find(|f| f["method"] == method).expect(method)["params"].clone();
+    let start = sent("thread/start");
+    for off in ["features.shell_tool", "features.apply_patch_freeform", "mcp_servers.files.enabled"] {
+        assert_eq!(start["config"][off], false, "{off}: {start}");
+    }
+    assert_eq!(start["sandbox"], "read-only");
+    let turn = sent("turn/start");
+    assert_eq!(turn["sandboxPolicy"]["type"], "readOnly", "{turn}");
+}
+
+#[tokio::test]
 async fn zeron_mcp_only_hides_apps_and_configured_servers() {
     let fixture =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-codex-voice.py");

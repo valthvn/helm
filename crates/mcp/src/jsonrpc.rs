@@ -392,14 +392,14 @@ pub(crate) async fn handle_request_with_context(
                         "name": "zeron",
                         "version": env!("CARGO_PKG_VERSION"),
                     },
-                    "instructions": instructions_for_mode(
+                    "instructions": if tools.is_nemo() { "".into() } else { instructions_for_mode(
                         tools.waits_on_background(),
                         tools.side_chats_only(),
                         tools.delegation(),
                         &tools.external_server_names(),
                         tools.is_compact_bridge(),
                         tools.allows_external_pool_calls(),
-                    ),
+                    ) },
                 }),
             )
         }

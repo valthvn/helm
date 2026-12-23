@@ -115,6 +115,9 @@ pub mod methods {
     pub const WATCH_WORKSPACE_FILES: &str = "WatchWorkspaceFiles";
     pub const CREATE_WORKTREE: &str = "CreateWorktree";
     pub const DELETE_WORKTREE: &str = "DeleteWorktree";
+    pub const OPEN_NEMO: &str = "OpenNemo";
+    pub const GET_NEMO_BRAIN: &str = "GetNemoBrain";
+    pub const SET_NEMO_BRAIN: &str = "SetNemoBrain";
     pub const TASK_WORK: &str = "TaskWork";
     pub const KEEP_TASK: &str = "KeepTask";
     pub const DISCARD_TASK: &str = "DiscardTask";

@@ -21,6 +21,8 @@ const KEEP_SETTLED: chrono::Duration = chrono::Duration::days(3);
 const KEEP_PER_PARENT: usize = 100;
 const QUESTION_RETRY: Duration = Duration::from_millis(500);
 const MAX_WAKE_TRIES: u32 = 8;
+/// Tasks that end within a few seconds of each other are announced by Nemo together.
+const NEMO_COALESCE: u32 = 4;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Timing {
@@ -281,6 +283,10 @@ impl Delegations {
     }
 
     pub fn stop_parent(&self, parent: &str, current_turn: Option<&str>) -> Vec<DelegatedTask> {
+        // Cutting Nemo short stops what it was saying, not the tasks under way.
+        if zeron_proto::nemo::is_nemo_chat(parent) {
+            return Vec::new();
+        }
         let held = current_turn.is_some()
             || lock(&self.inner.state)
                 .tasks
@@ -318,6 +324,10 @@ impl Delegations {
     }
 
     pub fn waiting_on(&self, parent: &str) -> Option<Vec<WaitingOn>> {
+        // Nemo stays free to talk while tasks run: it is told of them, it doesn't wait on them.
+        if zeron_proto::nemo::is_nemo_chat(parent) {
+            return None;
+        }
         let state = lock(&self.inner.state);
         let mut held = state
             .tasks
@@ -338,6 +348,22 @@ impl Delegations {
                 })
                 .collect(),
         )
+    }
+
+    /// What one conversation started is followed by another from now on.
+    pub fn hand_over(&self, from: &str, to: &str) {
+        self.update(|state| {
+            for task in state.tasks.iter_mut().filter(|t| t.parent_chat_id == from) {
+                task.parent_chat_id = to.to_owned();
+                if task.delivery_state == DeliveryState::Delivered {
+                    task.delivery_state = DeliveryState::Pending;
+                    task.delivery_message_id = None;
+                }
+                if let Some(input) = task.input.as_mut() {
+                    input.message_id = None;
+                }
+            }
+        });
     }
 
     fn parents(&self) -> HashSet<String> {
@@ -696,8 +722,13 @@ impl Supervisor {
         if !results.is_empty() {
             let latest = results.iter().map(|t| t.settled_at.unwrap_or(t.updated_at)).max();
             let since = latest.map_or(timing.coalesce, |at| (Utc::now() - at).to_std().unwrap_or_default());
-            if since < timing.coalesce {
-                return Some(timing.coalesce - since);
+            let coalesce = if zeron_proto::nemo::is_nemo_chat(parent) {
+                timing.coalesce * NEMO_COALESCE
+            } else {
+                timing.coalesce
+            };
+            if since < coalesce {
+                return Some(coalesce - since);
             }
             self.deliver(parent, WakeKind::Results, results, held);
             return None;
@@ -738,8 +769,10 @@ impl Supervisor {
             open: open.len(),
         };
         let body = match kind {
-            WakeKind::Results => results_body(&tasks, &open),
-            WakeKind::Question => questions_body(&self.doc_host, &tasks),
+            WakeKind::Results => results_body(&tasks, &open, zeron_proto::nemo::is_nemo_chat(parent)),
+            WakeKind::Question => {
+                questions_body(&self.doc_host, &tasks, zeron_proto::nemo::is_nemo_chat(parent))
+            }
         };
         let text = delegation::wake_message(&notice, &body);
         for task in &tasks {
@@ -822,7 +855,8 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask]) -> String {
+fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask], nemo: bool) -> String {
+    let read = if nemo { "read_task" } else { "read_chat" };
     let mut body = format!(
         "{} you delegated settled. This is Helm, not the person: nobody wrote this message. \
          Each result below is the child chat's own final reply, quoted.\n",
@@ -841,12 +875,17 @@ fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask]) -> String {
             delegation::quoted_result(&task.title).replace('"', "'"),
         ));
         match task.result.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-            Some(result) => body.push_str(&delegation::quoted_result(&clip(result))),
-            None => body.push_str("(No reply could be read. Use read_chat on that chat.)"),
+            Some(result) => body.push_str(&delegation::quoted_result(&clip(result, read))),
+            None => body.push_str(&format!("(No reply could be read. Use {read} on it.)")),
         }
         body.push_str("\n</result>\n");
     }
-    if open.is_empty() {
+    if nemo {
+        body.push_str("\nTell the person what came of this, all of it in one message of one or two sentences.");
+        if !open.is_empty() {
+            body.push_str(&format!(" Still running: {}.", plural(open.len(), "task", "tasks")));
+        }
+    } else if open.is_empty() {
         body.push_str("\nNothing you delegated is still running. Carry on, and finish with your reply to the person.");
     } else {
         body.push_str(&format!(
@@ -860,11 +899,17 @@ fn results_body(tasks: &[DelegatedTask], open: &[&DelegatedTask]) -> String {
     body
 }
 
-fn questions_body(doc_host: &DocHost, tasks: &[DelegatedTask]) -> String {
-    let mut body = "A chat you delegated to asks something before it can go on. This is Helm, not the person. \
+fn questions_body(doc_host: &DocHost, tasks: &[DelegatedTask], nemo: bool) -> String {
+    let mut body = if nemo {
+        "A task asks something before it can go on. This is Helm, not the person. Answer with answer_task if you \
+         already know from the person; otherwise ask them in plain words and end your turn (they may answer it in the \
+         task themselves).\n"
+    } else {
+        "A chat you delegated to asks something before it can go on. This is Helm, not the person. \
                     Answer with respond_to_input if you can from what you know; if only the person can, ask them \
                     in your reply and end your turn (they may answer it in that chat themselves).\n"
-        .to_owned();
+    }
+    .to_owned();
     for task in tasks {
         let Some((request_id, questions)) = open_question(doc_host, &task.child_chat_id) else {
             continue;
@@ -890,12 +935,12 @@ fn questions_body(doc_host: &DocHost, tasks: &[DelegatedTask]) -> String {
     body
 }
 
-fn clip(text: &str) -> String {
+fn clip(text: &str, read: &str) -> String {
     if text.chars().count() <= RESULT_LIMIT {
         return text.to_owned();
     }
     let head: String = text.chars().take(RESULT_LIMIT).collect();
-    format!("{head}\n… (cut short: read_chat has the rest)")
+    format!("{head}\n… (cut short: {read} has the rest)")
 }
 
 enum Reply {

@@ -10,6 +10,7 @@ use zeron_doc::{
     SessionMessageEntry, fold_event_into_parts, sanitize_tool_call,
 };
 use zeron_harness::{CancellationToken, Harness, RunControls, SteerMessage, TurnControl};
+use zeron_proto::nemo::is_nemo_chat;
 use zeron_proto::{
     AgentEvent, DoneStatus, HarnessId, RunRequest, Session, SessionStatus, UserInputAnswer,
     UserInputQuestion,
@@ -1365,6 +1366,9 @@ impl SessionsEngine {
             .unwrap_or_else(|| crate::repos::home_dir().join(".helm-ade").join("scratch"));
         request.cwd = crate::repos::resolve_chat_cwd(&request.cwd, &scratch_root)
             .map_err(EngineError::Other)?;
+        if is_nemo_chat(chat_id) && !zeron_proto::nemo::can_be_brain(harness_id) {
+            return Err(EngineError::Other("Nemo runs on Claude Code or Codex".into()));
+        }
         zeron_proto::invocation::validate_harness_invocations(&request.prompt, harness_id)
             .map_err(EngineError::Other)?;
         if let Some(id) = &message_id
@@ -1750,8 +1754,8 @@ impl SessionsEngine {
                 code_mode,
                 zeron_mcp_only,
                 delegation,
-                extra_mcp_key: self.inner.expected_extra_mcp_key(harness_id, &request),
-                tools_mode: self.inner.zeron_tools_mode(harness_id, &request),
+                extra_mcp_key: self.inner.expected_extra_mcp_key(chat_id, harness_id, &request),
+                tools_mode: self.inner.zeron_tools_mode(chat_id, harness_id, &request),
             },
         );
         drop(runs);
@@ -1932,7 +1936,7 @@ impl SessionsEngine {
         if self.turn_in_flight(chat_id) || self.holds_background_work(chat_id) {
             return false;
         }
-        let current = self.inner.expected_extra_mcp_key(harness_id, request);
+        let current = self.inner.expected_extra_mcp_key(chat_id, harness_id, request);
         if &current == started {
             return false;
         }
@@ -1947,7 +1951,7 @@ impl SessionsEngine {
         request: &RunRequest,
         started: ZeronToolsMode,
     ) -> bool {
-        let current = self.inner.zeron_tools_mode(harness_id, request);
+        let current = self.inner.zeron_tools_mode(chat_id, harness_id, request);
         if current == started {
             return false;
         }
@@ -1970,7 +1974,7 @@ impl SessionsEngine {
         if !self.turn_in_flight(chat_id) && !self.holds_background_work(chat_id) {
             return false;
         }
-        let wanted = self.inner.zeron_tools_mode(harness_id, request);
+        let wanted = self.inner.zeron_tools_mode(chat_id, harness_id, request);
         lock(&self.inner.runs)
             .get(chat_id)
             .is_some_and(|h| h.tools_mode != wanted)
@@ -1982,7 +1986,7 @@ impl SessionsEngine {
         harness_id: HarnessId,
         access: zeron_proto::AccessMode,
     ) -> bool {
-        let wanted = self.inner.zeron_tools_mode_for_access(harness_id, access);
+        let wanted = self.inner.zeron_tools_mode_for_access(chat_id, harness_id, access);
         lock(&self.inner.runs)
             .get(chat_id)
             .is_some_and(|h| h.tools_mode != wanted)
@@ -3506,17 +3510,24 @@ impl Inner {
 
     pub(super) fn zeron_tools_mode(
         &self,
+        chat_id: &str,
         harness_id: HarnessId,
         request: &RunRequest,
     ) -> ZeronToolsMode {
-        self.zeron_tools_mode_for_access(harness_id, request.effective_access())
+        self.zeron_tools_mode_for_access(chat_id, harness_id, request.effective_access())
     }
 
     pub(super) fn zeron_tools_mode_for_access(
         &self,
+        chat_id: &str,
         harness_id: HarnessId,
         access: zeron_proto::AccessMode,
     ) -> ZeronToolsMode {
+        if is_nemo_chat(chat_id) {
+            let served = lock(&self.mcp_endpoint).is_some()
+                || self.ipc_port.load(std::sync::atomic::Ordering::Relaxed) != 0;
+            return if served { ZeronToolsMode::LegacyMcp } else { ZeronToolsMode::None };
+        }
         if let Some(endpoint) = lock(&self.mcp_endpoint).as_ref() {
             if legacy_mcp_enabled() {
                 return ZeronToolsMode::LegacyMcp;
@@ -3567,6 +3578,9 @@ impl Inner {
         side_chats_only: bool,
         waits: bool,
     ) -> Option<String> {
+        if is_nemo_chat(chat_id) {
+            return Some(crate::nemo::INSTRUCTIONS.to_owned());
+        }
         let sandboxed_bridge = match mode {
             ZeronToolsMode::CliOnly => false,
             ZeronToolsMode::CompactBridge => true,
@@ -3595,7 +3609,22 @@ impl Inner {
     ) -> ZeronToolsSetup {
         let access = request.effective_access();
         let cwd = Some(request.cwd.clone());
-        let mode = self.zeron_tools_mode_for_access(harness_id, access);
+        let mode = self.zeron_tools_mode_for_access(chat_id, harness_id, access);
+        if is_nemo_chat(chat_id) {
+            // Nemo has Helm's tools for tasks and nothing else: no shell, plugins or other servers.
+            let (mcp, grant) = self
+                .zeron_mcp(chat_id, false, false, false, access, cwd, false)
+                .map_or((None, None), |(server, grant)| (Some(server), grant));
+            return ZeronToolsSetup {
+                mode,
+                mcp,
+                grant,
+                run_file: None,
+                include_managed_external_mcp: false,
+                system_instructions: self.zeron_system_instructions(chat_id, mode, access, false, false),
+                disable_native_subagents: true,
+            };
+        }
         let fallback_mcp = |compact_bridge: bool| {
             let allow_external_pool_calls =
                 Self::allows_external_pool_calls_for(
@@ -3866,6 +3895,9 @@ impl Inner {
         origin: Option<&zeron_mcp::Origin>,
         include_managed_external: bool,
     ) -> (Vec<zeron_proto::McpServer>, Vec<zeron_mcp::http::Grant>) {
+        if origin.and_then(|o| o.chat_id.as_deref()).is_some_and(is_nemo_chat) {
+            return (Vec::new(), Vec::new());
+        }
         let mut out = self
             .plugins
             .get()
@@ -3896,11 +3928,15 @@ impl Inner {
 
     pub(super) fn expected_extra_mcp_key(
         &self,
+        chat_id: &str,
         harness_id: HarnessId,
         request: &RunRequest,
     ) -> [u8; 32] {
+        if is_nemo_chat(chat_id) {
+            return extra_mcp_digest(&[]);
+        }
         let access = request.effective_access();
-        let mode = self.zeron_tools_mode_for_access(harness_id, access);
+        let mode = self.zeron_tools_mode_for_access(chat_id, harness_id, access);
         let include = self.include_managed_external_mcp_for(mode, access);
         let mut out = self
             .plugins
@@ -5895,8 +5931,8 @@ async fn drive_run(
         }
     };
     let expected_access = request.effective_access();
-    let expected_tools_mode = inner.zeron_tools_mode_for_access(harness_id, expected_access);
-    let expected_extra_mcp_key = inner.expected_extra_mcp_key(harness_id, &request);
+    let expected_tools_mode = inner.zeron_tools_mode_for_access(&chat_id, harness_id, expected_access);
+    let expected_extra_mcp_key = inner.expected_extra_mcp_key(&chat_id, harness_id, &request);
     let expected_instructions = inner.zeron_system_instructions(
         &chat_id,
         expected_tools_mode,
@@ -6185,6 +6221,11 @@ async fn drive_run(
                     zeron_proto::ORIGIN_ENV.into(),
                     zeron_proto::chat_origin(&chat_id),
                 );
+                if is_nemo_chat(&chat_id) {
+                    wire_request
+                        .env
+                        .insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+                }
                 if let Some(path) = verified_run_file.as_ref() {
                     wire_request.env.insert(
                         zeron_proto::McpServer::RUN_FILE_ENV.into(),
@@ -10392,7 +10433,7 @@ mod tests {
             assert_eq!(
                 sessions
                     .inner
-                    .expected_extra_mcp_key(HarnessId::Codex, &sandboxed_req),
+                    .expected_extra_mcp_key("chat", HarnessId::Codex, &sandboxed_req),
                 extra_mcp_digest(&stamped_auto),
                 "expected and stamped extra_mcp digests must match identically for restricted Codex"
             );
@@ -10409,6 +10450,7 @@ mod tests {
             );
             assert_eq!(
                 sessions.inner.expected_extra_mcp_key(
+                    "chat",
                     HarnessId::ClaudeCode,
                     &RunRequest {
                         prompt: "hi".into(),

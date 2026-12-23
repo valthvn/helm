@@ -1,0 +1,155 @@
+//! Opening Nemo's conversation, and choosing the brain of the next one.
+
+use super::*;
+use zeron_proto::nemo::{Brain, BrainSettings, CHAT_PREFIX, CHAT_TITLE, NemoChat, can_be_brain, is_nemo_chat};
+use zeron_proto::{Chat, SandboxLevel};
+
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct OpenParams {
+    /// Leave the current conversation and start another, on the brain chosen by then.
+    fresh: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChooseParams {
+    brain: Option<Brain>,
+}
+
+fn failed(error: impl std::fmt::Display) -> RpcError {
+    RpcError::Failed(error.to_string())
+}
+
+fn config_of(brain: &Brain) -> ChatConfig {
+    ChatConfig {
+        harness: brain.harness,
+        model: brain.model.clone(),
+        reasoning: brain.reasoning,
+        unrecognized_reasoning: None,
+        unrecognized_sandbox: None,
+        model_options: Default::default(),
+        sandbox: SandboxLevel::ReadOnly,
+        access: Default::default(),
+        plan: false,
+    }
+}
+
+fn brain_of(chat: &Chat) -> Option<Brain> {
+    chat.config.as_ref().map(|c| Brain {
+        harness: c.harness,
+        model: c.model.clone(),
+        reasoning: c.reasoning,
+    })
+}
+
+impl EngineRpc {
+    pub(super) async fn nemo(&self, method: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
+        match method {
+            methods::OPEN_NEMO => {
+                let p: OpenParams = parse_params(params)?;
+                RpcReply::value(&self.open_nemo(p.fresh).await?)
+            }
+            methods::GET_NEMO_BRAIN => RpcReply::value(&self.brain_settings().await?),
+            methods::SET_NEMO_BRAIN => {
+                let p: ChooseParams = parse_params(params)?;
+                self.nemo_settings()?.choose(p.brain).map_err(failed)?;
+                RpcReply::value(&self.brain_settings().await?)
+            }
+            _ => Err(RpcError::UnknownMethod(method.to_owned())),
+        }
+    }
+
+    fn nemo_settings(&self) -> Result<&crate::nemo::Nemo, RpcError> {
+        self.nemo.as_ref().ok_or_else(|| failed("Nemo is unavailable"))
+    }
+
+    async fn brain_settings(&self) -> Result<BrainSettings, RpcError> {
+        Ok(BrainSettings {
+            chosen: self.nemo_settings()?.chosen(),
+            next: self.next_brain().await?,
+        })
+    }
+
+    async fn next_brain(&self) -> Result<Option<Brain>, RpcError> {
+        if let Some(chosen) = self.nemo_settings()?.chosen() {
+            return Ok(Some(chosen));
+        }
+        let registry = self.registry.clone();
+        let descriptors = tokio::task::spawn_blocking(move || registry.descriptors_for(false))
+            .await
+            .map_err(failed)?;
+        let accounts = self.agent_accounts.list(false).await.unwrap_or_default();
+        let ready: Vec<HarnessId> = descriptors
+            .iter()
+            .filter(|d| can_be_brain(d.id) && d.installed && d.enabled.unwrap_or(true))
+            .filter(|d| accounts.accounts.iter().any(|a| a.harness == d.id && a.active))
+            .map(|d| d.id)
+            .collect();
+        let Some(harness) = crate::nemo::most_quota_left(&ready, &accounts) else {
+            return Ok(None);
+        };
+        let models = match self.registry.resolve(harness) {
+            Ok(agent) => agent.models().await.unwrap_or_default(),
+            Err(_) => Vec::new(),
+        };
+        Ok(Some(crate::nemo::quick_brain(harness, &models)))
+    }
+
+    fn current_nemo(&self) -> Result<Option<Chat>, RpcError> {
+        Ok(self
+            .workspace
+            .read_chats()
+            .map_err(failed)?
+            .into_iter()
+            .filter(|c| is_nemo_chat(&c.id) && c.device_id == self.engine_info.device_id && !c.archived)
+            .max_by_key(|c| c.created_at))
+    }
+
+    async fn open_nemo(&self, fresh: bool) -> Result<NemoChat, RpcError> {
+        let _one_at_a_time = self.nemo_settings()?.opening.lock().await;
+        let current = self.current_nemo()?;
+        if let Some(chat) = &current {
+            let started = !self
+                .doc_host
+                .open(&chat.id)
+                .map_err(failed)?
+                .doc()
+                .read_entries()
+                .map_err(failed)?
+                .is_empty();
+            if started && !fresh {
+                return Ok(NemoChat { chat_id: chat.id.clone(), brain: brain_of(chat) });
+            }
+            if !started {
+                let next = self.next_brain().await?;
+                if let Some(brain) = next.as_ref().filter(|b| brain_of(chat).as_ref() != Some(*b)) {
+                    self.workspace.set_chat_config(&chat.id, &config_of(brain)).map_err(failed)?;
+                }
+                return Ok(NemoChat { chat_id: chat.id.clone(), brain: next.or_else(|| brain_of(chat)) });
+            }
+        }
+        let brain = self
+            .next_brain()
+            .await?
+            .ok_or_else(|| failed("Nemo needs Claude Code or Codex: install one and sign in to it"))?;
+        let chat_id = format!("{CHAT_PREFIX}{}", uuid::Uuid::new_v4());
+        self.workspace
+            .create_chat(
+                &chat_id,
+                None,
+                Some(&self.engine_info.device_id),
+                Some(config_of(&brain)),
+                Some(zeron_proto::projectless::scratch_cwd(&chat_id, chrono::Utc::now())),
+            )
+            .map_err(failed)?;
+        self.workspace.rename_chat(&chat_id, CHAT_TITLE).map_err(failed)?;
+        if let Some(old) = current {
+            // What the old conversation started goes on, and is reported in the new one.
+            self.sessions.delegations().hand_over(&old.id, &chat_id);
+            let _ = self.sessions.interrupt(&old.id).await;
+            self.workspace.set_chat_archived(&old.id, true).map_err(failed)?;
+        }
+        Ok(NemoChat { chat_id, brain: Some(brain) })
+    }
+}

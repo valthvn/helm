@@ -11,6 +11,7 @@ pub mod file_mentions;
 pub mod invocation;
 pub mod mcp;
 pub mod motion;
+pub mod nemo;
 pub mod plan_usage;
 pub mod preview;
 pub mod program_status;

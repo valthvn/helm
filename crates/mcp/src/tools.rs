@@ -17,6 +17,7 @@ use crate::zeron::{Delegation, HarnessInfo, TranscriptFollow, TurnOutcome, Zeron
 mod commands;
 mod delegation;
 mod mcp_servers;
+mod nemo;
 mod plugins;
 mod themes;
 pub use plugins::ListedTool;
@@ -804,6 +805,8 @@ struct CreateChatArgs {
     #[serde(default)]
     wake: delegation::Wake,
     timeout_secs: Option<u64>,
+    #[serde(skip)]
+    replaces: Option<Chat>,
 }
 
 #[derive(Deserialize)]
@@ -1101,6 +1104,9 @@ impl Tools {
     }
 
     pub fn list(&self) -> Vec<ToolDef> {
+        if self.is_nemo() {
+            return nemo::catalog();
+        }
         let in_chat = self.zeron.origin().chat_id.is_some();
         let waits = self.waits_on_background();
         let has_pool = self.pool.is_some() && self.allows_external_pool_calls();
@@ -1147,7 +1153,7 @@ impl Tools {
     }
 
     pub fn has(&self, name: &str) -> bool {
-        matches!(name, ZERON_DISCOVER | ZERON_CALL) || self.list().iter().any(|t| t.name == name)
+        (!self.is_nemo() && matches!(name, ZERON_DISCOVER | ZERON_CALL)) || self.list().iter().any(|t| t.name == name)
     }
 
     pub async fn call_mcp(&self, name: &str, args: Value) -> Result<ToolOutcome, String> {
@@ -1162,6 +1168,12 @@ impl Tools {
         peer_pid: Option<u32>,
     ) -> Result<ToolOutcome, String> {
         match name {
+            _ if self.is_nemo() => {
+                if !self.notify_authenticated_dispatch("zeron", name, None, from_cli, peer_pid) {
+                    return Err("grant revoked".into());
+                }
+                self.call(name, args).await.map(ToolOutcome::Value)
+            }
             mcp_servers::MCP_CALL => {
                 let parsed: mcp_servers::McpCallArgs =
                     serde_json::from_value(if args.is_null() { json!({}) } else { args })
@@ -1193,6 +1205,9 @@ impl Tools {
     }
 
     pub async fn call(&self, name: &str, args: Value) -> Result<Value, String> {
+        if self.is_nemo() {
+            return Box::pin(self.nemo_call(name, args)).await;
+        }
         let result = match name {
             ZERON_DISCOVER => return Box::pin(self.zeron_discover(args)).await,
             ZERON_CALL => return Box::pin(self.zeron_call(args)).await,
@@ -1658,7 +1673,7 @@ impl Tools {
                 Some(key) => Some(self.zeron.resolve_chat(key).await?.id),
                 None => self.zeron.origin().chat_id.clone(),
             }
-            .filter(|parent| !zeron_proto::voice::is_orchestrator_chat(parent))
+            .filter(|parent| !zeron_proto::nemo::is_lead_chat(parent))
         };
         anyhow::ensure!(
             !matches!(args.kind, Some(ChatKind::Side | ChatKind::Subagent)) || parent_chat_id.is_some(),
@@ -1675,7 +1690,7 @@ impl Tools {
         let mut sandbox_ceiling = SandboxLevel::DangerFullAccess;
         let mut own: Option<Chat> = None;
         if let Some(origin) = self.zeron.origin().chat_id.as_deref()
-            && !zeron_proto::voice::is_orchestrator_chat(origin)
+            && !zeron_proto::nemo::is_lead_chat(origin)
         {
             let origin = self.zeron.resolve_chat(origin).await?;
             anyhow::ensure!(
@@ -1857,6 +1872,9 @@ impl Tools {
         if let Some(cwd) = &cwd {
             mutate["cwd"] = json!(cwd);
         }
+        if let Some(replaced) = &args.replaces {
+            Box::pin(self.stop_and_wait(replaced)).await?;
+        }
         self.zeron.mutate(mutate).await?;
         if let Some(title) = args
             .title
@@ -1924,10 +1942,18 @@ impl Tools {
             };
             let wait = args.wait || args.mode == Some(delegation::Mode::Wait);
             let message_id = uuid::Uuid::new_v4().to_string();
+            let worktree = space
+                .as_ref()
+                .filter(|s| self.is_nemo() && s.git_detected)
+                .map(|s| zeron_proto::WorktreeSpec {
+                    repo_path: s.path.clone(),
+                    base: "HEAD".into(),
+                    space_id: Some(s.id.clone()),
+                });
             let task =
                 Box::pin(self.delegate(&chat, &message_id, wait, args.wake, args.title.as_deref())).await?;
             let delivered =
-                Box::pin(self.deliver(&chat, space.as_ref(), &harnesses, None, prompt, "run", message_id)).await;
+                Box::pin(self.deliver(&chat, space.as_ref(), &harnesses, None, prompt, "run", message_id, worktree)).await;
             let delivered = self.sent_or_discard(task.as_ref(), delivered).await?;
             result["sent"] = delivered.receipt;
             if let Some(task) = &task {
@@ -2034,7 +2060,7 @@ impl Tools {
             None
         };
         let delivered = self
-            .deliver(&chat, space, &harnesses, baseline.as_ref(), body, mode, message_id)
+            .deliver(&chat, space, &harnesses, baseline.as_ref(), body, mode, message_id, None)
             .await;
         let delivered = self.sent_or_discard(task.as_ref(), delivered).await?;
         if child && task.is_none() {
@@ -2289,6 +2315,7 @@ impl Tools {
         text: String,
         mode: &str,
         new_message_id: String,
+        worktree: Option<zeron_proto::WorktreeSpec>,
     ) -> anyhow::Result<Delivered> {
         let harness = chat
             .config
@@ -2339,7 +2366,7 @@ impl Tools {
                     zeron_mcp_only: false,
                     resume: None,
                     attachments: Vec::new(),
-                    worktree: None,
+                    worktree,
                     env: Default::default(),
                     extra_mcp: Vec::new(),
                     system_instructions: None,
@@ -3108,6 +3135,7 @@ mod tests {
                 "follow up".into(),
                 "auto",
                 "m1".into(),
+                None,
             )
             .await
             .unwrap();
@@ -3153,6 +3181,21 @@ mod tests {
         assert_eq!(writes[1].1["op"], "renameChat");
         assert_eq!(writes[2].0, methods::QUEUE_COMMAND);
         assert_eq!(writes[2].1["command"]["request"]["prompt"], "go");
+    }
+
+    #[test]
+    fn nemo_is_offered_its_own_tools_only() {
+        let world = Arc::new(World::default());
+        let nemo = tools(world, Origin { chat_id: Some("nemo-1".into()), ..Default::default() });
+        let names: Vec<&str> = nemo.list().iter().map(|t| t.name).collect();
+        assert_eq!(
+            names,
+            [
+                "list_projects", "list_tasks", "read_task", "list_agents", "start_task", "message_task",
+                "answer_task", "stop_task"
+            ]
+        );
+        assert!(!nemo.has(ZERON_CALL) && !nemo.has("run_command"));
     }
 
     #[tokio::test]

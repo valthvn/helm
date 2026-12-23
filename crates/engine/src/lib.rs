@@ -52,6 +52,7 @@ pub mod managed;
 pub mod mcp_servers;
 mod hosted_models;
 mod model_catalogs;
+pub mod nemo;
 mod plugin_agents;
 mod private_file;
 pub mod plugins;
@@ -179,6 +180,7 @@ pub struct EngineCore {
     pub viewport_focus: desktop_notify::ViewportFocus,
     pub plugins: plugins::Plugins,
     pub mcp_servers: Arc<mcp_servers::McpServers>,
+    pub nemo: nemo::Nemo,
     workspace_scope: WorkspaceScope,
     updater: std::sync::Mutex<Option<zeron_update::Updater>>,
     _agent_ledger: zeron_harness::process::registry::Attachment,
@@ -384,6 +386,7 @@ impl EngineCore {
             device_id,
             plugins,
             mcp_servers,
+            nemo: nemo::Nemo::open(profile.store_root()),
             workspace_scope: profile.scope(),
             updater: std::sync::Mutex::new(None),
             viewport_focus,
@@ -442,7 +445,8 @@ impl EngineCore {
         .with_harness_updates(self.harness_updates.clone())
         .with_viewport_focus(self.viewport_focus.clone())
         .with_plugins(self.plugins.clone())
-        .with_mcp_servers(self.mcp_servers.clone());
+        .with_mcp_servers(self.mcp_servers.clone())
+        .with_nemo(self.nemo.clone());
         if let Some(updater) = self.updater() {
             rpc = rpc.with_updater(updater);
         }

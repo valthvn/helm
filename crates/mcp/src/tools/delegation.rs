@@ -142,7 +142,8 @@ impl Tools {
     }
 
     pub(super) fn is_delegate(&self, chat: &Chat) -> bool {
-        self.delegation() == Delegation::Parent
+        self.is_nemo()
+            || self.delegation() == Delegation::Parent
             && chat.parent_chat_id.is_some()
             && chat.parent_chat_id.as_deref() == self.origin_chat()
             && chat.child_kind == Some(ChildKind::Subagent)
