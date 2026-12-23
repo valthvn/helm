@@ -891,7 +891,7 @@ M.Tab = ui.component(function(props: { tab: any }): Node
 	local split = data.split == true
 	ui.effect(function()
 		if kind:get() == "chat" and not split then
-			lanes.watch(slot, chat, data.frozen == true, data.parent)
+			lanes.watch(slot, chat)
 		end
 	end)
 	local offset = ui.state(if split then `chat_split_offset_{chat}` else `chat_lane_offset_{slot}`, T.PAST_END)

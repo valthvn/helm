@@ -3774,6 +3774,31 @@ async fn a_commands_whole_output_is_read_from_its_hosts_journal() {
                     image_payloads: Vec::new(),
                     exit_code: None,
                 },
+                AgentEvent::ToolCall {
+                    id: "e1".into(),
+                    call: ToolCall::EditFile {
+                        path: "/w/a.rs".into(),
+                        old_string: None,
+                        new_string: None,
+                    },
+                },
+                AgentEvent::ToolResult {
+                    id: "e1".into(),
+                    is_error: false,
+                    output: None,
+                    diff: Some(zeron_proto::ToolDiff {
+                        path: "/w/a.rs".into(),
+                        old_text: Some("old".into()),
+                        new_text: "new".into(),
+                        start_line: None,
+                        truncated: false,
+                        total_additions: None,
+                        total_deletions: None,
+                    }),
+                    preview_paths: Vec::new(),
+                    image_payloads: Vec::new(),
+                    exit_code: None,
+                },
                 done(DoneStatus::Completed),
             ],
             step_delay: Duration::from_millis(5),
@@ -3846,6 +3871,18 @@ async fn a_commands_whole_output_is_read_from_its_hosts_journal() {
     ] {
         let error = read(chat, tool).await.expect_err(tool).to_string();
         assert!(error.contains(why), "{chat}/{tool}: {error}");
+    }
+    let diff = |tool: &str| {
+        client.call(
+            zeron_rpc::methods::READ_TOOL_DIFF,
+            serde_json::json!({ "chatId": CHAT, "toolId": tool }),
+        )
+    };
+    let edit = diff("e1").await.expect("the edit's diff");
+    assert_eq!((&edit["oldText"], &edit["newText"]), (&"old".into(), &"new".into()));
+    for tool in ["r1", "nope"] {
+        let error = diff(tool).await.expect_err(tool).to_string();
+        assert!(error.contains("tool_diff.unavailable"), "{tool}: {error}");
     }
     core.shutdown().await;
 }

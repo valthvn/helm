@@ -690,10 +690,6 @@
       "more_lines": "{n, plural, other {… 还有 # 行}}",
       "diff_of": "{path} 的差异",
       "diff_of_file": "文件差异",
-      "show_full": "{what, select, diff {显示完整差异} other {显示完整输出}}",
-      "show_full_size": "{what, select, diff {显示完整差异（{size}）} other {显示完整输出（{size}）}}",
-      "loading_full": "{what, select, diff {正在加载完整差异…} other {正在加载完整输出…}}",
-      "failed_full": "{what, select, diff {无法加载完整差异——点按以重试} other {无法加载完整输出——点按以重试}}",
       "earlier_trimmed": "… 更早的输出已省略",
       "exit_code": "退出码 {code}",
       "loading_all_lines": "正在加载全部 {n} 行…",
@@ -701,7 +697,10 @@
       "whole_update": "请在运行此命令的设备上更新 Helm，以查看全部输出。",
       "whole_unavailable": "此输出的其余部分未被保留。",
       "whole_running": "此命令尚未完成。",
-      "whole_failed": "无法加载此输出的其余部分。请重试。"
+      "whole_failed": "无法加载此输出的其余部分。请重试。",
+      "diff_unavailable": "此次编辑的更改未保留。",
+      "diff_failed": "无法加载此次编辑的更改。",
+      "diff_retry": "重试"
     },
     "activity": {
       "phrase": {

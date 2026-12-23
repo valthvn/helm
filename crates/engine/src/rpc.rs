@@ -601,6 +601,15 @@ struct ReadToolOutputParams {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct ReadToolDiffParams {
+    chat_id: String,
+    tool_id: String,
+    #[serde(default)]
+    execution_key: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ReadChatImageChunkParams {
     chat_id: String,
     path: String,
@@ -4373,7 +4382,7 @@ impl RpcService for EngineRpc {
                     .await
                     .map_err(|e| match e {
                         E::NotACommand | E::BadOffset => RpcError::BadParams(e.to_string()),
-                        E::NotAvailable => RpcError::Capability(
+                        E::NotAvailable | E::DiffNotKept => RpcError::Capability(
                             capability_errors::TOOL_OUTPUT_UNAVAILABLE.into(),
                         ),
                         E::NotFinished => RpcError::Capability(
@@ -4382,6 +4391,20 @@ impl RpcService for EngineRpc {
                         E::Journal(err) => RpcError::Failed(err.to_string()),
                     })?;
                 RpcReply::value(&chunk)
+            }
+            methods::READ_TOOL_DIFF => {
+                let p: ReadToolDiffParams = parse_params(params)?;
+                let diff = self
+                    .sessions
+                    .read_tool_diff(&p.chat_id, &p.tool_id, p.execution_key.as_deref())
+                    .await
+                    .map_err(|e| match e {
+                        crate::tool_output::ToolOutputError::Journal(err) => {
+                            RpcError::Failed(err.to_string())
+                        }
+                        _ => RpcError::Capability(capability_errors::TOOL_DIFF_UNAVAILABLE.into()),
+                    })?;
+                RpcReply::value(&diff)
             }
             methods::PUBLISH_VISUAL => {
                 let p: PublishVisualParams = parse_params(params)?;

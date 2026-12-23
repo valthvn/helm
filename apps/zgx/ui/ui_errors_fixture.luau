@@ -53,24 +53,6 @@ local function settled(value: any): any
 	}
 end
 
-ToolDetail.fetch = function(blob_ref: string): any
-	if blob_ref == "c/sparse" then
-		return settled({
-			kind = "output",
-			lines = { [1] = "sparse-first", [10000000] = "sparse-third" },
-			more = 0,
-		})
-	end
-	if blob_ref == "output:c1/short-trunc" then
-		return settled({
-			kind = "output",
-			lines = { "blob-cache-isolated" },
-			more = 0,
-		})
-	end
-	return settled({ kind = "output", lines = { "fetched-line" }, more = 0 })
-end
-
 local whole_calls = ui.state("ui_errors_whole_calls", "")
 local missing_mode = ui.state("ui_errors_missing_mode", "both")
 
@@ -133,13 +115,6 @@ local TOOLS = {
 		failed = true,
 	},
 	{
-		id = "sparse-blob",
-		kind = "exec",
-		verb = "Ran",
-		target = "sparse blob",
-		output_ref = "c/sparse",
-	},
-	{
 		id = "dup-tool",
 		kind = "exec",
 		verb = "Ran",
@@ -152,13 +127,6 @@ local TOOLS = {
 		verb = "Ran",
 		target = "duplicate two",
 		output = "dup-b",
-	},
-	{
-		id = "collision-blob",
-		kind = "exec",
-		verb = "Ran",
-		target = "collision blob",
-		output_ref = "output:c1/short-trunc",
 	},
 	{
 		id = "bad-diff",

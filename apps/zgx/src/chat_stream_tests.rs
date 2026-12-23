@@ -17,7 +17,6 @@ fn open_chat() -> (TestApp, Rc<View>) {
         pending: RefCell::default(),
         subagents: app.host.shared("test.subagents", Value::Nil),
         generation: Cell::new(0),
-        snapshot: Cell::new(false),
     });
     CHATS.with(|chats| chats.made("stream-chat", json!({ "id": "stream-chat" })));
     view.open_chat(Some("stream-chat".into()));

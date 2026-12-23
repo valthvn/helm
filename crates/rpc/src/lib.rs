@@ -134,6 +134,7 @@ pub mod methods {
     pub const GET_ASYNC_DELEGATION: &str = "GetAsyncDelegation";
     pub const SET_ASYNC_DELEGATION: &str = "SetAsyncDelegation";
     pub const READ_TOOL_OUTPUT: &str = "ReadToolOutput";
+    pub const READ_TOOL_DIFF: &str = "ReadToolDiff";
     pub const OPEN_TERMINAL: &str = "OpenTerminal";
     pub const SUBSCRIBE_TERMINAL: &str = "SubscribeTerminal";
     pub const WRITE_TERMINAL: &str = "WriteTerminal";
@@ -313,6 +314,7 @@ pub mod capability_errors {
     pub const PULL_REQUESTS_DECODE: &str = "pull_requests.decode";
     pub const PULL_REQUESTS_COMMAND_FAILED: &str = "pull_requests.command_failed";
     pub const TOOL_OUTPUT_UNAVAILABLE: &str = "tool_output.unavailable";
+    pub const TOOL_DIFF_UNAVAILABLE: &str = "tool_diff.unavailable";
     pub const TOOL_OUTPUT_NOT_FINISHED: &str = "tool_output.not_finished";
 }
 
@@ -824,6 +826,7 @@ mod tests {
             methods::WRITE_WORKSPACE_FILE,
             methods::WATCH_THEMES,
             methods::READ_TOOL_OUTPUT,
+            methods::READ_TOOL_DIFF,
         ] {
             assert!(!agent_allowed(method), "{method}");
             match agent.call(method, serde_json::json!({})).await {

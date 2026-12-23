@@ -122,7 +122,7 @@ test("a fork that fails says why in its tab, and Retry is the same fork again", 
 	expect(calls(app)).to_contain(`watch:{id}`)
 end)
 
-test("a finished subagent is read from its upload; a running one watched live", function()
+test("a finished subagent opens directly, as a running one does", function()
 	local app = open()
 	app:click('#session-lanes >> role:button "Open subagent scan the repo"')
 	app:frames(30)
@@ -132,7 +132,7 @@ test("a finished subagent is read from its upload; a running one watched live", 
 	app:frames(20)
 	app:click('#session-lanes >> role:button "Open subagent read the docs"')
 	app:frames(30)
-	expect(calls(app)).to_contain("watch:chat-1--sub--2:frozen")
+	expect(calls(app)).to_contain("watch:chat-1--sub--2")
 end)
 
 test("a spawn chip in the transcript opens its subagent's tab", function()

@@ -690,10 +690,6 @@
       "more_lines": "{n, plural, one {… # more line} other {… # more lines}}",
       "diff_of": "Diff of {path}",
       "diff_of_file": "Diff of the file",
-      "show_full": "{what, select, diff {Show full diff} other {Show full output}}",
-      "show_full_size": "{what, select, diff {Show full diff ({size})} other {Show full output ({size})}}",
-      "loading_full": "{what, select, diff {Loading full diff…} other {Loading full output…}}",
-      "failed_full": "{what, select, diff {Couldn't load full diff — tap to retry} other {Couldn't load full output — tap to retry}}",
       "earlier_trimmed": "… earlier output trimmed",
       "exit_code": "Exit code {code}",
       "loading_all_lines": "Loading all {n} lines…",
@@ -701,7 +697,10 @@
       "whole_update": "Update Helm on the device that ran this command to see all of its output.",
       "whole_unavailable": "The rest of this output wasn't kept.",
       "whole_running": "This command hasn't finished yet.",
-      "whole_failed": "Couldn't load the rest of this output. Try again."
+      "whole_failed": "Couldn't load the rest of this output. Try again.",
+      "diff_unavailable": "This edit's changes weren't kept.",
+      "diff_failed": "Couldn't load this edit's changes.",
+      "diff_retry": "Try again"
     },
     "activity": {
       "phrase": {
