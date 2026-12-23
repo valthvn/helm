@@ -70,6 +70,29 @@ fn agent_tools_off() -> [(String, Value); 3] {
     AGENT_TOOLS.map(|key| (key.to_owned(), Value::Bool(false)))
 }
 
+/// Codex without a tool of its own: no shell, no patches, no web, no agents.
+fn own_tools_off() -> serde_json::Map<String, Value> {
+    let off = [
+        "features.shell_tool",
+        "features.unified_exec",
+        "features.apply_patch_freeform",
+        "features.apps",
+        "features.browser_use",
+        "features.computer_use",
+        "features.js_repl",
+        "features.image_generation",
+        "features.memories",
+    ];
+    [
+        ("project_doc_max_bytes".to_owned(), Value::from(0)),
+        ("web_search".to_owned(), Value::from("disabled")),
+    ]
+    .into_iter()
+    .chain(off.map(|key| (key.to_owned(), Value::Bool(false))))
+    .chain(agent_tools_off())
+    .collect()
+}
+
 fn codex_mcp_overrides(mcp: &zeron_proto::McpServer) -> Vec<(String, Value)> {
     let key = |field: &str| format!("mcp_servers.{}.{field}", mcp.name);
     let transport = match &mcp.http {
@@ -795,7 +818,7 @@ impl Harness for CodexHarness {
     async fn prewarm(&self, key: &str, mut request: RunRequest) -> Result<(), HarnessError> {
         self.discard_warm(key).await;
         let exe = self.launch_executable().await?;
-        request.sandbox = permissions(run_access(&request), false).1;
+        request.sandbox = permissions(run_access(&request), request.orchestrates()).1;
         let mut server = spawn_app_server(&exe, &request)?;
         let mut opt_out = true;
         loop {
@@ -941,7 +964,7 @@ impl CodexHarness {
             ));
         }
         let exe = self.launch_executable().await?;
-        request.sandbox = permissions(run_access(&request), title_only).1;
+        request.sandbox = permissions(run_access(&request), title_only || request.orchestrates()).1;
         let initialized = warm.is_some();
         let AppServer {
             child,
@@ -1356,7 +1379,8 @@ async fn run_session(session: Session) {
     } = controls;
     let request_input = Arc::new(request_input);
 
-    let (approval_policy, sandbox) = permissions(run_access(&request), title_only);
+    let orchestrates = request.orchestrates();
+    let (approval_policy, sandbox) = permissions(run_access(&request), title_only || orchestrates);
     let reviewer = |live: &RunRequest| approvals_reviewer(run_access(live), title_only);
     let start_tier = service_tier(&request);
 
@@ -1369,23 +1393,9 @@ async fn run_session(session: Session) {
                 crate::TITLE_INSTRUCTIONS.into(),
             );
             p.insert("ephemeral".into(), true.into());
-            let mut config = json!({
-                "project_doc_max_bytes": 0,
-                "web_search": "disabled",
-                "features.shell_tool": false,
-                "features.apply_patch_freeform": false,
-                "features.apps": false,
-                "features.browser_use": false,
-                "features.computer_use": false,
-                "features.js_repl": false,
-                "features.image_generation": false,
-                "features.memories": false
-            });
-            config
-                .as_object_mut()
-                .expect("title config overrides are an object")
-                .extend(agent_tools_off());
-            p.insert("config".into(), config);
+            p.insert("config".into(), Value::Object(own_tools_off()));
+        } else if request.orchestrates() {
+            p.insert("config".into(), Value::Object(own_tools_off()));
         }
         p.insert("cwd".into(), Value::String(request.cwd.clone()));
         if let Some(instr) = request
@@ -1570,7 +1580,7 @@ async fn run_session(session: Session) {
         }
 
         let mut start_params = start_params.clone();
-        if title_only || request.zeron_mcp_only {
+        if title_only || request.zeron_mcp_only || orchestrates {
             let config = client
                 .request(
                     "config/read",
@@ -1687,7 +1697,7 @@ async fn run_session(session: Session) {
         let mut p = serde_json::Map::new();
         p.insert("threadId".into(), Value::String(thread_id.clone()));
         p.insert("input".into(), prompt_input(text));
-        let (approval_policy, sandbox) = permissions(run_access(live), title_only);
+        let (approval_policy, sandbox) = permissions(run_access(live), title_only || orchestrates);
         p.insert("approvalPolicy".into(), approval_policy.into());
         p.insert("sandboxPolicy".into(), sandbox_policy_value(sandbox));
         if let Some(reviewer) = reviewer(live) {

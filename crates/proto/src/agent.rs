@@ -558,6 +558,11 @@ pub struct RunRequest {
 }
 
 impl RunRequest {
+    /// Nemo's own run: the agent gets Helm's tools and none that read, write or run anything itself.
+    pub fn orchestrates(&self) -> bool {
+        self.env.contains_key(crate::nemo::ORCHESTRATOR_ENV)
+    }
+
     pub fn effective_access(&self) -> AccessMode {
         if self.auto_approve {
             AccessMode::FullAccess

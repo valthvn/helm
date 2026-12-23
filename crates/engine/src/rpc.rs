@@ -1,5 +1,6 @@
 mod agent_gate;
 mod device_stats;
+mod nemo_chat;
 mod voice_chat;
 mod voice_remote;
 use async_trait::async_trait;
@@ -804,6 +805,7 @@ pub struct EngineRpc {
     viewport_focus: crate::desktop_notify::ViewportFocus,
     plugins: Option<crate::plugins::Plugins>,
     mcp_servers: Option<std::sync::Arc<crate::mcp_servers::McpServers>>,
+    nemo: Option<crate::nemo::Nemo>,
     engine_info: EngineInfo,
 }
 
@@ -862,6 +864,7 @@ impl EngineRpc {
             viewport_focus: Default::default(),
             plugins: None,
             mcp_servers: None,
+            nemo: None,
             engine_info,
         }
     }
@@ -876,6 +879,11 @@ impl EngineRpc {
         mcp_servers: std::sync::Arc<crate::mcp_servers::McpServers>,
     ) -> Self {
         self.mcp_servers = Some(mcp_servers);
+        self
+    }
+
+    pub fn with_nemo(mut self, nemo: crate::nemo::Nemo) -> Self {
+        self.nemo = Some(nemo);
         self
     }
 
@@ -1283,7 +1291,7 @@ impl EngineRpc {
             } => {
                 tracing::debug!(target: "first_word", chat = %chat_id, "create chat");
                 let parent_chat_id = parent_chat_id
-                    .filter(|parent| !zeron_proto::voice::is_orchestrator_chat(parent));
+                    .filter(|parent| !zeron_proto::nemo::is_lead_chat(parent));
                 self.workspace
                     .create_chat_hosted(
                         &chat_id,
@@ -1957,7 +1965,10 @@ impl EngineRpc {
                     .workspace
                     .chat(&p.child_chat_id)
                     .map_err(|e| RpcError::Failed(e.to_string()))?
-                    .filter(|child| child.parent_chat_id.as_deref() == Some(p.chat_id.as_str()))
+                    .filter(|child| {
+                        child.parent_chat_id.as_deref() == Some(p.chat_id.as_str())
+                            || zeron_proto::nemo::is_nemo_chat(&p.chat_id) && child.is_top_level()
+                    })
                     .ok_or_else(|| RpcError::Failed("That chat isn't a child of this one".into()))?;
                 let sessions = self.workspace.merged_sessions(&self.sessions.watch_sessions());
                 let title = [p.title.as_deref(), child.title.as_deref()]
@@ -3969,6 +3980,9 @@ impl RpcService for EngineRpc {
                     None => Default::default(),
                 };
                 RpcReply::value(&work)
+            }
+            methods::OPEN_NEMO | methods::GET_NEMO_BRAIN | methods::SET_NEMO_BRAIN => {
+                self.nemo(method, params).await
             }
             methods::KEEP_TASK => {
                 let p: TaskParams = parse_params(params)?;

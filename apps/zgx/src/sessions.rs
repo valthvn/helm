@@ -282,7 +282,7 @@ enum Place {
 
 fn place_of(chat: &Json) -> Place {
     let id = chat["id"].as_str().unwrap_or_default();
-    let hidden = id.starts_with(ORCHESTRATOR) || !chat["parentChatId"].is_null();
+    let hidden = id.starts_with(ORCHESTRATOR) || zeron_proto::nemo::is_nemo_chat(id) || !chat["parentChatId"].is_null();
     if chat["archived"].as_bool().unwrap_or(false) {
         return if hidden { Place::Hidden } else { Place::Gone };
     }
@@ -290,6 +290,14 @@ fn place_of(chat: &Json) -> Place {
         Some(parent) => Place::Child(parent.to_owned()),
         None if hidden => Place::Hidden,
         None => Place::Top,
+    }
+}
+
+fn brain_of(value: &Value) -> Json {
+    let part = |key: &str| value.field(key).map(text).filter(|s| !s.is_empty());
+    match part("harness") {
+        Some(harness) => json!({ "harness": harness, "model": part("model"), "reasoning": part("reasoning") }),
+        None => Json::Null,
     }
 }
 
@@ -676,6 +684,16 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     host.async_action("tasks.work", move |id| task("TaskWork", id, Ok(())));
     host.async_action("tasks.keep", move |id| task("KeepTask", id, crate::plugins::preview::refuse("tasks.keep")));
     host.async_action("tasks.discard", move |id| task("DiscardTask", id, crate::plugins::preview::refuse("tasks.discard")));
+    let nemo = |method: &'static str, params: Json, allowed: Result<(), String>| async move {
+        allowed?;
+        let said = engine::get().call(method, params).await.map_err(|error| error.to_string())?;
+        Ok::<_, String>(crate::plugins::json_value(&said))
+    };
+    host.async_action("nemo.brain", move |_| nemo("GetNemoBrain", json!({}), Ok(())));
+    host.async_action("nemo.open", move |fresh| nemo("OpenNemo", json!({ "fresh": fresh.truthy() }), crate::plugins::preview::refuse("nemo.open")));
+    host.async_action("nemo.set_brain", move |brain| {
+        nemo("SetNemoBrain", json!({ "brain": brain_of(&brain) }), crate::plugins::preview::refuse("nemo.set_brain"))
+    });
     let a = s.clone();
     host.async_action("sessions.rename", move |args| {
         let a = a.clone();
@@ -1737,6 +1755,13 @@ pub(crate) fn unix_seconds(stamp: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nemos_conversation_is_in_no_list_and_the_tasks_nemo_started_are() {
+        assert_eq!(place_of(&json!({ "id": "nemo-1" })), Place::Hidden);
+        assert_eq!(place_of(&json!({ "id": "nemo-0", "archived": true })), Place::Hidden);
+        assert_eq!(place_of(&json!({ "id": "9f1c2a3b" })), Place::Top);
+    }
+
     #[test]
     fn a_delete_counts_what_goes_with_it() {
         let chats = serde_json::json!([

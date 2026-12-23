@@ -32,6 +32,7 @@ end)
 export type Id = string | () -> string? | State<string?> | nil
 
 local Dock = require("@app/screens/chat/dock")
+local Nemo = require("@app/screens/chat/nemo")
 
 local function resolve(id: Id): () -> string?
 	if type(id) == "string" then
@@ -281,6 +282,9 @@ local function Session(id: Id?): Node
 						end),
 						find = Find.marks(),
 					},
+					ui.show(function(): boolean
+						return Nemo.empty(which())
+					end, ui.div { absolute = true, left = 0, right = 0, top = 0, bottom = 0, Nemo.Welcome() }),
 					Find.Bar(),
 				},
 			}

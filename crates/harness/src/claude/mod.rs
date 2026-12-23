@@ -516,7 +516,10 @@ impl ClaudeHarness {
                 mcp_config_args(request.mcp.as_ref(), &request.extra_mcp, private_mcp_config);
             cmd.args(&config.args);
             mcp_config_dir = config.dir;
-            if request.zeron_mcp_only {
+            if request.orchestrates() {
+                cmd.args(["--tools", "", "--setting-sources", ""]);
+            }
+            if request.zeron_mcp_only || request.orchestrates() {
                 if !managed_mcp_config() {
                     if config.args.is_empty() {
                         cmd.args(["--mcp-config", "{\"mcpServers\":{}}"]);
@@ -843,7 +846,7 @@ impl Harness for ClaudeHarness {
         true
     }
     fn configured_mcp_servers(&self, request: &RunRequest) -> Vec<crate::process::KnownServer> {
-        if request.zeron_mcp_only {
+        if request.zeron_mcp_only || request.orchestrates() {
             return Vec::new();
         }
         let cwd = if request.cwd.is_empty() {
@@ -2388,6 +2391,31 @@ mod tests {
         assert!(launches_alike(&request(true), &request(true)));
         assert!(!launches_alike(&request(false), &request(true)));
         assert!(ClaudeHarness::new().configured_mcp_servers(&request(true)).is_empty());
+    }
+
+    #[test]
+    fn nemo_gets_helms_tools_and_none_of_claudes() {
+        let request: RunRequest = serde_json::from_value(serde_json::json!({
+            "prompt": "hi", "model": null, "reasoning": null, "cwd": "", "sandbox": "read-only", "resume": "s1"
+        }))
+        .unwrap();
+        let args = |request: &RunRequest| -> Vec<String> {
+            ClaudeHarness::build_command(std::path::Path::new("claude"), request, false)
+                .as_std()
+                .get_args()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect()
+        };
+        let after = |args: &[String], flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].clone());
+        assert_eq!(after(&args(&request), "--tools"), None);
+        let mut nemo = request;
+        nemo.env.insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+        nemo.system_instructions = Some("You are Nemo".into());
+        let args = args(&nemo);
+        assert_eq!(after(&args, "--tools").as_deref(), Some(""));
+        assert_eq!(after(&args, "--setting-sources").as_deref(), Some(""));
+        assert_eq!(after(&args, "--append-system-prompt").as_deref(), Some("You are Nemo"));
+        assert_eq!(args.iter().any(|a| a == "--strict-mcp-config"), !managed_mcp_config());
     }
 
     #[test]

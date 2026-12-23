@@ -24,6 +24,8 @@ local ZeronCommands = require("@app/screens/chat/zeron_commands")
 local Appshots = require("@app/screens/chat/appshots")
 local Carried = require("@app/screens/chat/carried")
 local ComposerAtoms = require("@ds/composer_atoms")
+local Nemo = require("@app/screens/chat/nemo")
+local locale = require("@ds/locale")
 local Completions = require("@app/screens/chat/completions")
 
 local DOCK: SpringOptions = { stiffness = 730, damping = 54 }
@@ -928,6 +930,9 @@ local function Composer(): Node
 		return asks.question:get() ~= nil or asks.approval:get() ~= nil or route.current:get().name == "settings" or route.current:get().name == "plugin"
 	end, "main")
 
+	local function with_nemo(): boolean
+		return route.is_nemo(session_id:get())
+	end
 	local composer_sizes = ui.state("chat_composer_sizes", nil :: ds.ComposerSizes?)
 	local function composer(): Node
 		return ds.Composer {
@@ -955,7 +960,10 @@ local function Composer(): Node
 			on_pill_width = shared.pill_teller("waiting", "window"),
 			value = shared.text,
 			atoms = shared.atoms,
-			placeholder = ui.t("chat.composer.placeholder"),
+			placeholder = ui.computed(function(): string
+				return locale.s(if with_nemo() then "chat.nemo.placeholder" else "chat.composer.placeholder")
+			end) :: any,
+			own_bar = { shown = with_nemo, node = Nemo.Bar(with_nemo) },
 			expanded = shown_new,
 			snap = snap,
 			menus_below = shown_new,

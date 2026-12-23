@@ -2849,6 +2849,22 @@
       "failed": {
         "title": "未能完成。没有丢失任何内容。"
       }
+    },
+    "nemo": {
+      "brain": "Nemo 的大脑",
+      "brain_on": "大脑：{model}",
+      "brain_hint": "Nemo 思考所用的模型。更改从下一次对话开始生效；你的任务仍使用各自的智能体。",
+      "auto": "由 Helm 选择",
+      "auto_hint": "剩余额度最多的订阅上的快速模型",
+      "brain_next": "Nemo 的下一次对话将使用它",
+      "fresh": "新对话",
+      "placeholder": "告诉 Nemo 你想做什么",
+      "hello": "我们驶向何方？",
+      "what": "用你自己的话说出想做的事。Nemo 会找到项目、安排智能体工作，并在完成时告诉你。",
+      "failed": "无法打开 Nemo 的对话",
+      "no_brain_title": "Nemo 需要一个智能体来思考",
+      "no_brain_body": "请安装 Claude Code 或 Codex 并登录，然后再回来。",
+      "no_brain_action": "去设置"
     }
   },
   "panel": {

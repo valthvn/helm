@@ -15,9 +15,14 @@ APT=(-y -o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::Languages
 [ "${APT_RECOMMENDS:-0}" = 1 ] || APT+=(--no-install-recommends)
 
 log "cached debs: $(ls "$dir"/*.deb 2>/dev/null | wc -l)"
-log "update"
-sudo timeout 120 apt-get update -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=15 \
-  -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" 2>&1 | ts
+refresh() {
+  log "update"
+  sudo timeout 120 apt-get update -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=15 \
+    -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" 2>&1 | ts
+  local rc=${PIPESTATUS[0]}
+  [ "$rc" = 0 ] || log "update failed rc=$rc"
+}
+refresh
 
 debs() { ls "$dir"/*.deb 2>/dev/null | wc -l; }
 ok=0
@@ -29,6 +34,8 @@ for attempt in $(seq 1 12); do
   if [ "${PIPESTATUS[0]}" = 0 ]; then ok=1; break; fi
   if [ "$(debs)" -gt "$before" ]; then stalled=0; else stalled=$((stalled + 1)); fi
   [ "$stalled" -ge 4 ] && break
+  # A stale package list names files the mirrors have already dropped, so asking again cannot help.
+  refresh
 done
 [ "$ok" = 1 ] || { log "download failed"; exit 1; }
 log "install"

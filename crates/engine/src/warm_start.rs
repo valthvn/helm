@@ -285,6 +285,11 @@ impl SessionsEngine {
                 zeron_proto::ORIGIN_ENV.into(),
                 zeron_proto::chat_origin(chat_id),
             );
+            if zeron_proto::nemo::is_nemo_chat(chat_id) {
+                request
+                    .env
+                    .insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+            }
             if let Some(path) = run_file.as_ref() {
                 request.env.insert(
                     zeron_proto::McpServer::RUN_FILE_ENV.into(),

@@ -1,0 +1,348 @@
+//! Nemo's tools: what the orchestrator can do, and all it can do. None of them edits code.
+
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use zeron_proto::{AgentAccountsSnapshot, Chat, SessionStatus};
+use zeron_rpc::methods;
+
+use super::{
+    ActArgs, AnswerArg, ChatKind, CreateChatArgs, DeviceArgs, ReadChatArgs, RespondArgs, SendArgs, ToolDef, Tools, parse,
+};
+use crate::zeron::{resolve_chat_in, session_for, short};
+
+const STOP_LIMIT: Duration = Duration::from_secs(15);
+
+const LIST_PROJECTS: &str = "list_projects";
+const LIST_TASKS: &str = "list_tasks";
+const READ_TASK: &str = "read_task";
+const LIST_AGENTS: &str = "list_agents";
+const START_TASK: &str = "start_task";
+const MESSAGE_TASK: &str = "message_task";
+const ANSWER_TASK: &str = "answer_task";
+const STOP_TASK: &str = "stop_task";
+
+pub(super) fn catalog() -> Vec<ToolDef> {
+    let task = json!({ "type": "string", "description": "The task's id, or its exact title." });
+    vec![
+        ToolDef {
+            name: LIST_PROJECTS,
+            description: "The person's projects: id, name and folder.",
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+        ToolDef {
+            name: LIST_TASKS,
+            description: "The tasks in every project, newest first: title, project, agent and state. Tasks the person started are listed too.",
+            input_schema: json!({ "type": "object", "properties": {
+                "project": { "type": "string", "description": "Only this project's (id or name)." },
+                "limit": { "type": "integer", "default": 30 }
+            } }),
+        },
+        ToolDef {
+            name: READ_TASK,
+            description: "A task's latest messages, and the question it is waiting on, if any.",
+            input_schema: json!({ "type": "object", "properties": {
+                "task": task,
+                "limit": { "type": "integer", "default": 6 }
+            }, "required": ["task"] }),
+        },
+        ToolDef {
+            name: LIST_AGENTS,
+            description: "The agents that can carry out a task, whether each is ready, and how much of each subscription is left. leftPercent is null when Helm doesn't know: that isn't full.",
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+        ToolDef {
+            name: START_TASK,
+            description: "Give one piece of work to an agent, in one project. It works in its own copy of the project, in the background: this returns at once and you're told when it ends. For several, call it once each. When the person changes their mind about a task, name it in `replaces`: it is stopped before the new one starts.",
+            input_schema: json!({ "type": "object", "properties": {
+                "project": { "type": "string", "description": "The project's id or name (list_projects)." },
+                "title": { "type": "string", "description": "A few words the person will recognise." },
+                "prompt": { "type": "string", "description": "The whole request for the agent, which hasn't seen this conversation: the goal, what matters to the person, and how to tell it is done." },
+                "agent": { "type": "string", "description": "An agent's id (list_agents). Omit it unless the person asked for one, or its quota matters." },
+                "model": { "type": "string", "description": "Only when the person asked for one." },
+                "replaces": { "type": "string", "description": "A task this one takes the place of." }
+            }, "required": ["project", "title", "prompt"] }),
+        },
+        ToolDef {
+            name: MESSAGE_TASK,
+            description: "Say something more to a task's agent: a correction, or the next step once it has finished. You're told when it ends.",
+            input_schema: json!({ "type": "object", "properties": {
+                "task": task,
+                "text": { "type": "string" }
+            }, "required": ["task", "text"] }),
+        },
+        ToolDef {
+            name: ANSWER_TASK,
+            description: "Answer the question a task is waiting on (read_task shows it), with what the person said or what you already know from them.",
+            input_schema: json!({ "type": "object", "properties": {
+                "task": task,
+                "answers": { "type": "array", "items": { "type": "object", "properties": {
+                    "question_id": { "type": "string" },
+                    "labels": { "type": "array", "items": { "type": "string" }, "description": "The options chosen, or free text." }
+                }, "required": ["question_id", "labels"] } }
+            }, "required": ["task", "answers"] }),
+        },
+        ToolDef {
+            name: STOP_TASK,
+            description: "Stop a task's agent. Its work so far stays where it is.",
+            input_schema: json!({ "type": "object", "properties": { "task": task }, "required": ["task"] }),
+        },
+    ]
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListTasksArgs {
+    project: Option<String>,
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadTaskArgs {
+    task: String,
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StartTaskArgs {
+    project: String,
+    title: String,
+    prompt: String,
+    agent: Option<String>,
+    model: Option<String>,
+    replaces: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageTaskArgs {
+    task: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnswerTaskArgs {
+    task: String,
+    answers: Vec<AnswerArg>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StopTaskArgs {
+    task: String,
+}
+
+impl Tools {
+    pub(crate) fn is_nemo(&self) -> bool {
+        self.zeron
+            .origin()
+            .chat_id
+            .as_deref()
+            .is_some_and(zeron_proto::nemo::is_nemo_chat)
+    }
+
+    pub(super) async fn nemo_call(&self, name: &str, args: Value) -> Result<Value, String> {
+        let args = if args.is_null() { json!({}) } else { args };
+        let result = match name {
+            LIST_PROJECTS => self.nemo_projects().await,
+            LIST_TASKS => self.nemo_tasks(parse(args)?).await,
+            READ_TASK => self.nemo_read(parse(args)?).await,
+            LIST_AGENTS => self.nemo_agents().await,
+            START_TASK => Box::pin(self.nemo_start(parse(args)?)).await,
+            MESSAGE_TASK => Box::pin(self.nemo_message(parse(args)?)).await,
+            ANSWER_TASK => self.nemo_answer(parse(args)?).await,
+            STOP_TASK => self.nemo_stop(parse(args)?).await,
+            other => return Err(format!("unknown tool: {other}")),
+        };
+        result.map_err(|e| format!("{e:#}"))
+    }
+
+    /// A task by id, id prefix or title: never Nemo's own conversation, nor an agent's subagent.
+    async fn task(&self, key: &str) -> anyhow::Result<Chat> {
+        let mut chats = self.zeron.chats().await?;
+        chats.retain(|c| c.is_top_level() && !c.archived);
+        resolve_chat_in(&chats, key.trim()).map_err(|_| {
+            anyhow::anyhow!("no single task matches {key:?} (see list_tasks)")
+        })
+    }
+
+    async fn nemo_projects(&self) -> anyhow::Result<Value> {
+        let listed = self.list_projects(DeviceArgs { device: None }).await?;
+        Ok(json!({
+            "projects": listed["projects"].as_array().into_iter().flatten().map(|p| json!({
+                "id": p["id"], "name": p["name"], "path": p["path"],
+            })).collect::<Vec<_>>()
+        }))
+    }
+
+    async fn nemo_tasks(&self, args: ListTasksArgs) -> anyhow::Result<Value> {
+        let (mut chats, spaces, sessions) =
+            tokio::try_join!(self.zeron.chats(), self.zeron.spaces(), self.zeron.sessions())?;
+        chats.retain(|c| c.is_top_level() && !c.archived);
+        if let Some(project) = args.project.as_deref() {
+            let space = self.zeron.resolve_space(project).await?;
+            chats.retain(|c| c.space_id.as_deref() == Some(space.id.as_str()));
+        }
+        chats.sort_by_key(|c| std::cmp::Reverse(c.last_message_at.unwrap_or(c.created_at)));
+        let total = chats.len();
+        let now = chrono::Utc::now();
+        Ok(json!({
+            "total": total,
+            "tasks": chats.iter().take(args.limit.unwrap_or(30).clamp(1, 200)).map(|c| {
+                let session = session_for(&sessions, c);
+                json!({
+                    "id": c.id,
+                    "title": c.title,
+                    "project": c.space_id.as_deref()
+                        .and_then(|id| spaces.iter().find(|s| s.id == id))
+                        .map(|s| s.display_name()),
+                    "agent": c.config.as_ref().map(|config| config.harness),
+                    "state": zeron_proto::view::display_status(c, session.as_ref(), now),
+                    "lastTurn": session.as_ref().and_then(|s| s.last_turn_outcome).map(|o| o.status),
+                    "lastMessageAt": c.last_message_at,
+                })
+            }).collect::<Vec<_>>()
+        }))
+    }
+
+    async fn nemo_read(&self, args: ReadTaskArgs) -> anyhow::Result<Value> {
+        let task = self.task(&args.task).await?;
+        self.read_chat(ReadChatArgs {
+            chat: task.id,
+            limit: Some(args.limit.unwrap_or(6).clamp(1, 40)),
+            offset: 0,
+            include_reasoning: false,
+            include_tools: Some(false),
+        })
+        .await
+    }
+
+    async fn nemo_agents(&self) -> anyhow::Result<Value> {
+        let harnesses = self.zeron.harnesses_on(None).await?;
+        let accounts: AgentAccountsSnapshot = match self.zeron.call(methods::LIST_AGENT_ACCOUNTS, json!({})).await {
+            Ok(value) => serde_json::from_value(value).unwrap_or_default(),
+            Err(_) => AgentAccountsSnapshot::default(),
+        };
+        Ok(json!({
+            "agents": harnesses.iter().filter(|h| h.available()).map(|h| json!({
+                "id": h.id,
+                "name": h.name,
+                "ready": h.connected(),
+                "subscriptions": accounts.accounts.iter().filter(|a| a.harness == h.id).map(|a| json!({
+                    "plan": a.plan_label,
+                    "inUse": a.active,
+                    "leftPercent": left_percent(a),
+                    "windows": a.usage_windows.iter().map(|w| json!({
+                        "name": w.label,
+                        "leftPercent": percent(1.0 - w.used_fraction),
+                        "resetsAt": w.resets_at,
+                    })).collect::<Vec<_>>(),
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>()
+        }))
+    }
+
+    async fn nemo_start(&self, args: StartTaskArgs) -> anyhow::Result<Value> {
+        anyhow::ensure!(!args.prompt.trim().is_empty(), "prompt is empty");
+        let replaces = match args.replaces.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+            Some(key) => Some(self.task(key).await?),
+            None => None,
+        };
+        let replaced = replaces.as_ref().map(|c| c.id.clone());
+        let created = self
+            .create_chat(
+                CreateChatArgs {
+                    kind: Some(ChatKind::Chat),
+                    project: Some(args.project),
+                    harness: args.agent,
+                    model: args.model,
+                    title: Some(args.title),
+                    prompt: Some(args.prompt),
+                    replaces,
+                    ..Default::default()
+                },
+                0,
+            )
+            .await?;
+        Ok(json!({
+            "task": created["chatId"],
+            "title": created["title"],
+            "project": created["project"]["name"],
+            "agent": created["harness"],
+            "state": "working",
+            "stopped": replaced,
+            "warning": created["warning"],
+            "note": "Under way. Tell the person in one sentence, then end your turn: you're told when it ends.",
+        }))
+    }
+
+    async fn nemo_message(&self, args: MessageTaskArgs) -> anyhow::Result<Value> {
+        let task = self.task(&args.task).await?;
+        let sent = self
+            .send_message(
+                SendArgs {
+                    chat: task.id.clone(),
+                    text: args.text,
+                    mode: None,
+                    wait: false,
+                    wake: Default::default(),
+                    peer: true,
+                    timeout_secs: None,
+                },
+                0,
+            )
+            .await?;
+        Ok(json!({ "task": task.id, "title": task.title, "delivery": sent["sent"]["delivery"] }))
+    }
+
+    async fn nemo_answer(&self, args: AnswerTaskArgs) -> anyhow::Result<Value> {
+        let task = self.task(&args.task).await?;
+        self.respond_to_input(RespondArgs {
+            chat: task.id.clone(),
+            request_id: None,
+            answers: args.answers,
+            peer: true,
+        })
+        .await?;
+        Ok(json!({ "task": task.id, "title": task.title, "answered": true }))
+    }
+
+    async fn nemo_stop(&self, args: StopTaskArgs) -> anyhow::Result<Value> {
+        let task = self.task(&args.task).await?;
+        self.stop_and_wait(&task).await?;
+        Ok(json!({ "task": task.id, "title": task.title, "stopped": true }))
+    }
+
+    /// Stops a task and returns once its agent has let go, so that what takes its place never runs beside it.
+    pub(super) async fn stop_and_wait(&self, task: &Chat) -> anyhow::Result<()> {
+        self.interrupt_chat(ActArgs { chat: task.id.clone(), peer: true }).await?;
+        let deadline = tokio::time::Instant::now() + STOP_LIMIT;
+        loop {
+            let sessions = self.zeron.sessions().await?;
+            let busy = session_for(&sessions, task)
+                .is_some_and(|s| matches!(s.status, SessionStatus::Working | SessionStatus::AwaitingInput));
+            if !busy {
+                return Ok(());
+            }
+            anyhow::ensure!(
+                tokio::time::Instant::now() < deadline,
+                "task {} didn't stop in time, so nothing else was started",
+                short(&task.id)
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+}
+
+fn percent(fraction: f32) -> i64 {
+    (f64::from(fraction).clamp(0.0, 1.0) * 100.0).round() as i64
+}
+
+/// What is left of a subscription: its tightest window. None when no window is known.
+fn left_percent(account: &zeron_proto::AgentAccount) -> Option<i64> {
+    account.left_fraction().map(percent)
+}
