@@ -14,7 +14,8 @@ concurrency:
 
 env:
   NEXTEST_PROFILE: ci
-  ZERON_STRESS_ROUNDS: '14'
+  # 20 is the fewest that reach every kind of step in hotkeys_tests.rs.
+  ZERON_STRESS_ROUNDS: '21'
   LUAU_CXXFLAGS: -DNDEBUG
 
 jobs:
