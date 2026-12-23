@@ -374,7 +374,7 @@ packaged scripts:
   `Contents/MacOS/helm-ade`, `Contents/MacOS/Helm Engine`, and
   `Contents/Resources/{ui,plugins-builtin}` (requires macOS 13+).
 - **Linux:** `ZGX_VERSION=… ZGX_ENGINE=… scripts/package-linux.sh` packages
-  `zeron`, `helm-ade-engine`, `ui/`, and `plugins-builtin/`.
+  `helm-ade`, `helm-ade-engine`, `ui/`, and `plugins-builtin/`.
 - **Windows:** `scripts/package-windows.ps1 -ReleasesUrl … -ZgxVersion … -ZgxEngine …`
   packages `helm-ade.exe` with `beta/<version>/{ui,plugins-builtin,engine/helm-ade.exe}`.
 
