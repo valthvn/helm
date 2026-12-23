@@ -116,6 +116,7 @@ export type Props = {
 	on_rename: ((id: string, title: string) -> ())?,
 	on_card: ((card: { id: string, x: number, y: number, w: number, h: number }?) -> ())?,
 	narrowed: (() -> boolean)?,
+	head: Node?,
 	notice: Node?,
 	tip: Node?,
 	menu: ((id: string) -> { ContextMenu.Entry }?)?,
@@ -851,7 +852,7 @@ return ui.component(function(props: Props): Node
 	end
 	local function detail(s: Session, by: Organize): string
 		local p = project_of(s.id)
-		return SessionRow.detail(if p then p.name else nil, s.device, s.branch, by, details.location:get(), details.branch:get())
+		return SessionRow.detail(if p then p.name else nil, s.device, s.branch, by, details.location:get(), details.branch:get(), SessionRow.about(s))
 	end
 	local function session_h(s: Session, by: Organize): number
 		if compact:get() or detail(s, by) == "" then
@@ -1191,7 +1192,7 @@ return ui.component(function(props: Props): Node
 		local second = SessionRow.second_line(function(): string
 			return detail(cur(), by_here:get())
 		end, function(): boolean
-			return details.branch:get() and cur().branch ~= nil
+			return false
 		end, second_line, fades)
 		local function is_open(): boolean
 			return selected:get() == s.id or in_split(s.id)
@@ -3329,7 +3330,7 @@ return ui.component(function(props: Props): Node
 					local sess = it.s :: Session
 					local stored = ix.archived[sess.id]
 					local proj = ix.project_of[sess.id] or (if stored and stored.project then ix.by_project[stored.project] else nil)
-					local det = SessionRow.detail(if proj then proj.name else nil, sess.device, sess.branch, it.by :: Organize, show_loc, show_br)
+					local det = SessionRow.detail(if proj then proj.name else nil, sess.device, sess.branch, it.by :: Organize, show_loc, show_br, SessionRow.about(sess))
 					out[i] = (if det == "" then SLOT else TALL) + gap_after
 				elseif it.kind == "gap" then
 					out[i] = 0
@@ -4489,8 +4490,11 @@ fn layer(input:LayerInput)->vec4<f32> {
 					return ui.raw(top_inset() + 4, "the title bar's strip over it, then its own inset")
 				end,
 			gap = "$space.2",
-			top,
 		}
+		if props.head then
+			table.insert(body, props.head)
+		end
+		table.insert(body, top)
 		if props.notice then
 			table.insert(body, props.notice)
 		end

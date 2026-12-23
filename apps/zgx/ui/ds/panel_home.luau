@@ -256,7 +256,8 @@ function M.Lanes(props: LanesProps): Node
 			l.branch,
 			organize(),
 			on("location"),
-			on("branch")
+			on("branch"),
+			if props.icon == nil and not props.flat then SessionRow.about(l :: any) else nil
 		)
 	end
 	local function sort_key(l: Lane): number

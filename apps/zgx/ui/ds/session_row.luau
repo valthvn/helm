@@ -363,8 +363,50 @@ function M.where(project: string?, device: string?, by: any): string?
 	end
 	return p or d
 end
-function M.detail(project: string?, device: string?, branch: string?, by: any, location: boolean, branch_shown: boolean): string
+-- By the name of its agent and by the name of its mark.
+local AGENTS: { [string]: string } = {
+	["claude-code"] = "Claude",
+	claude = "Claude",
+	codex = "Codex",
+	openai = "Codex",
+	opencode = "OpenCode",
+	cursor = "Cursor",
+	grok = "Grok",
+	devin = "Devin",
+	antigravity = "Antigravity",
+	pi = "Pi",
+	omp = "OMP",
+	hermes = "Hermes",
+	muse = "Muse",
+}
+function M.agent_name(agent: string?): string?
+	return if agent then AGENTS[agent] else nil
+end
+
+-- What a task is doing, in the few words a person needs: working, waiting for them, or over.
+function M.standing_words(kind: status.Kind?): string
+	if kind == "working" or kind == "connecting" or kind == "waiting" then
+		return locale.s("ds.sidebar.state.working")
+	elseif kind == "input" or kind == "approval" or kind == "plan" then
+		return locale.s("ds.sidebar.state.yours")
+	elseif kind == "failed" then
+		return locale.s("ds.sidebar.state.failed")
+	elseif kind == "limited" then
+		return locale.s("ds.sidebar.state.limited")
+	end
+	return locale.s("ds.sidebar.state.finished")
+end
+function M.about(s: Session): string
+	local agent = M.agent_name(s.agent) or M.agent_name(s.harness)
+	local words = M.standing_words(s.status)
+	return if agent then `{agent} · {words}` else words
+end
+
+function M.detail(project: string?, device: string?, branch: string?, by: any, location: boolean, branch_shown: boolean, about: string?): string
 	local parts: { string } = {}
+	if about then
+		table.insert(parts, about)
+	end
 	local where = M.where(project, device, by)
 	if where and location then
 		table.insert(parts, where)

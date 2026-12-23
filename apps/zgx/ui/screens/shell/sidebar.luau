@@ -28,17 +28,17 @@ export type Props = {
 }
 
 local shared = {
-	compact = ui.persist("shell_sidebar_compact", true),
+	compact = ui.persist("shell_sidebar_compact", false),
 	organize = ui.persist("shell_sidebar_organize", { "project", "device" } :: any),
 	organize_order = ui.persist("shell_sidebar_organize_order", { "project", "device" }),
 	sort = ui.persist("shell_sidebar_sort", "updated"),
 	width = ui.persist("shell_sidebar_width", fit.SIDEBAR_DEFAULT),
 	details = {
-		branch = ui.persist("shell_sidebar_show_branch", true),
+		branch = ui.persist("shell_sidebar_show_branch", false),
 		pr = ui.persist("shell_sidebar_show_pr", true),
 		harness = ui.persist("shell_sidebar_show_harness", true),
 		project_icon = ui.persist("shell_sidebar_show_project_icon", true),
-		location = ui.persist("shell_sidebar_show_location", true),
+		location = ui.persist("shell_sidebar_show_location", false),
 		archived = ui.persist("shell_sidebar_show_archived", false),
 		project_filter = ui.persist("shell_sidebar_show_project_filter", false),
 		empty_projects = ui.persist("shell_sidebar_show_empty_projects", false),
@@ -582,6 +582,7 @@ local function foot_notes(): Node
 	return ui.column {
 		w_full = true,
 		shrink = 0,
+		require("@app/screens/shell/quotas").Quotas(),
 		ui.div {
 			w_full = true,
 			on_resize = function(size)
@@ -1466,6 +1467,7 @@ M.Sidebar = ui.component(function(props: Props): Node
 		notice = if props.island
 			then nil
 			else ui.column { w_full = true, gap = "$zeron.list.gap", project_filter(), filter_notice() },
+		head = if props.island then nil else require("@app/screens/shell/nemo").Card(),
 		tip = if props.island then nil else foot_notes(),
 		offset = if props.island then nil else shared.offset,
 		folded = if props.island then nil else shared.folded,

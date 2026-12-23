@@ -7,6 +7,7 @@ local FileIcon = require("@ds/file_icons")
 local Annotation = require("@ds/annotation")
 local FadeText = require("@ds/fade_text")
 local Cargo = require("@ds/composer_cargo")
+local PanelHome = require("@ds/panel_home")
 local state = require("@app/screens/panel/state")
 local api = require("@app/screens/panel/browser_api")
 local Previews = require("@app/screens/panel/previews")
@@ -201,6 +202,11 @@ function M.title(tab: Tab): string?
 		return t
 	end
 	return api.host_of(tab.url)
+end
+
+-- A page opened for you rather than by you leaves the keyboard where it is.
+function M.opened_quietly(id: string)
+	focused_once:set_key(id, true)
 end
 
 function M.close(tab: Tab)
@@ -1318,6 +1324,42 @@ Page = ui.component(function(props: Props): Node
 
 	local failed_url: string? = nil
 
+	-- What this project is running, one press from being shown.
+	local function servers(): Node?
+		local chat = string.match(props.key, "^chat:(.+)$")
+		if not chat then
+			return nil
+		end
+		ui.on_cleanup(Previews.use(chat))
+		local held = Previews.hold(function(): string?
+			return chat
+		end)
+		return ui.column {
+			id = `panel-browser-servers-{id}`,
+			w_full = true,
+			max_w = ui.theme.get("zeron.form.list") :: number?,
+			gap = "$zeron.list.gap",
+			ui.each(ui.computed(held), function(sv: any): Node
+				local name = if sv.name and sv.name ~= "" then sv.name else api.host_of(sv.url) or sv.url
+				return PanelHome.Row {
+					class = "preview-server",
+					icon = "global",
+					label = name,
+					name = ui.t("panel.browser.start.open_preview", { name = name }) :: any,
+					tooltip = sv.url,
+					tone = if sv.closed then "muted" else nil,
+					on_click = function()
+						navigate(sv.url)
+					end,
+				}
+			end, {
+				key = function(sv: any): string
+					return `{sv.id}:{sv.port}:{sv.closed == true}`
+				end,
+			}),
+		}
+	end
+
 	local content = ui.presence(function(): string
 		return if has_page(web) then "page" else "start"
 	end, function(which: string): Node
@@ -1337,6 +1379,7 @@ Page = ui.component(function(props: Props): Node
 					title = ui.t("panel.browser.start.browse_title") :: any,
 					body = ui.t("panel.browser.start.body") :: any,
 				},
+				servers(),
 			}
 		end
 		return api.view {

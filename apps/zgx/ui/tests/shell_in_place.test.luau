@@ -97,7 +97,7 @@ test("scrolled down a long list, the sidebar holds its place as sessions change"
 	app:frames(30)
 	app:click(`{SIDE} >> role:button "Show 397 more"`)
 	app:frames(30)
-	app:scroll(`{SIDE} >> role:button "Answer the review"`, 4000)
+	app:scroll(`{SIDE} >> role:button "Answer the review"`, 6400)
 	app:frames(30)
 	local label = "Many 120"
 	for i = 100, 300 do
@@ -478,7 +478,7 @@ test("the title bar's strip moves the window everywhere but its controls", funct
 	app:frames(10)
 	app:click('#titlebar >> role:button "Panel"')
 	app:frames(40)
-	bare("#panel-strip")
+	bare("#panel-places")
 	app:click('#titlebar >> role:button "Panel"')
 	app:frames(20)
 	expect(open_panel(app, "a1")).to_be(false)

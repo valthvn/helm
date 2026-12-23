@@ -503,7 +503,14 @@
       "empty_projects": "{n, plural, one {# empty project} other {# empty projects}}",
       "activity": "Activity",
       "working": "Working",
-      "asleep": "Asleep"
+      "asleep": "Asleep",
+      "state": {
+        "working": "Working",
+        "yours": "Waiting for you",
+        "finished": "Finished",
+        "failed": "Failed",
+        "limited": "Out of quota"
+      }
     },
     "git": {
       "pull_request": "Pull request",
@@ -1219,6 +1226,11 @@
         "on": "Tasks keep working.",
         "off": "When you quit, Helm stops once its tasks are done.",
         "terms": "background quit close engine agents running stop memory battery"
+      },
+      "open_panel": {
+        "label": "Open the panel with each task",
+        "description": "The panel beside a task starts open, on Preview.",
+        "terms": "right panel side preview start open task"
       }
     },
     "engine": {
@@ -2591,6 +2603,17 @@
       "waiting_on_chat": "Another task",
       "stop_delegated": "Stop subagents",
       "stop_delegated_failed": "Couldn't stop the subagents"
+    },
+    "nemo": {
+      "open": "Go to Nemo",
+      "portrait": "Nemo, the captain",
+      "off_call": "Not in a call"
+    },
+    "quota": {
+      "title": "What is left of your subscriptions",
+      "label": "{name}: {percent}% left",
+      "left": "{percent}% left",
+      "window": "{window}: {percent}% left"
     }
   },
   "onboarding": {
@@ -3019,6 +3042,13 @@
       "port_copied": "URL copied",
       "port_closed": "Closed",
       "previews_unavailable": "Local previews aren't available right now"
+    },
+    "places": {
+      "label": "Views",
+      "preview": "Preview",
+      "changes": "Changes",
+      "files": "Files",
+      "terminal": "Terminal"
     }
   },
   "files": {

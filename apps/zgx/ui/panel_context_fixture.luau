@@ -1,5 +1,7 @@
 require("@app/files_stub")
 local shell = require("@app/shell_fixture")
+-- Closed until a test opens it, or asks for the default (main_screen.test.luau).
+require("@app/screens/settings/prefs").open_panel_with_task:set(false)
 local Panel = require("@app/screens/panel")
 local lanes = require("@app/screens/chat/lanes")
 local shared = require("@app/screens/chat/shared")
