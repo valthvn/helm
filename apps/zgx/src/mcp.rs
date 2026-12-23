@@ -39,8 +39,6 @@ thread_local! {
 fn initial_snapshot() -> Value {
     json_value(&json!({
         "loaded": false,
-        "storage": "local",
-        "vaultAvailable": false,
         "presets": [],
         "servers": [],
     }))
@@ -616,8 +614,6 @@ mod tests {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui/shell_fixture.luau");
         let snapshot = json!({
             "loaded": true,
-            "storage": "vault",
-            "vaultAvailable": true,
             "presets": [
                 {
                     "id": "linear",
@@ -666,7 +662,6 @@ mod tests {
                     "authKind": "oauth",
                     "headerKeys": [],
                     "enabled": true,
-                    "storage": "vault",
                     "status": "connected",
                     "accountLabel": "Work",
                     "agentName": "linear_work",
@@ -684,7 +679,6 @@ mod tests {
                     "authKind": "oauth",
                     "headerKeys": [],
                     "enabled": true,
-                    "storage": "vault",
                     "status": "needsAuth",
                     "accountLabel": "Personal",
                     "agentName": "linear_personal",
@@ -701,7 +695,6 @@ mod tests {
                     "authKind": "none",
                     "headerKeys": [],
                     "enabled": false,
-                    "storage": "local",
                     "status": "disabled",
                     "scopes": [],
                     "updatedAt": 1700000001,
@@ -761,7 +754,6 @@ mod tests {
         assert!(texts.iter().any(|t| t == "Personal"), "missing account Personal: {texts:?}");
         assert!(texts.iter().any(|t| t == "Local Files"), "missing stdio server: {texts:?}");
         assert!(texts.iter().any(|t| t == "Context7"), "missing preset Context7: {texts:?}");
-        assert!(!texts.iter().any(|t| t == "Helm Vault"), "storage banner is back: {texts:?}");
         assert_eq!(texts.iter().filter(|t| *t == "Linear").count(), 1, "{texts:?}");
         assert!(texts.iter().any(|t| t == "mcp.linear.app · 2 accounts"), "{texts:?}");
 

@@ -24,14 +24,6 @@ pub enum McpAuthKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum McpStorage {
-    Vault,
-    #[default]
-    Local,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub enum McpServerStatus {
     Connected,
     #[default]
@@ -87,7 +79,6 @@ pub struct McpServerView {
     pub auth_kind: McpAuthKind,
     pub header_keys: Vec<String>,
     pub enabled: bool,
-    pub storage: McpStorage,
     pub status: McpServerStatus,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_label: Option<String>,
@@ -102,8 +93,6 @@ pub struct McpServerView {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct McpServersSnapshot {
-    pub storage: McpStorage,
-    pub vault_available: bool,
     pub presets: Vec<McpPreset>,
     pub servers: Vec<McpServerView>,
     pub client_redirect_uri: String,
@@ -207,7 +196,6 @@ pub struct UpsertMcpServerRequest {
     pub headers: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
-    pub local_only: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth_client_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -235,7 +223,6 @@ impl std::fmt::Debug for UpsertMcpServerRequest {
             )
             .field("header_keys", &self.headers.keys().collect::<Vec<_>>())
             .field("enabled", &self.enabled)
-            .field("local_only", &self.local_only)
             .field("oauth_client_id", &self.oauth_client_id)
             .field("account_label", &self.account_label)
             .field(
@@ -328,7 +315,6 @@ mod tests {
     fn defaults_and_camel_case_wire_names() {
         assert_eq!(McpTransport::default(), McpTransport::Http);
         assert_eq!(McpAuthKind::default(), McpAuthKind::OAuth);
-        assert_eq!(McpStorage::default(), McpStorage::Local);
 
         assert_eq!(serde_json::to_value(McpTransport::Http).unwrap(), json!("http"));
         assert_eq!(serde_json::to_value(McpTransport::Sse).unwrap(), json!("sse"));
@@ -343,8 +329,6 @@ mod tests {
             McpAuthKind::OAuth
         );
 
-        assert_eq!(serde_json::to_value(McpStorage::Vault).unwrap(), json!("vault"));
-        assert_eq!(serde_json::to_value(McpStorage::Local).unwrap(), json!("local"));
 
         assert_eq!(
             serde_json::to_value(McpServerStatus::ReauthRequired).unwrap(),
@@ -359,21 +343,17 @@ mod tests {
     #[test]
     fn empty_objects_deserialize_with_defaults_for_version_compat() {
         let snap: McpServersSnapshot = serde_json::from_value(json!({})).unwrap();
-        assert_eq!(snap.storage, McpStorage::Local);
-        assert!(!snap.vault_available);
         assert!(snap.presets.is_empty());
         assert!(snap.servers.is_empty());
 
         let view: McpServerView = serde_json::from_value(json!({})).unwrap();
         assert_eq!(view.transport, McpTransport::Http);
         assert_eq!(view.auth_kind, McpAuthKind::OAuth);
-        assert_eq!(view.storage, McpStorage::Local);
 
         let upsert: UpsertMcpServerRequest = serde_json::from_value(json!({ "name": "linear" })).unwrap();
         assert_eq!(upsert.name, "linear");
         assert_eq!(upsert.transport, McpTransport::Http);
         assert_eq!(upsert.auth_kind, McpAuthKind::OAuth);
-        assert!(!upsert.local_only);
     }
 
     #[test]

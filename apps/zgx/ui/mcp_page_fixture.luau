@@ -4,7 +4,7 @@ local LINEAR = { id = "linear", name = "Linear", description = "Issues and proje
 local NOTION = { id = "notion", name = "Notion", description = "Pages and databases.", category = "", url = "https://mcp.notion.com/mcp", transport = "http", authKind = "oauth", docsUrl = "", icon = "notion" }
 
 local function show(servers: { any }, requests: { any })
-	mcp.now:set({ loaded = true, storage = "vault", vaultAvailable = true, presets = { LINEAR, NOTION }, servers = servers, requests = requests } :: any)
+	mcp.now:set({ loaded = true, presets = { LINEAR, NOTION }, servers = servers, requests = requests } :: any)
 end
 
 local pending: any = { after = function() end }
@@ -19,7 +19,7 @@ ui.command {
 	title = "mcp_page.add",
 	run = function()
 		show({
-			{ id = "linear", name = "Linear", preset = "linear", transport = "http", url = LINEAR.url, args = {}, envKeys = {}, authKind = "oauth", headerKeys = {}, enabled = true, storage = "vault", status = "connected", scopes = {}, agentName = "linear", updatedAt = 1 },
+			{ id = "linear", name = "Linear", preset = "linear", transport = "http", url = LINEAR.url, args = {}, envKeys = {}, authKind = "oauth", headerKeys = {}, enabled = true, status = "connected", scopes = {}, agentName = "linear", updatedAt = 1 },
 		}, {})
 	end,
 }

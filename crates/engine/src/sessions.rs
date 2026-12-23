@@ -3854,12 +3854,6 @@ impl Inner {
         ))
     }
 
-    pub(super) async fn refresh_mcp_servers_for_run(&self) {
-        if let Some(mcp_servers) = self.mcp_servers.get() {
-            mcp_servers.refresh_for_run().await;
-        }
-    }
-
     #[cfg(test)]
     pub(super) fn inject_mcp_cli_env(
         &self,
@@ -5978,7 +5972,6 @@ async fn drive_run(
             taken = inner.take_warm(&chat_id, harness_id) => taken,
         }
     };
-    inner.refresh_mcp_servers_for_run().await;
     let expected_access = request.effective_access();
     let expected_tools_mode = inner.zeron_tools_mode_for_access(harness_id, expected_access);
     let expected_extra_mcp_key = inner.expected_extra_mcp_key(harness_id, &request);
@@ -10461,7 +10454,7 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let profile = crate::profile::EngineProfile::local(dir.path()).unwrap();
-        let manager = crate::mcp_servers::McpServers::new(&profile, dir.path(), "host", None);
+        let manager = crate::mcp_servers::McpServers::new(&profile, dir.path());
         manager
             .upsert_server(zeron_proto::UpsertMcpServerRequest {
                 id: Some("docs".into()),

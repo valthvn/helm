@@ -298,7 +298,6 @@ impl Tools {
                     "agentName": field(s, "agentName"),
                     "status": field(s, "status"),
                     "enabled": field(s, "enabled"),
-                    "kept": if s["storage"] == "vault" { "vault (synced)" } else { "this device" },
                     "url": field(s, "url"),
                     "command": field(s, "command"),
                 })
