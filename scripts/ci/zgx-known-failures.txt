@@ -1,5 +1,5 @@
 # Tests in apps/zgx known to fail, which scripts/ci/test-zgx.sh lets through so
-# its CI job (zgx-tests.yml) gates everything else. Every other failure fails the
+# its CI jobs (ci.yml) gates everything else. Every other failure fails the
 # job. A known one that passes again is reported: then delete its line.
 #
 #   rust: <test path>     `cargo test --bin zeron-zgx` (skipped, exact name)

@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXTEST_PROFILE: ci
+  ZERON_STRESS_ROUNDS: '14'
+  LUAU_CXXFLAGS: -DNDEBUG
+
+jobs:
+  engine:
+    name: Engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/linux-ci
+        with:
+          cache: engine
+      - name: Core and end-to-end tests
+        run: |
+          scripts/ci/test-core.sh -p zeron \
+            --test background_engine --test cli --test e2e \
+            --test transport_reliability --test update_transaction
+      - name: Check the full workspace
+        run: cargo check --locked --workspace --features zeron-harness/native-fixture
+
+  desktop:
+    name: Desktop app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/linux-ci
+        with:
+          cache: desktop
+          workspace: apps/zgx -> target
+      - name: Build the app
+        working-directory: apps/zgx
+        run: cargo build --locked --bin zeron-zgx
+      - name: Unit tests
+        run: scripts/ci/test-zgx.sh rust
+      - name: Integration tests
+        if: ${{ !cancelled() }}
+        run: scripts/ci/test-zgx.sh tests
+
+  interface:
+    name: Interface flows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/linux-ci
+        with:
+          cache: interface
+          workspace: apps/zgx -> target
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/zgx-cli
+          key: zgx-cli-v1-${{ hashFiles('apps/zgx/Cargo.toml', 'scripts/ci/build-zgx-cli.sh') }}
+      - name: Interface test runner
+        run: scripts/ci/build-zgx-cli.sh
+      - name: Interface tests
+        run: scripts/ci/test-zgx.sh ui ~/zgx-cli/bin/zgx
