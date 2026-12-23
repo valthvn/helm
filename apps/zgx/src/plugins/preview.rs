@@ -13,7 +13,6 @@ pub const BLOCKED: &[&str] = &[
     "terminal.start",
     "terminal.write",
     "terminal.command",
-    "account.",
     "plugins.install",
     "plugins.update",
     "plugins.new",
@@ -57,6 +56,10 @@ pub const BLOCKED: &[&str] = &[
     "sessions.remove_device",
     "projects.clone",
     "projects.delete",
+    "projects.image_size",
+    "projects.save_image",
+    "projects.forget_image",
+    "projects.image_file",
     "engine.restart",
     "mcp.upsert",
     "mcp.set_enabled",
@@ -1477,7 +1480,7 @@ return ui.column { P {} }"#;
         set(None);
         assert!(refuse("terminal.start").is_ok(), "nothing in preview: all allowed");
         set(Some(Preview { id: "agent".into(), name: "Agent's".into() }));
-        for action in ["terminal.start", "terminal.write", "account.sign_out", "account.delete", "plugins.install", "templates.use", "files.write", "chat.send", "chat.respond", "chat.retry", "chat.queue_edit", "chat.queue_finish", "chat.configure", "files.open_external"] {
+        for action in ["terminal.start", "terminal.write", "projects.save_image", "projects.delete", "plugins.install", "templates.use", "files.write", "chat.send", "chat.respond", "chat.retry", "chat.queue_edit", "chat.queue_finish", "chat.configure", "files.open_external"] {
             assert!(refuse(action).is_err(), "{action}");
         }
         for action in ["files.read", "files.list", "chat.open", "appearance", "templates.review", "sessions.seen"] {
@@ -1498,7 +1501,7 @@ return ui.column { P {} }"#;
         assert_eq!(id, "agent-made");
         assert!(!trusted_at(&templates, &id, &approvals), "never approved in Helm's window");
         set((!trusted_at(&templates, &id, &approvals)).then(|| Preview { id: id.clone(), name: "Sleek".into() }));
-        assert!(refuse("terminal.start").is_err() && refuse("account.sign_out").is_err() && refuse("plugins.install").is_err());
+        assert!(refuse("terminal.start").is_err() && refuse("projects.save_image").is_err() && refuse("plugins.install").is_err());
         write(&templates, "mine/zeron-template.json", r#"{"id":"mine"}"#);
         write(&templates, "mine/.imported.json", r#"{"key":"k","author":{"kind":"you"}}"#);
         write(&templates, "mine/screens/x.luau", "-- x");
