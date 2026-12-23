@@ -143,11 +143,14 @@ impl Nemo {
         lock(&self.state).tasks.iter().any(|t| t == task)
     }
 
-    /// Counts `task` among those at work, unless Nemo already has as many as it may.
+    /// Counts `task` among those at work, unless Nemo already has as many as it may. One already at work adds nobody.
     pub(crate) fn takes_on(&self, task: &str, working: impl Fn(&str) -> bool) -> bool {
         let tasks = lock(&self.state).tasks.clone();
         let mut starting = lock(&self.starting);
         starting.retain(|_, at| at.elapsed() < STARTING);
+        if starting.contains_key(task) || working(task) {
+            return true;
+        }
         let others = tasks.iter().filter(|t| *t != task && (starting.contains_key(*t) || working(t))).count();
         if others >= MOST_AT_WORK {
             return false;
