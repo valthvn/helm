@@ -380,6 +380,14 @@ const SESSIONS: &str = r#"{"state":"ready","here":"mac",
     "chats":[{"id":"c1","title":"Fix the build","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
     "archived":[],"places":{"pinned":[],"sections":[]},"places_ready":true}"#;
 
+/// Every line of the window's tree: `app.tree()` stops at 200.
+fn whole_tree(app: &mut TestApp) -> String {
+    app.frames(1);
+    let options = zgx_script::driver::TreeOptions { budget: 100_000, ..Default::default() };
+    let (lines, hidden) = zgx_script::driver::tree_lines(&app.ui, &app.handle, None, &options);
+    zgx_script::driver::tree_lines_text(&lines, hidden)
+}
+
 fn first_under(app: &mut TestApp, under: &str, kind: &str) -> String {
     let root = app.find(under).unwrap_or_else(|| panic!("no {under}:\n{}", app.tree()));
     let options = zgx_script::driver::TreeOptions { budget: 100_000, ..Default::default() };
@@ -432,7 +440,7 @@ fn a_reload_keeps_the_panel_where_it_was_scrolled() {
     app.frames(20);
     app.click("#titlebar >> role:button \"Panel\"");
     app.frames(60);
-    let tabs = |app: &mut TestApp| app.tree().matches(" #panel-tab-tab").count();
+    let tabs = |app: &mut TestApp| whole_tree(app).matches(" #panel-tab-tab").count();
     for n in 1..=9 {
         if n > 1 {
             app.click("#panel-strip >> role:button \"New Tab\"");
@@ -445,13 +453,12 @@ fn a_reload_keeps_the_panel_where_it_was_scrolled() {
     assert_eq!(app.error(), None, "the panel failed");
     app.click("#panel-tab-tab8");
     app.frames(30);
-    assert!(frames_until(&mut app, |app| app.tree().contains(" treeitem \"")), "the folder was never read");
+    assert!(frames_until(&mut app, |app| whole_tree(app).contains(" treeitem \"")), "the folder was never read");
     app.frames(10);
     let tree = first_under(&mut app, "#files-pane", "tree");
     app.scroll(&tree, 1200.);
     app.frames(20);
-    let row = app
-        .tree()
+    let row = whole_tree(&mut app)
         .lines()
         .filter_map(|l| {
             let t = l.trim_start();
