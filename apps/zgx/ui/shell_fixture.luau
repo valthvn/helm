@@ -379,6 +379,41 @@ end
 stub.deleted_with = function(id: string): any
 	return settle(((model :: any).deleted_with or {})[id] or { subagents = 0, sides = 0 })
 end
+-- A task's own work: a2 has some to keep, and what Keep answers is set by the "fixture.keep_*" commands.
+local works: { [string]: any } = { a2 = { isolated = true, into = "main", files = 3, additions = 42, deletions = 7 } }
+local keep_answer: any = { status = "kept", into = "main", files = {} }
+stub.task_work = function(id: string): any
+	return settle(works[id] or { isolated = false, files = 0, additions = 0, deletions = 0 })
+end
+stub.keep_task = function(id: string): any
+	note(`keep:{id}`)
+	if type(keep_answer) == "string" then
+		return {
+			after = function(_, _ok: any, failed: any)
+				failed(keep_answer)
+			end,
+		}
+	end
+	return settle(keep_answer)
+end
+stub.discard_task = function(id: string): any
+	note(`discard:{id}`)
+	return settle(nil)
+end
+for name, answer in {
+	conflict = { status = "conflict", into = "main", files = { "src/app.rs", "README.md", "a.txt", "b.txt" } },
+	blocked = { status = "blocked", into = "main", files = { "README.md" } },
+	failed = "The disk is full.",
+	kept = { status = "kept", into = "main", files = {} },
+} :: { [string]: any } do
+	ui.command {
+		id = `fixture.keep_{name}`,
+		title = `Fixture: Keep answers {name}`,
+		run = function()
+			keep_answer = answer
+		end,
+	}
+end
 stub.link = function(id: string): any
 	note(`link:{id}`)
 	return {

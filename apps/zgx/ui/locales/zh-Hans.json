@@ -2822,6 +2822,34 @@
       "ago_minutes": "{n, plural, other {# 分钟前}}",
       "ago_hours": "{n, plural, other {# 小时前}}",
       "ago_days": "{n, plural, other {# 天前}}"
+    },
+    "outcome": {
+      "label": "如何处理此任务的成果",
+      "title": "先试试结果，再做决定。",
+      "one_file": "更改了 1 个文件（+{add} −{del}），与你的项目分开。",
+      "files": "更改了 {n} 个文件（+{add} −{del}），与你的项目分开。",
+      "keep": "保留",
+      "keep_again": "再次保留",
+      "change": "修改",
+      "discard": "丢弃",
+      "kept": "已保留到 {branch}",
+      "discarded": "已丢弃",
+      "discard_title": "丢弃此任务的成果？",
+      "discard_body": "它所做的更改将被永久删除。你的项目保持不变。",
+      "and_more": "{files} 等另外 {n} 个",
+      "merge_request": "将分支 {branch} 合并到你的分支，并解决 {files} 中的冲突，保留双方的意图。",
+      "conflict": {
+        "title": "{branch} 与此任务更改了相同的行。",
+        "body": "位于 {files}。未改动任何内容。让任务解决后再次保留。",
+        "ask": "让任务解决"
+      },
+      "blocked": {
+        "title": "相同的文件中有你未提交的更改。",
+        "body": "位于 {files}。未改动任何内容。请先提交或移开，然后再次保留。"
+      },
+      "failed": {
+        "title": "未能完成。没有丢失任何内容。"
+      }
     }
   },
   "panel": {

@@ -10,6 +10,7 @@ local shared = require("@app/screens/chat/shared")
 local prefs = require("@app/screens/settings/prefs")
 local ReplyImages = require("@app/screens/chat/reply_images")
 local FileLinks = require("@app/screens/chat/file_links")
+local Outcome = require("@app/screens/chat/outcome")
 local LinkChips = require("@app/screens/chat/link_chips")
 local LinkMenu = require("@app/screens/chat/link_menu")
 local Find = require("@app/screens/chat/find")
@@ -175,6 +176,9 @@ local function Session(id: Id?): Node
 			end
 			return false
 		end,
+		ui.show(function(): boolean
+			return kind:get() == "ready"
+		end, Outcome.Bar(which)),
 		ui.presence(kind, function(k: string): Node
 			if k == "waiting" then
 				return ui.div { w_full = true, h_full = true }
@@ -282,6 +286,7 @@ local function Session(id: Id?): Node
 			}
 		end, { w_full = true, grow = 1, min_h = 0 }),
 		lanes.Overlay(),
+		Outcome.Question(),
 	}
 end
 

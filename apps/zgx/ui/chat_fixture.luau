@@ -7,6 +7,9 @@ local store = require("@app/screens/chat/store")
 local route = require("@app/screens/shell/route")
 local chat = require("@app/screens/chat")
 local sessions = require("@account/sessions")
+;(sessions :: any).task_work = function()
+	return { after = function() end }
+end
 local files = require("@app/screens/files/api")
 
 local EFFORT = {

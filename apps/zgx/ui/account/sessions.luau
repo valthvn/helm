@@ -169,6 +169,19 @@ function M.deleted_with(id: string): any
 	return ui.call("sessions.deleted_with", id)
 end
 
+-- What a task changed in its own checkout, and what becomes of it: kept in the project, or thrown away.
+function M.task_work(id: string): any
+	return ui.call("tasks.work", id)
+end
+
+function M.keep_task(id: string): any
+	return ui.call("tasks.keep", id)
+end
+
+function M.discard_task(id: string): any
+	return ui.call("tasks.discard", id)
+end
+
 function M.collapse(id: string, folded: boolean)
 	ui.invoke("sessions.collapse", { id = id, collapsed = folded })
 end

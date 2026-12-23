@@ -7,6 +7,9 @@ local chat = require("@app/screens/chat")
 local lanes = require("@app/screens/chat/lanes")
 local LaneTab = require("@app/screens/chat/lane_tab")
 local sessions = require("@account/sessions")
+;(sessions :: any).task_work = function()
+	return { after = function() end }
+end
 
 local W = 640
 local BAND = 38

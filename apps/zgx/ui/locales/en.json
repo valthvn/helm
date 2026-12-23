@@ -2822,6 +2822,34 @@
       "ago_minutes": "{n, plural, one {# minute ago} other {# minutes ago}}",
       "ago_hours": "{n, plural, one {# hour ago} other {# hours ago}}",
       "ago_days": "{n, plural, one {# day ago} other {# days ago}}"
+    },
+    "outcome": {
+      "label": "What to do with this task's work",
+      "title": "Try the result, then decide.",
+      "one_file": "1 file changed (+{add} −{del}), apart from your project.",
+      "files": "{n} files changed (+{add} −{del}), apart from your project.",
+      "keep": "Keep",
+      "keep_again": "Keep again",
+      "change": "Change",
+      "discard": "Discard",
+      "kept": "Kept in {branch}",
+      "discarded": "Discarded",
+      "discard_title": "Discard this task's work?",
+      "discard_body": "What it changed is deleted for good. Your project stays as it is.",
+      "and_more": "{files} and {n} more",
+      "merge_request": "Merge the branch {branch} into yours and resolve the conflicts in {files}, keeping what both sides meant.",
+      "conflict": {
+        "title": "{branch} and this task changed the same lines.",
+        "body": "In {files}. Nothing was touched. Let the task sort it out, then keep again.",
+        "ask": "Ask the task to sort it out"
+      },
+      "blocked": {
+        "title": "You have uncommitted work in the same files.",
+        "body": "In {files}. Nothing was touched. Commit it or set it aside, then keep again."
+      },
+      "failed": {
+        "title": "That didn't work. Nothing was lost."
+      }
     }
   },
   "panel": {

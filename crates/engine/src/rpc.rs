@@ -228,6 +228,12 @@ struct CreateWorktreeParams {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct TaskParams {
+    chat_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct DeleteWorktreeParams {
     #[serde(alias = "repo")]
     repo_path: String,
@@ -1189,6 +1195,68 @@ impl EngineRpc {
         self.sessions
             .take_voice_bridge(chat)
             .ok_or(VoiceRejection::Unsupported)
+    }
+
+    /// A task's row, its project's folder and the folder it works in.
+    fn task_place(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<(zeron_proto::Chat, std::path::PathBuf, std::path::PathBuf)>, RpcError> {
+        let failed = |e: crate::EngineError| RpcError::Failed(e.to_string());
+        let Some(chat) = self.workspace.chat(chat_id).map_err(failed)? else {
+            return Err(RpcError::BadParams("no such task".into()));
+        };
+        let Some(space) = chat
+            .space_id
+            .as_deref()
+            .map(|id| self.workspace.space(id))
+            .transpose()
+            .map_err(failed)?
+            .flatten()
+        else {
+            return Ok(None);
+        };
+        let Some(cwd) = chat.cwd.clone().filter(|cwd| !cwd.is_empty()) else {
+            return Ok(None);
+        };
+        Ok(Some((chat, space.path.into(), cwd.into())))
+    }
+
+    /// The same, once nothing works there any more. Refuses while a task is still at it.
+    async fn settling_place(
+        &self,
+        chat_id: &str,
+    ) -> Result<(zeron_proto::Chat, std::path::PathBuf, std::path::PathBuf), RpcError> {
+        let Some(place) = self.task_place(chat_id)? else {
+            return Err(RpcError::Failed("This task has no separate copy of the project.".into()));
+        };
+        let family = chat_descendants(&self.workspace.read_chats().unwrap_or_default(), chat_id);
+        let there: Vec<_> = self
+            .workspace
+            .read_chats()
+            .map_err(|e| RpcError::Failed(e.to_string()))?
+            .into_iter()
+            .filter(|c| c.cwd == place.0.cwd)
+            .collect();
+        if there.iter().any(|c| c.id != chat_id && !c.archived && !family.contains(&c.id)) {
+            return Err(RpcError::Failed("Another task works in the same copy of the project.".into()));
+        }
+        if there.iter().any(|c| self.sessions.turn_in_flight(&c.id)) {
+            return Err(RpcError::Failed("This task is still working. Stop it or let it finish first.".into()));
+        }
+        for c in &there {
+            self.sessions
+                .terminate(&c.id)
+                .await
+                .map_err(|e| RpcError::Failed(e.to_string()))?;
+        }
+        Ok(place)
+    }
+
+    fn archive_settled(&self, chat_id: &str) {
+        if let Err(err) = self.workspace.set_chat_archived(chat_id, true) {
+            tracing::warn!(chat = %chat_id, error = %err, "a settled task wasn't archived");
+        }
     }
 
     fn mutate(&self, params: MutateParams) -> Result<(), RpcError> {
@@ -3879,6 +3947,41 @@ impl RpcService for EngineRpc {
                     )
                     .await
                     .map_err(|e| RpcError::Failed(e.to_string()))?;
+                RpcReply::value(&serde_json::json!({ "ok": true }))
+            }
+            methods::TASK_WORK => {
+                let p: TaskParams = parse_params(params)?;
+                let work = match self.task_place(&p.chat_id)? {
+                    Some((_, project, worktree)) => self
+                        .repos
+                        .task_work(&project, &worktree)
+                        .await
+                        .map_err(|e| RpcError::Failed(e.to_string()))?,
+                    None => Default::default(),
+                };
+                RpcReply::value(&work)
+            }
+            methods::KEEP_TASK => {
+                let p: TaskParams = parse_params(params)?;
+                let (chat, project, worktree) = self.settling_place(&p.chat_id).await?;
+                let kept = self
+                    .repos
+                    .keep_task(&project, &worktree, chat.title.as_deref().unwrap_or_default())
+                    .await
+                    .map_err(|e| RpcError::Failed(e.to_string()))?;
+                if matches!(kept, crate::task_work::Kept::Kept { .. }) {
+                    self.archive_settled(&p.chat_id);
+                }
+                RpcReply::value(&kept)
+            }
+            methods::DISCARD_TASK => {
+                let p: TaskParams = parse_params(params)?;
+                let (_, project, worktree) = self.settling_place(&p.chat_id).await?;
+                self.repos
+                    .discard_task(&project, &worktree)
+                    .await
+                    .map_err(|e| RpcError::Failed(e.to_string()))?;
+                self.archive_settled(&p.chat_id);
                 RpcReply::value(&serde_json::json!({ "ok": true }))
             }
             methods::LIST_PROJECT_ACTIONS => {

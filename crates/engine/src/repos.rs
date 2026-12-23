@@ -1303,6 +1303,7 @@ impl Repos {
             Some(repo_path),
         )
         .await?;
+        self.mark_task_worktree(&path).await?;
         let checkout = self.checkout_identity(&path).await?;
         Ok(Worktree {
             repo_path: repo_path.to_string_lossy().to_string(),
