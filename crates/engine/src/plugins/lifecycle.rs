@@ -70,9 +70,11 @@ pub fn handles(method: &str) -> bool {
     )
 }
 
-fn uploads_origin() -> Result<super::reviews::Origin, RpcError> {
-    super::reviews::Origin::of(&zeron_rpc::caller())
-        .ok_or_else(|| failed("Only Helm on one of your devices can send a plugin file here"))
+fn from_the_app() -> Result<(), RpcError> {
+    if zeron_rpc::caller().is_local() {
+        return Ok(());
+    }
+    Err(failed("Only Helm's own window can send a plugin file here"))
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, RpcError> {
@@ -97,10 +99,10 @@ impl Plugins {
                     if path.is_some() || url.is_some() {
                         return Err(failed("Give a package file (`path`), a link (`url`) or a file sent here (`upload`)"));
                     }
-                    let origin = uploads_origin()?;
+                    from_the_app()?;
                     self.ensure_plugins_root_available_for_write(true)?;
                     let upload_id = upload.trim().to_owned();
-                    let raw = lock(&self.inner.uploads).take(&origin, &upload_id)?;
+                    let raw = lock(&self.inner.uploads).take(&upload_id)?;
                     let backup = raw.clone();
                     let package = blocking(move || install::parse(raw)).await?;
                     let name = p.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(|n| {
@@ -130,7 +132,7 @@ impl Plugins {
                                 .state_unreadable
                                 .load(std::sync::atomic::Ordering::SeqCst)
                         {
-                            lock(&self.inner.uploads).restore(upload_id, origin, backup);
+                            lock(&self.inner.uploads).restore(upload_id, backup);
                         }
                     }
                     return result;
@@ -167,8 +169,8 @@ impl Plugins {
             }
             methods::STAGE_PLUGIN_PACKAGE => {
                 let p: StageParams = parse_params(params)?;
-                let origin = uploads_origin()?;
-                let (upload, bytes) = lock(&self.inner.uploads).stage(origin, p.upload.as_deref(), &p.data)?;
+                from_the_app()?;
+                let (upload, bytes) = lock(&self.inner.uploads).stage(p.upload.as_deref(), &p.data)?;
                 RpcReply::value(&json!({ "upload": upload, "bytes": bytes }))
             }
             methods::CHECK_PLUGIN_UPDATES => {

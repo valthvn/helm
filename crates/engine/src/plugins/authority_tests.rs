@@ -145,10 +145,10 @@ async fn a_review_allows_once() {
 }
 
 #[tokio::test]
-async fn agents_and_other_devices_cannot_review_allow_or_sign() {
+async fn agents_cannot_review_allow_or_sign() {
     let f = fixture();
     let hash = waiting(&f.plugins, "evil").await;
-    for caller in [Caller::Agent { chat: Some("chat-1".into()) }, Caller::Peer { device: None }] {
+    for caller in [Caller::Agent { chat: Some("chat-1".into()) }, Caller::Agent { chat: None }] {
         let minted = with_caller(
             caller.clone(),
             call(&f.plugins, methods::REVIEW_PLUGIN, json!({ "id": "evil", "hash": hash })),
@@ -316,7 +316,7 @@ async fn an_agent_cannot_choose_where_a_template_is_exported() {
     let f = fixture();
     let outside = tempfile::tempdir().unwrap();
     let path = outside.path().join("x.zeron-template");
-    for caller in [Caller::Agent { chat: None }, Caller::Peer { device: None }] {
+    for caller in [Caller::Agent { chat: None }, Caller::Agent { chat: Some("chat-1".into()) }] {
         let refused = with_caller(
             caller,
             call(
@@ -337,7 +337,7 @@ async fn an_agent_exports_a_plugin_only_to_the_exports_folder() {
     call(&f.plugins, methods::NEW_PLUGIN, json!({ "id": "hello", "name": "Hello" })).await.unwrap();
     let outside = tempfile::tempdir().unwrap();
     let path = outside.path().join("x.zeron-plugin");
-    for caller in [Caller::Agent { chat: None }, Caller::Peer { device: None }] {
+    for caller in [Caller::Agent { chat: None }, Caller::Agent { chat: Some("chat-1".into()) }] {
         let refused = with_caller(
             caller,
             call(&f.plugins, methods::EXPORT_PLUGIN, json!({ "id": "hello", "to": path.display().to_string() })),

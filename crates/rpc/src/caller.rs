@@ -4,7 +4,6 @@ use std::future::Future;
 pub enum Caller {
     Local,
     Agent { chat: Option<String> },
-    Peer { device: Option<String> },
 }
 
 impl Caller {
@@ -16,7 +15,6 @@ impl Caller {
         match self {
             Caller::Local => None,
             Caller::Agent { chat } => Some(serde_json::json!({ "agent": true, "chat": chat })),
-            Caller::Peer { device } => Some(serde_json::json!({ "peer": true, "device": device })),
         }
     }
 }

@@ -871,9 +871,6 @@ fn shown_to(caller: &zeron_rpc::Caller, mut snapshot: McpServersSnapshot) -> Mcp
         server.url = server.url.as_deref().and_then(gateway::url_origin);
         server.args.clear();
     }
-    if matches!(caller, zeron_rpc::Caller::Peer { .. }) {
-        snapshot.requests.clear();
-    }
     snapshot
 }
 

@@ -196,11 +196,8 @@ pub mod methods {
     pub const SERVE_PLUGIN_TOOLS: &str = "ServePluginTools";
     pub const PLUGIN_TOOL_RESULT: &str = "PluginToolResult";
     pub const PLUGIN_SEND: &str = "PluginSend";
-    pub const PLUGIN_DELIVER: &str = "PluginDeliver";
     pub const CALL_PLUGIN_SERVICE: &str = "CallPluginService";
-    pub const SERVE_PLUGIN_CALL: &str = "ServePluginCall";
     pub const PLUGIN_AGENTS: &str = "PluginAgents";
-    pub const SERVE_PLUGIN_AGENTS: &str = "ServePluginAgents";
     pub const WATCH_PLUGIN_CHANNEL: &str = "WatchPluginChannel";
     pub const PLUGIN_SIGNING_KEY: &str = "PluginSigningKey";
     pub const CHECK_PLUGIN_KEY: &str = "CheckPluginKey";
@@ -497,7 +494,7 @@ mod tests {
             assert!(agent_allowed(method), "{method}");
         }
         assert!(!agent_allowed(methods::RESOLVE_MCP_REQUEST));
-        for method in [methods::PLUGIN_AGENTS, methods::SERVE_PLUGIN_AGENTS, methods::REVIEW_PLUGIN, methods::STAGE_PLUGIN_PACKAGE, methods::DECIDE_PLUGIN, methods::ADD_AGENT_API_KEY] {
+        for method in [methods::PLUGIN_AGENTS, methods::REVIEW_PLUGIN, methods::STAGE_PLUGIN_PACKAGE, methods::DECIDE_PLUGIN, methods::ADD_AGENT_API_KEY] {
             assert!(!agent_allowed(method), "{method}");
         }
     }

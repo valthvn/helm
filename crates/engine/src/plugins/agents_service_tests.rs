@@ -219,33 +219,24 @@ async fn agents_a_window_hears_its_events_over_its_channel() {
 }
 
 #[tokio::test]
-async fn agents_another_device_is_decided_by_this_devices_grants() {
+async fn agents_a_window_acts_by_its_plugins_grants() {
     let f = fixture();
-    let own_key = || signing::load_key(&f.plugins.inner.data_dir).map(|k| k.public());
-    let serve = |version: &str, op: &str, key: Option<String>| {
-        json!({ "plugin": "svc", "version": version, "authorKey": key, "from": "dev-2", "op": op, "args": { "provider": "claude-code", "account": "a2" } })
+    let ask = |op: &str| {
+        call(&f.plugins, methods::PLUGIN_AGENTS, json!({ "plugin": "svc", "op": op, "args": { "provider": "claude-code", "account": "a2" } }))
     };
-    let refused = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("1.0.0", "usage", None)).await;
+    let refused = ask("usage").await;
     assert_eq!(refused["reason"], "not_installed", "{refused}");
     write(&f.plugins, &["ui.add", "usage.read", "accounts.switch"], None).await;
-    let refused = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("1.0.0", "usage", own_key())).await;
-    assert_eq!(refused["reason"], "not_approved", "waiting to be allowed here: {refused}");
     allow(&f.plugins).await;
-    let refused = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("2.0.0", "usage", own_key())).await;
-    assert_eq!(refused["reason"], "version_mismatch", "{refused}");
-    let refused = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("1.0.0", "usage", None)).await;
-    assert_eq!(refused["reason"], "other_author", "{refused}");
-    let usage = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("1.0.0", "usage", own_key())).await;
+    let usage = ask("usage").await;
     assert_eq!(usage["ok"], true, "{usage}");
-    let refused = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("1.0.0", "accounts", own_key())).await;
+    let refused = ask("accounts").await;
     assert_eq!(refused["reason"], "not_allowed", "not allowed accounts.read here: {refused}");
-    let switched = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("1.0.0", "switch_account", own_key())).await;
+    let switched = ask("switch_account").await;
     assert_eq!(switched["ok"], true, "{switched}");
     assert_eq!(f.host.activations.load(Ordering::SeqCst), 1);
     let offline = call(&f.plugins, methods::PLUGIN_AGENTS, json!({ "plugin": "svc", "op": "usage", "device": "dev-9" })).await;
     assert_eq!(offline["reason"], "offline", "{offline}");
-    let refused = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve("1.0.0", "set_default_model", own_key())).await;
-    assert_eq!(refused["reason"], "bad_call", "{refused}");
 }
 
 #[tokio::test]
@@ -431,18 +422,14 @@ async fn messages_a_service_without_messages_send_is_refused() {
 }
 
 #[tokio::test]
-async fn messages_a_window_and_another_device_send_by_this_devices_grants() {
+async fn messages_a_window_sends_by_its_plugins_grants() {
     let f = fixture();
     write(&f.plugins, &["ui.add", "messages.send"], None).await;
     allow(&f.plugins).await;
     let sent = call(&f.plugins, methods::PLUGIN_AGENTS, json!({ "plugin": "svc", "op": "send_message", "args": { "chat": "c1", "text": "hi" } })).await;
     assert_eq!(sent["ok"], true, "{sent}");
-    let own_key = signing::load_key(&f.plugins.inner.data_dir).map(|k| k.public());
-    let serve = json!({ "plugin": "svc", "version": "1.0.0", "authorKey": own_key, "from": "dev-2", "op": "send_message", "args": { "chat": "c1", "text": "from afar" } });
-    let remote = call(&f.plugins, methods::SERVE_PLUGIN_AGENTS, serve).await;
-    assert_eq!(remote["ok"], true, "{remote}");
-    assert_eq!(delivered(&f).len(), 2);
-    assert!(!zeron_rpc::agent_allowed(methods::PLUGIN_AGENTS) && !zeron_rpc::agent_allowed(methods::SERVE_PLUGIN_AGENTS));
+    assert_eq!(delivered(&f).len(), 1);
+    assert!(!zeron_rpc::agent_allowed(methods::PLUGIN_AGENTS));
 }
 
 #[tokio::test]
