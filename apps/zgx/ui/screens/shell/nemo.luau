@@ -2,32 +2,15 @@
 
 local api = require("@account/nemo")
 local control = require("@ds/control")
+local Captain = require("@ds/captain").Captain
 local locale = require("@ds/locale")
 local route = require("@app/screens/shell/route")
 
 local M = {}
 
-export type PortraitProps = { size: number | () -> number, large: boolean?, id: string? }
-
--- The portrait is drawn in waves (tools/nemo_portrait.py): "small" has fewer, for 52 points, "large" is for 100 and up.
-function M.Portrait(props: PortraitProps): Node
-	return ui.div {
-		id = props.id,
-		w = props.size,
-		h = props.size,
-		shrink = 0,
-		overflow = "hidden",
-		rounded = "$radius.full",
-		border = 1,
-		border_color = "$border",
-		ui.image {
-			src = if props.large then "assets/nemo/large.png" else "assets/nemo/small.png",
-			w = "100%",
-			h = "100%",
-			fit = "cover",
-			label = ui.t("shell.nemo.portrait"),
-		},
-	}
+-- Their face, which shows what they are doing.
+function M.Portrait(props: { size: number | () -> number, large: boolean?, id: string? }): Node
+	return Captain { id = props.id, size = props.size, large = props.large, mood = api.mood }
 end
 
 -- Loaded when pressed: the conversation's page needs this portrait.
@@ -35,6 +18,8 @@ local function open()
 	local nemo: any = require("@app/screens/chat/nemo")
 	nemo.open()
 end
+
+local MOODS = { idle = "off_call", listening = "listening", thinking = "thinking", speaking = "speaking" }
 
 local function waits(): boolean
 	return #api.asks:get() > 0
@@ -77,7 +62,7 @@ function M.Card(): Node
 			ui.text { "Nemo", literal = true, text_size = "$font.size.md", weight = "$font.weight.semibold", color = "$text.primary" },
 			ui.text {
 				function(): string
-					return locale.s(if waits() then "shell.nemo.waits" else "shell.nemo.off_call")
+					return if waits() then locale.s("shell.nemo.waits") else locale.s(`shell.nemo.{MOODS[api.mood()]}`)
 				end,
 				truncate = true,
 				text_size = "$font.size.xs",

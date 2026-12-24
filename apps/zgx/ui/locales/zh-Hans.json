@@ -2596,9 +2596,17 @@
     },
     "nemo": {
       "open": "前往 Nemo",
-      "portrait": "船长 Nemo",
+      "portrait": {
+        "idle": "船长 Nemo",
+        "listening": "船长 Nemo，正在聆听",
+        "thinking": "船长 Nemo，正在思考",
+        "speaking": "船长 Nemo，正在说话"
+      },
       "off_call": "未在通话中",
-      "waits": "等待你的同意"
+      "waits": "等待你的同意",
+      "listening": "正在聆听",
+      "thinking": "正在思考",
+      "speaking": "正在说话"
     },
     "quota": {
       "title": "订阅剩余额度",

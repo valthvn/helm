@@ -39,6 +39,8 @@ struct Sessions {
     /// What Nemo waits for the person to allow, and each window's copy of it.
     asks: RefCell<Json>,
     asks_shared: RefCell<Vec<(u64, Shared)>>,
+    /// Whether Nemo is at work on an answer.
+    busy_shared: RefCell<Vec<(u64, Shared)>>,
     /// The last things put before the person, numbered, and how many there were.
     shown: RefCell<Vec<Json>>,
     shown_count: Cell<u64>,
@@ -619,6 +621,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     s.shared.borrow_mut().push((window, host.shared("sessions", s.value())));
     let asks = crate::plugins::json_value(&list_or_empty(&s.asks.borrow()));
     s.asks_shared.borrow_mut().push((window, host.shared("nemo.asks", asks)));
+    s.busy_shared.borrow_mut().push((window, host.shared("nemo.busy", Value::Bool(nemo_works(&s.live.borrow())))));
     // A window opened now shows nothing of before.
     s.shown_shared.borrow_mut().push((window, host.shared("nemo.shown", Value::List(Vec::<Value>::new().into()))));
     let me = Rc::downgrade(&s);
@@ -627,6 +630,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             s.shared.borrow_mut().retain(|(w, _)| *w != window);
             s.asks_shared.borrow_mut().retain(|(w, _)| *w != window);
             s.shown_shared.borrow_mut().retain(|(w, _)| *w != window);
+            s.busy_shared.borrow_mut().retain(|(w, _)| *w != window);
         }
     });
     if !s.watching.replace(true) {
@@ -847,6 +851,11 @@ enum Slot {
 /// Several can come before the screen is drawn again.
 const SHOWN_AT_ONCE: usize = 8;
 
+fn nemo_works(live: &Json) -> bool {
+    let nemo = |s: &&Json| s["chatId"].as_str().is_some_and(zeron_proto::nemo::is_nemo_chat);
+    live.as_array().into_iter().flatten().filter(nemo).any(|s| s["status"] == "working")
+}
+
 fn list_or_empty(list: &Json) -> Json {
     if list.is_array() { list.clone() } else { json!([]) }
 }
@@ -1040,9 +1049,20 @@ impl Sessions {
         self.live_at.borrow_mut().forget();
         self.live_rows.borrow_mut().rebuild(&self.live.borrow());
         self.layout.borrow_mut().take();
+        self.tell_nemo_works();
+    }
+
+    fn tell_nemo_works(&self) {
+        let works = nemo_works(&self.live.borrow());
+        for (_, shared) in self.busy_shared.borrow().iter() {
+            shared.set(Value::Bool(works));
+        }
     }
 
     fn live_moved(&self, touched: &[&str]) {
+        if touched.iter().any(|chat| zeron_proto::nemo::is_nemo_chat(chat)) {
+            self.tell_nemo_works();
+        }
         let live = self.live.borrow();
         let rows = live.as_array().map(Vec::as_slice).unwrap_or_default();
         let mut at = self.live_at.borrow_mut();
@@ -1854,6 +1874,15 @@ pub(crate) fn unix_seconds(stamp: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nemo_works_only_while_their_own_conversation_does() {
+        let live = |chat: &str, status: &str| json!([{ "chatId": "t1", "status": "working" }, { "chatId": chat, "status": status }]);
+        assert!(nemo_works(&live("nemo-1", "working")));
+        assert!(!nemo_works(&live("nemo-1", "idle")));
+        assert!(!nemo_works(&live("t2", "working")));
+        assert!(!nemo_works(&Json::Null));
+    }
+
     #[test]
     fn nemos_conversation_is_in_no_list_and_the_tasks_nemo_started_are() {
         assert_eq!(place_of(&json!({ "id": "nemo-1" })), Place::Hidden);
