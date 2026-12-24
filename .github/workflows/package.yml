@@ -107,7 +107,8 @@ jobs:
           app="$HOME/.helm-ade/app/current"
           grep -q 'MIT License' "$app/LICENSE"
           grep -q "Nemo's voice" "$app/THIRD_PARTY_NOTICES.md"
-          grep -q 'CC BY-SA 4.0' "$app/licenses/speech-models.txt"
+          grep -q 'CC BY-SA 4.0' "$app/THIRD_PARTY_NOTICES.md"
+          grep -q 'Parakeet' "$app/licenses/speech-models.txt"
           test -s "$app/licenses/rust-crates.txt"
       - name: A task without a window
         run: chmod +x package_smoke && ./package_smoke "$HOME/.local/bin/helm-ade" headless
@@ -214,7 +215,8 @@ jobs:
         run: |
           foreach ($pair in @(
             @('LICENSE', 'MIT License'), @('THIRD_PARTY_NOTICES.md', "Nemo's voice"),
-            @('licenses/speech-models.txt', 'CC BY-SA 4.0'), @('licenses/rust-crates.txt', 'Rust crates contained in Helm')
+            @('THIRD_PARTY_NOTICES.md', 'CC BY-SA 4.0'), @('licenses/speech-models.txt', 'Parakeet'),
+            @('licenses/rust-crates.txt', 'Rust crates contained in Helm')
           )) {
             if (-not (Select-String -Quiet -SimpleMatch -LiteralPath "$env:APP/$($pair[0])" -Pattern $pair[1])) { throw "$($pair[0]) doesn't say '$($pair[1])'" }
           }
