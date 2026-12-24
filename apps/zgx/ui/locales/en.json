@@ -901,7 +901,7 @@
       "unstar": "Unstar",
       "fast_mode": "Fast mode",
       "default": "Default",
-      "reasoning": "REASONING",
+      "reasoning": "EFFORT",
       "account": "Account",
       "account_of": "{name} account",
       "no_account": "None",
@@ -917,7 +917,11 @@
       "not_found_hint": "Nothing in {where} matches “{q}”",
       "where_starred": "starred models",
       "where_models": "models",
-      "add_key": "Add {name} API key"
+      "add_key": "Add {name} API key",
+      "agents": "Agents",
+      "left": "{percent}% left",
+      "trial": "on trial",
+      "more": "Other agents…"
     },
     "effort_slider": {
       "reasoning": "Reasoning"
@@ -1144,6 +1148,14 @@
         "attachments": "No attachments match “{q}”"
       },
       "placeholder": "Search files, tasks, attachments"
+    },
+    "effort": {
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high",
+      "max": "Max"
     }
   },
   "settings": {
@@ -2791,7 +2803,7 @@
       "couldnt_create": "Couldn't create the side task."
     },
     "zeron_commands": {
-      "model": "Helm: choose agent, model, and reasoning",
+      "model": "Helm: choose agent, model and effort; add a few letters to search",
       "new": "Helm: start a new task",
       "resume": "Helm: search and open tasks",
       "settings": "Helm: open settings",
@@ -3010,6 +3022,25 @@
       "no_wait": "Don't wait",
       "again": "Try again",
       "failed": "The task couldn't go on"
+    },
+    "agent": {
+      "not_installed": "not installed",
+      "installing": "installing…",
+      "off": "turned off",
+      "no_account": "no account",
+      "install": "Install {agent}",
+      "turn_on": "Turn {agent} on",
+      "sign_in": "Sign in to {agent}"
+    },
+    "model_words": {
+      "fable": "For the longest, hardest work",
+      "opus": "Strong, for difficult tasks",
+      "sonnet": "Balanced, for every day",
+      "haiku": "Fast, for small tasks",
+      "mini": "Fast, for small tasks",
+      "spark": "Very fast, for quick edits",
+      "codex": "Tuned for code",
+      "gpt": "Strong, for difficult tasks"
     }
   },
   "panel": {

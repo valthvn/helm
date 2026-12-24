@@ -189,7 +189,7 @@ test("a side chat's own model shows in its picker; a changed pick goes with its 
 	expect(app:has('.side-chat-tab >> role:button "Model" >> "GPT-6.1"')).to_be(true)
 	app:click('.side-chat-tab >> role:button "Model"')
 	app:frames(30)
-	expect(app:has('role:option "GPT-6.1 mini"')).to_be(true)
+	expect(app:has('role:option ~"GPT-6.1 mini"')).to_be(true)
 	app:key("Escape")
 	app:frames(10)
 	app:set_state("chat_lane_model_side-a", "codex/gpt-6.1-mini")
@@ -256,7 +256,7 @@ test("a new side chat's footer is the chat page's: access, where it works, the m
 		return tonumber((app:tree(target):match(" (%-?%d+),%-?%d+ %d+x%d+"))) or -1
 	end
 	local a, b, m = x('.side-chat-tab >> role:button "Access"'), x('.side-chat-tab >> role:button "Branch"'), x('.side-chat-tab >> role:button "Model"')
-	expect(a < b and b < m).to_be(true)
+	expect(m < a and a < b).to_be(true)
 	app:type('.side-chat-tab >> role:textbox', "hi")
 	app:key("Enter")
 	app:frames(30)

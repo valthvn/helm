@@ -81,6 +81,12 @@ do
 		note(`switch_on:{key}:{id}:{account}`)
 		return { after = function(_: any, done: (any) -> ()) done(nil) end }
 	end
+	stub_agents.load = function()
+		note("load_agents")
+	end
+	stub_agents.install = function(id: string)
+		note(`install:{id}`)
+	end
 	stub_agents.sign_in_to = function(id: string, provider: string)
 		note(`sign_in_to:{id}:{provider}`)
 	end

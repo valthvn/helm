@@ -33,19 +33,19 @@ test("moving between models keeps the reasoning slider", function()
 	settle(app)
 	app:click('role:button "Model"')
 	settle(app)
-	local groove = node(app, nil, "REASONING")
-	local title = node(app, "text", "REASONING")
+	local groove = node(app, nil, "EFFORT")
+	local title = node(app, "text", "EFFORT")
 	expect(groove).never.to_be_nil()
 
 	app:set_state("test_picker_model", "opus")
 	settle(app)
-	expect(`groove @{node(app, nil, "REASONING")}`).to_be(`groove @{groove}`)
-	expect(`title @{node(app, "text", "REASONING")}`).to_be(`title @{title}`)
+	expect(`groove @{node(app, nil, "EFFORT")}`).to_be(`groove @{groove}`)
+	expect(`title @{node(app, "text", "EFFORT")}`).to_be(`title @{title}`)
 	app:set_state("test_picker_model", "gpt")
 	settle(app)
-	expect(`groove @{node(app, nil, "REASONING")}`).to_be(`groove @{groove}`)
+	expect(`groove @{node(app, nil, "EFFORT")}`).to_be(`groove @{groove}`)
 	expect(app:state("test_picker_effort")).to_be("medium")
-	app:click('"REASONING"[2]')
+	app:click('"EFFORT"[2]')
 	app:key("End")
 	settle(app)
 	expect(app:state("test_picker_effort")).to_be("xhigh")
@@ -53,10 +53,10 @@ test("moving between models keeps the reasoning slider", function()
 
 	app:set_state("test_picker_model", "mini")
 	settle(app)
-	expect(node(app, nil, "REASONING")).to_be_nil()
+	expect(node(app, nil, "EFFORT")).to_be_nil()
 	app:set_state("test_picker_model", "sonnet")
 	settle(app)
-	expect(node(app, nil, "REASONING")).never.to_be_nil()
+	expect(node(app, nil, "EFFORT")).never.to_be_nil()
 end)
 
 test("a model's options sit under it, above its reasoning, and are picked beside it", function()
@@ -68,7 +68,7 @@ test("a model's options sit under it, above its reasoning, and are picked beside
 	settle(app)
 	local lead = line_of(app, 'button "Lead"')
 	local sidekick = line_of(app, 'button "Sidekick"')
-	local reasoning = line_of(app, '"REASONING"')
+	local reasoning = line_of(app, '"EFFORT"')
 	expect(lead).never.to_be_nil()
 	expect(sidekick).never.to_be_nil()
 	expect(reasoning).never.to_be_nil()
@@ -89,13 +89,13 @@ test("a model's options sit under it, above its reasoning, and are picked beside
 	app:set_state("test_picker_model", "sonnet")
 	settle(app)
 	expect(line_of(app, 'button "Lead"')).to_be_nil()
-	expect(node(app, nil, "REASONING")).never.to_be_nil()
+	expect(node(app, nil, "EFFORT")).never.to_be_nil()
 	expect(app:error()).to_be(nil)
 end)
 
 test("a model's options are as wide as the menu's rows", function()
 	local app = mount("picker_fixture.luau")
-	app:resize(700, 700)
+	app:resize(1000, 700)
 	app:set_state("test_picker_model", "fusion")
 	settle(app)
 	app:click('role:button "Model"')
@@ -126,8 +126,6 @@ test("Fusion is picked like any model, its options then under it", function()
 	app:resize(700, 700)
 	app:click('role:button "Model"')
 	settle(app)
-	app:click(".folded")
-	settle(app)
 	app:click('role:tab "Devin"')
 	settle(app)
 	app:hover('role:option ~"Fusion"')
@@ -154,8 +152,6 @@ test("moving between tabs keeps the panel's size, its list changing in place", f
 	settle(app)
 	app:click('role:button "Model"')
 	settle(app)
-	app:click(".folded")
-	settle(app)
 	local function panel(): (string?, string?)
 		for line in app:tree():gmatch("[^\n]+") do
 			local id, size = line:match("@(%d+) dialog %S+ (%d+x%d+)")
@@ -167,14 +163,14 @@ test("moving between tabs keeps the panel's size, its list changing in place", f
 	end
 	local id, size = panel()
 	expect(id).never.to_be_nil()
-	local reasoning = app:count('"REASONING"')
+	local reasoning = app:count('"EFFORT"')
 	for _, tab in { "Codex", "Starred", "Devin", "Claude" } do
 		app:click(`role:tab "{tab}"`)
 		for _ = 1, 20 do
 			app:frames(1)
 			local now_id, now_size = panel()
 			expect(`{tab}: @{now_id} {now_size}`).to_be(`{tab}: @{id} {size}`)
-			expect(app:count('"REASONING"')).to_be(reasoning)
+			expect(app:count('"EFFORT"')).to_be(reasoning)
 		end
 	end
 	expect(app:has('role:option ~"Sonnet"')).to_be(true)
@@ -231,5 +227,62 @@ test("a model its catalog doesn't list keeps its agent's mark and tab", function
 	settle(app)
 	expect(app:tree():find("Search Devin models", 1, true) ~= nil).to_be(true)
 	expect(app:tree():find("Search Claude models", 1, true) ~= nil).to_be(false)
+	expect(app:error()).to_be_nil()
+end)
+
+local function agent(id: string, name: string, more: { [string]: any }): any
+	local a: any = { id = id, name = name, installed = true, can_install = true, enabled = true, installing = false, login = "idle", accounts = { { id = "a" } } }
+	for k, v in more do
+		a[k] = v
+	end
+	return a
+end
+
+test("each agent says what is left of its subscription, or what is missing and the way out", function()
+	local app = mount("chat_fixture.luau")
+	app:resize(1100, 760)
+	app:command("go_s1")
+	app:set_state("agents", {
+		state = "ready",
+		list = {
+			agent("gemini", "Gemini", { installed = false }),
+			agent("codex", "Codex", { installed = false, accounts = {} }),
+			agent("claude-code", "Claude", {}),
+		},
+	})
+	app:set_state("agents.on_device", { [""] = { ["claude-code"] = { { id = "a1", email = "a@example.test", active = true, can_switch = true, windows = { { label = "5h", used = 0.38 } } } } } })
+	settle(app)
+	app:click('role:button "Model"')
+	settle(app)
+	expect(app:has('role:tab "Claude" >> "62% left"')).to_be(true)
+	expect(app:has('role:tab "Codex" >> "not installed"')).to_be(true)
+	expect(app:has('role:tab "Gemini"')).to_be(false)
+	expect(app:has('"Install Codex"')).to_be(false)
+	app:click('role:tab "Codex"')
+	settle(app)
+	app:click('"Install Codex"')
+	settle(app)
+	expect(app:state("calls")).to_contain("install:codex")
+	app:click("#model-picker-more")
+	settle(app)
+	expect(app:state("shell_route_path")).to_be("/settings/providers")
+	expect(app:error()).to_be_nil()
+end)
+
+test("/model and a few letters opens the panel on that search, under the agent it belongs to", function()
+	local app = mount("chat_fixture.luau")
+	app:resize(1100, 760)
+	app:command("go_s1")
+	settle(app)
+	app:type('role:textbox "Message"', "/model son")
+	settle(app)
+	app:key("Enter")
+	settle(app)
+	expect(app:text('role:textbox "Message"')).to_be("")
+	expect(app:has('role:option ~"Sonnet"')).to_be(true)
+	expect(app:has('role:option ~"Opus"')).to_be(false)
+	app:key("Enter")
+	settle(app)
+	expect(tostring(app:state("chat_model"))).to_contain("sonnet")
 	expect(app:error()).to_be_nil()
 end)

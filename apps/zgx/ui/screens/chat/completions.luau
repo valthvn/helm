@@ -149,10 +149,14 @@ function M.bind(b: Bind): { [string]: any }
 		elseif given["/"] == nil then
 			return given
 		end
-		local slash = table.clone(given["/"] or {})
+		-- Choosing a model is Helm's own, whatever the agent has under that name.
+		local slash = {}
 		local taken: { [string]: boolean } = {}
-		for _, c in slash do
-			taken[c.value] = true
+		for _, c in given["/"] or {} do
+			if c.value ~= "model" then
+				table.insert(slash, c)
+				taken[c.value] = true
+			end
 		end
 		if not prefs.completion(b.agent()).separate then
 			for _, skill in given["$"] or {} do
@@ -278,8 +282,8 @@ function M.bind(b: Bind): { [string]: any }
 				return nil
 			end,
 		}) :: any,
-		command_of = function(draft: string): string?
-			return ZeronCommands.of_text(draft, (lists:peek() or {})["/"] or {})
+		command_of = function(draft: string): (string?, string?)
+			return ZeronCommands.of_text(draft, (lists:peek() or {})["/"] or ZeronCommands.rows({}, b.in_chat()))
 		end,
 	}
 end

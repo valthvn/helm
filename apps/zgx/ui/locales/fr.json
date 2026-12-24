@@ -901,7 +901,7 @@
       "unstar": "Retirer des favoris",
       "fast_mode": "Mode rapide",
       "default": "Par défaut",
-      "reasoning": "RÉFLEXION",
+      "reasoning": "EFFORT",
       "account": "Compte",
       "account_of": "Compte {name}",
       "no_account": "Aucun",
@@ -917,7 +917,11 @@
       "not_found_hint": "Rien dans {where} ne correspond à « {q} »",
       "where_starred": "les favoris",
       "where_models": "les modèles",
-      "add_key": "Ajouter une clé API {name}"
+      "add_key": "Ajouter une clé API {name}",
+      "agents": "Agents",
+      "left": "{percent} % restants",
+      "trial": "à l’essai",
+      "more": "Autres agents…"
     },
     "effort_slider": {
       "reasoning": "Réflexion"
@@ -1144,6 +1148,14 @@
         "attachments": "Aucune pièce jointe ne correspond à « {q} »"
       },
       "placeholder": "Rechercher des fichiers, tâches, pièces jointes"
+    },
+    "effort": {
+      "minimal": "minimal",
+      "low": "léger",
+      "medium": "moyen",
+      "high": "élevé",
+      "xhigh": "très élevé",
+      "max": "maximal"
     }
   },
   "settings": {
@@ -2791,7 +2803,7 @@
       "couldnt_create": "Impossible de créer la tâche annexe."
     },
     "zeron_commands": {
-      "model": "Helm : choisir l’agent, le modèle et la réflexion",
+      "model": "Helm : choisir l’agent, le modèle et l’effort ; ajoute quelques lettres pour chercher",
       "new": "Helm : lancer une nouvelle tâche",
       "resume": "Helm : chercher et ouvrir des tâches",
       "settings": "Helm : ouvrir les réglages",
@@ -3010,6 +3022,25 @@
       "no_wait": "Ne pas attendre",
       "again": "Réessayer",
       "failed": "La tâche n’a pas pu continuer"
+    },
+    "agent": {
+      "not_installed": "pas installé",
+      "installing": "installation…",
+      "off": "désactivé",
+      "no_account": "aucun compte",
+      "install": "Installer {agent}",
+      "turn_on": "Activer {agent}",
+      "sign_in": "Se connecter à {agent}"
+    },
+    "model_words": {
+      "fable": "Pour les travaux longs et ardus",
+      "opus": "Fort, pour les tâches difficiles",
+      "sonnet": "Bon équilibre, au quotidien",
+      "haiku": "Rapide, pour les petites tâches",
+      "mini": "Rapide, pour les petites tâches",
+      "spark": "Très rapide, pour les retouches",
+      "codex": "Réglé pour le code",
+      "gpt": "Fort, pour les tâches difficiles"
     }
   },
   "panel": {

@@ -9,7 +9,11 @@ fn ui() -> PathBuf {
 
 pub(crate) fn shown(app: &mut TestApp) -> Vec<(String, f32)> {
     let view = app.bounds("transcript");
-    let tree = app.tree();
+    // The transcript's own words: the message box stands over its foot and has words too.
+    let list = app.find("transcript").expect("the transcript");
+    let opts = zgx_script::driver::TreeOptions { depth: None, budget: usize::MAX, all: false };
+    let (lines, hidden) = zgx_script::driver::tree_lines(&app.ui, &app.handle, Some(list), &opts);
+    let tree = zgx_script::driver::tree_lines_text(&lines, hidden);
     let mut out = Vec::new();
     for line in tree.lines() {
         let Some(at) = line.find(" text \"") else {

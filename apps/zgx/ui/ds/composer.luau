@@ -88,9 +88,15 @@ export type Props = {
 	account_group: ((harness: string, provider: string?) -> ModelPicker.AccountGroup?)?,
 	on_account: ((harness: string, id: string) -> ())?,
 	on_accounts_open: (() -> ())?,
+	-- What the model panel says of each agent beside its models.
+	agents: {
+		missing: () -> { ModelPicker.Harness },
+		standing: (harness: string) -> ModelPicker.Standing?,
+		about: (model: ModelPicker.Model) -> string?,
+		on_more: () -> (),
+	}?,
 	context: (number | () -> number)?,
 	usage: (() -> Usage?)?,
-	over_art: (() -> boolean)?,
 	device: State<string?>?,
 	devices: ({ Device } | State<{ Device }> | () -> { Device })?,
 	checkout: State<string?>?,
@@ -168,6 +174,7 @@ export type Props = {
 	own_bar: { shown: () -> boolean, node: Node }?,
 	drop_overlay: boolean?,
 	open_model: State<number>?,
+	model_seek: State<string>?,
 	model_open: State<boolean>?,
 	mention_enabled: ((trigger: string) -> boolean)?,
 	on_mention: ((item: any, trigger: string, token: string) -> ())?,
@@ -182,6 +189,7 @@ local PROJECT_MIN, PROJECT_MAX, BRANCH_MAX, BRANCH_FLOOR = 44, 140, 180, 36
 local DEVICE_MAX, DEVICE_KEEP, DEVICE_MIN = 120, 72, 36
 local PLACE_CHEVRON = 14
 local CHIP_H, CHIP_RADIUS = 24, "$radius.lg"
+local ATTACH_W = 28 + 6
 local LIFT = "$zeron.space.hair"
 type Folded = { level: number, access_at: { [string]: number }, where_icon: number?, model_at: { [string]: number }? }
 local FOOTER_SIDES, FOOTER_GAP = 20, 4
@@ -766,14 +774,6 @@ fn fill(input: FillInput) -> vec4<f32> {
 local lightboxes = 0
 
 return ui.component(function(props: Props): Node
-	local TRAY_GAP, TRAY_TUCK = "zeron.space.tight", 40
-	local function tray_gap(): number
-		local _ = ui.theme.current:get()
-		return (ui.theme.get(TRAY_GAP) :: number?) or 6
-	end
-	local function tray_h(): number
-		return CHIP_H + tray_gap() * 2 + TRAY_TUCK
-	end
 	local value = props.value
 	local running = props.running
 	local spoken = props.dictation
@@ -1098,17 +1098,20 @@ return ui.component(function(props: Props): Node
 	local burst_steps = 0
 	local burst_f = 0
 	local reset_pending = false
+	-- Squeezed out altogether it measures nothing, which is no reason to wait for it.
+	local where_seen = false
 	local fold = ui.computed(function(): number
 		tried:get()
 		local f, r, m = footer_w:get(), right_w:get(), model_w:get()
-		if f <= 0 or r <= 0 or m <= 0 or r < m - 0.5 then
+		if f <= 0 or m <= 0 then
 			return level
 		end
 		local a = if props.access then access_w:get() else 0
 		local w = if props.branch then where_w:get() else 0
-		if (props.access and a <= 0) or (props.branch and w <= 0) then
+		if (props.access and a <= 0) or (props.branch and w <= 0 and not where_seen) then
 			return level
 		end
+		where_seen = true
 		local says = `{props.model:get()}/{props.effort:get()}`
 		if says ~= model_says then
 			if model_says ~= nil then
@@ -1118,11 +1121,11 @@ return ui.component(function(props: Props): Node
 		end
 		access_at[math.min(left_fold(level), 2)] = a
 		if left_fold(level) >= 3 then
-			where_icon = math.max(where_icon or 0, w)
+			where_icon = if w > 0 then w else where_icon or CHIP_H
 		end
 		model_at[model_fold(level)] = m
 		local chips = (if props.branch then 1 else 0) + (if props.access then 1 else 0)
-		local room = f - FOOTER_SIDES - FOOTER_GAP * math.max(chips, 1) - math.max(0, r - m)
+		local room = f - FOOTER_SIDES - FOOTER_GAP * (chips + 1) - r
 		local function needs(lv: number): number?
 			local left = left_fold(lv)
 			local access_w = access_at[math.min(left, 2)]
@@ -1236,7 +1239,12 @@ return ui.component(function(props: Props): Node
 			account_group = props.account_group,
 			on_account = props.on_account,
 			on_accounts_open = props.on_accounts_open,
-			placement = { side = at, align = "end", offset = 6 },
+			missing = if props.agents then props.agents.missing else nil,
+			standing = if props.agents then props.agents.standing else nil,
+			about = if props.agents then props.agents.about else nil,
+			on_more = if props.agents then props.agents.on_more else nil,
+			seek = props.model_seek,
+			placement = { side = at, align = "start", offset = 6 },
 			open_with = props.open_model,
 			showing = props.model_open,
 			fold = function(): number
@@ -1963,15 +1971,14 @@ return ui.component(function(props: Props): Node
 			else nil,
 	}
 
+	-- With room for two lines the choices stand in the box itself, between its attach button and its microphone.
+	local function inside(): boolean
+		return read(props.expanded) == true
+	end
 	local footer: Node? = nil
-	local footer_on_tray: (() -> boolean)? = nil
 	do
 		local left: { Child } = {}
-		local over_art = props.over_art
-		local function on_tray(): boolean
-			return over_art ~= nil and over_art()
-		end
-		footer_on_tray = on_tray
+		table.insert(left, ui.row { on_resize = measure(model_w, "w"), items = "center", shrink = 0, model })
 		if access then
 			table.insert(left, ui.div { on_resize = measure(access_w, "w"), shrink = 0, access })
 		end
@@ -2166,14 +2173,24 @@ return ui.component(function(props: Props): Node
 			on_resize = measure(footer_w, "w"),
 			relative = true,
 			h = 24,
-			mt = function(): any
-				return if on_tray() then `${TRAY_GAP}` else "$space.2"
+			shrink = 0,
+			hidden = function(): boolean
+				return inside() and (dictating() or asking())
+			end,
+			ml = function(): any
+				return if inside() then ui.raw(view_geometry:get().tray_inset + ATTACH_W, "clear of the attach button") else 0
 			end :: any,
-			mb = function(): any
-				return if on_tray() then `${TRAY_GAP}` else 0
+			mr = function(): any
+				return if inside() then ui.raw(view_geometry:get().tray_inset + trailing_seen:get() + 8, "clear of the send button") else 0
+			end :: any,
+			mt = function(): any
+				if inside() then
+					return ui.raw(-(view_geometry:get().tray_inset + 2 + 24), "on the box's last line")
+				end
+				return "$space.2"
 			end :: any,
 			px = function(): any
-				return if on_tray() then ui.raw(view_geometry:get().tray_inset, "the pill's controls' inset") else "$zeron.space.snug"
+				return if inside() then 0 else "$zeron.space.snug"
 			end :: any,
 			items = "center",
 			gap = "$space.1",
@@ -2204,7 +2221,6 @@ return ui.component(function(props: Props): Node
 				on_resize = measure(right_w, "w"),
 				items = "center",
 				shrink = 0,
-				ui.row { on_resize = measure(model_w, "w"), items = "center", shrink = 0, model },
 				if props.usage
 					then ui.show(function(): boolean
 						local u = (props.usage :: () -> Usage?)()
@@ -2300,37 +2316,7 @@ return ui.component(function(props: Props): Node
 		opacity = function(): number
 			return if disabled() then (ui.theme.get("zeron.disabled") :: number?) or 0.4 else 1
 		end,
-		ui.presence(function(): string?
-			return if footer_on_tray and footer_on_tray() then "tray" else nil
-		end, function(): Node
-			return ui.div {
-				class = "composer-tray",
-				absolute = true,
-				left = 0,
-				right = 0,
-				bottom = 0,
-				h = tray_h,
-				pointer_events = "none",
-				rounded = "$zeron.composer.tray.radius",
-				rounded_tl = 0,
-				rounded_tr = 0,
-				bg = function(): string
-					return if material.see_through() then "$zeron.composer.tint" else "$zeron.composer.solid"
-				end,
-				backdrop_blur = function(): number
-					return if material.see_through() then 16 else 0
-				end,
-			}
-		end, {
-			absolute = true,
-			left = 0,
-			right = 0,
-			bottom = 0,
-			h = tray_h,
-			pointer_events = "none",
-			enter = { opacity = { 0, 1 }, duration = 220, ease = "out(3)" },
-			exit = { opacity = 0, duration = 160 },
-		}),
+
 		ui.column {
 			w_full = true,
 			shrink = 0,
@@ -2358,7 +2344,15 @@ return ui.component(function(props: Props): Node
 			ui.column { ref = deck_size, w_full = true, shrink = 0, trays },
 			ui.popover(m.popover(surface)),
 		},
-		ui.column { ref = footer_size, w_full = true, shrink = 0, footer },
+		ui.column {
+			ref = footer_size,
+			w_full = true,
+			shrink = 0,
+			h = function(): any
+				return if inside() then 0 else nil
+			end :: any,
+			footer,
+		},
 		if tray_pill
 			then ui.row {
 				absolute = true,

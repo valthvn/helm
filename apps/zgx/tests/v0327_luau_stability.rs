@@ -111,15 +111,17 @@ fn file_tree_survives_deleted_and_detached_nodes() {
 fn composer_transcript_and_markdown_do_not_oscillate_across_resizes() {
     let mut app = mount_fixture();
 
-    // Verify Composer starts unfolded at wide width
+    // Verify Composer starts unfolded with room for every chip
+    app.host.set_state("v0327_composer_w", Value::Num(760.)).unwrap();
+    app.frames(12);
     let wide_access_w = app.bounds(r#"#sec-composer >> role:button "Access""#).width;
     assert!(
         wide_access_w > 60.0,
-        "Composer Access chip should start unfolded at 640px (got {wide_access_w})"
+        "Composer Access chip should start unfolded at 760px (got {wide_access_w})"
     );
 
     // Sweep Composer width across all fold/unfold boundaries (level 0 -> 5 -> 0)
-    let widths = [640., 480., 420., 380., 350., 330., 310., 280., 240., 180., 240., 320., 360., 410., 500., 640.];
+    let widths = [640., 480., 420., 380., 350., 330., 310., 280., 240., 180., 240., 320., 360., 410., 500., 640., 760.];
     let mut saw_access_folded = false;
     let mut saw_model_folded = false;
     for w in widths {
@@ -143,7 +145,7 @@ fn composer_transcript_and_markdown_do_not_oscillate_across_resizes() {
     let restored_model_w = app.bounds(r#"#sec-composer >> role:button "Model""#).width;
     assert!(
         restored_access_w > 60.0 && restored_model_w > 60.0,
-        "Composer chips did not unfold back at 640px (access={restored_access_w}, model={restored_model_w})"
+        "Composer chips did not unfold back at 760px (access={restored_access_w}, model={restored_model_w})"
     );
 
     // Fine-grained sweep across the exact fold thresholds (180..440)

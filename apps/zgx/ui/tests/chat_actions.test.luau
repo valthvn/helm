@@ -533,26 +533,6 @@ local function listed(app: any): boolean
 	return false
 end
 
-test("the model picker opens folded, the list a press away", function()
-	local app = mount("chat_fixture.luau")
-	app:resize(900, 700)
-	open(app, "s2")
-	app:click('role:button "Model"')
-	settle(app)
-	expect(listed(app)).to_be(true)
-	expect(searching(app)).to_be(false)
-	app:click(".folded")
-	settle(app)
-	expect(searching(app)).to_be(true)
-	app:key("Escape")
-	settle(app)
-	expect(listed(app)).to_be(true)
-	expect(searching(app)).to_be(false)
-	app:key("Escape")
-	settle(app)
-	expect(listed(app)).to_be(false)
-end)
-
 test("a model's options are picked under it in the composer's picker", function()
 	local app = mount("chat_fixture.luau")
 	app:resize(900, 700)

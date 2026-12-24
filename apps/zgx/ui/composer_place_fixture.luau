@@ -2,9 +2,6 @@ ui.theme.strict("warn")
 local ds = require("@ds")
 local Composer = require("@ds/composer")
 ds.setup()
-if ui.state("test_place_radii", "default"):peek() == "hot" or ui.shared("test_place_hot_radii", false):peek() == true then
-	ui.theme.tokens { zeron = { composer = { radius = 36, tray = { radius = 24 } } } }
-end
 
 local art = ui.state("test_place_art", true)
 local effect = ui.state("test_place_effect", "scanlines")
@@ -148,9 +145,6 @@ return ui.column {
 			end,
 			usage = function(): Composer.Usage?
 				return usage:get()
-			end,
-			over_art = function(): boolean
-				return art:get()
 			end,
 		},
 	},

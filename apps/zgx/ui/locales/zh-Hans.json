@@ -917,7 +917,11 @@
       "not_found_hint": "{where}中没有与“{q}”匹配的内容",
       "where_starred": "已加星标的模型",
       "where_models": "模型",
-      "add_key": "添加 {name} API 密钥"
+      "add_key": "添加 {name} API 密钥",
+      "agents": "智能体",
+      "left": "剩余 {percent}%",
+      "trial": "试用",
+      "more": "其他智能体…"
     },
     "effort_slider": {
       "reasoning": "推理强度"
@@ -1144,6 +1148,14 @@
         "attachments": "没有与“{q}”匹配的附件"
       },
       "placeholder": "搜索文件、任务和附件"
+    },
+    "effort": {
+      "minimal": "极低",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "极高",
+      "max": "最高"
     }
   },
   "settings": {
@@ -2791,7 +2803,7 @@
       "couldnt_create": "无法创建侧边任务。"
     },
     "zeron_commands": {
-      "model": "Helm：选择智能体、模型和推理强度",
+      "model": "Helm：选择智能体、模型和强度；加几个字母即可搜索",
       "new": "Helm：开始新任务",
       "resume": "Helm：搜索并打开任务",
       "settings": "Helm：打开设置",
@@ -3010,6 +3022,25 @@
       "no_wait": "不再等待",
       "again": "重试",
       "failed": "任务无法继续"
+    },
+    "agent": {
+      "not_installed": "未安装",
+      "installing": "正在安装…",
+      "off": "已停用",
+      "no_account": "无账号",
+      "install": "安装 {agent}",
+      "turn_on": "启用 {agent}",
+      "sign_in": "登录 {agent}"
+    },
+    "model_words": {
+      "fable": "适合最长、最难的工作",
+      "opus": "能力强，适合困难任务",
+      "sonnet": "均衡，适合日常",
+      "haiku": "快速，适合小任务",
+      "mini": "快速，适合小任务",
+      "spark": "极快，适合小修改",
+      "codex": "针对代码优化",
+      "gpt": "能力强，适合困难任务"
     }
   },
   "panel": {

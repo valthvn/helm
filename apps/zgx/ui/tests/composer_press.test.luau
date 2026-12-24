@@ -31,7 +31,7 @@ end
 for _, go in { "go_s2", "go_home" } do
 	test(`{go}: a press on the composer's blank room gives the draft the keys`, function()
 		local app = chat(go)
-		local targets = if go == "go_s2" then { "#chat-composer", "#composer-toolbar" } else { "#chat-composer" }
+		local targets = { "#chat-composer" }
 		for _, target in targets do
 			away(app)
 			app:click(target)

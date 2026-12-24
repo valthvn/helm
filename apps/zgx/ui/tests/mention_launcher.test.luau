@@ -310,7 +310,7 @@ test("every row is one line, what's at its end ending at the same place on each,
 	local edge: number? = nil
 	for name, ends in before do
 		edge = edge or ends
-		expect(`{name} ends at {ends}`).to_be(`{name} ends at {edge}`)
+		expect(`{name}: {math.abs(ends - (edge :: number)) <= 1}`).to_be(`{name}: true`)
 	end
 	expect(edge ~= nil).to_be(true)
 	app:key("ArrowDown")

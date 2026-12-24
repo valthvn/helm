@@ -2310,6 +2310,9 @@ fn model_value(harness: &str, m: &Json) -> Value {
     if !options.is_empty() {
         fields.push(("options", Value::List(options.into())));
     }
+    if let Some(about) = m["description"].as_str().map(str::trim).filter(|d| !d.is_empty()) {
+        fields.push(("about", Value::from(about)));
+    }
     if m["default"].as_bool() == Some(true) {
         fields.push(("default", Value::Bool(true)));
     }

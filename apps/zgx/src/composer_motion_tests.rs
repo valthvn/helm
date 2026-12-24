@@ -218,7 +218,7 @@ fn composer_width_only_resize_publishes_the_frame_without_animating_and_preserve
 }
 
 #[test]
-fn removing_last_attachment_to_skinny_avoids_transcript_repaint_storm() {
+fn removing_the_last_attachment_avoids_transcript_repaint_storm() {
     use std::path::PathBuf;
     use zgx::input::InputEvent;
 
@@ -288,7 +288,7 @@ fn removing_last_attachment_to_skinny_avoids_transcript_repaint_storm() {
         drop_path(&mut app, path);
         let expanded_h = app.bounds("#chat-composer").height;
         assert!(
-            expanded_h > 180.0,
+            expanded_h > 150.0,
             "{label}: expected expanded composer with cargo + inline chip, got {expanded_h}"
         );
         let _ = app.ui.scene.borrow_mut().flush();
@@ -338,8 +338,8 @@ fn removing_last_attachment_to_skinny_avoids_transcript_repaint_storm() {
 
         let settled_h = app.bounds("#chat-composer").height;
         assert!(
-            (settled_h - 81.0).abs() < 2.0,
-            "{label}: composer should settle to compact skinny height (~81), got {settled_h:.2}"
+            (settled_h - 120.0).abs() < 2.0,
+            "{label}: composer should settle to its height at rest (~120), got {settled_h:.2}"
         );
         assert!(
             max_anim_frame_damage < 250_000.0,

@@ -541,6 +541,7 @@ function M.add_to_chat(paths: { string }, root: string?, key: string?): { any }
 end
 
 M.open_model = ui.shared("chat.composer.open_model", 0)
+M.model_seek = ui.shared("chat.composer.model_seek", "")
 M.composer_shown = ui.shared("chat.composer.shown", 0)
 local function composers(): number
 	local n: any = M.composer_shown:peek()
@@ -552,10 +553,11 @@ end
 function M.composer_gone()
 	M.composer_shown:set(math.max(0, composers() - 1))
 end
-function M.open_model_picker(): boolean
+function M.open_model_picker(sought: string?): boolean
 	if composers() <= 0 then
 		return false
 	end
+	M.model_seek:set(sought or "")
 	M.open_model:set(M.open_model:peek() + 1)
 	return true
 end
@@ -1156,6 +1158,94 @@ end
 -- The key this computer's accounts are kept under.
 local HERE = ""
 
+-- What to pick each of the two supported agents' models for; another's says it in its own words.
+local FAMILIES = {
+	["claude-code"] = { "fable", "opus", "sonnet", "haiku" },
+	codex = { "mini", "spark", "codex", "gpt" },
+}
+local function about(m: any): string?
+	local name = string.lower(`{m.value} {m.label}`)
+	for _, family in FAMILIES[m.harness] or {} do
+		if string.find(string.gsub(name, "^[^/]+/", ""), family, 1, true) then
+			return locale.s(`chat.model_words.{family}`)
+		end
+	end
+	return m.about
+end
+
+local function agent_of(id: string): any
+	for _, a in agents.now:get().list do
+		if a.id == id then
+			return a
+		end
+	end
+	return nil
+end
+
+-- The agents Helm supports are offered whether they are here or not; another only once it is.
+local function missing(): { any }
+	local out = {}
+	for _, a in agents.vouched_first(agents.now:get().list) do
+		if a.installed or not agents.experimental(a.id) then
+			table.insert(out, { id = a.id, label = a.name, mark = a.mark or "claude", icon = a.icon })
+		end
+	end
+	return out
+end
+
+local function standing(id: string): any
+	local trial = agents.experimental(id)
+	local a: any = agent_of(id)
+	if a and a.installing then
+		return { note = locale.s("chat.agent.installing") }
+	elseif a and not a.installed then
+		return {
+			note = locale.s("chat.agent.not_installed"),
+			fix = {
+				label = locale.s("chat.agent.install", { agent = a.name }),
+				keep_open = a.can_install,
+				on_click = function()
+					if a.can_install then
+						agents.install(id)
+					else
+						route.settings("providers")
+					end
+				end,
+			},
+		}
+	elseif a and not a.enabled then
+		return {
+			note = locale.s("chat.agent.off"),
+			fix = {
+				label = locale.s("chat.agent.turn_on", { agent = a.name }),
+				keep_open = true,
+				on_click = function()
+					agents.set_enabled(id, true)
+				end,
+			},
+		}
+	elseif a and (a.signed_in == false or (not trial and #a.accounts == 0 and a.signed_in ~= true)) then
+		return {
+			note = locale.s("chat.agent.no_account"),
+			fix = {
+				label = locale.s("chat.agent.sign_in", { agent = a.name }),
+				on_click = function()
+					route.settings("providers")
+					agents.sign_in(id)
+				end,
+			},
+		}
+	end
+	local left: number? = nil
+	for _, account in (agents.on_device:get()[HERE] or {})[id] or {} do
+		if account.active then
+			local used = account_used(account, "", "")
+			left = if used then math.min(left or 1, 1 - used) else left
+		end
+	end
+	return { left = left, trial = trial }
+end
+
 function M.model_accounts(): any
 	ui.effect(function()
 		agents.watch_device(HERE)
@@ -1235,7 +1325,16 @@ function M.model_accounts(): any
 		end,
 		on_accounts_open = function()
 			agents.refresh_device(HERE)
+			pcall(agents.load)
 		end,
+		agents = {
+			missing = missing,
+			standing = standing,
+			about = about,
+			on_more = function()
+				route.settings("providers")
+			end,
+		},
 	}
 end
 
