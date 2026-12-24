@@ -2,7 +2,7 @@ local control = require("@self/control")
 local Dropdown = require("@self/dropdown")
 local Mark = require("@self/mark")
 local AgentMark = require("@self/agent_mark")
-local EffortSlider = require("@self/effort_slider")
+local EffortRow = require("@self/effort_row")
 local Switch = require("@self/switch")
 local Icon = require("@self/icon")
 local icon_button = require("@self/icon_button")
@@ -23,11 +23,19 @@ export type Model = {
 	label: string,
 	harness: string,
 	provider: Provider?,
-	efforts: { EffortSlider.Level }?,
+	efforts: { EffortRow.Level }?,
 	effort: string?,
 	fast: boolean?,
 	options: { Option }?,
 	default: boolean?,
+	about: string?,
+}
+-- Where an agent stands: what is left of its subscription, or what keeps it from working and the way out.
+export type Standing = {
+	left: number?,
+	trial: boolean?,
+	note: string?,
+	fix: { label: string, keep_open: boolean?, on_click: () -> () }?,
 }
 export type Account = {
 	id: string,
@@ -56,7 +64,12 @@ export type Props = {
 	tone: Dropdown.Tone?,
 	label: string?,
 	placement: { side: string?, align: string?, offset: number? }?,
-	bottom_up: boolean?,
+	-- Agents with no model to offer yet, shown after the others.
+	missing: (() -> { Harness })?,
+	standing: ((harness: string) -> Standing?)?,
+	about: ((model: Model) -> string?)?,
+	on_more: (() -> ())?,
+	seek: State<string>?,
 	favorites: State<{ [string]: boolean }>?,
 	open_with: State<number>?,
 	showing: State<boolean>?,
@@ -65,6 +78,7 @@ export type Props = {
 
 local LEAD = "lead"
 local CHOICES_W = 232
+local SIDE_W, PANEL_W, LIST_H = 164, 540, 244
 
 local function ordered(m: Model): { Option }
 	local out: { Option } = {}
@@ -81,6 +95,7 @@ local function ordered(m: Model): { Option }
 	return out
 end
 local STARRED = "*starred"
+local NAMED = { minimal = true, low = true, medium = true, high = true, xhigh = true, max = true }
 
 local FAVORITES = ui.persist("model_favorites", {} :: { [string]: boolean })
 
@@ -254,7 +269,6 @@ return ui.component(function(props: Props): Node
 		local said = props.model_label()
 		return if said and said ~= "" then said else nil
 	end
-	local bottom_up = props.bottom_up == true
 	local function chosen(opt: Option): Choice
 		local picks = if props.options then props.options:get() else {}
 		local id = picks[opt.id] or opt.default
@@ -283,7 +297,6 @@ return ui.component(function(props: Props): Node
 		favorites:set(now)
 	end
 	local tab = ui.use_state(nil :: string?)
-	local expanded = ui.use_state(false)
 	local function viewed(): string
 		local t = tab:get()
 		if t then
@@ -296,9 +309,46 @@ return ui.component(function(props: Props): Node
 		local first = harness_list()[1]
 		return if first then first.id else STARRED
 	end
-	local function levels(): { EffortSlider.Level }
+	local function listed(): { Harness }
+		local out = table.clone(harness_list())
+		local seen: { [string]: boolean } = {}
+		for _, h in out do
+			seen[h.id] = true
+		end
+		for _, h in if props.missing then props.missing() else {} do
+			if not seen[h.id] then
+				table.insert(out, h)
+			end
+		end
+		return out
+	end
+	local function agent_shown(): Harness?
+		local id = viewed()
+		for _, h in listed() do
+			if h.id == id then
+				return h
+			end
+		end
+		return nil
+	end
+	local function standing(id: string): Standing?
+		return if props.standing and id ~= STARRED then props.standing(id) else nil
+	end
+	local function step(by: number)
+		local ids = { STARRED }
+		for _, h in listed() do
+			table.insert(ids, h.id)
+		end
+		local at = table.find(ids, viewed()) or 1
+		tab:set(ids[(at + by - 1) % #ids + 1])
+	end
+	local function levels(): { EffortRow.Level }
 		local m = current()
-		return if m and m.efforts then m.efforts else {}
+		local out = {}
+		for i, l in if m and m.efforts then m.efforts else {} do
+			out[i] = { value = l.value, label = if NAMED[l.value] then locale.s(`ds.effort.{l.value}`) else l.label }
+		end
+		return out
 	end
 
 	ui.effect(function()
@@ -328,6 +378,7 @@ return ui.component(function(props: Props): Node
 				svg_seed = m.harness,
 				hint = if m.provider then m.provider.name else nil,
 				hint_when_found = nil,
+				description = if m.provider then nil elseif props.about then props.about(m) else m.about,
 			})
 		end
 		return out
@@ -335,22 +386,38 @@ return ui.component(function(props: Props): Node
 
 	local corner = control.nest("$radius.lg", 1, "$space.1")
 	local function tab_of(id: string, label: Label, glyph: Node): Node
-		local shown = function(): boolean
+		local function shown(): boolean
 			return viewed() == id
+		end
+		local function said(): string
+			local s = standing(id)
+			if not s then
+				return ""
+			elseif s.note then
+				return s.note
+			elseif s.left then
+				return locale.s("ds.model_picker.left", { percent = math.floor(s.left * 100 + 0.5) })
+			end
+			return if s.trial then locale.s("ds.model_picker.trial") else ""
 		end
 		return ui.button {
 			label = label,
 			role = "tab",
+			selected = shown,
+			w_full = true,
 			shrink = 0,
-			w = 32,
-			h = 32,
-			relative = true,
+			min_h = 32,
+			px = "$space.2",
+			py = "$space.1",
+			gap = "$space.2",
 			items = "center",
-			justify = "center",
-			rounded = "$zeron.icon_button.radius",
-			bg = "#00000000",
+			justify = "start",
+			rounded = Menu.row_radius(),
+			bg = function()
+				return if shown() then "$zeron.menu.selected" else "#00000000"
+			end,
 			color = function()
-				return if shown() then "$text.primary" else "$text.tertiary"
+				return if shown() then "$text.primary" else "$text.secondary"
 			end,
 			hover = { bg = "$hover", color = "$text.primary" },
 			active = { bg = "$pressed" },
@@ -358,38 +425,86 @@ return ui.component(function(props: Props): Node
 				tab:set(id)
 			end,
 			glyph,
-			ui.show(
-				shown,
-				ui.div {
-					absolute = true,
-					left = 8,
-					right = 8,
-					top = if bottom_up then -4 else nil,
-					bottom = if bottom_up then nil else -4,
-					h = 2,
-					rounded = "$radius.full",
-					bg = "$accent",
-				}
-			),
+			ui.column {
+				grow = 1,
+				min_w = 0,
+				ui.text { label, truncate = true, text_size = "$font.size.md", line_height = "$font.line.md", weight = "$font.weight.medium" },
+				ui.show(function(): boolean
+					return said() ~= ""
+				end, ui.text {
+					said,
+					literal = true,
+					truncate = true,
+					tabular = true,
+					text_size = "$font.size.xs",
+					color = function()
+						local s = standing(id)
+						return if s and s.left and s.left <= 0.2 and not s.note then "$warning" else "$text.tertiary"
+					end,
+				}),
+			},
 		}
 	end
-	local starred_tab = tab_of(
-		STARRED,
-		locale.t("ds.model_picker.starred"),
-		Icon {
-			name = function(): Icon.Name
-				return if viewed() == STARRED then "star-bold" else "star"
-			end,
-			size = 16,
-		}
-	)
-	local agent_tabs = ui.each(ui.computed(harness_list), function(h: Harness): Node
-		return tab_of(h.id, h.label, AgentMark { label = h.label, seed = h.id, mark = if h.icon then nil else h.mark, icon = h.icon, size = 16, bare = true })
-	end, {
-		key = function(h: Harness): string
-			return h.id
-		end,
-	})
+	local side = ui.div {
+		w = SIDE_W,
+		shrink = 0,
+		relative = true,
+		ui.scroll {
+			absolute = true,
+			left = 0,
+			right = 0,
+			top = 0,
+			bottom = 0,
+			fade = { 12, 12 },
+			fade_overflow = true,
+			ui.column {
+				role = "tablist",
+				label = locale.t("ds.model_picker.agents"),
+				w_full = true,
+				p = "$space.1",
+				gap = "$zeron.list.gap",
+				tab_of(
+					STARRED,
+					locale.t("ds.model_picker.starred"),
+					Icon {
+						name = function(): Icon.Name
+							return if viewed() == STARRED then "star-bold" else "star"
+						end,
+						size = 16,
+					}
+				),
+				ui.each(ui.computed(listed), function(h: Harness): Node
+					return tab_of(h.id, h.label, AgentMark { label = h.label, seed = h.id, mark = if h.icon then nil else h.mark, icon = h.icon, size = 16, bare = true })
+				end, {
+					key = function(h: Harness): string
+						return h.id
+					end,
+					w_full = true,
+					gap = "$zeron.list.gap",
+				}),
+				if props.on_more
+					then ui.button {
+						id = "model-picker-more",
+						w_full = true,
+						shrink = 0,
+						h = 32,
+						px = "$space.2",
+						gap = "$space.2",
+						items = "center",
+						justify = "start",
+						rounded = Menu.row_radius(),
+						bg = "#00000000",
+						color = "$text.tertiary",
+						hover = { bg = "$hover", color = "$text.primary" },
+						active = { bg = "$pressed" },
+						on_click = props.on_more,
+						Icon { name = "plus", size = 16 },
+						ui.text { locale.t("ds.model_picker.more"), truncate = true, text_size = "$font.size.md" },
+					}
+					else nil,
+			},
+		},
+	}
 
 	local function star(item: Dropdown.Item, lit: () -> boolean): Node
 		local button: icon_button.Props = {
@@ -751,14 +866,12 @@ return ui.component(function(props: Props): Node
 			end,
 			ui.div {
 				w_full = true,
-				py = "$space.1",
-				EffortSlider {
+				EffortRow {
 					value = shown_level,
 					on_change = function(v: string)
 						props.effort:set(v)
 					end,
 					levels = levels,
-					title = locale.t("ds.model_picker.reasoning"),
 					accessory = if accessory then ui.show(has_fast, accessory) else nil,
 				},
 			}
@@ -773,6 +886,25 @@ return ui.component(function(props: Props): Node
 				return m ~= nil and m.fast == true and (m.efforts == nil or #m.efforts == 0)
 			end, switch_row)
 		)
+	end
+
+	-- The agent of the first model the search opened on names.
+	local function sought(): string?
+		local q = if props.seek then string.lower(props.seek:peek()) else ""
+		if q == "" then
+			return nil
+		end
+		local here = viewed()
+		local first: string? = nil
+		for _, m in model_list:peek() do
+			if string.find(string.lower(m.label), q, 1, true) then
+				if m.harness == here then
+					return here
+				end
+				first = first or m.harness
+			end
+		end
+		return first
 	end
 
 	return Dropdown {
@@ -807,7 +939,7 @@ return ui.component(function(props: Props): Node
 			if viewed() == STARRED then
 				return locale.s("ds.model_picker.search_starred")
 			end
-			local agent = agents:get()[viewed()]
+			local agent = agent_shown()
 			return if agent then locale.s("ds.model_picker.search_agent", { agent = agent.label }) else locale.s("ds.model_picker.search_all")
 		end,
 		filter = function(item: Dropdown.Item): boolean
@@ -819,7 +951,11 @@ return ui.component(function(props: Props): Node
 		end,
 		trailing_item = star,
 		empty = function(q: string): Dropdown.Empty
-			local agent = agents:get()[viewed()]
+			local agent = agent_shown()
+			local s = if agent then standing(agent.id) else nil
+			if agent and s and s.note then
+				return { title = `{agent.label} · {s.note}` }
+			end
 			if q == "" then
 				if viewed() == STARRED then
 					return { title = locale.s("ds.model_picker.no_starred"), hint = locale.s("ds.model_picker.no_starred_hint") }
@@ -837,53 +973,48 @@ return ui.component(function(props: Props): Node
 		end,
 		on_open = function()
 			tab:set(nil)
-			expanded:set(false)
+			tab:set(sought())
 			if props.on_accounts_open then
 				props.on_accounts_open()
 			end
 		end,
-		expanded = function(): boolean
-			return expanded:get() or current() == nil
-		end,
-		on_expand = function()
-			expanded:set(true)
-		end,
 		keep_open = true,
 		on_choose = function(v: string)
 			props.model:set(v)
-			expanded:set(false)
-			tab:set(nil)
 		end,
-		on_escape = function(): boolean
-			if expanded:peek() then
-				ui.batch(function()
-					expanded:set(false)
-					tab:set(nil)
-				end)
-				return true
-			end
-			return false
-		end,
-		width = 300,
+		width = PANEL_W,
+		list_tall = LIST_H,
+		seek = props.seek,
 		open_with = props.open_with,
 		showing = props.showing,
-		head = ui.scroll_x {
-			theme = { zeron = { icon_button = { radius = corner } } },
-			w_full = true,
-			h = 36,
-			mt = if bottom_up then ui.raw(-4, "the tab bar meets the rule") else nil,
-			mb = if bottom_up then nil else ui.raw(-4, "the tab bar meets the rule"),
-			fade_x = { 20, 20 },
-			fade_overflow = true,
-			wheel_across = true,
-			ui.row {
-				h = 36,
-				gap = "$zeron.space.hair",
-				items = if bottom_up then "end" else "start",
-				starred_tab,
-				agent_tabs,
-			},
-		},
+		-- Under its own agent a model needs no mark.
+		marked = function(): boolean
+			return viewed() == STARRED
+		end,
+		side = side,
+		on_side = step,
+		actions = if props.standing
+			then {
+				{
+					label = function(): string
+						local s = standing(viewed())
+						return if s and s.fix then s.fix.label else ""
+					end,
+					icon = "arrow-right",
+					keep_open = true,
+					shown = function(): boolean
+						local s = standing(viewed())
+						return s ~= nil and s.fix ~= nil
+					end,
+					on_click = function()
+						local s = standing(viewed())
+						if s and s.fix then
+							s.fix.on_click()
+						end
+					end,
+				},
+			}
+			else nil,
 		extra = ui.column {
 			w_full = true,
 			gap = "$zeron.list.gap",
@@ -896,6 +1027,5 @@ return ui.component(function(props: Props): Node
 				and ((m.efforts ~= nil and #m.efforts > 0) or (m.fast == true and fast ~= nil) or #ordered(m) > 0 or has_account_row())
 		end,
 		placement = props.placement,
-		bottom_up = bottom_up,
 	}
 end)

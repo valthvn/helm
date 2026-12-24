@@ -423,7 +423,7 @@ test("a split with more panes shown: the sidebar steps aside for room, and isn't
 end)
 
 test("a pane's footer with no project keeps Full access while it fits", function()
-	local app = split(1150, row({ "a1", "a2" }))
+	local app = split(1400, row({ "a1", "a2" }))
 	expect(app:tree('#split-pane-a2 >> role:button "Access"')).to_contain("Full access")
 	local _, access = box(app, '#split-pane-a2 >> role:button "Access"')
 	expect(access > 24).to_be(true)

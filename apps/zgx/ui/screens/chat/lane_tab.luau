@@ -526,8 +526,10 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 		end)
 	end
 	local accounts = Shared.model_accounts()
-	local function run_command(command: string)
+	local model_seek = ui.use_state("")
+	local function run_command(command: string, rest: string?)
 		if command == "model" then
+			model_seek:set(rest or "")
 			open_model:add(1)
 		else
 			ZeronCommands.run(command, if unsent() then nil else chat)
@@ -588,6 +590,7 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 			else nil,
 		value = draft,
 		atoms = atoms,
+		expanded = true,
 		snap = if split then snap else nil,
 		aside = function(): number?
 			return Shared.pill_width_of("jump", name):get()
@@ -631,6 +634,7 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 		fast = fast,
 		options = options,
 		open_model = open_model,
+		model_seek = model_seek,
 		send_with = function(): string
 			return prefs.send_with:get()
 		end,
@@ -665,6 +669,7 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 		account_group = accounts.account_group,
 		on_account = accounts.on_account,
 		on_accounts_open = accounts.on_accounts_open,
+		agents = accounts.agents,
 		usage = function(): any
 			local s = session:get()
 			if not s or (s.context_tokens == nil and s.context_window == nil) then
@@ -692,13 +697,16 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 				edits.finish("commit")
 				return
 			end
-			local command = if completions then completions.command_of(draft:peek()) else nil
+			local command, rest: string? = nil, nil
+			if completions then
+				command, rest = completions.command_of(draft:peek())
+			end
 			if command then
 				ui.batch(function()
 					draft:set("")
 					atoms:set({})
 				end)
-				run_command(command)
+				run_command(command, rest)
 				return
 			end
 			local said_quotes = quotes:peek()

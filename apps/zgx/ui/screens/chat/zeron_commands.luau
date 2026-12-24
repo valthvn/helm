@@ -7,7 +7,7 @@ local M = {}
 export type Command = { name: string, detail: string, chat: boolean }
 
 M.CATALOG = {
-	{ name = "model", detail = "Helm: choose agent, model, and reasoning", chat = false },
+	{ name = "model", detail = "Helm: choose agent, model and effort; add a few letters to search", chat = false },
 	{ name = "new", detail = "Helm: start a new conversation", chat = false },
 	{ name = "resume", detail = "Helm: search and open conversations", chat = false },
 	{ name = "settings", detail = "Helm: open settings", chat = false },
@@ -39,23 +39,24 @@ function M.rows(taken: { [string]: boolean }, in_chat: boolean): { any }
 	return out
 end
 
-function M.of_text(text: string, rows: { any }): string?
-	local token = string.match(text, "^/([%w%./_:%-]+)%s*$")
+-- The command a draft is, and what follows it: only `/model` takes words, the ones its search opens on.
+function M.of_text(text: string, rows: { any }): (string?, string?)
+	local token, rest = string.match(text, "^/([%w%./_:%-]+)%s*(.-)%s*$")
 	if not token then
-		return nil
+		return nil, nil
 	end
 	for _, r in rows do
-		if r.zeron and r.value == token then
-			return r.zeron
+		if r.zeron and r.value == token and (rest == "" or (r.zeron == "model" and not string.find(rest, "\n", 1, true))) then
+			return r.zeron, rest
 		end
 	end
-	return nil
+	return nil, nil
 end
 
-function M.run(name: string, session: string?)
+function M.run(name: string, session: string?, rest: string?)
 	local req: any = require
 	if name == "model" then
-		req("@app/screens/chat/shared").open_model_picker()
+		req("@app/screens/chat/shared").open_model_picker(rest)
 	elseif name == "new" then
 		req("@app/screens/shell/route").new_chat()
 	elseif name == "resume" then

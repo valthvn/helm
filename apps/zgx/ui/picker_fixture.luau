@@ -2,14 +2,13 @@ ui.theme.strict("warn")
 local ds = require("@ds")
 ds.setup()
 local ModelPicker = require("@ds/model_picker")
-local EffortSlider = require("@ds/effort_slider")
 
-local THREE: { EffortSlider.Level } = {
+local THREE: { { value: string, label: string } } = {
 	{ value = "low", label = "Low" },
 	{ value = "medium", label = "Medium" },
 	{ value = "high", label = "High" },
 }
-local FIVE: { EffortSlider.Level } = {
+local FIVE: { { value: string, label: string } } = {
 	{ value = "minimal", label = "Minimal" },
 	{ value = "low", label = "Low" },
 	{ value = "medium", label = "Medium" },
@@ -37,21 +36,11 @@ local MODELS: { ModelPicker.Model } = {
 	},
 }
 
-local alpha = ui.state("test_picker_alpha", { panel = 1, fold = 0 })
+local alpha = ui.state("test_picker_alpha", { panel = 1 })
 ui.every(16, function()
-	local now = alpha:peek()
 	local panel = tonumber(anime.utils.get(".dropdown-panel", "opacity")) or 1
-	local fold = tonumber(anime.utils.get(".dropdown-fold", "opacity")) or 1
-	local between = fold > 0 and fold < 1
-	if panel < now.panel or between then
-		alpha:set({ panel = math.min(panel, now.panel), fold = now.fold + (if between then 1 else 0) })
-	end
-end)
-local thumb = ui.state("test_picker_thumb", -1)
-ui.every(16, function()
-	local x = tonumber(anime.utils.get(".effort-thumb", "x"))
-	if x and x ~= thumb:peek() then
-		thumb:set(x)
+	if panel < alpha:peek().panel then
+		alpha:set({ panel = panel })
 	end
 end)
 local above = ui.state("test_picker_above", 0)

@@ -658,13 +658,13 @@ local function Composer(): Node
 			end_edit("commit")
 			return
 		end
-		local zeron = completions.command_of(shared.text:peek())
+		local zeron, rest = completions.command_of(shared.text:peek())
 		if zeron then
 			ui.batch(function()
 				shared.text:set("")
 				shared.atoms:set({})
 			end)
-			ZeronCommands.run(zeron, session_id:peek())
+			ZeronCommands.run(zeron, session_id:peek(), rest)
 			return
 		end
 		local typed, carried, raw_draft, raw_atoms = shared.take()
@@ -931,6 +931,7 @@ local function Composer(): Node
 			keep = "chat",
 			toolbar_id = "composer-toolbar",
 			open_model = shared.open_model,
+			model_seek = shared.model_seek,
 			model_open = model_open,
 			tray = TRAY,
 			aside = function(): number?
@@ -943,7 +944,7 @@ local function Composer(): Node
 				return locale.s(if with_nemo() then "chat.nemo.placeholder" else "chat.composer.placeholder")
 			end) :: any,
 			own_bar = { shown = with_nemo, node = Nemo.Bar(with_nemo) },
-			expanded = shown_new,
+			expanded = true,
 			snap = snap,
 			menus_below = shown_new,
 			running = running,
@@ -984,15 +985,13 @@ local function Composer(): Node
 			account_group = accounts.account_group,
 			on_account = accounts.on_account,
 			on_accounts_open = accounts.on_accounts_open,
+			agents = accounts.agents,
 			usage = function(): ds.ComposerUsage?
 				local s = open()
 				if not s or (s.context_tokens == nil and s.context_window == nil) then
 					return nil
 				end
 				return { tokens = s.context_tokens, window = s.context_window }
-			end,
-			over_art = function(): boolean
-				return shown_new() and art.showing:get()
 			end,
 			project = project,
 			projects = where.projects,

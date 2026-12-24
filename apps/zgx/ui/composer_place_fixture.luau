@@ -149,9 +149,6 @@ return ui.column {
 			usage = function(): Composer.Usage?
 				return usage:get()
 			end,
-			over_art = function(): boolean
-				return art:get()
-			end,
 		},
 	},
 	},

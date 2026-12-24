@@ -17,7 +17,7 @@ end
 
 test("Show all and Show fewer move the button and what follows together, frame for frame", function()
 	local app = mount("chat_fixture.luau")
-	app:resize(900, 700)
+	app:resize(900, 1000)
 	app:command("go_s6")
 	app:frames(30)
 	app:click('role:button ~"Thought process"')

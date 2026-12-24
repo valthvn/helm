@@ -27,19 +27,6 @@ local function width(app: any, sel: string): number
 	return tonumber(string.match(first, " %-?%d+,%-?%d+ (%d+)x%d+")) or -1
 end
 
-test("composer place: over a wallpaper the footer sits on a tray, bare without", function()
-	local app = mounted()
-	expect(app:count(".composer-tray")).to_be(1)
-	expect(app:count(".composer-over-art")).to_be(0)
-	app:set_state("test_place_art", false)
-	rested(app)
-	expect(app:count(".composer-tray")).to_be(0)
-	app:set_state("test_place_art", true)
-	rested(app)
-	expect(app:count(".composer-tray")).to_be(1)
-	expect(app:error()).to_be(nil)
-end)
-
 test("composer place: where it runs leads, a worktree's glyph or a folder, then project › branch", function()
 	local app = mounted()
 	rested(app)
@@ -69,12 +56,12 @@ test("composer place: short of room the branch gives way first, then the project
 	local branch_wide = width(app, "#composer-place-branch")
 	expect(project_wide).to_be(140)
 	expect(branch_wide).to_be(180)
-	app:set_state("test_place_w", 440)
+	app:set_state("test_place_w", 570)
 	rested(app)
 	expect(width(app, "#composer-place-project")).to_be(project_wide)
 	local b = width(app, "#composer-place-branch")
 	expect(b < branch_wide and b > 36).to_be(true)
-	app:set_state("test_place_w", 360)
+	app:set_state("test_place_w", 490)
 	rested(app)
 	expect(width(app, "#composer-place-branch")).to_be(36)
 	local p = width(app, "#composer-place-project")
@@ -158,26 +145,6 @@ test("composer place: the context card is framed once, its layer hugging it", fu
 	expect(app:error()).to_be(nil)
 end)
 
-test("composer place: on the tray the chips keep the pill's inset, lined up with + and Send", function()
-	local app = mounted()
-	rested(app)
-	local function box(sel: string): { number }
-		local first = string.match(app:tree(sel), "[^\n]+") or ""
-		local x, y, w, h = string.match(first, " (%-?%d+),(%-?%d+) (%d+)x(%d+)")
-		return { tonumber(x) or -1, tonumber(y) or -1, tonumber(w) or -1, tonumber(h) or -1 }
-	end
-	local plus, send = box('role:button "Attach"'), box('role:button "Send message"')
-	local access, ring = box('role:button "Access"'), box("#composer-context")
-	expect(access[2] - (plus[2] + plus[4])).to_be(18)
-	expect(access[1]).to_be(plus[1])
-	expect(ring[1] + ring[3]).to_be(send[1] + send[3])
-	app:set_state("test_place_art", false)
-	rested(app)
-	access, plus = box('role:button "Access"'), box('role:button "Attach"')
-	expect(access[2] - (plus[2] + plus[4])).to_be(20)
-	expect(app:error()).to_be(nil)
-end)
-
 test("composer place: zgx's built-in menus take our menu tint and row wash", function()
 	local app = mounted()
 	for _, dark in { true, false } do
@@ -234,12 +201,12 @@ test("composer footer: the model's name goes only after everything else has fold
 	app:set_state("test_place_w", 800)
 	rested(app)
 	expect(chip_text(app, "Model")).to_contain("Opus")
-	app:set_state("test_place_w", 260)
+	app:set_state("test_place_w", 360)
 	rested(app)
 	expect(chip_text(app, "Access")).to_be("")
 	expect(chip_text(app, "Branch")).to_be("")
 	expect(chip_text(app, "Model")).to_contain("Opus")
-	app:set_state("test_place_w", 180)
+	app:set_state("test_place_w", 200)
 	rested(app)
 	expect(chip_text(app, "Model")).to_be("")
 	expect(width(app, 'role:button "Model"')).to_be(24)
@@ -324,6 +291,7 @@ end)
 
 test("composer place: Work in submenus keep a slight gap from the parent dropdown", function()
 	local app = mounted()
+	app:resize(1300, 360)
 	app:set_state("test_place_devices", {
 		{ value = "fedora", label = "fedora", you = true },
 		{ value = "mac", label = "Mac" },
