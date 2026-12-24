@@ -24,6 +24,7 @@ const ENGINE_METHODS: &[&str] = &[
     "GetBackgroundSettings",
     "SetBackgroundSettings",
     "SetViewportFocus",
+    "PostNotification",
 ];
 
 pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {

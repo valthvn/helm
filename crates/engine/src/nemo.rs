@@ -210,6 +210,11 @@ impl Nemo {
         self.shown.send(shown).is_ok()
     }
 
+    /// Whether a window of the app is there: it tells the person what happens itself.
+    pub(crate) fn has_window(&self) -> bool {
+        self.shown.receiver_count() > 0
+    }
+
     /// What is shown from now on: nothing is shown twice, nor late.
     pub fn watch_shown(&self) -> broadcast::Receiver<Shown> {
         self.shown.subscribe()

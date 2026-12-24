@@ -64,6 +64,12 @@ When Nemo asks for permission he asks aloud. Only a plain yes or no, said after 
 
 `zeron_voice::words` puts right what speech models write for common technical words ("J-Hub" for GitHub, "cloud code" for Claude Code), in calls and in dictation. It replaces only words it knows. The person adds their own in Settings → Voice, one on each line, with what they are misheard as after an equals sign if needed (`Zeron = zero rond`); those are also found by their sound, in French or English.
 
+## What happens to tasks
+
+During a call, what happens to tasks is said aloud, once nobody has spoken for 1.2 seconds (8 when a question waits for its answer, which is then asked again). Tasks that end together are said together. Nemo tells about the tasks they started in their own words: the engine writes to their conversation (`delegated-…`), and `nemo.reports` gives the window what they answered. The others get a ready-made sentence from `src/speech.rs`. `NemoTells` says which are which.
+
+Outside a call nothing is said. The window plays a sound and posts a system notification (`ui/screens/settings/chimes.luau`), which opens the task and offers to call Nemo when clicked. With no window open, the engine posts it (`crates/engine/src/desktop_notify.rs`) and a click opens Helm: on Linux through `notify-send`, not on Windows yet. Sounds and notifications are turned off in Settings → Notifications.
+
 ## Measuring the wait
 
 `HELM_ADE_VOICE_MODELS=<folder> cargo test -p zeron-voice --release --lib -- latency_of --include-ignored --nocapture` says seven requests to a call at the pace of speech, and gives the time from the last word to the words being known and the time to make the first sentence into sound.

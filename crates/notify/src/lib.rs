@@ -39,7 +39,7 @@ pub fn on_click(handler: impl Fn(String) + Send + 'static) {
     on_main(|| unsafe { macos::install_delegate() });
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
 fn clicked(target: String) {
     if let Some(handler) = CLICK
         .lock()
@@ -355,20 +355,119 @@ fn applescript_escape(text: &str) -> String {
 }
 
 #[cfg(target_os = "linux")]
-fn post_impl(title: &str, body: &str, _target: Option<&str>) {
-    let (title, body) = (title.to_string(), body.to_string());
+fn post_impl(title: &str, body: &str, target: Option<&str>) {
+    let (title, body, target) = (title.to_owned(), body.to_owned(), target.map(str::to_owned));
     std::thread::spawn(move || {
-        let result = std::process::Command::new("notify-send")
-            .args(["--app-name=Helm", "--", &title, &body])
+        let send = || {
+            let mut command = std::process::Command::new("notify-send");
+            command.arg("--app-name=Helm");
+            command
+        };
+        if let Some(target) = target {
+            // Runs until the notification is clicked or gone, and says which.
+            let mut command = send();
+            command.args(["--action=default=Open", "--", &title, &body]);
+            match linux::answer(command, target) {
+                linux::Answer::Clicked(target) => return clicked(target),
+                linux::Answer::Gone => return,
+                linux::Answer::Refused => {}
+            }
+        }
+        let mut command = send();
+        command
+            .args(["--", &title, &body])
             .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-        match result {
+            .stderr(std::process::Stdio::null());
+        match command.status() {
             Ok(status) if status.success() => {}
             Ok(status) => tracing::debug!(?status, "notify-send failed"),
             Err(err) => tracing::debug!(error = %err, "notify-send unavailable"),
         }
     });
+}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use std::io::Read as _;
+    use std::process::{Child, Command, Stdio};
+    use std::sync::{Mutex, PoisonError};
+
+    /// Notifications waiting for a click, by what they are about, oldest first. Some desktops keep them for days.
+    static WAITING: Mutex<Vec<(String, Child)>> = Mutex::new(Vec::new());
+    const KEPT: usize = 8;
+
+    #[derive(Debug, PartialEq)]
+    pub(super) enum Answer {
+        Clicked(String),
+        Gone,
+        /// Too old to know actions, or no server to show it: nothing was shown.
+        Refused,
+    }
+
+    pub(super) fn answer(mut command: Command, target: String) -> Answer {
+        let spawned = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn();
+        let Ok(mut child) = spawned else {
+            return Answer::Refused;
+        };
+        let (Some(mut out), id) = (child.stdout.take(), child.id()) else {
+            return Answer::Refused;
+        };
+        let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
+        let over: Vec<Child> = {
+            let mut waiting = waiting();
+            // The newest about a task takes the place of the last.
+            let mut over: Vec<_> = waiting.extract_if(.., |(about, _)| *about == target).collect();
+            waiting.push((target.clone(), child));
+            let more = waiting.len().saturating_sub(KEPT);
+            over.extend(waiting.drain(..more));
+            over.into_iter().map(|(_, child)| child).collect()
+        };
+        for mut child in over {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let mut said = String::new();
+        let _ = out.read_to_string(&mut said);
+        let mine = {
+            let mut waiting = waiting();
+            let at = waiting.iter().position(|(_, child)| child.id() == id);
+            at.map(|at| waiting.remove(at).1)
+        };
+        let ended = mine.map(|mut child| child.wait());
+        match ended {
+            _ if said.trim() == "default" => Answer::Clicked(target),
+            Some(Ok(status)) if !status.success() => Answer::Refused,
+            _ => Answer::Gone,
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn run(script: &str, target: &str) -> Answer {
+            let mut command = Command::new("sh");
+            command.args(["-c", script]);
+            answer(command, target.into())
+        }
+
+        #[test]
+        fn a_click_is_told_and_a_newer_one_takes_the_place_of_the_last() {
+            assert_eq!(run("echo default", "a"), Answer::Clicked("a".into()));
+            assert_eq!(run("true", "a"), Answer::Gone);
+            assert_eq!(run("echo 'Unknown option'; exit 1", "a"), Answer::Refused);
+            let old = std::thread::spawn(|| run("exec sleep 60", "b"));
+            while !WAITING.lock().unwrap().iter().any(|(about, _)| about == "b") {
+                std::thread::yield_now();
+            }
+            assert_eq!(run("echo default", "b"), Answer::Clicked("b".into()));
+            assert_eq!(old.join().unwrap(), Answer::Gone);
+        }
+    }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]

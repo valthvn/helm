@@ -722,6 +722,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     host.async_action("nemo.brain", move |_| nemo("GetNemoBrain", json!({}), Ok(())));
     host.async_action("nemo.open", move |fresh| nemo("OpenNemo", json!({ "fresh": fresh.truthy() }), crate::plugins::preview::refuse("nemo.open")));
     host.async_action("nemo.wake", move |_| nemo("OpenNemo", json!({ "speaking": true }), crate::plugins::preview::refuse("nemo.wake")));
+    host.async_action("nemo.tells", move |tasks| nemo("NemoTells", json!({ "chatIds": crate::plugins::value_json(&tasks) }), Ok(())));
     host.async_action("nemo.answer", move |args| {
         let params = json!({
             "id": args.field("id").map(text).unwrap_or_default(),

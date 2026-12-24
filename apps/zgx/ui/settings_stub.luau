@@ -311,4 +311,9 @@ ui.command {
 
 require("./registry_stub")
 
+host.notify = function(opts: any): any
+	log(`notify:{opts.title}|{opts.body}`)
+	return settled(nil)
+end
+
 return M

@@ -210,6 +210,21 @@ impl Service {
         Ok(())
     }
 
+    /// What became of tasks, in the language of what was last said.
+    fn tell(&mut self, args: &Json) -> Result<(), String> {
+        let language = self.language(args);
+        let words = news(args["tasks"].as_array().map_or(&[], Vec::as_slice), language);
+        if words.is_empty() {
+            return Err("nothing to tell".into());
+        }
+        self.begin("news".into(), args);
+        let speaker = self.speaker()?;
+        for sentence in words {
+            speaker.say(sentence, language);
+        }
+        Ok(())
+    }
+
     fn speaker(&mut self) -> Result<&Speaker, String> {
         if self.speaker.is_none() {
             self.speaker = Some((self.speak)(self.dir()?));
@@ -275,6 +290,43 @@ fn question(what: &str, title: &str, language: Language) -> Option<String> {
         Language::French => french,
         Language::English => english,
     })
+}
+
+/// More titles than this in a row say less than how many there are.
+const NAMED: usize = 3;
+
+/// One sentence for each thing that happened (ui/screens/settings/chimes.luau has the kinds), the good news last.
+fn news(tasks: &[Json], language: Language) -> Vec<String> {
+    let french = language == Language::French;
+    let kinds = [
+        ("failed", "s'est arrêtée sur une erreur", "se sont arrêtées sur une erreur", "stopped on an error", "stopped on an error"),
+        ("limited", "est en pause, son abonnement est épuisé", "sont en pause, leur abonnement est épuisé", "is paused, its subscription ran out", "are paused, their subscription ran out"),
+        ("input", "attend ta réponse", "attendent ta réponse", "is waiting for you", "are waiting for you"),
+        ("done", "est finie", "sont finies", "is finished", "are finished"),
+    ];
+    let mut out = Vec::new();
+    for (kind, fr_one, fr_more, en_one, en_more) in kinds {
+        let titles: Vec<&str> = (tasks.iter())
+            .filter(|t| t["kind"] == kind)
+            .map(|t| t["title"].as_str().unwrap_or_default().trim())
+            .collect();
+        let (one, more, and) = if french { (fr_one, fr_more, "et") } else { (en_one, en_more, "and") };
+        let quoted = |title: &str| if french { format!("« {title} »") } else { title.to_owned() };
+        out.push(match titles.as_slice() {
+            [] => continue,
+            [""] if french => format!("Une tâche {one}."),
+            [""] => format!("A task {one}."),
+            [title] if french => format!("La tâche {} {one}.", quoted(title)),
+            [title] => format!("The task {title} {one}."),
+            [first @ .., last] if titles.len() <= NAMED && !titles.contains(&"") => {
+                let first: Vec<String> = first.iter().map(|t| quoted(t)).collect();
+                format!("{} {and} {} {more}.", first.join(", "), quoted(last))
+            }
+            _ if french => format!("{} tâches {more}.", titles.len()),
+            _ => format!("{} tasks {more}.", titles.len()),
+        });
+    }
+    out
 }
 
 pub(crate) struct Speech {
@@ -349,6 +401,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) -> Rc<Speech> {
                     .map_err(|error| error.to_string())?;
                 }
                 Some("ask") => me.service.borrow_mut().ask(&args)?,
+                Some("tell") => me.service.borrow_mut().tell(&args)?,
                 Some("wait") => me.service.borrow_mut().wait(&args)?,
                 Some("warm") => me.service.borrow_mut().warm()?,
                 Some("say") => me.service.borrow_mut().say(&args)?,
@@ -434,6 +487,23 @@ mod tests {
                 "English: The build is ready."
             ]
         );
+    }
+
+    #[test]
+    fn tasks_that_end_together_are_told_together() {
+        let tasks = |of: &[(&str, &str)]| -> Vec<Json> {
+            of.iter().map(|(kind, title)| json!({ "kind": kind, "title": title })).collect()
+        };
+        let french = |of: &[(&str, &str)]| news(&tasks(of), Language::French);
+        assert_eq!(french(&[("done", "Menu")]), ["La tâche « Menu » est finie."]);
+        assert_eq!(
+            french(&[("done", "Menu"), ("input", "Carte"), ("done", "Jeu"), ("done", "Site")]),
+            ["La tâche « Carte » attend ta réponse.", "« Menu », « Jeu » et « Site » sont finies."]
+        );
+        assert_eq!(french(&[("limited", "A"), ("limited", "B"), ("limited", "C"), ("limited", "D")]), ["4 tâches sont en pause, leur abonnement est épuisé."]);
+        assert_eq!(news(&tasks(&[("failed", "Menu"), ("failed", "")]), Language::English), ["2 tasks stopped on an error."]);
+        assert_eq!(news(&tasks(&[("done", "Menu")]), Language::English), ["The task Menu is finished."]);
+        assert!(news(&[], Language::French).is_empty());
     }
 
     #[test]

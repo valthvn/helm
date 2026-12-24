@@ -526,7 +526,7 @@ function M.settings(page: string?)
 	go("settings", { page = to })
 end
 
-local link = ui.shared("app.link", { seq = 0 } :: { seq: number, chat: string?, settings: string? })
+local link = ui.shared("app.link", { seq = 0 } :: { seq: number, chat: string?, news: boolean?, settings: string? })
 local followed = ui.state("shell_link_followed", 0)
 ui.effect(function()
 	local l = link:get()
@@ -536,6 +536,9 @@ ui.effect(function()
 	followed:set(l.seq)
 	if l.chat then
 		M.open_session(l.chat)
+		if l.news then
+			require("@app/screens/shell/call").offer()
+		end
 	elseif l.settings then
 		M.settings(l.settings)
 	end

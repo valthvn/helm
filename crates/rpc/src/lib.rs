@@ -128,6 +128,8 @@ pub mod methods {
     pub const FORGET: &str = "Forget";
     pub const WATCH_NEMO_APPROVALS: &str = "WatchNemoApprovals";
     pub const ANSWER_NEMO: &str = "AnswerNemo";
+    /// Of some tasks that ended or wait, those Nemo tells the person about.
+    pub const NEMO_TELLS: &str = "NemoTells";
     pub const PUSH_PROJECT: &str = "PushProject";
     pub const TASK_WORK: &str = "TaskWork";
     /// A task whose subscription ran out: when it comes back, and which other agents could go on.

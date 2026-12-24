@@ -1398,7 +1398,7 @@
       "desktop": {
         "label": "桌面通知",
         "terms": "提醒 横幅 系统 alerts banners system",
-        "description": "运行完成、智能体需要你处理或运行失败时通知。"
+        "description": "任务完成、需要你处理或因错误停止时通知。通话期间由 Nemo 告诉你。"
       },
       "agent_updates": {
         "label": "智能体更新",
@@ -1432,6 +1432,15 @@
       "unread": {
         "title": "无法读取此电脑的通知设置",
         "body": "横幅使用 Helm 上次保存的设置。请稍后重试。"
+      },
+      "news": {
+        "done": "已完成",
+        "input": "等待你处理",
+        "failed": "因错误停止",
+        "limited": "已暂停：额度已用完",
+        "untitled": "一个任务",
+        "several": "{n} 个任务有新进展",
+        "asks": "Nemo 需要你确认"
       }
     },
     "files": {
@@ -2650,7 +2659,8 @@
         "unmute": "取消静音",
         "bar": "与 Nemo 的通话",
         "busy": "麦克风正在使用",
-        "busy_body": "听写或另一个窗口正在使用它，请稍后再试。"
+        "busy_body": "听写或另一个窗口正在使用它，请稍后再试。",
+        "offer": "要和 Nemo 聊聊吗？"
       }
     },
     "quota": {

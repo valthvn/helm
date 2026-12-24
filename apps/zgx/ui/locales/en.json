@@ -1398,7 +1398,7 @@
       "desktop": {
         "label": "Desktop notifications",
         "terms": "alerts banners system",
-        "description": "When a run finishes, an agent needs you, or a run fails."
+        "description": "When a task finishes, needs you or stops on an error. During a call, Nemo tells you instead."
       },
       "agent_updates": {
         "label": "Agent updates",
@@ -1432,6 +1432,15 @@
       "unread": {
         "title": "Couldn't read this computer's notification settings",
         "body": "Banners follow what Helm last saved. Try again in a moment."
+      },
+      "news": {
+        "done": "Finished",
+        "input": "Waiting for you",
+        "failed": "Stopped by an error",
+        "limited": "Paused: no quota left",
+        "untitled": "A task",
+        "several": "News of {n} tasks",
+        "asks": "Nemo needs your word"
       }
     },
     "files": {
@@ -2650,7 +2659,8 @@
         "unmute": "Unmute the microphone",
         "bar": "The call with Nemo",
         "busy": "The microphone is taken",
-        "busy_body": "A dictation or another window is using it. Try again once it's done."
+        "busy_body": "A dictation or another window is using it. Try again once it's done.",
+        "offer": "Talk it over with Nemo?"
       }
     },
     "quota": {
