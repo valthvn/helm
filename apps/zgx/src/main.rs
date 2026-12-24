@@ -175,8 +175,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut open_url = None;
     zeron_update::set_app_version(about::APP_VERSION);
-    #[cfg(feature = "beta")]
-    zeron_update::set_app_follows_channels();
     if is_verify_package_command(&argv) {
         return verify_packaged_resources();
     }

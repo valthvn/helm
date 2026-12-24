@@ -470,12 +470,86 @@ mod linux {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// The click opens the app by its `helm-ade://` link, which the installer registers.
+#[cfg(any(windows, test))]
+fn toast_xml(title: &str, body: &str, target: Option<&str>) -> String {
+    // XML allows no control characters, not even escaped.
+    let escape = |text: &str| {
+        text.chars()
+            .filter(|c| !c.is_control() || *c == '\n')
+            .collect::<String>()
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+    };
+    let launch = target
+        .map(|target| format!(r#" activationType="protocol" launch="{}""#, escape(&link(target))))
+        .unwrap_or_default();
+    format!(
+        r#"<toast{launch}><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual></toast>"#,
+        escape(title),
+        escape(body)
+    )
+}
+
+#[cfg(windows)]
+fn post_impl(title: &str, body: &str, target: Option<&str>) {
+    let (xml, target) = (toast_xml(title, body, target), target.map(str::to_owned));
+    std::thread::spawn(move || {
+        if let Err(err) = toast::show(&xml, target.as_deref()) {
+            tracing::debug!(error = %err, "couldn't show a notification");
+        }
+    });
+}
+
+#[cfg(windows)]
+mod toast {
+    use sha2::Digest as _;
+    use windows::Data::Xml::Dom::XmlDocument;
+    use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+    use windows::core::{HSTRING, h};
+
+    /// Registered by `dist/windows/helm-ade.iss`.
+    const SENDER: &HSTRING = h!("io.github.valthvn.helm-ade");
+
+    pub(super) fn show(xml: &str, target: Option<&str>) -> windows::core::Result<()> {
+        let document = XmlDocument::new()?;
+        document.LoadXml(&HSTRING::from(xml))?;
+        let toast = ToastNotification::CreateToastNotification(&document)?;
+        if let Some(target) = target {
+            // The newest about a task takes the place of the last. A tag holds 64 characters.
+            toast.SetTag(&HSTRING::from(format!("{:x}", sha2::Sha256::digest(target))))?;
+        }
+        ToastNotificationManager::CreateToastNotifierWithId(SENDER)?.Show(&toast)
+    }
+
+    #[test]
+    #[ignore = "needs Helm installed"]
+    fn windows_takes_a_notification() {
+        show(&super::toast_xml("Helm & co", "<done>\u{7}\nin \"api\"", Some("chat-1")), Some("chat-1")).unwrap();
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn post_impl(_title: &str, _body: &str, _target: Option<&str>) {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_toast_escapes_its_text_and_opens_the_task_it_is_about() {
+        assert_eq!(
+            toast_xml("a & b", "<done>\u{7} \"now\"", Some("chat-1")),
+            concat!(
+                r#"<toast activationType="protocol" launch="helm-ade://notification/chat-1">"#,
+                r#"<visual><binding template="ToastGeneric"><text>a &amp; b</text>"#,
+                r#"<text>&lt;done&gt; &quot;now&quot;</text></binding></visual></toast>"#
+            )
+        );
+        assert!(toast_xml("a", "b", None).starts_with("<toast><visual>"));
+    }
 
     #[test]
     fn applescript_escaping() {

@@ -1,0 +1,233 @@
+name: Packages
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/package.yml
+      - .github/workflows/release.yml
+      - scripts/*install*
+      - scripts/package-*
+      - scripts/crate-licenses.py
+      - scripts/ci/screenshot.ps1
+      - scripts/test-linux-desktop-entry.sh
+      - dist/**
+      - crates/launch/**
+      - crates/notify/**
+      - crates/update/**
+      - crates/rpc/examples/package_smoke.rs
+      - rust-toolchain.toml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FEED: https://github.com/valthvn/helm/releases/latest/download
+  LUAU_CXXFLAGS: -DNDEBUG
+
+jobs:
+  linux:
+    name: Build for Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/linux-ci
+        with:
+          cache: package
+          workspace: |
+            . -> target
+            apps/zgx -> target
+      - name: Installers, with stand-in programs
+        run: scripts/test-linux-desktop-entry.sh
+      - name: Version
+        run: |
+          version="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
+          echo "ZGX_VERSION=$version" >>"$GITHUB_ENV"
+          echo "HELM_ADE_ENGINE_VERSION=$version" >>"$GITHUB_ENV"
+      - name: Engine and package check
+        run: |
+          cargo build --release --locked -p zeron --bin helm-ade-engine
+          cargo build --release --locked -p zeron-rpc --example package_smoke
+      - name: Package
+        run: ZGX_ENGINE="$PWD/target/release/helm-ade-engine" scripts/package-linux.sh
+      - name: System libraries the app needs to start
+        run: |
+          name="helm-ade-$ZGX_VERSION-linux-x86_64"
+          tar -xzf "target/package/$name.tar.gz" -C "$RUNNER_TEMP" "$name/helm-ade"
+          needed="$(readelf -d "$RUNNER_TEMP/$name/helm-ade" | grep NEEDED)"
+          echo "$needed"
+          ! grep -vE 'lib(c|m|gcc_s|stdc\+\+|asound|z|xcb|xkbcommon|xkbcommon-x11)\.so|ld-linux' <<<"$needed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: helm-linux
+          path: target/package/*.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: check-linux
+          path: target/release/examples/package_smoke
+          if-no-files-found: error
+
+  linux-clean:
+    name: Run on a clean Linux
+    needs: linux
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: What a desktop has, and an off-screen one
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates git libasound2t64 libfontconfig1 libvulkan1 libwayland-client0 libx11-xcb1 \
+            libxcursor1 libxi6 libxkbcommon-x11-0 mesa-vulkan-drivers \
+            dbus imagemagick xauth xvfb
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          merge-multiple: true
+      - name: Install
+        run: |
+          mkdir unpacked
+          tar -xzf helm-ade-*-linux-x86_64.tar.gz -C unpacked --strip-components=1
+          unpacked/install.sh
+          "$HOME/.local/bin/helm-ade" --version
+      - name: Licence, notices and voice credit
+        run: |
+          app="$HOME/.helm-ade/app/current"
+          grep -q 'MIT License' "$app/LICENSE"
+          grep -q "Nemo's voice" "$app/THIRD_PARTY_NOTICES.md"
+          grep -q 'CC BY-SA 4.0' "$app/licenses/speech-models.txt"
+          test -s "$app/licenses/rust-crates.txt"
+      - name: A task without a window
+        run: chmod +x package_smoke && ./package_smoke "$HOME/.local/bin/helm-ade" headless
+      - name: A task with the app open
+        run: >-
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24'
+          ./package_smoke "$HOME/.local/bin/helm-ade" window import -window root linux.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: picture-linux
+          path: linux.png
+
+  windows:
+    name: Build for Windows
+    runs-on: windows-2022
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Rust toolchain
+        run: |
+          rustup show active-toolchain
+          if ($LASTEXITCODE -ne 0) { rustup toolchain install }
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: package
+          add-job-id-key: false
+          workspaces: |
+            . -> target
+            apps/zgx -> target
+          cache-on-failure: true
+      - name: Version
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          "ZGX_VERSION=$version" >> $env:GITHUB_ENV
+          "HELM_ADE_ENGINE_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Notifications
+        run: |
+          $sender = 'HKCU:\Software\Classes\AppUserModelId\io.github.valthvn.helm-ade'
+          New-Item -Force -Path $sender | Out-Null
+          Set-ItemProperty -LiteralPath $sender -Name DisplayName -Value Helm
+          cargo test --release --locked -p zeron-notify --lib -- --include-ignored
+          if ($LASTEXITCODE -ne 0) { throw 'the notification tests failed' }
+          Remove-Item -LiteralPath $sender -Recurse
+      - name: Engine and package check
+        run: |
+          cargo build --release --locked -p zeron
+          if ($LASTEXITCODE -ne 0) { throw 'the engine failed to build' }
+          cargo build --release --locked -p zeron-rpc --example package_smoke
+          if ($LASTEXITCODE -ne 0) { throw 'the package check failed to build' }
+      - name: Package
+        run: ./scripts/package-windows.ps1 -ReleasesUrl $env:FEED -ZgxVersion $env:ZGX_VERSION -ZgxEngine "$PWD/target/release/helm-ade.exe"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: helm-windows
+          path: |
+            target/package/*.zip
+            target/package/*-setup.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: check-windows
+          path: target/release/examples/package_smoke.exe
+          if-no-files-found: error
+      - name: Updater tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: |
+          cargo test --release --locked -p zeron-update --lib
+          if ($LASTEXITCODE -ne 0) { throw 'the updater tests failed' }
+
+  windows-clean:
+    name: Run on a clean Windows
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Install and uninstall
+        run: ./scripts/test-windows-installer.ps1 -Setup (Get-Item packages/*-setup.exe).FullName
+      - name: Install
+        run: |
+          $setup = Start-Process -FilePath (Get-Item packages/*-setup.exe).FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup exited with $($setup.ExitCode)" }
+          $app = "$env:LOCALAPPDATA/Programs/Helm"
+          if ((Get-Content -Raw "$app/zeron-update.json" | ConvertFrom-Json).releases_url -ne $env:FEED) { throw 'updates would not come from Helm' }
+          "APP=$app" >> $env:GITHUB_ENV
+      - name: Licence, notices and voice credit
+        run: |
+          foreach ($pair in @(
+            @('LICENSE', 'MIT License'), @('THIRD_PARTY_NOTICES.md', "Nemo's voice"),
+            @('licenses/speech-models.txt', 'CC BY-SA 4.0'), @('licenses/rust-crates.txt', 'Rust crates contained in Helm')
+          )) {
+            if (-not (Select-String -Quiet -SimpleMatch -LiteralPath "$env:APP/$($pair[0])" -Pattern $pair[1])) { throw "$($pair[0]) doesn't say '$($pair[1])'" }
+          }
+      - name: A task without a window
+        run: |
+          ./packages/package_smoke.exe "$env:APP/helm-ade.exe" headless
+          exit $LASTEXITCODE
+      - name: A task with the app open
+        run: |
+          ./packages/package_smoke.exe "$env:APP/helm-ade.exe" window pwsh -File scripts/ci/screenshot.ps1 windows.png
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: picture-windows
+          path: windows.png

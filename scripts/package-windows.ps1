@@ -56,9 +56,9 @@ function Get-ZeronVersion([string]$Path) {
             $process.Kill()
             throw 'Executable version probe timed out'
         }
-        $versionMatch = [regex]::Match($stdout.Result.Trim(), '\Azeron (\d+\.\d+\.\d+(?:-beta\.\d+)?)\z')
+        $versionMatch = [regex]::Match($stdout.Result.Trim(), '\Ahelm-ade (\d+\.\d+\.\d+(?:-beta\.\d+)?)\z')
         if ($process.ExitCode -ne 0 -or -not $versionMatch.Success) {
-            throw "Cannot read executable version: $($stderr.Result)"
+            throw "Cannot read executable version (exit $($process.ExitCode), said '$($stdout.Result.Trim())'): $($stderr.Result)"
         }
         $versionMatch.Groups[1].Value
     } finally { $process.Dispose() }
@@ -192,7 +192,7 @@ try {
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
     Copy-Item -LiteralPath $built -Destination (Join-Path $stage 'helm-ade.exe')
     @{ releases_url = $ReleasesUrl } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM -LiteralPath (Join-Path $stage 'zeron-update.json')
-    Copy-Item -LiteralPath 'LICENSE','THIRD_PARTY_NOTICES.md' -Destination $stage
+    Copy-Item -LiteralPath 'LICENSE','THIRD_PARTY_NOTICES.md','dist/helm-ade.png' -Destination $stage
     $licenses = Join-Path $stage 'licenses/fonts'
     New-Item -ItemType Directory -Force -Path $licenses | Out-Null
     Copy-Item -Path 'assets/fonts/licenses/*' -Destination $licenses
@@ -248,6 +248,8 @@ try {
             }
         }
         Copy-Item -Path 'apps/zgx/fonts/*-OFL.txt' -Destination $licenses
+        python scripts/crate-licenses.py (Join-Path $stage 'licenses/rust-crates.txt')
+        if ($LASTEXITCODE -ne 0) { throw 'Collecting the licences failed' }
     }
     # Build the portable ZIP with .NET ZipFile rather than Compress-Archive:
     # Compress-Archive omits hidden files/directories, which would diverge from

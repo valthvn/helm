@@ -141,6 +141,18 @@ cp "$WORK/pkg/$PKG/install.sh" "$WORK/legacy-pkg/$PKG/install.sh"
 echo "$VERSION" >"$WORK/legacy-site/releases/latest.txt"
 tar -czf "$WORK/legacy-site/releases/$PKG.tar.gz" -C "$WORK/legacy-pkg" "$PKG"
 
+for releases in "$WORK"/*site/releases; do
+  (cd "$releases" && sha256sum "$PKG.tar.gz" >SHA256SUMS)
+done
+
+# A healthy archive that isn't the one the release vouches for, and a release that vouches for none.
+for site in swapped unvouched; do
+  mkdir -p "$WORK/$site-site/releases"
+  cp "$WORK/site/releases/"* "$WORK/$site-site/releases/"
+done
+sha256sum "$WORK/bad-site/releases/$PKG.tar.gz" | sed 's| .*/|  |' >"$WORK/swapped-site/releases/SHA256SUMS"
+: >"$WORK/unvouched-site/releases/SHA256SUMS"
+
 # PATH without flock to test single-lock-protocol enforcement.
 mkdir -p "$WORK/no-flock-bin"
 for tool in sh bash curl tar mktemp mkdir rm mv ln cp cd cat grep sed tr uname readlink dirname basename chmod; do
@@ -230,6 +242,15 @@ check_clean_app_root() {
   [ -z "$(find "$home/.helm-ade/app/current" -maxdepth 1 -name '.install-*' -o -name '*.gen-*')" ] \
     || fail "$label: found nested staging dir inside active generation"
 }
+
+home="$WORK/checksum/home"; mkdir -p "$home"
+for site in swapped unvouched; do
+  if run_curl_from "$WORK/$site-site" "$home" >"$WORK/checksum.log" 2>&1; then
+    fail "an archive that fails its checksum was installed ($site)"
+  fi
+  grep -q "published checksum" "$WORK/checksum.log" || fail "$site: $(cat "$WORK/checksum.log")"
+  [ ! -e "$home/.helm-ade" ] || fail "$site: the refused archive left files behind"
+done
 
 for installer in curl tarball; do
   run() { "run_$installer" "$@"; }
