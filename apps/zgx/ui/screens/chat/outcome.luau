@@ -2,6 +2,7 @@
 
 local ds = require("@ds")
 local sessions = require("@account/sessions")
+local task_changes = require("@account/task_changes")
 local shared = require("@app/screens/chat/shared")
 local prefs = require("@app/screens/settings/prefs")
 local locale = require("@ds/locale")
@@ -44,6 +45,7 @@ end
 
 function M.refresh(id: string)
 	sessions.task_work(id):after(function(work: any)
+		task_changes.took(id, work)
 		local now = table.clone(M.by:peek()[id] or {} :: State)
 		now.work = work
 		M.by:set_key(id, now)
@@ -60,6 +62,7 @@ function M.keep(id: string)
 	sessions.keep_task(id):after(function(result: any)
 		if result.status == "kept" then
 			M.by:set_key(id, { kept = result.into })
+			task_changes.forget(id)
 			ds.toast.show { title = locale.s("chat.outcome.kept", { branch = result.into }), tone = "success" }
 		else
 			patch(id, { busy = false, met = { why = result.status, into = result.into, files = result.files } })
@@ -76,6 +79,7 @@ end
 function M.discard(id: string)
 	patch(id, { busy = true })
 	sessions.discard_task(id):after(function()
+		task_changes.forget(id)
 		M.by:set_key(id, nil)
 		ds.toast.show { title = locale.s("chat.outcome.discarded") }
 		local route = require("@app/screens/shell/route")

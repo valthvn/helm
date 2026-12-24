@@ -575,15 +575,21 @@ fn a_reload_keeps_a_session_scrolled_where_it_was() {
 }
 
 fn many_sessions() -> String {
+    // Five to a project: a project shows no more of its tasks until it's asked.
+    let project = |i: i32| (i - 1) / 5;
+    let projects: Vec<String> = (0..12)
+        .map(|p| format!(r#"{{"id":"p{p}","name":"Project {p}","device":"mac","path":"/work/p{p}","git":true}}"#))
+        .collect();
     let chats: Vec<String> = (1..=60)
-        .map(|i| format!(r#"{{"id":"m{i}","title":"Session {i}","project":"atlas","device":"mac","updated":{},"created":1,"agent":"claude"}}"#, 1000 - i))
+        .map(|i| format!(r#"{{"id":"m{i}","title":"Session {i}","project":"p{}","device":"mac","updated":{},"created":1,"agent":"claude"}}"#, project(i), 1000 - i))
         .collect();
     format!(
         r#"{{"state":"ready","here":"mac",
     "devices":[{{"id":"mac","name":"This Mac","platform":"macos","here":true}}],
-    "projects":[{{"id":"atlas","name":"Atlas","device":"mac","path":"/work/atlas","git":true}}],
+    "projects":[{}],
     "chats":[{}],
     "archived":[],"places":{{"pinned":[],"sections":[]}},"places_ready":true}}"#,
+        projects.join(","),
         chats.join(",")
     )
 }

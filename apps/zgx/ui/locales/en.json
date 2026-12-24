@@ -503,7 +503,8 @@
         "finished": "Finished",
         "failed": "Failed",
         "limited": "Out of quota"
-      }
+      },
+      "changed": "{added} lines added, {removed} removed"
     },
     "git": {
       "pull_request": "Pull request",
@@ -2626,8 +2627,7 @@
         "thinking": "Nemo, the captain, thinking",
         "speaking": "Nemo, the captain, speaking"
       },
-      "off_call": "Not in a call",
-      "waits": "Waiting for your OK",
+      "off_call": "Ask me anything.",
       "listening": "Listening",
       "thinking": "Thinking",
       "speaking": "Speaking",
@@ -2665,7 +2665,10 @@
         "stopped": "Nemo’s voice isn’t here yet",
         "stopped_body": "The download stopped. It picks up where it left off.",
         "coming": "Nemo’s voice is on its way ({percent}%). They will call you when it’s here."
-      }
+      },
+      "yes": "Yes",
+      "see": "See",
+      "write": "Write"
     },
     "quota": {
       "title": "What is left of your subscriptions",

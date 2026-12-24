@@ -598,6 +598,8 @@ test("side chats and subagents are the sidebar's rows: its header, its pager, it
 	local app = home()
 	expect(app:has("#panel-home-side-head")).to_be(true)
 	expect(app:has("#panel-home-side-list >> .panel-home-lane >> .session-title")).to_be(true)
+	app:set_state("sidebar.view", { details = { harness = true } })
+	app:frames(30)
 	local with_mark = left_of(app, '#panel-home-side-list >> "Why does the sync test flake?"') :: number
 	app:set_state("sidebar.view", { details = { harness = false } })
 	app:frames(30)

@@ -260,7 +260,7 @@ fn the_places_plugins_target_are_there() {
     for target in ["#shell", "#shell-sidebar", "#sidebar", "#sidebar-actions", "#titlebar", "#titlebar-actions"] {
         assert!(app.find(target).is_some(), "no {target}:\n{}", app.tree());
     }
-    assert!(app.find("#sidebar-actions >> role:button \"New task\"").is_some(), "New task isn't in #sidebar-actions");
+    assert!(app.find("#shell-sidebar >> role:button \"New task\"").is_some(), "New task isn't in the sidebar");
     assert!(app.find("#shell-sidebar >> #sidebar").is_some(), "#sidebar isn't the sidebar's");
     assert!(app.find("#rail").is_none(), "a rail with the rail off");
     app.click("#shell-sidebar >> role:button \"Local\"");
@@ -444,7 +444,7 @@ fn shift_clicked_sessions_are_acted_on_together() {
     assert!(marks(&app).is_empty(), "a plain click lets them go");
     shift_click(&mut app, DOCS);
     assert!(!marks(&app).is_empty());
-    app.click("#sidebar-actions >> role:button \"New task\"");
+    app.click("#sidebar-bar >> role:button \"New task\"");
     app.frames(20);
     assert!(marks(&app).is_empty(), "a new chat lets them go");
 

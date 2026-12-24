@@ -503,7 +503,8 @@
         "finished": "已完成",
         "failed": "失败",
         "limited": "额度已用完"
-      }
+      },
+      "changed": "新增 {added} 行，删除 {removed} 行"
     },
     "git": {
       "pull_request": "拉取请求",
@@ -2626,8 +2627,7 @@
         "thinking": "船长 Nemo，正在思考",
         "speaking": "船长 Nemo，正在说话"
       },
-      "off_call": "未在通话中",
-      "waits": "等待你的同意",
+      "off_call": "有什么都可以问我。",
       "listening": "正在聆听",
       "thinking": "正在思考",
       "speaking": "正在说话",
@@ -2665,7 +2665,10 @@
         "stopped": "Nemo 的语音还没准备好",
         "stopped_body": "下载已中断，会从中断处继续。",
         "coming": "Nemo 的语音正在下载（{percent}%）。完成后 TA 会打给你。"
-      }
+      },
+      "yes": "好",
+      "see": "查看",
+      "write": "写消息"
     },
     "quota": {
       "title": "订阅剩余额度",

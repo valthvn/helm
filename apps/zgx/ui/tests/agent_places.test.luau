@@ -29,6 +29,8 @@ end
 
 test("Agent places: the sidebar's row and the palette's row carry it", function()
 	local app = shell()
+	app:set_state("screens/shell/sidebar.luau::shell_sidebar_show_harness", true)
+	settle(app)
 	expect(app:has('#sidebar >> role:button "Moved to Factory Droid" >> .registry-mark')).to_be(true)
 	app:command("shell.palette")
 	settle(app)

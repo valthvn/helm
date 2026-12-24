@@ -58,7 +58,7 @@ fn sidebar_rows_wear_each_schemes_ink_in_every_state() {
     assert_eq!(app.error(), None, "the shell failed to load");
     app.click("\"Tidy the tests\"");
     app.frames(30);
-    app.hover("\"Answer the review\"");
+    app.hover("\"Write the docs\"");
     app.frames(30);
     let mut fix_the_build = "working";
     let mut wrong: Vec<String> = vec![];
@@ -74,9 +74,9 @@ fn sidebar_rows_wear_each_schemes_ink_in_every_state() {
         scheme(&mut app, which);
         let root = app.ui.theme().root().clone();
         let expect: [(&str, &str, ColorToken); 9] = [
-            ("Write the docs", "at rest", tok::TEXT_SECONDARY),
+            ("Answer the review", "at rest", tok::TEXT_SECONDARY),
             (
-                "Answer the review",
+                "Write the docs",
                 "under the pointer",
                 tok::TEXT_SECONDARY,
             ),
@@ -85,7 +85,7 @@ fn sidebar_rows_wear_each_schemes_ink_in_every_state() {
             ("Ship the release", "asking", tok::TEXT_PRIMARY),
             ("Borealis", "a group's header", tok::TEXT_PRIMARY),
             ("Projects", "the heading", tok::TEXT_TERTIARY),
-            ("1h", "a time", tok::TEXT_TERTIARY),
+            ("1d", "a time", tok::TEXT_TERTIARY),
             ("2h", "a time, its row selected", tok::TEXT_TERTIARY),
         ];
         for (words, state, token) in expect {

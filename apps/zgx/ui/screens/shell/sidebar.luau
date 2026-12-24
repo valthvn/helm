@@ -17,6 +17,7 @@ local control = require("@ds/control")
 local locale = require("@ds/locale")
 local ds_session_row = require("@ds/session_row")
 local activity = require("@app/screens/shell/activity")
+local task_changes = require("@account/task_changes")
 
 export type Props = {
 	collapsed: State<boolean>,
@@ -28,7 +29,7 @@ export type Props = {
 }
 
 local shared = {
-	compact = ui.persist("shell_sidebar_compact", false),
+	compact = ui.persist("shell_sidebar_compact", true),
 	organize = ui.persist("shell_sidebar_organize", { "project", "device" } :: any),
 	organize_order = ui.persist("shell_sidebar_organize_order", { "project", "device" }),
 	sort = ui.persist("shell_sidebar_sort", "updated"),
@@ -36,7 +37,7 @@ local shared = {
 	details = {
 		branch = ui.persist("shell_sidebar_show_branch", false),
 		pr = ui.persist("shell_sidebar_show_pr", true),
-		harness = ui.persist("shell_sidebar_show_harness", true),
+		harness = ui.persist("shell_sidebar_show_harness", false),
 		project_icon = ui.persist("shell_sidebar_show_project_icon", true),
 		location = ui.persist("shell_sidebar_show_location", false),
 		archived = ui.persist("shell_sidebar_show_archived", false),
@@ -386,6 +387,7 @@ local projects = ui.computed(function(): { ds.SidebarProject }
 	local only = narrow:get()
 	local just = only_project()
 	local names = devices()
+	local changes = task_changes.by:get()
 	local out: { ds.SidebarProject } = {}
 	local by: { [string]: ds.SidebarProject } = {}
 	local made: { [string]: ds.SidebarProject } = {}
@@ -440,6 +442,7 @@ local projects = ui.computed(function(): { ds.SidebarProject }
 		end
 		local on_shelf = activity.shelf(c, status)
 		local rank = if act then activity.rank(c, on_shelf) else nil
+		local changed = changes[c.id]
 		table.insert(group.sessions, kept({
 			id = c.id,
 			title = c.title,
@@ -452,6 +455,8 @@ local projects = ui.computed(function(): { ds.SidebarProject }
 			device = names[c.device] or locale.s("shell.sidebar.unknown_device"),
 			branch = c.branch,
 			subagents = (c.running_subagents or 0) + (c.working_side_chats or 0),
+			added = if changed then changed.added else nil,
+			removed = if changed then changed.removed else nil,
 		}) :: any)
 	end
 	if #loose.sessions > 0 then
@@ -1491,8 +1496,15 @@ M.Sidebar = ui.component(function(props: Props): Node
 	if props.island then
 		return bar
 	end
+	task_changes.watch()
+	local nemo = require("@app/screens/shell/nemo")
 	local holder: { [any]: any } = {
 		id = "shell-sidebar",
+		on_resize = function(size: { w: number, h: number })
+			if math.abs(nemo.room:peek() - size.h) >= 0.5 then
+				nemo.room:set(size.h)
+			end
+		end,
 		hook = "shell.sidebar",
 		h_full = true,
 		shrink = 0,
