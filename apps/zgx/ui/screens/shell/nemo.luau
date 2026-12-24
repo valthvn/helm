@@ -68,7 +68,13 @@ function M.Card(): Node
 				ui.text { "Nemo", literal = true, text_size = "$font.size.md", weight = "$font.weight.semibold", color = "$text.primary" },
 				ui.text {
 					function(): string
-						return if waits() then locale.s("shell.nemo.waits") else locale.s(`shell.nemo.{MOODS[api.mood()]}`)
+						local mood = api.mood()
+					if waits() then
+						return locale.s("shell.nemo.waits")
+					elseif mood == "idle" and api.on_call() then
+						return locale.s(if api.line:get().muted then "shell.nemo.muted" else "shell.nemo.listening")
+					end
+					return locale.s(`shell.nemo.{MOODS[mood]}`)
 					end,
 					truncate = true,
 					text_size = "$font.size.xs",
@@ -78,7 +84,7 @@ function M.Card(): Node
 				},
 			},
 		},
-		require("@app/screens/shell/call").Microphone(),
+		require("@app/screens/shell/call").Buttons(),
 	}
 end
 

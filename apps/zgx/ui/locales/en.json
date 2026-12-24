@@ -2446,6 +2446,8 @@
         "shell_reload_interface": "Reload interface",
         "shell_dictate": "Hold to dictate",
         "shell_talk_to_nemo": "Hold to talk to Nemo",
+        "shell_call_nemo": "Call Nemo or hang up",
+        "shell_mute_nemo": "Mute or unmute the call",
         "shell_focus_composer": "Focus composer"
       },
       "group": {
@@ -2617,6 +2619,7 @@
       "listening": "Listening",
       "thinking": "Thinking",
       "speaking": "Speaking",
+      "muted": "Muted",
       "call": {
         "hold": "Hold to talk to Nemo",
         "hold_hint": "Hold it down while you speak, then let go.",
@@ -2633,7 +2636,14 @@
         "couldnt_speak": "Nemo couldn't speak",
         "no_voice": "Nemo will answer in writing",
         "no_voice_body": "Download their voice to hear them.",
-        "set_up": "Set up"
+        "set_up": "Set up",
+        "start": "Call Nemo",
+        "hang_up": "Hang up",
+        "mute": "Mute the microphone",
+        "unmute": "Unmute the microphone",
+        "bar": "The call with Nemo",
+        "busy": "The microphone is taken",
+        "busy_body": "A dictation or another window is using it. Try again once it's done."
       }
     },
     "quota": {
@@ -2846,7 +2856,9 @@
         "ready": "The new Cohere model is ready",
         "failed": "Couldn't download the new Cohere model",
         "retry": "Try again"
-      }
+      },
+      "on_call": "You're on a call with Nemo",
+      "on_call_body": "Hang up to dictate."
     },
     "turn_state": {
       "interrupted": "Interrupted",

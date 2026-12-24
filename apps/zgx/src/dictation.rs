@@ -28,15 +28,15 @@ unsafe extern "C" {
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-enum Access {
+pub(crate) enum Access {
     Granted,
     Asked(mpsc::Receiver<bool>),
     Refused(String),
 }
-const REFUSED: &str =
+pub(crate) const REFUSED: &str =
     "Allow Helm microphone access in System Settings → Privacy & Security → Microphone.";
 
-fn access() -> Access {
+pub(crate) fn access() -> Access {
     #[cfg(target_os = "macos")]
     match unsafe { zeron_microphone_permission() } {
         1 => (),
@@ -54,6 +54,21 @@ fn access() -> Access {
         _ => return Access::Refused(REFUSED.into()),
     }
     Access::Granted
+}
+
+/// Where the model asked for is kept, the first one without a name.
+pub(crate) fn model_dir(models: &std::path::Path, args: &Json) -> Result<PathBuf, String> {
+    let id = match args["model"].as_str().filter(|id| !id.is_empty()) {
+        Some(id) => {
+            zeron_voice::models()
+                .into_iter()
+                .find(|m| m.id == id)
+                .ok_or("No such speech model")?
+                .id
+        }
+        None => zeron_voice::manifest().id,
+    };
+    Ok(models.join(id))
 }
 
 trait Recording {
@@ -194,17 +209,7 @@ impl Service {
             .models
             .as_ref()
             .ok_or("Helm's data folder isn't known")?;
-        let id = match args["model"].as_str().filter(|id| !id.is_empty()) {
-            Some(id) => {
-                zeron_voice::models()
-                    .into_iter()
-                    .find(|m| m.id == id)
-                    .ok_or("No such speech model")?
-                    .id
-            }
-            None => zeron_voice::manifest().id,
-        };
-        Ok(models_dir.join(id))
+        model_dir(models_dir, args)
     }
     fn idle(&self) -> Result<(), String> {
         if self.needs_poll() || zeron_voice::busy() || DOWNLOADING.load(Ordering::Acquire) {

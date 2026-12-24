@@ -41,6 +41,8 @@ for _, k in
 		{ id = "shell.settings", title = "Settings", key = "cmd+,", group = "App", menu = "Application", reserved = true },
 		{ id = "shell.find", title = "Find", key = "cmd+f", group = "App", menu = "Edit" },
 		{ id = "shell.talk_to_nemo", title = "Hold to talk to Nemo", key = "cmd+shift+d", group = "App", menu = "Edit", elsewhere = true },
+		{ id = "shell.call_nemo", title = "Call Nemo or hang up", key = "cmd+shift+l", group = "App", menu = "Edit", elsewhere = true },
+		{ id = "shell.mute_nemo", title = "Mute or unmute the call", key = "cmd+shift+m", group = "App", menu = "Edit", elsewhere = true },
 		{ id = "shell.dictate", title = "Hold to dictate", key = "cmd+d", group = "App", menu = "Edit", elsewhere = true },
 		{ id = "shell.close", title = "Close", key = "cmd+w", group = "App", menu = "File", reserved = true },
 		{ id = "shell.reload", title = "Reload Helm", key = "", group = "App", menu = "View" },

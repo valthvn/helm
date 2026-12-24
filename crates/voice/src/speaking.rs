@@ -569,6 +569,41 @@ fn read_wave(from: &mut impl Read) -> Result<Sound> {
     Ok(Sound { samples, rate })
 }
 
+/// What the speakers are playing, whichever window plays it: a call takes it out of what its microphone hears.
+#[derive(Default)]
+pub(crate) struct Played {
+    /// A call is listening: the sound is kept for it, and the speakers stay open.
+    wanted: AtomicBool,
+    /// Nemo holds their breath: someone may be speaking over them.
+    pub(crate) paused: AtomicBool,
+    sound: Mutex<(u32, Vec<f32>)>,
+}
+
+pub(crate) static PLAYED: Played = Played {
+    wanted: AtomicBool::new(false),
+    paused: AtomicBool::new(false),
+    sound: Mutex::new((0, Vec::new())),
+};
+
+impl Played {
+    pub(crate) fn want(&self, wanted: bool) {
+        self.wanted.store(wanted, Ordering::Release);
+        self.paused.store(false, Ordering::Release);
+        self.take();
+    }
+    pub(crate) fn take(&self) -> (u32, Vec<f32>) {
+        let mut sound = self.sound.lock().unwrap_or_else(PoisonError::into_inner);
+        (sound.0, std::mem::take(&mut sound.1))
+    }
+    pub(crate) fn add(&self, rate: u32, samples: impl Iterator<Item = f32>) {
+        if self.wanted.load(Ordering::Acquire) {
+            let mut sound = self.sound.lock().unwrap_or_else(PoisonError::into_inner);
+            sound.0 = rate;
+            sound.1.extend(samples);
+        }
+    }
+}
+
 /// The system's speakers.
 #[derive(Default)]
 pub struct Loudspeaker {
@@ -597,14 +632,20 @@ impl Open {
         macro_rules! stream {
             ($sample:ty) => {{
                 let (waiting, failed) = (waiting.clone(), failed.clone());
+                let mut now = Vec::new();
                 device.build_output_stream(
                     &config.config(),
                     move |out: &mut [$sample], _| {
                         let mut waiting = waiting.lock().unwrap_or_else(PoisonError::into_inner);
+                        let paused = PLAYED.paused.load(Ordering::Acquire);
+                        now.clear();
                         for frame in out.chunks_mut(channels) {
-                            frame
-                                .fill(cpal::Sample::from_sample(waiting.pop_front().unwrap_or(0.)));
+                            let next = if paused { None } else { waiting.pop_front() };
+                            now.push(next.unwrap_or(0.));
+                            frame.fill(cpal::Sample::from_sample(next.unwrap_or(0.)));
                         }
+                        drop(waiting);
+                        PLAYED.add(rate, now.drain(..));
                     },
                     move |_| failed.store(true, Ordering::Release),
                     None,
@@ -669,7 +710,9 @@ impl Output for Loudspeaker {
         Ok(())
     }
     fn rest(&mut self) {
-        self.open = None;
+        if !PLAYED.wanted.load(Ordering::Acquire) {
+            self.open = None;
+        }
     }
 }
 

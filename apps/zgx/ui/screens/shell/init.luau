@@ -558,7 +558,10 @@ return function(): Node
 			}),
 		},
 		boundary.screen(boundary.named("shell.boundary.screen.call"), "@app/screens/shell/call", function(call): Node
-			return call.Host()
+			return call.Host(function(): boolean
+				-- Nemo's card isn't on the screen.
+				return collapsed:get() or route.current:get().name == "settings"
+			end)
 		end, { pass = true }),
 		ds.toast.Host {},
 		MenuAt.Host {},

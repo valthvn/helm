@@ -53,6 +53,12 @@ Sample-rate conversion: rubato 0.16.2 (MIT), its anti-aliasing FFT resampler, fr
 All are offline models: Helm records at most 60 seconds and decodes once on Stop. Model weights are an
 optional download, never bundled. No cloud provider, Apple Speech or engine-host audio transport is used.
 
+## The open call
+
+Built from source and linked: sonora 0.3.0 (BSD-3-Clause, © The WebRTC Project Authors, Arun Raghavan and contributors,
+dignifiedquire), a Rust port of WebRTC's echo canceller; earshot 2.0.0 (MIT OR Apache-2.0), voice detection with its
+weights embedded; realfft 3 (MIT). Nothing more is downloaded. sonora's text is in the root `THIRD_PARTY_NOTICES.md`.
+
 ## Nemo's voice
 
 What Nemo speaks with is a download of its own, pinned in `voice.json` by address, size and SHA-256.

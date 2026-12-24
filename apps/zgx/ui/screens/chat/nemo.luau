@@ -240,7 +240,7 @@ end
 
 local answering = ui.state("nemo_answering", {} :: { [string]: boolean })
 
-local function answer(ask: api.Ask, allow: boolean)
+function M.answer(ask: api.Ask, allow: boolean)
 	if answering:peek()[ask.id] then
 		return
 	end
@@ -296,7 +296,7 @@ local function ask_row(ask: api.Ask): Node
 				color = "$text.primary",
 			},
 			if ask.detail and ask.detail ~= ""
-				then ui.text { ask.detail, literal = true, wrap = true, line_clamp = 3, text_size = "$font.size.sm", color = "$text.secondary" }
+				then ui.text { ask.detail, literal = true, wrap = true, lines = 3, text_size = "$font.size.sm", color = "$text.secondary" }
 				else nil,
 		},
 		ui.row {
@@ -309,7 +309,7 @@ local function ask_row(ask: api.Ask): Node
 				size = "sm",
 				disabled = busy,
 				on_click = function()
-					answer(ask, false)
+					M.answer(ask, false)
 				end,
 			},
 			ds.Button {
@@ -318,7 +318,7 @@ local function ask_row(ask: api.Ask): Node
 				size = "sm",
 				disabled = busy,
 				on_click = function()
-					answer(ask, true)
+					M.answer(ask, true)
 				end,
 			},
 		},
@@ -399,6 +399,17 @@ function M.Welcome(): Node
 			ui.text { ui.t("chat.nemo.hello"), text_size = "$font.size.lg", weight = "$font.weight.semibold", color = "$text.primary", align = "center" },
 			ui.text { ui.t("chat.nemo.what"), text_size = "$font.size.sm", color = "$text.secondary", align = "center" },
 		},
+		ui.show(function(): boolean
+			return not api.on_call()
+		end, ds.Button {
+			ds.Icon { name = "phone", size = 16 },
+			ui.t("shell.nemo.call.start"),
+			id = "nemo-welcome-call",
+			tone = "primary",
+			on_click = function()
+				require("@app/screens/shell/call").start()
+			end,
+		}),
 	}
 end
 

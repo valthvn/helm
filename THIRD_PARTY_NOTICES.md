@@ -254,6 +254,48 @@ An optional download (Settings → Voice), never part of the application bundle,
 - **Pierre**, the French voice: the `fr_FR-upmc-medium` voice of https://huggingface.co/rhasspy/piper-voices, speaker 1, trained on the MaryTTS `upmc-pierre` recordings (https://github.com/marytts/upmc-pierre-data), under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/. Helm removes from the voice's settings file the sounds written with two signs, which this Piper can't read; the voice itself is unchanged.
 - **John**, the English voice: the `en_US-john-medium` voice of the same collection, by Bryce Beattie from LibriVox recordings, in the public domain.
 
+## The open call with Nemo
+
+- **sonora** 0.3.0 (BSD-3-Clause, https://github.com/dignifiedquire/sonora), a Rust port of WebRTC's audio processing: takes Nemo's own voice out of what the microphone hears.
+- **earshot** 2.0.0 (MIT OR Apache-2.0, by Carson M, https://github.com/pykeio/earshot), used under the MIT License, with the weights it embeds: tells a voice from other sounds.
+- **realfft** 3 (MIT, by HEnquist, https://github.com/HEnquist/realfft): finds how late the echo comes.
+
+sonora's licence:
+
+```text
+Copyright (c) 2011, The WebRTC Project Authors. All rights reserved.
+Copyright (c) 2016, Arun Raghavan and contributors. All rights reserved.
+Copyright (c) 2026, dignifiedquire. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of Google nor the names of its contributors may
+    be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ## Bezel thinking orbs
 
 `crates/orb/` and `crates/ui/src/orb/` were extracted from Bezel

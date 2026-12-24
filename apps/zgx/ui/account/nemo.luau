@@ -46,6 +46,23 @@ function M.listen(args: { [string]: any }): any
 	return ui.call("dictation.call", args)
 end
 
+-- The call (src/call.rs). `heard` counts in `n`; `answer` is there when it was a plain yes or no.
+export type Line = {
+	phase: "off" | "starting" | "listening" | "hearing" | "finishing",
+	muted: boolean,
+	heard: { n: number, text: string, answer: boolean? }?,
+	error: string?,
+}
+M.line = ui.shared("nemo.call", { phase = "off", muted = false } :: Line)
+function M.on_call(): boolean
+	return M.line:get().phase ~= "off"
+end
+function M.call(op: string, args: { [string]: any }?): any
+	local asked = if args then table.clone(args) else {}
+	asked.op = op
+	return ui.call("call.call", asked)
+end
+
 -- Nemo's voice (src/speech.rs).
 M.speaking = ui.shared("speech", { phase = "quiet" } :: { phase: "quiet" | "preparing" | "speaking" | "failed", error: string? })
 M.voice_download = ui.shared("speech_download", { phase = "idle" } :: { phase: string, bytes: number?, total: number?, error: string? })

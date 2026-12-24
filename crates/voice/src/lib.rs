@@ -12,6 +12,8 @@ use std::{
 };
 
 mod resample;
+pub mod call;
+mod ear;
 pub mod speaking;
 
 pub const MAX_SECONDS: usize = 60;
@@ -546,6 +548,12 @@ impl Capture {
     pub fn ended(&self) -> bool {
         self.audio.full.load(Ordering::Acquire) || self.audio.failed.load(Ordering::Acquire)
     }
+    /// What came since the last time.
+    fn take(&self) -> Vec<f32> {
+        let mut samples = self.audio.samples.lock().unwrap_or_else(|e| e.into_inner());
+        let room = Vec::with_capacity(self.rate as usize);
+        std::mem::replace(&mut *samples, room)
+    }
     pub fn finish(mut self) -> Result<(Vec<f32>, u32)> {
         self.stream.take();
         if self.audio.failed.load(Ordering::Acquire) {
@@ -692,6 +700,13 @@ impl Drop for BusyGuard {
 }
 enum Command {
     Transcribe(Job, Option<BusyGuard>),
+    /// Sound already recorded, at the models' rate.
+    Hear {
+        dir: PathBuf,
+        sound: Vec<f32>,
+        cancel: Cancel,
+        words: std::sync::mpsc::Sender<Result<String>>,
+    },
     Keep,
     Unload(std::sync::mpsc::SyncSender<()>, Which),
 }
@@ -712,6 +727,8 @@ impl Which {
 static WORKER: std::sync::OnceLock<std::sync::mpsc::SyncSender<Command>> =
     std::sync::OnceLock::new();
 static KEEP_MS: AtomicU64 = AtomicU64::new(300_000);
+/// During a call the model stays loaded, whatever was chosen for dictation.
+static IN_CALL: AtomicBool = AtomicBool::new(false);
 const ALWAYS: u64 = u64::MAX;
 
 pub fn keep_ready(time: Option<Duration>) {
@@ -731,6 +748,21 @@ impl Model for Recognizer {
     }
 }
 
+/// The model in `dir`, loaded unless it already is.
+fn ready<'a, M>(
+    cached: &'a mut Option<(PathBuf, M)>,
+    dir: &Path,
+    load: &mut impl FnMut(&Path) -> Result<M>,
+) -> Result<&'a mut M> {
+    if cached.as_ref().is_none_or(|(path, _)| path != dir) {
+        *cached = None;
+        let model = load(dir)
+            .context("Could not load the model. Remove it in Settings and download again.")?;
+        *cached = Some((dir.to_owned(), model));
+    }
+    Ok(&mut cached.as_mut().context("no model")?.1)
+}
+
 fn serve<C: Recording, M: Model>(
     rx: std::sync::mpsc::Receiver<Command>,
     keep: &AtomicU64,
@@ -741,7 +773,11 @@ fn serve<C: Recording, M: Model>(
     let mut cached: Option<(PathBuf, M)> = None;
     let mut since = Instant::now();
     loop {
-        let keep_ms = keep.load(Ordering::Acquire);
+        let keep_ms = if IN_CALL.load(Ordering::Acquire) {
+            ALWAYS
+        } else {
+            keep.load(Ordering::Acquire)
+        };
         let command = if cached.is_none() || keep_ms == ALWAYS {
             rx.recv()
                 .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected)
@@ -751,6 +787,32 @@ fn serve<C: Recording, M: Model>(
         let (job, _admission) = match command {
             Ok(Command::Transcribe(j, admission)) => (j, admission),
             Ok(Command::Keep) => continue,
+            Ok(Command::Hear {
+                dir,
+                sound,
+                cancel,
+                words,
+            }) => {
+                if EXITING.load(Ordering::Acquire) || cancel.is_cancelled() {
+                    continue;
+                }
+                *running.lock().unwrap_or_else(|e| e.into_inner()) = Some(cancel.clone());
+                let heard = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    ready(&mut cached, &dir, &mut load)?.transcribe(
+                        sound,
+                        resample::MODEL_RATE,
+                        &cancel,
+                    )
+                }))
+                .unwrap_or_else(|_| {
+                    cached = None;
+                    Err(anyhow::anyhow!("Listening stopped unexpectedly"))
+                });
+                *running.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                since = Instant::now();
+                let _ = words.send(heard);
+                continue;
+            }
             Ok(Command::Unload(done, which)) => {
                 if cached.as_ref().is_some_and(|(dir, _)| which.goes(dir)) {
                     cached = None;
@@ -773,14 +835,7 @@ fn serve<C: Recording, M: Model>(
                 &job,
                 || start(&job),
                 || {
-                    if cached.as_ref().is_none_or(|(path, _)| *path != job.dir) {
-                        cached = None;
-                        let model = load(&job.dir).context(
-                            "Could not load the model. Remove it in Settings and download again.",
-                        )?;
-                        cached = Some((job.dir.clone(), model));
-                    }
-                    let model = &mut cached.as_mut().unwrap().1;
+                    let model = ready(&mut cached, &job.dir, &mut load)?;
                     let cancel = job.cancel.clone();
                     Ok(move |samples, rate| model.transcribe(samples, rate, &cancel))
                 },
@@ -814,22 +869,25 @@ pub struct Session {
     level: Arc<AtomicU32>,
     events: std::sync::mpsc::Receiver<Event>,
 }
+fn worker() -> &'static std::sync::mpsc::SyncSender<Command> {
+    WORKER.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Command>(1);
+        std::thread::spawn(move || {
+            serve(
+                rx,
+                &KEEP_MS,
+                &RUNNING,
+                |job| Capture::start(job.device.as_deref(), job.level.clone()),
+                |dir| Recognizer::load(dir),
+            )
+        });
+        tx
+    })
+}
 impl Session {
     pub fn start(dir: std::path::PathBuf, device: Option<String>) -> Result<Self> {
         let admission = BusyGuard::acquire()?;
-        let sender = WORKER.get_or_init(|| {
-            let (tx, rx) = std::sync::mpsc::sync_channel::<Command>(1);
-            std::thread::spawn(move || {
-                serve(
-                    rx,
-                    &KEEP_MS,
-                    &RUNNING,
-                    |job| Capture::start(job.device.as_deref(), job.level.clone()),
-                    |dir| Recognizer::load(dir),
-                )
-            });
-            tx
-        });
+        let sender = worker();
         let stop = Arc::new(AtomicBool::new(false));
         let cancel = Cancel::new();
         let level = Arc::new(AtomicU32::new(0));
