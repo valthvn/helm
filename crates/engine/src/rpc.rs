@@ -3988,6 +3988,7 @@ impl RpcService for EngineRpc {
             methods::OPEN_NEMO
             | methods::GET_NEMO_BRAIN
             | methods::SET_NEMO_BRAIN
+            | methods::SET_NEMO_LANGUAGE
             | methods::SHOW_PERSON
             | methods::WATCH_SHOWN
             | methods::NEMO_TELLS

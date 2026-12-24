@@ -28,6 +28,8 @@ search.index(M.ID, ui.t("settings.voice.title"), ui.t("settings.voice.terms"), {
 	{ key = "model", title = ui.t("settings.voice.model.title") },
 	{ key = "words", title = ui.t("settings.voice.words.title"), about = ui.t("settings.voice.words.description") },
 	{ key = "nemo_voice", title = ui.t("settings.voice.nemo.title") },
+	{ key = "nemo_speaks", title = ui.t("settings.voice.nemo.speaks.label"), about = ui.t("settings.voice.nemo.speaks.description") },
+	{ key = "voice_hears", title = ui.t("settings.voice.nemo.hears.label") },
 })
 
 local models = ui.state("settings_voice_models", {} :: { any })
@@ -49,15 +51,8 @@ local size = ui.computed(function(): number
 end)
 local on = ui.state("settings_voice_on", false)
 
--- Nemo's voice as src/speech.rs has it: what they speak with, fetched apart from the models that listen.
-local nemo_voice_now = ui.state("settings_nemo_voice", { supported = true, installed = false, size = 0, credit = "" } :: any)
-local function refresh_nemo()
-	host.call("speech.call", { op = "status" }):after(function(s: any)
-		nemo_voice_now:set(s)
-	end, function() end)
-end
 local function refresh()
-	refresh_nemo()
+	setup.refresh_voice()
 	host.call("dictation.call", { op = "status" }):after(function(s: any)
 		ui.batch(function()
 			models:set(s.models or {})
@@ -401,54 +396,184 @@ ui.effect(function()
 	local d = nemo.voice_download:get()
 	local was = nemo_was
 	nemo_was = d.phase
-	if was == "downloading" and d.phase ~= was then
-		refresh_nemo()
-		if d.phase == "failed" then
-			refused({ message = d.error })
+	if was ~= "downloading" or d.phase == was then
+		return
+	end
+	if d.phase == "failed" then
+		refused({ message = d.error })
+	elseif d.phase == "ready" and d.voice then
+		-- Whoever downloads a voice wants to hear it.
+		for _, v in (setup.voice:peek() or {}).voices or {} do
+			if v.id == d.voice then
+				prefs.nemo_voices[v.language]:set(v.id)
+			end
 		end
 	end
+	setup.refresh_voice()
 end)
-local function speech(op: string)
-	host.call("speech.call", { op = op }):after(refresh_nemo, refused)
+local function speech(args: any)
+	host.call("speech.call", args):after(setup.refresh_voice, refused)
 end
-local function nemo_voice(): Node
-	local function action(label: string, op: string, shown: () -> boolean): Node
+
+-- The voice being tried.
+local trying = ui.state("settings_nemo_trying", "")
+ui.effect(function()
+	local phase = nemo.speaking:get().phase
+	if phase == "quiet" or phase == "failed" then
+		trying:set("")
+	end
+end)
+local function try(id: string)
+	if trying:peek() == id then
+		host.call("speech.call", { op = "stop" }):after(function() end, function() end)
+		trying:set("")
+		return
+	end
+	host.call("speech.call", { op = "hear", voice = id }):after(function()
+		trying:set(id)
+	end, refused)
+end
+
+local MANNERS = { low = "settings.voice.nemo.low", high = "settings.voice.nemo.high" }
+local ACCENTS = { british = "settings.voice.nemo.british", scottish = "settings.voice.nemo.scottish" }
+local function voice_row(now: any): Node
+	local function v(): any
+		return now:get()
+	end
+	local function coming(): boolean
+		return getting_nemo() and nemo.voice_download:get().voice == v().id
+	end
+	local function button(label: string | (() -> string), shown: () -> boolean, run: () -> ()): Node
 		return ui.show(shown, ds.Button {
-			ui.t(label), tone = "secondary", size = "sm",
-			on_click = function() speech(op) end,
+			if type(label) == "string" then ui.t(label) else label,
+			tone = "secondary",
+			size = "sm",
+			on_click = run,
 		})
 	end
-	return search.anchor("nemo_voice", ds.Settings.Section {
-		title = ui.t("settings.voice.nemo.title"),
-		ds.Settings.Group {
-			ds.Settings.Row {
-				label = ui.t("settings.voice.nemo.label"),
-				description = function(): string
-					local v, d = nemo_voice_now:get(), nemo.voice_download:get()
-					if not v.supported then
-						return ui.t("settings.voice.nemo.unsupported"):get()
-					elseif getting_nemo() then
-						return ui.t("settings.voice.model.downloading", { done = weight(d.bytes or 0), total = weight(d.total or v.size) }):get()
-					end
-					return ui.t("settings.voice.nemo.description", { size = weight(v.size) }):get()
-				end,
-				detail = function(): string?
-					return nemo_voice_now:get().credit
-				end,
-				control = ui.row {
-					gap = "$space.2",
-					action("common.cancel", "cancel_download", getting_nemo),
-					action("settings.voice.model.download", "download", function(): boolean
-						local v = nemo_voice_now:get()
-						return v.supported and not v.installed and not getting_nemo()
-					end),
-					action("settings.voice.model.remove", "remove", function(): boolean
-						return nemo_voice_now:get().installed and not getting_nemo()
-					end),
-				},
-			},
+	return ds.Settings.Row {
+		label = function(): string return v().name end,
+		badge = ui.show(function(): boolean return v().in_use and v().installed end, ds.Badge { ui.t("settings.voice.model.in_use"), size = "sm" }),
+		description = function(): string
+			local it, d = v(), nemo.voice_download:get()
+			if coming() then
+				return ui.t("settings.voice.model.downloading", { done = weight(d.bytes or 0), total = weight(d.total or it.size) }):get()
+			end
+			local words = { ui.t(MANNERS[it.manner]):get() }
+			if it.accent then
+				table.insert(words, ui.t(ACCENTS[it.accent]):get())
+			end
+			table.insert(words, weight(it.size))
+			return table.concat(words, " · ")
+		end,
+		detail = function(): string? return v().credit end,
+		control = ui.row {
+			gap = "$space.2",
+			button(function(): string
+				return ui.t(if trying:get() == v().id then "settings.voice.nemo.stop" else "settings.voice.nemo.listen"):get()
+			end, function() return true end, function() try(v().id) end),
+			button("common.cancel", coming, function() speech({ op = "cancel_download" }) end),
+			button("settings.voice.model.download", function(): boolean
+				return not v().installed and not getting_nemo()
+			end, function() speech({ op = "download", voice = v().id }) end),
+			button("settings.voice.model.use", function(): boolean
+				return v().installed and not v().in_use
+			end, function() prefs.nemo_voices[v().language]:set(v().id) end),
+			button("settings.voice.model.remove", function(): boolean
+				return v().removable and not getting_nemo()
+			end, function() speech({ op = "remove", voice = v().id }) end),
 		},
+	}
+end
+local function voices_of(language: string): Node
+	local list = ui.computed(function(): { any }
+		local out = {}
+		for _, v in (setup.voice:get() or {}).voices or {} do
+			if v.language == language then
+				table.insert(out, v)
+			end
+		end
+		return out
+	end)
+	return ui.show(function(): boolean
+		local only, now = prefs.nemo_speaks:get(), setup.voice:get()
+		return now ~= nil and now.supported and (only == "" or only == language)
+	end, ds.Settings.Section {
+		title = ui.t(`settings.voice.nemo.voices_{language}`),
+		ds.Settings.Each(list :: any, function(_, _, now: any): Node
+			return voice_row(now)
+		end, { key = function(v: any): string return v.id end }),
 	})
+end
+local function speak(language: string)
+	host.call("nemo.set_language", language):after(function() end, function(err: any)
+		prefs.nemo_speaks:set("")
+		refused(err)
+	end)
+end
+local function nemo_voice(): Node
+	local function told(): boolean
+		local m = chosen()
+		return m ~= nil and m.takes_language == true
+	end
+	return ui.column {
+		w_full = true,
+		search.anchor("nemo_voice", ds.Settings.Section {
+			title = ui.t("settings.voice.nemo.title"),
+			ds.Settings.Group {
+				row("nemo_speaks", {
+					label = ui.t("settings.voice.nemo.speaks.label"),
+					description = function(): string
+						local now = setup.voice:get()
+						return ui.t(if now and not now.supported then "settings.voice.nemo.unsupported" else "settings.voice.nemo.speaks.description"):get()
+					end,
+					control = ds.Select {
+						value = prefs.nemo_speaks,
+						name = ui.t("settings.voice.nemo.speaks.label"),
+						on_change = speak,
+						options = function(): { any }
+							return {
+								{ value = "", label = ui.t("settings.voice.nemo.speaks.auto"):get() },
+								{ value = "fr", label = ui.t("settings.voice.nemo.french"):get() },
+								{ value = "en", label = ui.t("settings.voice.nemo.english"):get() },
+							}
+						end,
+						w = 200,
+					},
+				}),
+				row("voice_hears", {
+					label = ui.t("settings.voice.nemo.hears.label"),
+					description = function(): string
+						return ui.t(if told() then "settings.voice.nemo.hears.description" else "settings.voice.nemo.hears.tells", { name = name() }):get()
+					end,
+					control = ui.div {
+						opacity = function()
+							return if told() then 1 else "$zeron.disabled"
+						end,
+						disabled = function(): boolean
+							return not told()
+						end,
+						ds.Select {
+							value = prefs.voice_hears,
+							name = ui.t("settings.voice.nemo.hears.label"),
+							options = function(): { any }
+								local list, m = {}, chosen()
+								for _, code in if m then m.languages or {} else {} do
+									table.insert(list, { value = code, label = ui.t(`settings.voice.language.{code}`):get() })
+								end
+								table.sort(list, function(a, b) return a.label < b.label end)
+								table.insert(list, 1, { value = "", label = ui.t("settings.voice.nemo.hears.auto"):get() })
+								return list
+							end,
+							w = 200,
+						},
+					},
+				}),
+			},
+		}),
+		voices_of("fr"),
+		voices_of("en"),
+	}
 end
 
 function M.view(): Node
@@ -491,9 +616,9 @@ function M.view(): Node
 				shortcut_row("nemo_shortcut", NEMO_SHORTCUT, "settings.voice.nemo.shortcut", "settings.voice.nemo.shortcut_description"),
 			},
 		},
+		nemo_voice(),
 		model_rows(),
 		words(),
-		nemo_voice(),
 	}
 end
 

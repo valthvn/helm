@@ -2055,9 +2055,28 @@
       },
       "nemo": {
         "title": "Voix de Nemo",
-        "label": "Pierre et John",
-        "description": "Les voix de Nemo, en français et en anglais. {size}, tout se passe sur cet ordinateur.",
         "unsupported": "La voix de Nemo n’existe pas encore pour ce système. Les réponses restent écrites.",
+        "speaks": {
+          "label": "Langue de Nemo",
+          "description": "Nemo répond dans la langue que tu parles, ou toujours dans celle que tu choisis.",
+          "auto": "La même que toi"
+        },
+        "hears": {
+          "label": "Langue que tu parles",
+          "description": "La dire d’avance aide pour les phrases courtes. Pour Nemo et pour la dictée.",
+          "tells": "{name} reconnaît la langue par lui-même.",
+          "auto": "Reconnue"
+        },
+        "french": "Français",
+        "english": "Anglais",
+        "voices_fr": "Voix françaises",
+        "voices_en": "Voix anglaises",
+        "low": "Voix grave",
+        "high": "Voix aiguë",
+        "british": "Accent britannique",
+        "scottish": "Accent écossais",
+        "listen": "Écouter",
+        "stop": "Arrêter",
         "shortcut": "Parler à Nemo",
         "shortcut_description": "Maintiens pour parler, relâche pour envoyer. Le microphone sur la carte de Nemo fait pareil."
       },

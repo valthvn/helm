@@ -293,6 +293,7 @@ impl Service {
                     "memory":m.memory,
                     "marks":m.marks,
                     "clean":m.clean,
+                    "takes_language":m.takes_language(),
                     "slow":m.cpu_slow && cfg!(not(target_os = "macos"))})
             })
             .collect();
@@ -593,6 +594,11 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
                 }
                 Some("clean") => {
                     zeron_voice::leave_out_hesitations(args["on"].as_bool().unwrap_or(false));
+                    Json::Null
+                }
+                Some("language") => {
+                    let only = args["language"].as_str().filter(|l| !l.is_empty());
+                    zeron_voice::hear_only(only.map(str::to_owned));
                     Json::Null
                 }
                 Some("words") => {

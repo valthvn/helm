@@ -1,0 +1,347 @@
+{
+  "program": {
+    "id": "piper-2023.11.14-2",
+    "name": "Piper",
+    "repository": "rhasspy/piper",
+    "revision": "2023.11.14-2",
+    "source": "https://github.com/rhasspy/piper",
+    "license": "MIT",
+    "languages": [],
+    "files": [
+      {
+        "name": "piper.tar.gz",
+        "on": "linux-x86_64",
+        "size": 26460462,
+        "sha256": "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992",
+        "url": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz"
+      },
+      {
+        "name": "piper.tar.gz",
+        "on": "linux-aarch64",
+        "size": 26004717,
+        "sha256": "fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb",
+        "url": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_aarch64.tar.gz"
+      },
+      {
+        "name": "piper.zip",
+        "on": "windows-x86_64",
+        "size": 22477236,
+        "sha256": "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",
+        "url": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
+      }
+    ]
+  },
+  "recordings": [
+    {
+      "id": "piper-fr-upmc",
+      "name": "fr_FR-upmc-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "CC BY-SA 4.0",
+      "languages": [
+        "fr"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 76753841,
+          "sha256": "5fb1f33170653efe62f5d209d7c89743c5402e24e6010cb0b66cd39ec836e315",
+          "path": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 6307,
+          "sha256": "ee6df9a4ee72b042c0f8dc666bf3045c8a0c126c71b7bc5e45d2c61bcbdf8954",
+          "path": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-fr-siwis",
+      "name": "fr_FR-siwis-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "CC BY 4.0",
+      "languages": [
+        "fr"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63221984,
+          "sha256": "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef",
+          "path": "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 6369,
+          "sha256": "3b3efdbcdcae930c40d8255527170ec5c87bf05e510b67f53d75fd028df40f43",
+          "path": "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-john",
+      "name": "en_US-john-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "Public domain",
+      "languages": [
+        "en"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63531379,
+          "sha256": "789c6c875726e627ddee93d51d8727859abe9c091c3d141591f4b83c2072e988",
+          "path": "en/en_US/john/medium/en_US-john-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 4965,
+          "sha256": "af60f177b6b550f3d7a302720c0fb89e7f94a82b5dca464775ef63b1c69ba09a",
+          "path": "en/en_US/john/medium/en_US-john-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-joe",
+      "name": "en_US-joe-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "CC0",
+      "languages": [
+        "en"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63221984,
+          "sha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+          "path": "en/en_US/joe/medium/en_US-joe-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 6284,
+          "sha256": "9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56",
+          "path": "en/en_US/joe/medium/en_US-joe-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-norman",
+      "name": "en_US-norman-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "Public domain",
+      "languages": [
+        "en"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63531379,
+          "sha256": "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71",
+          "path": "en/en_US/norman/medium/en_US-norman-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 4968,
+          "sha256": "6c2db7f558a4a8deb9fe822583c1c5105f6c4e834dd0f9de8ad17a888ee9fe1d",
+          "path": "en/en_US/norman/medium/en_US-norman-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-bryce",
+      "name": "en_US-bryce-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "Public domain",
+      "languages": [
+        "en"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63531379,
+          "sha256": "dc9caa6c313199ffb5ac698b6e542fa6cba388aeaf2731e25262e33b9810aef1",
+          "path": "en/en_US/bryce/medium/en_US-bryce-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 4966,
+          "sha256": "7ceb1bc4af6d4e41b6d1edbb86c67e91e01eaa71f66db4cd0ae92ac704d415be",
+          "path": "en/en_US/bryce/medium/en_US-bryce-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-kristin",
+      "name": "en_US-kristin-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "Public domain",
+      "languages": [
+        "en"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63531379,
+          "sha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4",
+          "path": "en/en_US/kristin/medium/en_US-kristin-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 4968,
+          "sha256": "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c",
+          "path": "en/en_US/kristin/medium/en_US-kristin-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-cori",
+      "name": "en_GB-cori-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "CC BY 4.0",
+      "languages": [
+        "en"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63221984,
+          "sha256": "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995",
+          "path": "en/en_GB/cori/medium/en_GB-cori-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 6354,
+          "sha256": "7204f5ead17759278419129290e51ebb414f09f7ac6cd0e567532592956bbbac",
+          "path": "en/en_GB/cori/medium/en_GB-cori-medium.onnx.json"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-alba",
+      "name": "en_GB-alba-medium",
+      "repository": "rhasspy/piper-voices",
+      "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+      "source": "https://huggingface.co/rhasspy/piper-voices",
+      "license": "CC BY 4.0",
+      "languages": [
+        "en"
+      ],
+      "files": [
+        {
+          "name": "voice.onnx",
+          "size": 63221984,
+          "sha256": "1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7",
+          "path": "en/en_GB/alba/medium/en_GB-alba-medium.onnx"
+        },
+        {
+          "name": "voice.onnx.json",
+          "size": 6295,
+          "sha256": "ed4b1f015a8aae5eb26d4bdeed7b712c660f5698a0dd954aa6df9c8be60b900b",
+          "path": "en/en_GB/alba/medium/en_GB-alba-medium.onnx.json"
+        }
+      ]
+    }
+  ],
+  "voices": [
+    {
+      "id": "pierre",
+      "name": "Pierre",
+      "language": "fr",
+      "recording": "piper-fr-upmc",
+      "manner": "low",
+      "by": "UPMC, MaryTTS · Hi-Fi TTS, NVIDIA",
+      "speaker": 1
+    },
+    {
+      "id": "jessica",
+      "name": "Jessica",
+      "language": "fr",
+      "recording": "piper-fr-upmc",
+      "manner": "high",
+      "by": "UPMC, MaryTTS · Hi-Fi TTS, NVIDIA",
+      "speaker": 0
+    },
+    {
+      "id": "siwis",
+      "name": "Siwis",
+      "language": "fr",
+      "recording": "piper-fr-siwis",
+      "manner": "high",
+      "by": "SIWIS, University of Edinburgh · Hi-Fi TTS, NVIDIA"
+    },
+    {
+      "id": "john",
+      "name": "John",
+      "language": "en",
+      "recording": "piper-en-john",
+      "manner": "low",
+      "by": "Bryce Beattie, LibriVox"
+    },
+    {
+      "id": "joe",
+      "name": "Joe",
+      "language": "en",
+      "recording": "piper-en-joe",
+      "manner": "low",
+      "by": "Open Home Foundation"
+    },
+    {
+      "id": "norman",
+      "name": "Norman",
+      "language": "en",
+      "recording": "piper-en-norman",
+      "manner": "low",
+      "by": "Bryce Beattie, LibriVox"
+    },
+    {
+      "id": "bryce",
+      "name": "Bryce",
+      "language": "en",
+      "recording": "piper-en-bryce",
+      "manner": "low",
+      "by": "Bryce Beattie"
+    },
+    {
+      "id": "kristin",
+      "name": "Kristin",
+      "language": "en",
+      "recording": "piper-en-kristin",
+      "manner": "high",
+      "by": "Bryce Beattie, LibriVox"
+    },
+    {
+      "id": "cori",
+      "name": "Cori",
+      "language": "en",
+      "recording": "piper-en-cori",
+      "manner": "high",
+      "by": "Cori Samuel, LibriVox · Hi-Fi TTS, NVIDIA",
+      "accent": "british"
+    },
+    {
+      "id": "alba",
+      "name": "Alba",
+      "language": "en",
+      "recording": "piper-en-alba",
+      "manner": "high",
+      "by": "CSTR, University of Edinburgh · Hi-Fi TTS, NVIDIA",
+      "accent": "scottish"
+    }
+  ]
+}

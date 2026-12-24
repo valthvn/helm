@@ -2055,9 +2055,28 @@
       },
       "nemo": {
         "title": "Nemo 的语音",
-        "label": "Pierre 与 John",
-        "description": "Nemo 用它说法语和英语。{size}，在本机上生成。",
         "unsupported": "Nemo 的语音暂不支持此系统，回答仍为文字。",
+        "speaks": {
+          "label": "Nemo 说的语言",
+          "description": "Nemo 会用你说的语言回答，或始终使用你选择的语言。",
+          "auto": "与你相同"
+        },
+        "hears": {
+          "label": "你说的语言",
+          "description": "提前指定有助于识别短句。适用于 Nemo 和听写。",
+          "tells": "{name} 会自行识别语言。",
+          "auto": "自动识别"
+        },
+        "french": "法语",
+        "english": "英语",
+        "voices_fr": "法语语音",
+        "voices_en": "英语语音",
+        "low": "低音",
+        "high": "高音",
+        "british": "英式口音",
+        "scottish": "苏格兰口音",
+        "listen": "试听",
+        "stop": "停止",
         "shortcut": "与 Nemo 说话",
         "shortcut_description": "按住说话，松开发送。Nemo 卡片上的麦克风作用相同。"
       },

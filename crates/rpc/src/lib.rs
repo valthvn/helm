@@ -118,6 +118,8 @@ pub mod methods {
     pub const OPEN_NEMO: &str = "OpenNemo";
     pub const GET_NEMO_BRAIN: &str = "GetNemoBrain";
     pub const SET_NEMO_BRAIN: &str = "SetNemoBrain";
+    /// The one language Nemo answers in, whatever the person speaks: none to follow theirs.
+    pub const SET_NEMO_LANGUAGE: &str = "SetNemoLanguage";
     /// Puts something before the person in the right panel; the windows follow what is shown with the other.
     pub const SHOW_PERSON: &str = "ShowPerson";
     pub const WATCH_SHOWN: &str = "WatchShown";

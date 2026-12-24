@@ -10,6 +10,8 @@ export type Phase = "looking" | "unsupported" | "off" | "downloading" | "failed"
 
 local model = ui.state("voice_setup_model", nil :: any)
 local voice = ui.state("voice_setup_voice", nil :: any)
+-- What src/speech.rs says of Nemo's voices.
+M.voice = voice
 local supported = ui.state("voice_setup_supported", true)
 local refused = ui.state("voice_setup_refused", nil :: string?)
 -- The person asked for the voice: it is turned on once it is there.
@@ -36,6 +38,16 @@ local function pick(list: { any }): any?
 	return list[1]
 end
 
+function M.refresh_voice()
+	host.call("speech.call", { op = "status" }):after(function(s: any)
+		if type(s) == "table" then
+			voice:set(s)
+			api.voice_ready:set(s.installed == true)
+		end
+	end, function(err: any)
+		refused:set(words_of(err))
+	end)
+end
 function M.refresh()
 	host.call("dictation.call", { op = "status" }):after(function(s: any)
 		if type(s) == "table" then
@@ -47,13 +59,7 @@ function M.refresh()
 	end, function(err: any)
 		refused:set(words_of(err))
 	end)
-	host.call("speech.call", { op = "status" }):after(function(s: any)
-		if type(s) == "table" then
-			voice:set(s)
-		end
-	end, function(err: any)
-		refused:set(words_of(err))
-	end)
+	M.refresh_voice()
 end
 
 local function has_model(): boolean
@@ -62,7 +68,7 @@ local function has_model(): boolean
 end
 local function has_voice(): boolean
 	local v = voice:get()
-	return v ~= nil and (v.installed or speaking:get().phase == "ready")
+	return v ~= nil and (v.installed or (speaking:get().phase == "ready" and speaking:get().voice == nil))
 end
 
 M.phase = ui.computed(function(): Phase
@@ -146,6 +152,18 @@ ui.effect(function()
 		prefs.dictation_model:set(m.id)
 		prefs.dictation:set(true)
 	end
+end)
+
+ui.effect(function()
+	local chosen = { op = "use", speaks = prefs.nemo_speaks:get(), fr = prefs.nemo_voices.fr:get(), en = prefs.nemo_voices.en:get() }
+	-- A window without a voice has nothing to tell.
+	pcall(function()
+		host.call("speech.call", chosen):after(function()
+			if voice:peek() then
+				M.refresh_voice()
+			end
+		end, function() end)
+	end)
 end)
 
 -- The microphones, the one chosen kept in the list when it is unplugged.

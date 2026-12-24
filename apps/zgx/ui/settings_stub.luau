@@ -58,7 +58,16 @@ end
 
 local PARAKEET_LANGUAGES = { "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk" }
 local COHERE_LANGUAGES = { "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh" }
-local speaks = false
+-- Nemo's voices, as src/speech.rs tells them.
+local voices = {
+	{ id = "pierre", name = "Pierre", language = "fr", manner = "low", size = 103214303, credit = "Pierre (UPMC, MaryTTS) — CC BY-SA 4.0" },
+	{ id = "siwis", name = "Siwis", language = "fr", manner = "high", size = 89682446, credit = "Siwis (SIWIS, University of Edinburgh) — CC BY 4.0" },
+	{ id = "john", name = "John", language = "en", manner = "low", size = 89996806, credit = "John (Bryce Beattie, LibriVox) — Public domain" },
+	{ id = "alba", name = "Alba", language = "en", manner = "high", accent = "scottish", size = 89682446, credit = "Alba (CSTR, University of Edinburgh) — CC BY 4.0" },
+}
+local here: { [string]: boolean } = {}
+local cast: { [string]: string } = { fr = "pierre", en = "john" }
+local only = ""
 local answers: { [string]: (arg: any) -> any } = {
 	["dictation.call"] = function(arg: any)
 		local v = voice:peek()
@@ -67,20 +76,37 @@ local answers: { [string]: (arg: any) -> any } = {
 				supported = v.supported,
 				models = {
 					{ id = "parakeet-ultra-q8", name = "Parakeet Ultra", size = 740363168, memory = 1150000000, installed = true, present = true, marks = { "nvidia", "moondream" }, languages = PARAKEET_LANGUAGES },
-					{ id = "cohere-transcribe-2-nano-q6", name = "Cohere Transcribe 2 Nano", size = 447513632, memory = 700000000, installed = false, present = false, clean = true, marks = { "cohere" }, languages = COHERE_LANGUAGES },
-					{ id = "cohere-transcribe-2-q6", name = "Cohere Transcribe 2", size = 1864739200, memory = 2200000000, installed = v.cohere == "installed", present = v.cohere ~= "absent", slow = true, clean = true, marks = { "cohere" }, languages = COHERE_LANGUAGES },
+					{ id = "cohere-transcribe-2-nano-q6", name = "Cohere Transcribe 2 Nano", size = 447513632, memory = 700000000, installed = false, present = false, clean = true, takes_language = true, marks = { "cohere" }, languages = COHERE_LANGUAGES },
+					{ id = "cohere-transcribe-2-q6", name = "Cohere Transcribe 2", size = 1864739200, memory = 2200000000, installed = v.cohere == "installed", present = v.cohere ~= "absent", slow = true, clean = true, takes_language = true, marks = { "cohere" }, languages = COHERE_LANGUAGES },
 				},
 			}
 			elseif arg.op == "inputs" then {}
 			else nil)
 	end,
 	["speech.call"] = function(arg: any)
-		log(`speech:{arg.op}`)
-		if arg.op == "download" or arg.op == "remove" then
-			speaks = arg.op == "download"
+		log(`speech:{arg.op}{if arg.voice then `:{arg.voice}` else ""}`)
+		if arg.op == "use" then
+			cast = { fr = if arg.fr == "" then "pierre" else arg.fr, en = if arg.en == "" then "john" else arg.en }
+			only = arg.speaks
+		elseif arg.op == "download" or arg.op == "remove" then
+			for _, v in voices do
+				if v.id == arg.voice or (not arg.voice and cast[v.language] == v.id) then
+					here[v.id] = arg.op == "download" or nil
+				end
+			end
+		elseif arg.op ~= "status" then
+			return settled(nil)
+		end
+		local list, installed = {}, true
+		for _, v in voices do
+			local it: any = table.clone(v)
+			it.installed, it.removable = here[v.id] == true, here[v.id] == true
+			it.in_use = cast[v.language] == v.id
+			table.insert(list, it)
+			installed = installed and (it.installed or not it.in_use or (only ~= "" and only ~= v.language))
 		end
 		return settled(if arg.op == "status"
-			then { supported = voice:peek().supported, installed = speaks, size = 167000000, credit = "French: Pierre, UPMC, CC BY-SA 4.0. English: John, by Bryce Beattie, public domain. Spoken by Piper." }
+			then { supported = voice:peek().supported, installed = installed, size = 167000000, credit = voices[1].credit, voices = list }
 			else nil)
 	end,
 	["settings.engine"] = function(arg: any)

@@ -106,6 +106,10 @@ pub fn retire_old_models(models: &Path) {
 }
 
 impl Manifest {
+    /// Whether it can be told which language it hears, rather than tell by itself.
+    pub fn takes_language(&self) -> bool {
+        (self.files.iter()).any(|f| f.role.as_deref() == Some("language"))
+    }
     pub fn size(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
     }
@@ -184,6 +188,7 @@ impl Manifest {
 pub struct Recognizer {
     session: transcribe_cpp::Session,
     language: Option<(transcribe_cpp::LangIdSession, Vec<String>)>,
+    supported: Vec<String>,
     clean: bool,
     timestamps: transcribe_cpp::TimestampKind,
 }
@@ -227,6 +232,7 @@ impl Recognizer {
             session,
             language,
             clean: m.clean,
+            supported: m.languages,
             timestamps,
         })
     }
@@ -284,10 +290,13 @@ impl Recognizer {
             .map_err(|_| anyhow::anyhow!("Could not transcribe this recording"))
     }
     fn language(&mut self, pcm: &[f32]) -> Option<String> {
+        let (detect, mine) = self.language.as_mut()?;
+        if let Some(only) = heard_only().filter(|l| self.supported.contains(l)) {
+            return Some(only);
+        }
         if pcm.len() >= HEARS_FROM {
             return None;
         }
-        let (detect, mine) = self.language.as_mut()?;
         let theirs = transcribe_cpp::LangIdOptions {
             allowed: Some(mine.clone()),
         };
@@ -326,6 +335,15 @@ fn spoken(locales: impl IntoIterator<Item = String>, supported: &[String]) -> Ve
 }
 
 const HEARS_FROM: usize = 16_000 * 4;
+
+static ONLY: Mutex<Option<String>> = Mutex::new(None);
+/// The one language spoken into the microphone, for the models that can be told. None leaves them to tell it.
+pub fn hear_only(language: Option<String>) {
+    *ONLY.lock().unwrap_or_else(|e| e.into_inner()) = language;
+}
+fn heard_only() -> Option<String> {
+    ONLY.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
 
 static CLEAN: AtomicBool = AtomicBool::new(false);
 pub fn leave_out_hesitations(on: bool) {

@@ -384,6 +384,7 @@ struct Inner {
     generated_images: OnceLock<(crate::uploads::Uploads, std::path::PathBuf)>,
     scratch_root: OnceLock<std::path::PathBuf>,
     memory: OnceLock<crate::memory::Memory>,
+    nemo: OnceLock<crate::nemo::Nemo>,
     turn_listener: OnceLock<TurnListener>,
     plugins: OnceLock<crate::plugins::Plugins>,
     mcp_servers: OnceLock<Arc<crate::mcp_servers::McpServers>>,
@@ -580,6 +581,7 @@ impl SessionsEngine {
                 generated_images: OnceLock::new(),
                 scratch_root: OnceLock::new(),
                 memory: OnceLock::new(),
+                nemo: OnceLock::new(),
                 turn_listener: OnceLock::new(),
                 plugins: OnceLock::new(),
                 mcp_servers: OnceLock::new(),
@@ -798,6 +800,10 @@ impl SessionsEngine {
 
     pub(crate) fn set_memory(&self, memory: crate::memory::Memory) {
         let _ = self.inner.memory.set(memory);
+    }
+
+    pub(crate) fn set_nemo(&self, nemo: crate::nemo::Nemo) {
+        let _ = self.inner.nemo.set(nemo);
     }
 
     pub(crate) fn set_scratch_root(&self, root: std::path::PathBuf) {
@@ -3610,7 +3616,8 @@ impl Inner {
                 .and_then(|handle| handle.doc().read_entries_shared().ok())
                 .is_some_and(|entries| entries.iter().any(|e| e.role == MessageRole::Assistant));
             let remembered = self.memory.get().map(|memory| memory.told(chat_id, begun)).unwrap_or_default();
-            return Some(format!("{}\n\n{remembered}", crate::nemo::INSTRUCTIONS));
+            let told = (self.nemo.get()).map_or_else(|| crate::nemo::INSTRUCTIONS.into(), crate::nemo::Nemo::instructions);
+            return Some(format!("{told}\n\n{remembered}"));
         }
         let sandboxed_bridge = match mode {
             ZeronToolsMode::CliOnly => false,

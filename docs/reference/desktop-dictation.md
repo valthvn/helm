@@ -44,7 +44,7 @@ Holding the microphone on Nemo's card, or its shortcut (Settings → Voice), rec
 
 `apps/zgx/src/nemo_reply.rs` follows the answer to that message as it is written, and `apps/zgx/src/speech.rs` gives it to `zeron_voice::speaking`, which says each sentence once it is complete. Piper runs as a separate program, kept open between sentences and closed after five minutes without any. Speaking to Nemo again stops them.
 
-The voice is a download apart (about 167 MB), offered in Settings → Voice; without it Nemo answers in writing. `cargo test -p zeron-voice` covers sentences, order, stopping and failures with a captured output; the ignored test `speaking` says recorded requests' answers with the real models and recognises what came out.
+French and English each have several voices (`crates/voice/voices.json`), about 65 MB each, with Piper once (about 25 MB). Settings → Nemo and their voice plays a short clip of each before any download, and keeps Nemo to one language if the person wants (`SetNemoLanguage` tells the agent they run on too); without a voice Nemo answers in writing. `cargo test -p zeron-voice` covers sentences, order, stopping and failures with a captured output; the ignored test `speaking` says recorded requests' answers with the real models and recognises what came out.
 
 ## The open call with Nemo
 

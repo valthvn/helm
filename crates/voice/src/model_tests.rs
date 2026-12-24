@@ -87,7 +87,7 @@ fn model_each_transcribes_english_and_french() {
 fn latency_of_a_call() {
     use crate::speaking::{Language, Piper, Synth};
     let root = PathBuf::from(std::env::var_os("HELM_ADE_VOICE_MODELS").unwrap());
-    let mut piper = Piper::new(root.join(crate::speaking::voice().unwrap().id));
+    let mut piper = Piper::new(root.clone(), crate::speaking::Cast::of("pierre", "john"));
     let answer = "À vos ordres, je lance deux agents.";
     piper.say(answer, Language::French).unwrap();
     let requests = [
