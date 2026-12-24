@@ -18,6 +18,9 @@ sys-locale = "0.3.2"
 tar = "0.4"
 flate2 = "1"
 zip.workspace = true
+sonora = "=0.3.0"
+earshot = "=2.0.0"
+realfft = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 transcribe-cpp = { version = "=0.6.0", default-features = false, features = ["metal"] }
