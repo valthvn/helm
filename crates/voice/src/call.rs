@@ -83,7 +83,8 @@ fn listen<M: Microphone>(
     let (mut near, mut far) = (VecDeque::<f32>::new(), VecDeque::<f32>::new());
     let mut ear = Ear::new(known());
     let mut said: VecDeque<Said> = VecDeque::new();
-    let mut draft = Draft::new(true);
+    // A service only gives words, and each piece sent is paid for.
+    let mut draft = Draft::new(!crate::cloud::listens());
     let mut go_on: Option<Instant> = None;
     // Loads the model while the person says their first words.
     let mut warm = Some(recognise(Vec::new()));
@@ -154,7 +155,9 @@ fn listen<M: Microphone>(
                     Some(Heard::Turn(sound)) => {
                         tell(Event::Finished);
                         let next = Draft::new(draft.timed());
-                        said.push_back(std::mem::replace(&mut draft, next).finish(&sound, &recognise));
+                        said.push_back(
+                            std::mem::replace(&mut draft, next).finish(&sound, &recognise),
+                        );
                     }
                     None => {}
                 }

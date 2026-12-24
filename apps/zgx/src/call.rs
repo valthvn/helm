@@ -67,10 +67,11 @@ impl Service {
         }
         let models = (self.models.as_ref()).ok_or("Helm's data folder isn't known")?;
         let dir = model_dir(models, args)?;
-        if !zeron_voice::cpu_supported() {
+        let away = zeron_voice::cloud::listens();
+        if !away && !zeron_voice::cpu_supported() {
             return Err(zeron_voice::CPU_UNSUPPORTED.into());
         }
-        if !zeron_voice::installed(&dir) {
+        if !away && !zeron_voice::installed(&dir) {
             return Err("no_model".into());
         }
         let device = args["device"].as_str().filter(|s| !s.is_empty());
@@ -233,7 +234,11 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost, speech: Rc<Speech>) {
             let me = weak.upgrade().ok_or("The window closed")?;
             let args = value_json(&asked);
             match args["op"].as_str() {
-                Some("start") => me.service.borrow_mut().start(&args)?,
+                Some("start") => {
+                    // What a service did while dictating isn't news in this call.
+                    let _ = zeron_voice::cloud::stopped_listening();
+                    me.service.borrow_mut().start(&args)?;
+                }
                 Some("mute") => me.service.borrow_mut().mute(args["on"] == true),
                 Some("hang_up") => {
                     me.service.borrow_mut().hang_up();
@@ -250,6 +255,9 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost, speech: Rc<Speech>) {
         while work.recv().await.is_some() {
             if me.service.borrow_mut().follow() {
                 speech.hush();
+            }
+            if let Some(service) = zeron_voice::cloud::stopped_listening() {
+                speech.owe(service);
             }
             me.publish();
         }

@@ -2009,7 +2009,7 @@
     },
     "voice": {
       "title": "语音",
-      "terms": "语音 听写 麦克风 模型 speech dictation microphone model parakeet cohere nemo piper",
+      "terms": "语音 听写 麦克风 模型 speech dictation microphone model parakeet cohere nemo piper gemini xai grok openai elevenlabs api",
       "description": "对着输入框说话。转写在本设备上完成,音频不会被保存或发送。",
       "couldnt": "语音无法完成此操作",
       "microphone": "麦克风",
@@ -2118,6 +2118,40 @@
         "label": "词汇，每行一个",
         "placeholder": "Helm\nZeron = zero rond",
         "hint": "等号后面填写听错时出现的内容。"
+      },
+      "description_away": "在输入框中说话。由 {name} 在其服务器上识别：你说的话会离开这台电脑。",
+      "services": {
+        "title": "语音服务",
+        "description": "使用你自己的密钥，通过其他公司来听或说。费用计入你在该公司的账户，所说内容会离开这台电脑。不使用服务时，一切都留在本机。",
+        "here": "这台电脑",
+        "usual": "默认声音",
+        "voice": "Nemo 在 {name} 的声音",
+        "both": "可听可说",
+        "listens": "仅可听",
+        "listen": {
+          "label": "由谁来听",
+          "description": "用于 Nemo 和听写。服务会收到你的录音。"
+        },
+        "speak": {
+          "label": "由谁来说",
+          "description": "服务会收到 Nemo 回答的文字。"
+        },
+        "key": {
+          "title": "你的 {name} 密钥",
+          "body": "先进行测试，然后保存在这台电脑上只有你能读取的文件中。",
+          "label": "密钥",
+          "add": "添加密钥",
+          "replace": "更换密钥",
+          "forget": "忘记密钥",
+          "get": "在哪里获取"
+        },
+        "why": {
+          "key": "{name} 不识别此密钥。请检查是否完整。",
+          "right": "{name} 识别此密钥，但它没有相应权限。请授予听、说和读取声音的权限。",
+          "quota": "{name} 暂时拒绝：额度已用完或请求过多。",
+          "down": "{name} 目前出现问题。请稍后再试。",
+          "unreachable": "无法连接 {name}。请检查网络。"
+        }
       }
     },
     "mcp": {

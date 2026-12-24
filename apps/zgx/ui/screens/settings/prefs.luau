@@ -28,6 +28,14 @@ M.nemo_voices = {
 	fr = ui.persist("settings_nemo_voice_fr", ""),
 	en = ui.persist("settings_nemo_voice_en", ""),
 }
+-- The service that listens or speaks instead of this computer, "" for none, and who speaks there, "" for the usual voice.
+M.voice_listen = ui.persist("settings_voice_listen", "")
+M.voice_speak = ui.persist("settings_voice_speak", "")
+M.service_voices = {
+	gemini = ui.persist("settings_voice_gemini", ""),
+	xai = ui.persist("settings_voice_xai", ""),
+	elevenlabs = ui.persist("settings_voice_elevenlabs", ""),
+}
 M.voice_words = ui.persist("settings_voice_words", "")
 M.escape_stops = ui.persist("settings_escape_stops", false)
 M.open_panel_with_task = ui.persist("settings_open_panel_with_task", true)

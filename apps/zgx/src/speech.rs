@@ -9,7 +9,10 @@ use std::{
 };
 
 use serde_json::{Value as Json, json};
-use zeron_voice::speaking::{self, Cast, Language, Sentences, Speaker, State, Voice, catalogue};
+use zeron_voice::{
+    cloud::{self, Guest},
+    speaking::{self, Cast, Language, Sentences, Sound, Speaker, State, Voice, catalogue},
+};
 use zgx::task::LatestSender;
 use zgx_desktop::WindowContext;
 use zgx_script::{ScriptHost, Shared, Value};
@@ -38,6 +41,8 @@ struct Service {
     answer: Option<Answer>,
     /// How many times the person was told to wait, for the words to change.
     waits: usize,
+    /// The service that stopped listening, which Nemo says before anything else.
+    left: Option<cloud::Service>,
     download: Option<Arc<Fetching>>,
     fetched: Json,
 }
@@ -50,7 +55,7 @@ const WAITS: &[(&str, &str)] = &[
 ];
 
 /// In French and in English.
-const GREETING: (&str, &str) =
+pub(crate) const GREETING: (&str, &str) =
     ("Salut, moi c'est Nemo. On construit quoi ?", "Hi, I'm Nemo. What are we building?");
 
 impl Service {
@@ -63,6 +68,7 @@ impl Service {
             speak: Box::new(speak),
             answer: None,
             waits: 0,
+            left: None,
             download: None,
             fetched: json!({ "phase": "idle" }),
         }
@@ -103,8 +109,8 @@ impl Service {
             })
             .collect();
         Ok(json!({
-            "supported": all.supported(),
-            "installed": needed.iter().all(|v| all.installed(&models, v)),
+            "supported": all.supported() || self.cast.guest.is_some(),
+            "installed": self.cast.guest.is_some() || needed.iter().all(|v| all.installed(&models, v)),
             "size": all.size(&needed),
             "credit": needed.iter().map(|v| credit(v)).collect::<Vec<_>>().join(" · "),
             "voices": voices,
@@ -115,7 +121,8 @@ impl Service {
     fn choose(&mut self, args: &Json) {
         let id = |key: &str| args[key].as_str().unwrap_or_default();
         self.only = Language::of_code(id("speaks"));
-        let cast = Cast::of(id("fr"), id("en"));
+        let mut cast = Cast::of(id("fr"), id("en"));
+        cast.guest = self.cast.guest.clone();
         if Language::ALL.iter().any(|&l| cast.voice(l).id != self.cast.voice(l).id) {
             self.stop();
             self.speaker = None;
@@ -123,10 +130,22 @@ impl Service {
         }
     }
 
+    fn invite(&mut self, guest: Option<Guest>) {
+        if self.cast.guest != guest {
+            self.stop();
+            self.speaker = None;
+            self.cast.guest = guest;
+        }
+    }
+
     /// A voice says its greeting, whether it is on this computer or not.
     fn hear(&mut self, args: &Json) -> Result<(), String> {
         let voice = known(args)?;
         let sound = speaking::sample(voice).ok_or("This voice can't be heard yet")?;
+        self.play(sound)
+    }
+
+    fn play(&mut self, sound: Sound) -> Result<(), String> {
         self.stop();
         self.speaker()?.play(sound);
         Ok(())
@@ -203,7 +222,7 @@ impl Service {
             answer.language = (self.only).unwrap_or_else(|| speaking::language_of(&sentence, answer.language));
             spoken.push((sentence, answer.language));
         }
-        let speaker = self.speaker()?;
+        let speaker = self.talk(spoken[0].1)?;
         for (sentence, language) in spoken {
             speaker.say(sentence, language);
         }
@@ -235,7 +254,7 @@ impl Service {
         self.waits += 1;
         let words = WAITS[self.waits % WAITS.len()];
         let words = if language == Language::French { words.0 } else { words.1 };
-        self.speaker()?.say(words.into(), language);
+        self.talk(language)?.say(words.into(), language);
         Ok(())
     }
 
@@ -267,7 +286,7 @@ impl Service {
             .ok_or("nothing to ask")?;
         self.stop();
         self.begin(format!("ask-{}", args["id"].as_str().unwrap_or_default()), args);
-        self.speaker()?.say(question, language);
+        self.talk(language)?.say(question, language);
         Ok(())
     }
 
@@ -279,11 +298,21 @@ impl Service {
             return Err("nothing to tell".into());
         }
         self.begin("news".into(), args);
-        let speaker = self.speaker()?;
+        let speaker = self.talk(language)?;
         for sentence in words {
             speaker.say(sentence, language);
         }
         Ok(())
+    }
+
+    /// To say something of the talk: what Nemo owes the person comes first.
+    fn talk(&mut self, language: Language) -> Result<&Speaker, String> {
+        let left = self.left.take();
+        let speaker = self.speaker()?;
+        if let Some(service) = left {
+            speaker.say(cloud::farewell(service, true, language), language);
+        }
+        Ok(speaker)
     }
 
     fn speaker(&mut self) -> Result<&Speaker, String> {
@@ -408,6 +437,20 @@ impl Speech {
         self.service.borrow_mut().stop();
         self.publish();
     }
+    /// Who speaks instead of the voices of this computer.
+    pub(crate) fn invite(&self, guest: Option<Guest>) {
+        self.service.borrow_mut().invite(guest);
+        self.publish();
+    }
+    pub(crate) fn play(&self, sound: Sound) -> Result<(), String> {
+        let played = self.service.borrow_mut().play(sound);
+        self.publish();
+        played
+    }
+    /// This service stopped listening: Nemo says so with their next words.
+    pub(crate) fn owe(&self, service: cloud::Service) {
+        self.service.borrow_mut().left = Some(service);
+    }
     fn publish(&self) {
         let service = self.service.borrow();
         for (shared, now) in [
@@ -500,7 +543,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) -> Rc<Speech> {
 mod tests {
     use super::*;
     use std::sync::Mutex;
-    use zeron_voice::speaking::{Output, Sound, Synth};
+    use zeron_voice::speaking::{Output, Synth};
 
     struct Words(Arc<Mutex<Vec<String>>>);
     impl Synth for Words {
@@ -690,6 +733,16 @@ mod tests {
             std::thread::sleep(Duration::from_millis(2));
         }
         assert_eq!(*words.lock().unwrap(), ["Siwis and Cori", "French: The build is ready."]);
+        s.left = Some(cloud::Service::Gemini);
+        s.say(&json!({ "reply": "m2", "text": "Oui.", "done": true })).unwrap();
+        while words.lock().unwrap().len() < 4 {
+            assert!(std::time::Instant::now() < end);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(
+            words.lock().unwrap()[2..],
+            ["French: Gemini n'écoute plus. J'écoute avec ton ordinateur en attendant.", "French: Oui."]
+        );
         s.hear(&json!({ "voice": "alba" })).unwrap();
         assert!(s.hear(&json!({ "voice": "../alba" })).is_err());
         let status = s.status().unwrap();

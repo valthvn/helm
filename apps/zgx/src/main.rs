@@ -48,6 +48,7 @@ mod tool_details;
 mod themes;
 mod transparency;
 mod visuals;
+mod voice_services;
 #[cfg(test)]
 mod audit_shots;
 #[cfg(test)]
@@ -538,6 +539,7 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
     chat::install(cx, &host);
     dictation::install(cx, &host);
     let speech = speech::install(cx, &host);
+    voice_services::install(&host, speech.clone());
     call::install(cx, &host, speech);
     nemo_reply::install(cx, &host);
     visuals::install(cx, &host);

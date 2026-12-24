@@ -12,6 +12,7 @@ local keys = require("@app/screens/shell/keys")
 local dictation = require("@app/screens/chat/dictation")
 local nemo = require("@account/nemo")
 local setup = require("@app/screens/voice_setup")
+local services = require("@app/screens/settings/voice_services")
 
 local M = {}
 
@@ -30,6 +31,8 @@ search.index(M.ID, ui.t("settings.voice.title"), ui.t("settings.voice.terms"), {
 	{ key = "nemo_voice", title = ui.t("settings.voice.nemo.title") },
 	{ key = "nemo_speaks", title = ui.t("settings.voice.nemo.speaks.label"), about = ui.t("settings.voice.nemo.speaks.description") },
 	{ key = "voice_hears", title = ui.t("settings.voice.nemo.hears.label") },
+	services.ENTRIES[1],
+	services.ENTRIES[2],
 })
 
 local models = ui.state("settings_voice_models", {} :: { any })
@@ -53,6 +56,7 @@ local on = ui.state("settings_voice_on", false)
 
 local function refresh()
 	setup.refresh_voice()
+	setup.refresh_services()
 	host.call("dictation.call", { op = "status" }):after(function(s: any)
 		ui.batch(function()
 			models:set(s.models or {})
@@ -80,7 +84,7 @@ end
 local fetching = ui.state("settings_voice_fetching", "")
 local switching = ui.state("settings_voice_switching", false)
 local usable = ui.computed(function(): boolean
-	if installed:get() then return true end
+	if installed:get() or prefs.voice_listen:get() ~= "" then return true end
 	if prefs.dictation_upgrade:get() == "" then return false end
 	for _, m in models:get() do
 		if m.installed then return true end
@@ -169,7 +173,7 @@ local function remove(id: string)
 				end
 				if other then
 					prefs.dictation_model:set(other.id)
-				else
+				elseif prefs.voice_listen:peek() == "" then
 					prefs.dictation:set(false)
 				end
 			end
@@ -513,6 +517,9 @@ local function speak(language: string)
 end
 local function nemo_voice(): Node
 	local function told(): boolean
+		if prefs.voice_listen:get() ~= "" then
+			return true
+		end
 		local m = chosen()
 		return m ~= nil and m.takes_language == true
 	end
@@ -581,13 +588,16 @@ function M.view(): Node
 	visits.once(M.ID, refresh)
 	return ds.Settings.Page {
 		title = ui.t("settings.voice.title"),
-		description = ui.t("settings.voice.description"),
+		description = function(): string
+			local away = setup.service(prefs.voice_listen:get())
+			return if away then ui.t("settings.voice.description_away", { name = away.name }):get() else ui.t("settings.voice.description"):get()
+		end,
 		ds.Settings.Section {
 			ds.Settings.Group {
 				row("dictation", {
 					label = ui.t("settings.voice.dictation.label"),
 					description = function(): string
-						if not supported:get() then
+						if not supported:get() and prefs.voice_listen:get() == "" then
 							return ui.t("settings.voice.model.unsupported"):get()
 						elseif not usable:get() then
 							return ui.t("settings.voice.dictation.needs_download", { total = weight(size:get()) }):get()
@@ -618,6 +628,7 @@ function M.view(): Node
 			},
 		},
 		nemo_voice(),
+		services.view(),
 		model_rows(),
 		words(),
 	}

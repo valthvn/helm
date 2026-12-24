@@ -6956,6 +6956,7 @@ name = "zeron-voice"
 version = "0.3.39"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "cpal",
  "earshot",
  "flate2",

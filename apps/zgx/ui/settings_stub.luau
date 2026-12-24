@@ -65,6 +65,14 @@ local voices = {
 	{ id = "john", name = "John", language = "en", manner = "low", size = 89996806, credit = "John (Bryce Beattie, LibriVox) — Public domain" },
 	{ id = "alba", name = "Alba", language = "en", manner = "high", accent = "scottish", size = 89682446, credit = "Alba (CSTR, University of Edinburgh) — CC BY 4.0" },
 }
+-- The voice services, as src/voice_services.rs tells them.
+local SERVICES = {
+	{ id = "gemini", name = "Gemini", speaks = true, page = "https://aistudio.google.com/apikeys" },
+	{ id = "xai", name = "xAI", speaks = true, page = "https://console.x.ai" },
+	{ id = "openai", name = "OpenAI", speaks = false, page = "https://platform.openai.com/api-keys" },
+	{ id = "elevenlabs", name = "ElevenLabs", speaks = true, page = "https://elevenlabs.io/app/settings/api-keys" },
+}
+local keys = ui.state("settings_stub_voice_keys", {} :: { [string]: boolean })
 local here: { [string]: boolean } = {}
 local cast: { [string]: string } = { fr = "pierre", en = "john" }
 local only = ""
@@ -108,6 +116,42 @@ local answers: { [string]: (arg: any) -> any } = {
 		return settled(if arg.op == "status"
 			then { supported = voice:peek().supported, installed = installed, size = 167000000, credit = voices[1].credit, voices = list }
 			else nil)
+	end,
+	["voice_services.status"] = function(): any
+		local list = {}
+		for _, s in SERVICES do
+			local it: any = table.clone(s)
+			it.key = keys:peek()[s.id] == true
+			table.insert(list, it)
+		end
+		return settled(list)
+	end,
+	["voice_services.set_key"] = function(arg: any)
+		log(`voice_services.set_key:{arg.service}`)
+		if arg.key ~= "good-key-1" then
+			return settled({ why = "key" })
+		end
+		local now = table.clone(keys:peek())
+		now[arg.service] = true
+		keys:set(now)
+		return settled({ ok = true })
+	end,
+	["voice_services.forget"] = function(arg: any)
+		local now = table.clone(keys:peek())
+		now[arg.service] = nil
+		keys:set(now)
+		return settled(nil)
+	end,
+	["voice_services.voices"] = function()
+		return settled({ voices = { { id = "Kore", name = "Kore" }, { id = "Puck", name = "Puck" } } })
+	end,
+	["voice_services.hear"] = function(arg: any)
+		log(`voice_services.hear:{arg.service}:{arg.voice}`)
+		return settled({ why = "quota" })
+	end,
+	["voice_services.use"] = function(arg: any)
+		log(`voice_services.use:{arg.listen}:{arg.speak}:{arg.voice}`)
+		return settled(nil)
 	end,
 	["settings.engine"] = function(arg: any)
 		local m = arg.method
