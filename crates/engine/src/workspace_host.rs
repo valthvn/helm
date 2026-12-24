@@ -163,7 +163,6 @@ impl WorkspaceHost {
                 doc
             }
         };
-        doc.set_local_only(true);
         store.delete_snapshot(LEGACY_WORKSPACE_DOC_ID).ok();
 
         let now = Utc::now();
@@ -915,8 +914,8 @@ impl WorkspaceHostInner {
                 && let Some(state) = base.as_mut()
                 && state.delta_bytes < state.base_bytes.max(REGISTRY_DELTA_MIN_BUDGET)
                 && state.delta_rows < REGISTRY_DELTA_ROWS
-                && let Some(delta) = doc.delta_bytes()?
             {
+                let delta = doc.delta_bytes()?;
                 if self
                     .store
                     .append_row_delta(REGISTRY_DOC_ID, state.token, &delta)
@@ -1360,16 +1359,20 @@ mod tests {
     fn save_bloated_registry(store: &zeron_store::DocsStore, touches: usize) -> usize {
         use super::*;
 
+        // As a version that waited for an account's server left it.
         let mut doc = RegistryDoc::new("test-device");
-        for i in 0..touches {
-            doc.upsert_session(&running_session(
-                Utc::now() + chrono::Duration::milliseconds(i as i64),
-            ))
-            .unwrap();
-            doc.take_pushable();
-        }
-        assert_eq!(doc.pending_len(), touches);
-        let bytes = doc.to_bytes().unwrap();
+        doc.upsert_session(&running_session(Utc::now())).unwrap();
+        let mut saved: serde_json::Value = serde_json::from_slice(&doc.to_bytes().unwrap()).unwrap();
+        let row = saved["rows"][0].take();
+        saved["rows"] = serde_json::json!([]);
+        saved["pending"] = (0..touches)
+            .map(|i| {
+                let hlc = format!("{i:013}-000000-test-device");
+                let op = serde_json::json!({ "kind": row["kind"], "id": row["id"], "op": "upsert", "set": row["fields"], "hlc": hlc });
+                serde_json::json!({ "batch": format!("b-{i}"), "ops": [op] })
+            })
+            .collect();
+        let bytes = serde_json::to_vec(&saved).unwrap();
         store.save_snapshot(REGISTRY_DOC_ID, &bytes).unwrap();
         bytes.len()
     }
@@ -1392,7 +1395,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn boot_compacts_a_bloated_registry_and_never_queues() {
+    async fn boot_compacts_a_bloated_registry() {
         use super::*;
 
         let dir = tempfile::tempdir().unwrap();
@@ -1409,21 +1412,9 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(host.read(|doc| doc.pending_len()), 0);
         assert_eq!(host.read_sessions().unwrap().len(), 1);
         let saved = store.load_snapshot(REGISTRY_DOC_ID).unwrap().unwrap();
         assert!(saved.len() * 100 < bloated, "{} vs {bloated}", saved.len());
-        assert_eq!(
-            RegistryDoc::from_bytes(&saved, "test-device")
-                .unwrap()
-                .pending_len(),
-            0
-        );
-
-        for i in 0..100 {
-            host.record_session(&running_session(Utc::now() + chrono::Duration::seconds(i)));
-        }
-        assert_eq!(host.read(|doc| doc.pending_len()), 0);
     }
 
     #[tokio::test(flavor = "multi_thread")]

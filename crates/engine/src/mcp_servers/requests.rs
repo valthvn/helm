@@ -327,7 +327,7 @@ mod tests {
     fn manager() -> (tempfile::TempDir, std::sync::Arc<McpServers>) {
         let dir = tempfile::tempdir().unwrap();
         let profile = EngineProfile::local(dir.path()).unwrap();
-        let mgr = McpServers::new(&profile, dir.path());
+        let mgr = McpServers::new(&profile);
         (dir, mgr)
     }
 

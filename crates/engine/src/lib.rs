@@ -186,7 +186,6 @@ pub struct EngineCore {
     pub nemo: nemo::Nemo,
     pub memory: memory::Memory,
     pub quota: quota::Quota,
-    workspace_scope: WorkspaceScope,
     updater: std::sync::Mutex<Option<zeron_update::Updater>>,
     _agent_ledger: zeron_harness::process::registry::Attachment,
     _instance_lock: InstanceLock,
@@ -200,7 +199,7 @@ impl EngineCore {
     ) -> Result<Self, EngineError> {
         let org_id = env_or("HELM_ADE_ORG_ID", DEFAULT_ORG_ID);
         let user_id = env_or("HELM_ADE_USER_ID", DEFAULT_USER_ID);
-        let profile = EngineProfile::development(data_dir, &org_id, &user_id);
+        let profile = EngineProfile::named(data_dir, &org_id, &user_id);
         Self::assemble_with_profile(profile, registry, default_harness)
     }
 
@@ -284,7 +283,7 @@ impl EngineCore {
             });
         }
         sessions.set_plugins(plugins.clone());
-        let mcp_servers = mcp_servers::McpServers::new(&profile, data_dir);
+        let mcp_servers = mcp_servers::McpServers::new(&profile);
         sessions.set_mcp_servers(mcp_servers.clone());
         if let Some(bin_dir) = managed::ensure_cli_shim(data_dir) {
             zeron_harness::set_zeron_cli_bin_dir(bin_dir);
@@ -411,16 +410,11 @@ impl EngineCore {
             nemo,
             memory,
             quota,
-            workspace_scope: profile.scope(),
             updater: std::sync::Mutex::new(None),
             viewport_focus,
             _agent_ledger: agent_ledger,
             _instance_lock: lock,
         })
-    }
-
-    pub fn workspace_scope(&self) -> WorkspaceScope {
-        self.workspace_scope
     }
 
     pub fn update_quiescence(&self) -> zeron_update::QuiescentCheck {
@@ -462,7 +456,6 @@ impl EngineCore {
             self.diff_sync.clone(),
             self.uploads.clone(),
             self.agent_accounts.clone(),
-            self.workspace_scope,
         )
         .with_previews(self.previews.clone())
         .with_commands(self.commands.clone())

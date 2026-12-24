@@ -3,20 +3,18 @@ use zeron_proto::{SidebarPinChange, pin_order_key_between, valid_pin_order_key};
 
 impl RegistryDoc {
     pub fn sidebar_pins_initialized(&self) -> bool {
-        self.overlay_row(KIND_PREFERENCES, SIDEBAR_PINS_STATE_ID)
-            .is_some()
+        self.row(KIND_PREFERENCES, SIDEBAR_PINS_STATE_ID).is_some()
     }
 
     pub(super) fn ordered_sidebar_pins(&self) -> Vec<(String, String)> {
         let mut pins: Vec<_> = self
-            .overlay_rows(KIND_SIDEBAR_PINS)
-            .into_iter()
+            .rows(KIND_SIDEBAR_PINS)
             .filter_map(|row| {
-                if !self.sidebar_location_is_pinned(&row.id, &row) {
+                if !self.sidebar_location_is_pinned(&row.id, row) {
                     return None;
                 }
                 let key = row.fields.get("orderKey")?.as_str()?;
-                valid_pin_order_key(key).then(|| (row.id, key.to_owned()))
+                valid_pin_order_key(key).then(|| (row.id.clone(), key.to_owned()))
             })
             .collect();
         pins.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
@@ -57,14 +55,12 @@ impl RegistryDoc {
         {
             return Err(DocError::Schema("You can pin up to 200 sessions".into()));
         }
-        if matches!(change, SidebarPinChange::Pin { .. })
-            && self.overlay_row(KIND_CHATS, id).is_none()
-        {
+        if matches!(change, SidebarPinChange::Pin { .. }) && self.row(KIND_CHATS, id).is_none() {
             return Err(DocError::Schema("Session no longer exists".into()));
         }
         self.initialize_sidebar_pins();
         self.observe_sidebar_row("sidebarLocations", id);
-        if let Some(row) = self.overlay_row(KIND_SIDEBAR_PINS, id) {
+        if let Some(row) = self.row(KIND_SIDEBAR_PINS, id) {
             if let Some(clock) = row.max_clock() {
                 let mut parts = clock.splitn(3, '-');
                 if let (Some(ms), Some(counter)) = (
@@ -115,7 +111,7 @@ impl RegistryDoc {
             set.insert("pinned".into(), json!(true));
             self.write_sidebar_location(id, "pinned");
         }
-        self.enqueue_ops(vec![RowOp {
+        self.apply_ops(vec![RowOp {
             kind: KIND_SIDEBAR_PINS.into(),
             id: id.into(),
             op: OpKind::Upsert,

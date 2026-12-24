@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use zeron_proto::WorkspaceScope;
 
 use crate::EngineError;
 
@@ -12,7 +11,6 @@ const LOCAL_ORG_ID: &str = "local";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineProfile {
-    scope: WorkspaceScope,
     device_root: PathBuf,
     store_root: PathBuf,
     uploads_root: PathBuf,
@@ -25,7 +23,6 @@ impl EngineProfile {
         let profile_id = load_or_create_local_profile_id(data_dir)?;
         let store_root = data_dir.join("profiles").join("local");
         Ok(Self {
-            scope: WorkspaceScope::Local,
             device_root: data_dir.to_path_buf(),
             uploads_root: store_root.join("uploads"),
             store_root,
@@ -34,24 +31,19 @@ impl EngineProfile {
         })
     }
 
-    /// A throwaway profile named by its owner, for tests that run several.
-    pub fn development(data_dir: &Path, org_id: &str, user_id: &str) -> Self {
+    /// A throwaway profile under a name of its own, for tests that run several.
+    pub fn named(data_dir: &Path, org_id: &str, user_id: &str) -> Self {
         let store_root = data_dir
             .join("orgs")
             .join(sanitize_path_id(org_id))
             .join(sanitize_path_id(user_id));
         Self {
-            scope: WorkspaceScope::Development,
             device_root: data_dir.to_path_buf(),
             uploads_root: store_root.join("uploads"),
             store_root,
             org_id: org_id.to_string(),
             user_id: user_id.to_string(),
         }
-    }
-
-    pub fn scope(&self) -> WorkspaceScope {
-        self.scope
     }
 
     pub fn device_root(&self) -> &Path {
@@ -73,7 +65,6 @@ impl EngineProfile {
     pub fn user_id(&self) -> &str {
         &self.user_id
     }
-
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -180,7 +171,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn local_profile_id_is_stable_and_not_the_dev_identity() {
+    fn local_profile_id_is_stable_and_not_the_tests_identity() {
         let dir = tempfile::tempdir().unwrap();
         let first = EngineProfile::local(dir.path()).unwrap();
         let second = EngineProfile::local(dir.path()).unwrap();
@@ -208,17 +199,15 @@ mod tests {
         let profile = EngineProfile::local(dir.path()).unwrap();
         let local_root = dir.path().join("profiles/local");
 
-        assert_eq!(profile.scope(), WorkspaceScope::Local);
         assert_eq!(profile.store_root(), local_root);
         assert_eq!(profile.uploads_root(), local_root.join("uploads"));
     }
 
     #[test]
-    fn development_profile_uses_owner_scoped_roots() {
+    fn a_named_profile_has_roots_of_its_own() {
         let dir = tempfile::tempdir().unwrap();
-        let profile = EngineProfile::development(dir.path(), "org/example", "user@example.com");
+        let profile = EngineProfile::named(dir.path(), "org/example", "user@example.com");
 
-        assert_eq!(profile.scope(), WorkspaceScope::Development);
         assert_eq!(
             profile.store_root(),
             dir.path().join("orgs/org_example/user_example_com")
@@ -240,7 +229,6 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(core.workspace_scope(), WorkspaceScope::Local);
         assert_eq!(
             core.uploads.dir(),
             dir.path().join("profiles/local/uploads")
@@ -251,11 +239,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn development_constructor_uses_account_scoped_uploads() {
+    async fn a_plain_assembly_keeps_uploads_under_its_named_profile() {
         let dir = tempfile::tempdir().unwrap();
         let org_id = crate::env_or("HELM_ADE_ORG_ID", crate::DEFAULT_ORG_ID);
         let user_id = crate::env_or("HELM_ADE_USER_ID", crate::DEFAULT_USER_ID);
-        let expected = EngineProfile::development(dir.path(), &org_id, &user_id);
+        let expected = EngineProfile::named(dir.path(), &org_id, &user_id);
         let core = crate::EngineCore::assemble(
             dir.path(),
             std::sync::Arc::new(crate::default_registry()),
@@ -263,7 +251,6 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(core.workspace_scope(), WorkspaceScope::Development);
         assert_eq!(core.uploads.dir(), expected.store_root().join("uploads"));
         assert!(expected.store_root().is_dir());
         if std::env::var("HELM_ADE_ORG_ID").is_err() && std::env::var("HELM_ADE_USER_ID").is_err() {

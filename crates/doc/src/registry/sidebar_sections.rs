@@ -10,7 +10,7 @@ const LOCATIONS: &str = "sidebarLocations";
 impl RegistryDoc {
     pub(super) fn observe_sidebar_row(&mut self, kind: &str, id: &str) {
         if let Some(clock) = self
-            .overlay_row(kind, id)
+            .row(kind, id)
             .and_then(|r| r.max_clock().map(str::to_owned))
         {
             let mut parts = clock.splitn(3, '-');
@@ -27,7 +27,7 @@ impl RegistryDoc {
     }
 
     fn sidebar_location(&self, id: &str, pin: Option<&RegistryRow>) -> String {
-        let location = self.overlay_row(LOCATIONS, id);
+        let location = self.row(LOCATIONS, id);
         let location_clock = location.as_ref().and_then(|r| r.clocks.get("location"));
         let pin_clock = pin.and_then(|r| r.clocks.get("pinned"));
         if location_clock.is_some() && location_clock >= pin_clock {
@@ -66,10 +66,9 @@ impl RegistryDoc {
         );
     }
 
-    fn ordered_sidebar_sections(&self) -> Vec<(RegistryRow, Option<String>)> {
+    fn ordered_sidebar_sections(&self) -> Vec<(&RegistryRow, Option<String>)> {
         let mut rows: Vec<_> = self
-            .overlay_rows(SECTIONS)
-            .into_iter()
+            .rows(SECTIONS)
             .filter(|row| row.fields.get("deleted").and_then(Value::as_bool) != Some(true))
             .map(|row| {
                 let key = row
@@ -109,7 +108,7 @@ impl RegistryDoc {
                         .get("collapsed")
                         .and_then(Value::as_bool)
                         .unwrap_or(false),
-                    id: row.id,
+                    id: row.id.clone(),
                     session_ids,
                 })
             })
@@ -118,12 +117,8 @@ impl RegistryDoc {
 
     fn sidebar_section_members(&self, section: &str) -> Vec<(String, Option<String>)> {
         let mut members: Vec<_> = self
-            .overlay_rows(LOCATIONS)
-            .into_iter()
-            .filter(|r| {
-                self.sidebar_location(&r.id, self.overlay_row(KIND_SIDEBAR_PINS, &r.id).as_ref())
-                    == section
-            })
+            .rows(LOCATIONS)
+            .filter(|r| self.sidebar_location(&r.id, self.row(KIND_SIDEBAR_PINS, &r.id)) == section)
             .map(|r| {
                 let key = r
                     .fields
@@ -132,7 +127,7 @@ impl RegistryDoc {
                     .filter(|key| valid_pin_order_key(key))
                     .filter(|_| r.clocks.get("orderKey") >= r.clocks.get("location"))
                     .map(str::to_owned);
-                (r.id, key)
+                (r.id.clone(), key)
             })
             .collect();
         members.sort_by(|a, b| match (&a.1, &b.1) {
@@ -176,7 +171,7 @@ impl RegistryDoc {
                 let hlc = self.next_hlc();
                 let next = pin_order_key_between(lower.as_deref(), None, &hlc)
                     .map_err(|e| DocError::Schema(e.into()))?;
-                self.enqueue_ops(vec![RowOp {
+                self.apply_ops(vec![RowOp {
                     kind: kind.into(),
                     id: id.clone(),
                     op: OpKind::Upsert,
@@ -211,7 +206,7 @@ impl RegistryDoc {
         self.observe_sidebar_row(LOCATIONS, session);
         self.observe_sidebar_row(KIND_SIDEBAR_PINS, session);
         let (key, hlc) = self.place_in_sidebar_section(section, session, after, before)?;
-        self.enqueue_ops(vec![RowOp {
+        self.apply_ops(vec![RowOp {
             kind: LOCATIONS.into(),
             id: session.into(),
             op: OpKind::Upsert,
@@ -226,7 +221,7 @@ impl RegistryDoc {
     }
 
     fn live_sidebar_section(&self, id: &str) -> bool {
-        self.overlay_row(SECTIONS, id)
+        self.row(SECTIONS, id)
             .is_some_and(|r| r.fields.get("deleted").and_then(Value::as_bool) != Some(true))
     }
 
@@ -290,7 +285,7 @@ impl RegistryDoc {
         self.initialize_sidebar_pins();
         match change {
             Create { id, name } => {
-                if self.overlay_row(SECTIONS, id).is_none() {
+                if self.row(SECTIONS, id).is_none() {
                     let created = self.next_hlc();
                     self.write(
                         SECTIONS,
@@ -348,7 +343,7 @@ impl RegistryDoc {
                 {
                     return Err(DocError::Schema("Section no longer exists".into()));
                 }
-                if self.overlay_row(KIND_CHATS, session_id).is_none() {
+                if self.row(KIND_CHATS, session_id).is_none() {
                     return Err(DocError::Schema("Session no longer exists".into()));
                 }
                 self.observe_sidebar_row(KIND_SIDEBAR_PINS, session_id);
@@ -371,7 +366,7 @@ impl RegistryDoc {
             }
             Import { sections } => {
                 for section in sections {
-                    if self.overlay_row(SECTIONS, &section.id).is_some() {
+                    if self.row(SECTIONS, &section.id).is_some() {
                         continue;
                     }
                     self.change_sidebar_section(&Create {
@@ -379,9 +374,9 @@ impl RegistryDoc {
                         name: section.name.clone(),
                     })?;
                     for id in &section.session_ids {
-                        if self.overlay_row(LOCATIONS, id).is_none()
+                        if self.row(LOCATIONS, id).is_none()
                             && !self.ordered_sidebar_pins().iter().any(|(pin, _)| pin == id)
-                            && self.overlay_row(KIND_CHATS, id).is_some()
+                            && self.row(KIND_CHATS, id).is_some()
                         {
                             self.write_sidebar_placement(id, &section.id, &None, &None)?;
                         }
@@ -398,10 +393,10 @@ impl RegistryDoc {
                     let sections = self
                         .ordered_sidebar_sections()
                         .into_iter()
-                        .map(|(row, key)| (row.id, key))
+                        .map(|(row, key)| (row.id.clone(), key))
                         .collect();
                     let (key, hlc) = self.place_among(SECTIONS, sections, id, after, before)?;
-                    self.enqueue_ops(vec![RowOp {
+                    self.apply_ops(vec![RowOp {
                         kind: SECTIONS.into(),
                         id: id.clone(),
                         op: OpKind::Upsert,

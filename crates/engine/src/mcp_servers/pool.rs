@@ -4329,7 +4329,7 @@ mod tests {
 
     fn test_manager(dir: &std::path::Path) -> Arc<McpServers> {
         let profile = EngineProfile::local(dir).unwrap();
-        McpServers::new(&profile, dir)
+        McpServers::new(&profile)
     }
 
     fn chat_scope(id: &str) -> SessionScope {

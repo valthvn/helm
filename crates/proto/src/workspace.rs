@@ -46,7 +46,6 @@ pub mod capabilities {
 #[serde(rename_all = "camelCase")]
 pub enum WorkspaceScope {
     Local,
-    Development,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,16 +73,9 @@ mod tests {
 
     #[test]
     fn workspace_scope_uses_wire_safe_names() {
-        for (scope, encoded) in [
-            (WorkspaceScope::Local, "\"local\""),
-            (WorkspaceScope::Development, "\"development\""),
-        ] {
-            assert_eq!(serde_json::to_string(&scope).unwrap(), encoded);
-            assert_eq!(
-                serde_json::from_str::<WorkspaceScope>(encoded).unwrap(),
-                scope
-            );
-        }
+        let encoded = "\"local\"";
+        assert_eq!(serde_json::to_string(&WorkspaceScope::Local).unwrap(), encoded);
+        assert_eq!(serde_json::from_str::<WorkspaceScope>(encoded).unwrap(), WorkspaceScope::Local);
     }
 
     #[test]
