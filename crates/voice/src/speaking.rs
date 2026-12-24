@@ -213,6 +213,14 @@ fn spoken(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The one of Nemo's languages this computer is set to.
+pub fn system_language() -> Language {
+    match sys_locale::get_locale() {
+        Some(locale) if locale.to_lowercase().starts_with("fr") => Language::French,
+        _ => Language::English,
+    }
+}
+
 /// The language `text` is in, or `before` when nothing tells.
 pub fn language_of(text: &str, before: Language) -> Language {
     const FRENCH: &[&str] = &[
@@ -257,6 +265,8 @@ pub struct Sound {
 /// Makes sentences into sound.
 pub trait Synth {
     fn say(&mut self, sentence: &str, language: Language) -> Result<Sound>;
+    /// Gets ready for the first sentence, which would wait for it otherwise.
+    fn warm(&mut self, _language: Language) {}
 }
 
 /// Where sound goes.
@@ -318,7 +328,8 @@ impl Shared {
 
 struct Said {
     turn: u64,
-    sentence: String,
+    /// None to get ready.
+    sentence: Option<String>,
     language: Language,
 }
 
@@ -367,12 +378,16 @@ impl Speaker {
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 };
+                let Some(sentence) = said.sentence else {
+                    voice.get_or_insert_with(&synth).warm(said.language);
+                    continue;
+                };
                 if !mine.current(said.turn) {
                     continue;
                 }
                 match voice
                     .get_or_insert_with(&synth)
-                    .say(&said.sentence, said.language)
+                    .say(&sentence, said.language)
                 {
                     Ok(sound) => {
                         if made.send((said.turn, sound)).is_err() {
@@ -424,10 +439,19 @@ impl Speaker {
         };
         let _ = self.said.send(Said {
             turn,
-            sentence,
+            sentence: Some(sentence),
             language,
         });
         (self.shared.changed)();
+    }
+
+    /// The person is speaking: the voice is started for the answer.
+    pub fn warm(&self, language: Language) {
+        let _ = self.said.send(Said {
+            turn: 0,
+            sentence: None,
+            language,
+        });
     }
 
     /// Silent at once, and what was still to say is forgotten.
@@ -530,6 +554,11 @@ impl Piper {
 }
 
 impl Synth for Piper {
+    fn warm(&mut self, language: Language) {
+        if !self.running.contains_key(&language) && self.ask("Oui.", language).is_err() {
+            self.running.remove(&language);
+        }
+    }
     fn say(&mut self, sentence: &str, language: Language) -> Result<Sound> {
         let first = self.ask(sentence, language);
         if first.is_ok() || !installed(&self.dir) {

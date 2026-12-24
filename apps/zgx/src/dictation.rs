@@ -388,7 +388,7 @@ impl Service {
                     zeron_voice::Event::Finalizing => {}
                     zeron_voice::Event::Final(text) => {
                         self.state["phase"] = json!("final");
-                        self.state["text"] = json!(text);
+                        self.state["text"] = json!(zeron_voice::words::put_right(&text));
                         ended = true;
                     }
                     zeron_voice::Event::Failed(error) => {
@@ -522,6 +522,10 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
                 }
                 Some("clean") => {
                     zeron_voice::leave_out_hesitations(args["on"].as_bool().unwrap_or(false));
+                    Json::Null
+                }
+                Some("words") => {
+                    zeron_voice::words::add(args["words"].as_str().unwrap_or_default());
                     Json::Null
                 }
                 Some("stop") => {
@@ -934,7 +938,7 @@ mod tests {
             host.async_action("dictation.call", move |args: Value| {
                 let args = value_json(&args);
                 let op = args["op"].as_str().unwrap_or("").to_owned();
-                if !["keep", "use", "clean"].contains(&op.as_str()) {
+                if !["keep", "use", "clean", "words"].contains(&op.as_str()) {
                     asked.borrow_mut().push(op.clone());
                 }
                 let state = match op.as_str() {

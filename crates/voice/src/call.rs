@@ -15,7 +15,8 @@ use std::{
 use anyhow::{Context, Result};
 
 use crate::{
-    BusyGuard, Cancel, Capture, Command, IN_CALL,
+    BusyGuard, Cancel, Capture, Command, IN_CALL, Words,
+    draft::{Draft, Hearing, Said},
     ear::{Ear, Echo, Heard, STEP},
     resample::{Flow, MODEL_RATE},
     speaking::{PLAYED, Played},
@@ -72,7 +73,7 @@ fn listen<M: Microphone>(
     echo: &Mutex<Echo>,
     played: &Played,
     mut open: impl FnMut() -> Result<M>,
-    recognise: impl Fn(Vec<f32>) -> mpsc::Receiver<Result<String>>,
+    recognise: impl Fn(Vec<f32>) -> Hearing,
     tell: impl Fn(Event),
 ) -> Result<()> {
     let known = || *echo.lock().unwrap_or_else(PoisonError::into_inner);
@@ -81,13 +82,14 @@ fn listen<M: Microphone>(
     let mut speakers: Option<Flow> = None;
     let (mut near, mut far) = (VecDeque::<f32>::new(), VecDeque::<f32>::new());
     let mut ear = Ear::new(known());
-    let mut said: VecDeque<mpsc::Receiver<Result<String>>> = VecDeque::new();
+    let mut said: VecDeque<Said> = VecDeque::new();
+    let mut draft = Draft::new(true);
     let mut go_on: Option<Instant> = None;
     // Loads the model while the person says their first words.
     let mut warm = Some(recognise(Vec::new()));
     while !control.hung_up.load(Ordering::Acquire) {
         if let Some(loaded) = &warm {
-            match loaded.try_recv() {
+            match loaded.words.try_recv() {
                 Ok(result) => {
                     result?;
                     warm = None;
@@ -101,6 +103,7 @@ fn listen<M: Microphone>(
             // What was being said is dropped with it.
             (near, far) = Default::default();
             ear = Ear::new(ear.echo());
+            draft = Draft::new(draft.timed());
             go_on = Some(Instant::now());
         }
         if !muted && microphone.is_none() {
@@ -147,34 +150,37 @@ fn listen<M: Microphone>(
                         go_on = None;
                         tell(Event::Voice);
                     }
+                    Some(Heard::Pause) => draft.pause(ear.so_far(), &recognise),
                     Some(Heard::Turn(sound)) => {
                         tell(Event::Finished);
-                        said.push_back(recognise(sound));
+                        let next = Draft::new(draft.timed());
+                        said.push_back(std::mem::replace(&mut draft, next).finish(&sound, &recognise));
                     }
                     None => {}
                 }
+            }
+            if ear.speaking() {
+                draft.go_on(ear.so_far(), ear.paused(), &recognise)?;
             }
             *echo.lock().unwrap_or_else(PoisonError::into_inner) = ear.echo();
             if open.broken() {
                 microphone = None;
             }
         }
-        if let Some(words) = said.front() {
-            let words = match words.try_recv() {
-                Ok(words) => Some(words?),
-                Err(mpsc::TryRecvError::Empty) => None,
-                Err(mpsc::TryRecvError::Disconnected) => Some(String::new()),
-            };
-            if let Some(words) = words {
-                said.pop_front();
-                let wait = if words.is_empty() {
-                    Duration::ZERO
-                } else {
-                    HANDOVER
-                };
-                tell(Event::Words(words));
-                go_on = Some(Instant::now() + wait);
+        if let Some(turn) = said.front_mut()
+            && let Some(words) = turn.poll()?
+        {
+            if !turn.timed() {
+                draft = Draft::new(false);
             }
+            said.pop_front();
+            let wait = if words.is_empty() {
+                Duration::ZERO
+            } else {
+                HANDOVER
+            };
+            tell(Event::Words(words));
+            go_on = Some(Instant::now() + wait);
         }
         if go_on.is_some_and(|at| Instant::now() >= at) && !ear.speaking() && said.is_empty() {
             played.paused.store(false, Ordering::Release);
@@ -183,6 +189,38 @@ fn listen<M: Microphone>(
         std::thread::sleep(Duration::from_millis(10));
     }
     Ok(())
+}
+
+/// Recognises with the model in `dir`, one thing after the other: listening never waits for it.
+fn recogniser(dir: PathBuf) -> impl Fn(Vec<f32>) -> Hearing {
+    let (sounds, waiting) = mpsc::channel::<(Vec<f32>, Cancel, mpsc::Sender<Result<Words>>)>();
+    // The recogniser takes one thing at a time: this waits for it, so that listening never does.
+    std::thread::spawn(move || {
+        for (sound, cancel, words) in waiting {
+            if cancel.is_cancelled() {
+                continue;
+            }
+            let dir = dir.clone();
+            let (tell, told) = mpsc::channel();
+            let asked = crate::worker().send(Command::Hear {
+                dir,
+                sound,
+                cancel,
+                words: tell,
+            });
+            if asked.is_ok()
+                && let Ok(result) = told.recv()
+            {
+                let _ = words.send(result);
+            }
+        }
+    });
+    move |sound| {
+        let (tell, words) = mpsc::channel();
+        let cancel = Cancel::new();
+        let _ = sounds.send((sound, cancel.clone(), tell));
+        Hearing { words, cancel }
+    }
 }
 
 pub struct Call {
@@ -201,27 +239,7 @@ impl Call {
         let admission = BusyGuard::acquire()?;
         let control = Arc::new(Control::default());
         let (events_in, events) = mpsc::channel();
-        let (sounds, waiting) = mpsc::channel::<(Vec<f32>, mpsc::Sender<Result<String>>)>();
-        let cancel = Cancel::new();
-        // The recogniser takes one thing at a time: this waits for it, so that listening never does.
-        let stop = cancel.clone();
-        std::thread::spawn(move || {
-            for (sound, words) in waiting {
-                let (dir, cancel) = (dir.clone(), stop.clone());
-                let (tell, told) = mpsc::channel();
-                let asked = crate::worker().send(Command::Hear {
-                    dir,
-                    sound,
-                    cancel,
-                    words: tell,
-                });
-                if asked.is_ok()
-                    && let Ok(result) = told.recv()
-                {
-                    let _ = words.send(result);
-                }
-            }
-        });
+        let recognise = recogniser(dir);
         let mine = control.clone();
         std::thread::Builder::new()
             .name("nemo-call".into())
@@ -239,18 +257,13 @@ impl Call {
                         &ECHO,
                         &PLAYED,
                         || Capture::start(device.as_deref(), Arc::new(AtomicU32::new(0))),
-                        |sound| {
-                            let (words, told) = mpsc::channel();
-                            let _ = sounds.send((sound, words));
-                            told
-                        },
+                        recognise,
                         tell,
                     )
                 }))
                 .unwrap_or_else(|_| Err(anyhow::anyhow!("The call stopped unexpectedly")));
                 PLAYED.want(false);
                 IN_CALL.store(false, Ordering::Release);
-                cancel.cancel();
                 let _ = crate::worker().try_send(Command::Keep);
                 if let Err(error) = result {
                     tell(Event::Failed(error.to_string()));
@@ -278,4 +291,4 @@ impl Drop for Call {
 
 #[cfg(test)]
 #[path = "call_tests.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -79,3 +79,41 @@ fn model_each_transcribes_english_and_french() {
         }
     }
 }
+
+/// The part of an answer's wait that is spent on this computer. Requests are said by Nemo's own voice: this measures
+/// time, not how well a person is understood.
+#[test]
+#[ignore = "needs the dictation model and Nemo's voice"]
+fn latency_of_a_call() {
+    use crate::speaking::{Language, Piper, Synth};
+    let root = PathBuf::from(std::env::var_os("HELM_ADE_VOICE_MODELS").unwrap());
+    let mut piper = Piper::new(root.join(crate::speaking::voice().unwrap().id));
+    let answer = "À vos ordres, je lance deux agents.";
+    piper.say(answer, Language::French).unwrap();
+    let requests = [
+        ("Où en est le jeu ?", Language::French),
+        ("Ajoute une page de réservation au site de la boulangerie, et corrige les virages du jeu.", Language::French),
+        ("Pousse la branche sur GitHub et ouvre une pull request avec Claude Code.", Language::French),
+        ("Lance Codex sur le projet TypeScript, puis regarde le README et le backend.", Language::French),
+        ("Le site de la boulangerie est trop lent sur mobile, regarde pourquoi, corrige ce que tu trouves, et lance les tests avant de me le montrer.", Language::French),
+        ("Where does the bakery site stand?", Language::English),
+        ("Push the branch to GitHub, open a pull request, and ask Codex to review the TypeScript backend.", Language::English),
+    ];
+    let sounds = requests.map(|(text, language)| {
+        let sound = piper.say(text, language).unwrap();
+        (text, resample::for_model(sound.samples, sound.rate).unwrap())
+    });
+    let (mut known, mut spoken) = (Vec::new(), Vec::new());
+    for (text, wait) in crate::call::tests::timed(root.join(manifest().id), &sounds) {
+        let started = Instant::now();
+        piper.say(answer, Language::French).unwrap();
+        let said = started.elapsed();
+        println!("words_ms={} sentence_ms={} {}", wait.as_millis(), said.as_millis(), words::put_right(&text));
+        known.push(wait);
+        spoken.push(said);
+    }
+    for (what, times) in [("words", &mut known), ("first sentence", &mut spoken)] {
+        times.sort();
+        println!("{what}: median {:?}, most {:?}", times[times.len() / 2], times[times.len() - 1]);
+    }
+}

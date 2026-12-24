@@ -124,7 +124,13 @@ impl SessionsEngine {
         {
             return Ok(WarmOutcome::Unsupported);
         }
-        if self.inner.chat_known(chat_id) || request.worktree.is_some() {
+        // Nemo's conversation goes on from one call to the next: only a live agent makes a warm start useless.
+        let taken = if zeron_proto::nemo::is_nemo_chat(chat_id) {
+            lock(&self.inner.runs).contains_key(chat_id)
+        } else {
+            self.inner.chat_known(chat_id)
+        };
+        if taken || request.worktree.is_some() {
             self.warm_stop(chat_id).await;
             return Ok(WarmOutcome::Unsupported);
         }
@@ -247,6 +253,10 @@ impl SessionsEngine {
             .filter(|folder| !folder.exists());
         let launched = async {
             request.cwd = crate::repos::resolve_chat_cwd(&request.cwd, &scratch_root)?;
+            if zeron_proto::nemo::is_nemo_chat(chat_id) {
+                let handle = self.doc_handle(chat_id).map_err(|e| e.to_string())?;
+                request.resume = self.session_to_resume(chat_id, harness_id, &request.cwd, handle.doc());
+            }
             let side_chats_only = self.inner.side_chats_only(chat_id, harness_id);
             let delegation = self.inner.delegation(chat_id);
             let setup = self.inner.build_zeron_tools(

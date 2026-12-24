@@ -2061,6 +2061,13 @@
         "uk": "乌克兰语",
         "vi": "越南语",
         "zh": "中文"
+      },
+      "words": {
+        "title": "你的词汇",
+        "description": "让 Nemo 和听写按你的写法记录的名称：项目、工具、人名。GitHub 等常用技术词已内置。",
+        "label": "词汇，每行一个",
+        "placeholder": "Helm\nZeron = zero rond",
+        "hint": "等号后面填写听错时出现的内容。"
       }
     },
     "mcp": {

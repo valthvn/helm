@@ -96,6 +96,13 @@ ui.effect(function()
 end)
 
 ui.effect(function()
+	local words = prefs.voice_words:get()
+	pcall(function()
+		ui.call("dictation.call", { op = "words", words = words }):after(function() end, function() end)
+	end)
+end)
+
+ui.effect(function()
 	local model = prefs.dictation_model:get()
 	pcall(function()
 		ui.call("dictation.call", { op = "use", model = model }):after(function() end, function() end)

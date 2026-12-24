@@ -46,9 +46,18 @@ struct Service {
     speaker: Option<Speaker>,
     speak: Box<dyn Fn(PathBuf) -> Speaker>,
     answer: Option<Answer>,
+    /// How many times the person was told to wait, for the words to change.
+    waits: usize,
     download: Option<Download>,
     fetched: Json,
 }
+
+/// In French and in English.
+const WAITS: &[(&str, &str)] = &[
+    ("Un instant.", "One moment."),
+    ("Je regarde.", "Let me look."),
+    ("Voyons voir.", "Let me see."),
+];
 
 impl Service {
     fn new(dir: Option<PathBuf>, speak: impl Fn(PathBuf) -> Speaker + 'static) -> Self {
@@ -57,6 +66,7 @@ impl Service {
             speaker: None,
             speak: Box::new(speak),
             answer: None,
+            waits: 0,
             download: None,
             fetched: json!({ "phase": "idle" }),
         }
@@ -131,15 +141,7 @@ impl Service {
         if self.answer.as_ref().is_none_or(|answer| answer.id != id) {
             self.stop();
             // Until a sentence tells, the answer is taken to be in the language of the request.
-            let language = speaking::language_of(
-                args["heard"].as_str().unwrap_or_default(),
-                Language::English,
-            );
-            self.answer = Some(Answer {
-                id: id.into(),
-                sentences: Sentences::default(),
-                language,
-            });
+            self.begin(id.into(), args);
         }
         let answer = self.answer.as_mut().ok_or("nothing to say")?;
         let sentences = answer.sentences.take(
@@ -161,20 +163,49 @@ impl Service {
         Ok(())
     }
 
+    fn language(&self, args: &Json) -> Language {
+        let before = self.answer.as_ref().map_or_else(speaking::system_language, |a| a.language);
+        speaking::language_of(args["heard"].as_str().unwrap_or_default(), before)
+    }
+
+    fn begin(&mut self, id: String, args: &Json) -> Language {
+        let language = self.language(args);
+        self.answer = Some(Answer { id, sentences: Sentences::default(), language });
+        language
+    }
+
+    /// The answer takes its time: a few words say that the person was heard. Nothing once the answer has begun.
+    fn wait(&mut self, args: &Json) -> Result<(), String> {
+        let id = args["reply"].as_str().unwrap_or_default();
+        if self.answer.as_ref().is_some_and(|answer| answer.id == id) {
+            return Ok(());
+        }
+        self.stop();
+        let language = self.begin(id.into(), args);
+        self.waits += 1;
+        let words = WAITS[self.waits % WAITS.len()];
+        let words = if language == Language::French { words.0 } else { words.1 };
+        self.speaker()?.say(words.into(), language);
+        Ok(())
+    }
+
+    /// The person is speaking: the voice gets ready to answer.
+    fn warm(&mut self) -> Result<(), String> {
+        if speaking::installed(&self.dir()?) {
+            let language = self.language(&Json::Null);
+            self.speaker()?.warm(language);
+        }
+        Ok(())
+    }
+
     /// Asks aloud for what Nemo waits for, in the language of what was last said.
     fn ask(&mut self, args: &Json) -> Result<(), String> {
-        let before = self.answer.as_ref().map_or(Language::English, |a| a.language);
-        let heard = args["heard"].as_str().unwrap_or_default();
-        let language = speaking::language_of(heard, before);
+        let language = self.language(args);
         let title = args["title"].as_str().unwrap_or_default();
         let question = question(args["what"].as_str().unwrap_or_default(), title, language)
             .ok_or("nothing to ask")?;
         self.stop();
-        self.answer = Some(Answer {
-            id: format!("ask-{}", args["id"].as_str().unwrap_or_default()),
-            sentences: Sentences::default(),
-            language,
-        });
+        self.begin(format!("ask-{}", args["id"].as_str().unwrap_or_default()), args);
         self.speaker()?.say(question, language);
         Ok(())
     }
@@ -318,6 +349,8 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) -> Rc<Speech> {
                     .map_err(|error| error.to_string())?;
                 }
                 Some("ask") => me.service.borrow_mut().ask(&args)?,
+                Some("wait") => me.service.borrow_mut().wait(&args)?,
+                Some("warm") => me.service.borrow_mut().warm()?,
                 Some("say") => me.service.borrow_mut().say(&args)?,
                 Some("stop") => me.service.borrow_mut().stop(),
                 _ => return Err("Unknown speech operation".to_string()),
@@ -401,6 +434,28 @@ mod tests {
                 "English: The build is ready."
             ]
         );
+    }
+
+    #[test]
+    fn a_wait_is_covered_once_and_the_answer_follows_it() {
+        let words: Arc<Mutex<Vec<String>>> = Arc::default();
+        let made = words.clone();
+        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+            let made = made.clone();
+            Speaker::with(move || Words(made.clone()), || Silence, || {})
+        });
+        let heard = "Où en est le menu ?";
+        for _ in 0..2 {
+            s.wait(&json!({ "reply": "m1", "heard": heard })).unwrap();
+        }
+        s.say(&json!({ "reply": "m1", "heard": heard, "text": "Le menu est prêt.", "done": true })).unwrap();
+        s.wait(&json!({ "reply": "m1", "heard": heard })).unwrap();
+        let end = std::time::Instant::now() + Duration::from_secs(20);
+        while s.state()["phase"] != "quiet" {
+            assert!(std::time::Instant::now() < end);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(*words.lock().unwrap(), ["French: Je regarde.", "French: Le menu est prêt."]);
     }
 
     #[test]

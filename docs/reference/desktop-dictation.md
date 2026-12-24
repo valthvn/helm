@@ -48,12 +48,33 @@ The voice is a download apart (about 167 MB), offered in Settings → Voice; wit
 
 ## The open call with Nemo
 
-**Call Nemo** (his card, his conversation, or its shortcut, Settings → Shortcuts) opens the microphone until hanging up. `apps/zgx/src/call.rs` runs the call for the app and `zeron_voice::call` does the work: `ear.rs` takes Nemo's own voice out of what the microphone hears, finds where a sentence begins, and ends it after 700 ms of silence; the dictation model, kept loaded for the length of the call, turns it into words. Nothing is recorded to disk, and muting closes the microphone.
+**Call Nemo** (his card, his conversation, or its shortcut, Settings → Shortcuts) opens the microphone until hanging up. `apps/zgx/src/call.rs` runs the call for the app and `zeron_voice::call` does the work: `ear.rs` takes Nemo's own voice out of what the microphone hears, finds where a sentence begins, and ends it after 700 ms of silence; the dictation model, kept loaded for the length of the call, turns it into words while it is being said (`draft.rs`): every 2.4 seconds of new sound is recognised, the words that end well before the edge are kept, and only the rest is left for the end. A pause of 200 ms already starts the last piece. Models that give no word times (Cohere's) keep whole stretches of at least six seconds between pauses instead. Nothing is recorded to disk, and muting closes the microphone.
 
-What was heard waits 1.2 seconds, and can be cancelled, before it goes to Nemo; speaking on within that time joins the two. Speaking over Nemo stops his voice, and the new message reaches him at once rather than after his answer.
+What was heard goes to Nemo at once, or with what follows when the person is already speaking on. It stays on the screen and can be cancelled until Nemo answers: that stops them. Speaking over Nemo stops his voice, and the new message reaches him at once rather than after his answer.
+
+As the call starts, and each time the person begins to speak, the app asks the engine to have the agent Nemo runs on ready (`OpenNemo` with `speaking`), on the conversation it had, and starts Piper. When Nemo has said nothing 1.6 seconds after a request went, a few words ("Je regarde.") say it was heard.
 
 The echo canceller needs to know how late the echo comes, which changes from one computer to another, so `ear.rs` measures it from the first words Nemo says. Until then the microphone's sound is ignored while he speaks: he can't be interrupted by voice in the first moments of the first call, but never answers himself. With headphones there is no echo, and none is looked for further.
 
 When Nemo asks for permission he asks aloud. Only a plain yes or no, said after the question began, answers it, and only for that request; anything else goes to him as an ordinary message. Hanging up stops no task.
 
 `cargo test -p zeron-voice` covers the ear with recorded speech in a simulated room (echo 5 to 350 ms late, knocks, headphones) and the call with a scripted microphone. A real microphone and real loudspeakers are a separate check.
+
+## Technical words
+
+`zeron_voice::words` puts right what speech models write for common technical words ("J-Hub" for GitHub, "cloud code" for Claude Code), in calls and in dictation. It replaces only words it knows. The person adds their own in Settings → Voice, one on each line, with what they are misheard as after an equals sign if needed (`Zeron = zero rond`); those are also found by their sound, in French or English.
+
+## Measuring the wait
+
+`HELM_ADE_VOICE_MODELS=<folder> cargo test -p zeron-voice --release --lib -- latency_of --include-ignored --nocapture` says seven requests to a call at the pace of speech, and gives the time from the last word to the words being known and the time to make the first sentence into sound.
+
+Measured in December 2026 on a four-core laptop (Intel N-series, 7.4 GB), with Parakeet Ultra, Piper and Sonnet at low effort. The local parts and the brain were timed separately, so the total is their sum:
+
+| | Nemo alone | Three agents working |
+|---|---|---|
+| Last word to words known | 0.98 s, most 1.79 s | 1.14 s, most 2.25 s |
+| Message to the brain's first sentence | 1.25 s, most 1.82 s | 1.62 s, most 4.01 s |
+| First sentence into sound | 0.23 s | 0.24 s |
+| **Total, from the medians** | **about 2.5 s** | **about 3.0 s** |
+
+The speech models take about 1.1 GB during a call, of which 0.7 GB is the model file the system can drop. The engine, Nemo and three Claude agents take about 320 MB more.

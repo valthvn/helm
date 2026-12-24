@@ -13,8 +13,10 @@ use std::{
 
 mod resample;
 pub mod call;
+mod draft;
 mod ear;
 pub mod speaking;
+pub mod words;
 
 pub const MAX_SECONDS: usize = 60;
 #[derive(serde::Deserialize, Clone)]
@@ -227,6 +229,7 @@ pub struct Recognizer {
     session: transcribe_cpp::Session,
     language: Option<(transcribe_cpp::LangIdSession, Vec<String>)>,
     clean: bool,
+    timestamps: transcribe_cpp::TimestampKind,
 }
 impl Recognizer {
     pub fn load(dir: &Path) -> Result<Self> {
@@ -240,9 +243,13 @@ impl Recognizer {
         static LOGS: std::sync::Once = std::sync::Once::new();
         LOGS.call_once(transcribe_cpp::init_logging);
         let failed = |e: transcribe_cpp::Error| anyhow::anyhow!("Could not load {}: {e}", m.name);
-        let session = transcribe_cpp::Model::load(dir.join(&m.files[0].name))
-            .and_then(|model| model.session())
-            .map_err(failed)?;
+        let model = transcribe_cpp::Model::load(dir.join(&m.files[0].name)).map_err(failed)?;
+        let session = model.session().map_err(failed)?;
+        use transcribe_cpp::TimestampKind as Times;
+        let timestamps = match model.capabilities().map_err(failed)?.max_timestamp_kind {
+            Times::Word | Times::Token => Times::Word,
+            _ => Times::None,
+        };
         let language = match m
             .files
             .iter()
@@ -264,6 +271,7 @@ impl Recognizer {
             session,
             language,
             clean: m.clean,
+            timestamps,
         })
     }
     pub fn transcribe(&mut self, samples: Vec<f32>, rate: u32) -> Result<String> {
@@ -275,6 +283,9 @@ impl Recognizer {
         rate: u32,
         cancel: &Cancel,
     ) -> Result<String> {
+        Ok(self.words(samples, rate, cancel)?.text)
+    }
+    fn words(&mut self, samples: Vec<f32>, rate: u32, cancel: &Cancel) -> Result<Words> {
         self.session.set_cancel_token(cancel);
         if let Some((detect, _)) = &mut self.language {
             detect.set_cancel_token(cancel);
@@ -286,7 +297,7 @@ impl Recognizer {
             bail!("Recording exceeds one minute")
         }
         if samples.len() < rate as usize / 5 || samples.iter().all(|s| s.abs() < SILENT) {
-            return Ok(String::new());
+            return Ok(Words::default());
         }
         let samples = resample::for_model(samples, rate)?;
         let language = self.language(&samples);
@@ -301,10 +312,19 @@ impl Recognizer {
                 &transcribe_cpp::RunOptions {
                     language,
                     transcript_style,
+                    timestamps: self.timestamps,
                     ..Default::default()
                 },
             )
-            .map(|r| r.text.trim().to_owned())
+            .map(|r| Words {
+                text: r.text.trim().to_owned(),
+                ends: (r.words.iter())
+                    .map(|w| {
+                        let end = usize::try_from(w.t1_ms).unwrap_or(0);
+                        (w.text.clone(), end * resample::MODEL_RATE as usize / 1000)
+                    })
+                    .collect(),
+            })
             .map_err(|_| anyhow::anyhow!("Could not transcribe this recording"))
     }
     fn language(&mut self, pcm: &[f32]) -> Option<String> {
@@ -705,7 +725,7 @@ enum Command {
         dir: PathBuf,
         sound: Vec<f32>,
         cancel: Cancel,
-        words: std::sync::mpsc::Sender<Result<String>>,
+        words: std::sync::mpsc::Sender<Result<Words>>,
     },
     Keep,
     Unload(std::sync::mpsc::SyncSender<()>, Which),
@@ -739,12 +759,31 @@ pub fn keep_ready(time: Option<Duration>) {
     }
 }
 
+/// What was recognised.
+#[derive(Debug, Default)]
+pub(crate) struct Words {
+    pub(crate) text: String,
+    /// Each word, and where in the sound it ends (in samples). Empty when the model doesn't say.
+    pub(crate) ends: Vec<(String, usize)>,
+}
+
 trait Model {
     fn transcribe(&mut self, samples: Vec<f32>, rate: u32, cancel: &Cancel) -> Result<String>;
+    /// Sound at the models' rate.
+    fn hear(&mut self, samples: Vec<f32>, cancel: &Cancel) -> Result<Words> {
+        let text = self.transcribe(samples, resample::MODEL_RATE, cancel)?;
+        Ok(Words {
+            text,
+            ends: Vec::new(),
+        })
+    }
 }
 impl Model for Recognizer {
     fn transcribe(&mut self, samples: Vec<f32>, rate: u32, cancel: &Cancel) -> Result<String> {
         self.transcribe_until(samples, rate, cancel)
+    }
+    fn hear(&mut self, samples: Vec<f32>, cancel: &Cancel) -> Result<Words> {
+        self.words(samples, resample::MODEL_RATE, cancel)
     }
 }
 
@@ -798,11 +837,7 @@ fn serve<C: Recording, M: Model>(
                 }
                 *running.lock().unwrap_or_else(|e| e.into_inner()) = Some(cancel.clone());
                 let heard = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    ready(&mut cached, &dir, &mut load)?.transcribe(
-                        sound,
-                        resample::MODEL_RATE,
-                        &cancel,
-                    )
+                    ready(&mut cached, &dir, &mut load)?.hear(sound, &cancel)
                 }))
                 .unwrap_or_else(|_| {
                     cached = None;

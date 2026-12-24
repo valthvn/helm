@@ -19,15 +19,17 @@ local TARGET = "nemo"
 local TAP = 300
 -- How long what was heard can be cancelled before it goes.
 local GRACE = 2500
--- In a call the talk has to flow: less, and speaking on adds to it instead of sending it.
-local CALL_GRACE = 1200
+-- In a call the talk has to flow: words go at once, unless more are being said, and can be taken back until Nemo answers.
+local CALL_GRACE = 0
+-- Past this without a word from Nemo, a few say that the person was heard.
+local SILENCE = 1600
 -- What Nemo waits for is asked aloud, and once more if the talk went elsewhere.
 local TIMES = 2
 -- A conversation just opened isn't in the app's list at once.
 local TRIES, AGAIN = 10, 300
 
 type Heard = { text: string }
-type Asked = { message: string, heard: string }
+type Asked = { message: string, heard: string, chat: string?, call: boolean }
 
 local heard = ui.state("nemo_heard", nil :: Heard?)
 local asked = ui.state("nemo_asked", nil :: Asked?)
@@ -47,6 +49,12 @@ local since, held, tap = 0, false, false
 -- The capture this waits for; its end can come before the answer to its start.
 local serial = ui.state("nemo_call_serial", nil :: number?)
 
+-- What the answer needs is started while the person speaks.
+local function get_ready()
+	api.wake()
+	api.speech("warm"):after(function() end, function() end)
+end
+
 local function op(name: string)
 	api.listen({ op = name }):after(function() end, function() end)
 end
@@ -63,8 +71,13 @@ local mic = ui.computed(function(): string?
 	end
 	return if p == "finalizing" or p == "late" then "finalizing" else (if starting:get() then "starting" else nil)
 end)
+-- Sent from the call, and Nemo hasn't begun to answer.
+local sent = ui.computed(function(): boolean
+	local it, reply = asked:get(), api.reply:get()
+	return it ~= nil and it.call and not (reply and reply.message == it.message and reply.text ~= "")
+end)
 M.phase = ui.computed(function(): string?
-	return mic:get() or (if heard:get() then "heard" else nil)
+	return mic:get() or (if heard:get() then "heard" elseif sent:get() then "sent" else nil)
 end)
 
 local function warn(title: string, body: string?, action: any?)
@@ -117,12 +130,18 @@ local function voiceless()
 	end, function() end)
 end
 
+-- Cancelled before Nemo's conversation was open.
+local dropped: { [string]: boolean } = {}
+
 local function send(text: string)
 	local message = store.new_id()
-	asked:set({ message = message, heard = text })
-	local function failed(err: any)
+	asked:set({ message = message, heard = text, call = api.on_call() })
+	local function ours(): boolean
 		local now = asked:peek()
-		if now and now.message == message then
+		return now ~= nil and now.message == message
+	end
+	local function failed(err: any)
+		if ours() then
 			asked:set(nil)
 			api.follow(nil, nil)
 		end
@@ -140,6 +159,15 @@ local function send(text: string)
 		end
 	end
 	api.open(false):after(function(chat: any)
+		if dropped[message] then
+			dropped[message] = nil
+			return
+		end
+		if ours() then
+			local now: any = table.clone(asked:peek() :: any)
+			now.chat = chat.chatId
+			asked:set(now)
+		end
 		api.follow(chat.chatId, message)
 		local function try(left: number)
 			store.send({ session = chat.chatId, text = text, message_id = message, now = true }):after(voiceless, function(err: any)
@@ -157,6 +185,15 @@ local function send(text: string)
 end
 
 function M.cancel()
+	local it = asked:peek()
+	if not heard:peek() and it and sent:peek() then
+		if it.chat then
+			store.interrupt(it.chat)
+		else
+			dropped[it.message] = true
+		end
+		M.hush()
+	end
 	heard:set(nil)
 	if mic:peek() then
 		op("cancel")
@@ -184,6 +221,7 @@ function M.start()
 	told, answering, put = {}, nil, nil
 	asking:set(nil)
 	calling:set(true)
+	get_ready()
 	local device = prefs.dictation_input:peek()
 	api.call("start", { device = if device == "system" then nil else device, model = prefs.dictation_model:peek() }):after(function()
 		calling:set(false)
@@ -231,6 +269,7 @@ function M.hold(combo: string?)
 	heard:set(nil)
 	M.hush()
 	held, since = true, ui.now()
+	get_ready()
 	starting:set(true)
 	combo_held:set(combo)
 	local device = prefs.dictation_input:peek()
@@ -319,6 +358,7 @@ ui.effect(function()
 	if line.phase == "hearing" and before ~= "hearing" then
 		local id = asking:peek()
 		answering = if id == put then id else nil
+		get_ready()
 	end
 	if line.phase == "off" and before ~= "off" then
 		heard:set(nil)
@@ -386,6 +426,15 @@ ui.effect(function()
 	if id and not waits_for(id) then
 		asking:set(nil)
 		api.speech("stop"):after(function() end, function() end)
+	end
+end)
+
+ui.effect(function()
+	local it = asked:get()
+	if it and voice_ready:get() then
+		ui.after(SILENCE, function()
+			api.speech("wait", { reply = it.message, heard = it.heard }):after(function() end, function() end)
+		end)
 	end
 end)
 
@@ -663,9 +712,9 @@ function M.Host(no_card: () -> boolean): Node
 					ui.text {
 						function(): string
 							local phase = M.phase:get()
-							if phase == "heard" then
-								local it = heard:get()
-								return if it then `“{it.text}”` else ""
+							if phase == "heard" or phase == "sent" then
+								local it, now = heard:get(), asked:get()
+								return if it then `“{it.text}”` elseif now then `“{now.heard}”` else ""
 							end
 							return locale.s(if phase == "finalizing" then "shell.nemo.call.hearing" else "shell.nemo.call.listening")
 						end,
@@ -678,9 +727,11 @@ function M.Host(no_card: () -> boolean): Node
 				},
 				ui.show(function(): boolean
 					local phase = M.phase:get()
-					return phase == "heard" or phase == "finalizing"
+					return phase == "heard" or phase == "sent" or phase == "finalizing"
 				end, ds.Button { ui.t("common.cancel"), id = "nemo-heard-cancel", tone = "secondary", size = "sm", on_click = M.cancel }),
-				ui.show(is("heard"), ds.Button { ui.t("shell.nemo.call.send_now"), id = "nemo-heard-send", tone = "primary", size = "sm", on_click = M.send_now }),
+				ui.show(function(): boolean
+					return M.phase:get() == "heard" and not api.on_call()
+				end, ds.Button { ui.t("shell.nemo.call.send_now"), id = "nemo-heard-send", tone = "primary", size = "sm", on_click = M.send_now }),
 			}, "menu")) end),
 		}
 	end)
