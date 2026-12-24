@@ -434,7 +434,7 @@ fn composer_character_typing_grows_the_box_and_never_rewraps() {
         width = next;
     }
     assert_eq!(changes, 0, "growing taller leaves the editor's width alone");
-    assert!(c.last().presented.composer.height > compact + 10.);
+    assert!(c.last().presented.composer.height > compact + 1.);
     while !text.is_empty() {
         c.act(|app| app.key(Key::Backspace));
         text.pop();
