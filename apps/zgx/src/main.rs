@@ -8,6 +8,7 @@ mod agents;
 mod appshots;
 mod auth;
 mod carried_settings;
+mod call;
 mod chat;
 mod dev;
 mod dictation;
@@ -626,7 +627,8 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
         engine_update::install(cx, &host);
         chat::install(cx, &host);
         dictation::install(cx, &host);
-        speech::install(cx, &host);
+        let speech = speech::install(cx, &host);
+        call::install(cx, &host, speech);
         nemo_reply::install(cx, &host);
         visuals::install(cx, &host);
         settings::install(cx, &host);

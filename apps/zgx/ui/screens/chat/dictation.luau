@@ -5,6 +5,7 @@ local DsDictation = require("@ds/dictation")
 local Icon = require("@ds/icon")
 local toast = require("@ds/toast")
 local keys = require("@app/screens/shell/keys")
+local nemo = require("@account/nemo")
 local prefs = require("@app/screens/settings/prefs")
 local route = require("@app/screens/shell/route")
 
@@ -212,6 +213,10 @@ end
 local function start(combo: string?, target: string?)
 	if not prefs.dictation:peek() then route.settings("voice") return end
 	if starting or M.active:peek() then return end
+	if nemo.line:peek().phase ~= "off" then
+		toast.show { key = "dictation-call", title = ui.t("chat.dictation.on_call"):get(), body = ui.t("chat.dictation.on_call_body"):get(), tone = "info" }
+		return
+	end
 	starting, held, since = true, true, ui.now()
 	local chord = combo ~= nil and string.find(combo, "+", 1, true) ~= nil
 	from_shortcut:set(chord)

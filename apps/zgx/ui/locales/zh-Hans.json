@@ -2446,6 +2446,8 @@
         "shell_reload_interface": "重新加载界面",
         "shell_dictate": "按住听写",
         "shell_talk_to_nemo": "按住与 Nemo 说话",
+        "shell_call_nemo": "呼叫 Nemo 或挂断",
+        "shell_mute_nemo": "通话静音或取消静音",
         "shell_focus_composer": "聚焦输入框"
       },
       "group": {
@@ -2617,6 +2619,7 @@
       "listening": "正在聆听",
       "thinking": "正在思考",
       "speaking": "正在说话",
+      "muted": "已静音",
       "call": {
         "hold": "按住与 Nemo 说话",
         "hold_hint": "说话时请按住，说完再松开。",
@@ -2633,7 +2636,14 @@
         "couldnt_speak": "Nemo 无法说话",
         "no_voice": "Nemo 将以文字回答",
         "no_voice_body": "下载 Nemo 的语音即可听到回答。",
-        "set_up": "设置"
+        "set_up": "设置",
+        "start": "呼叫 Nemo",
+        "hang_up": "挂断",
+        "mute": "将麦克风静音",
+        "unmute": "取消静音",
+        "bar": "与 Nemo 的通话",
+        "busy": "麦克风正在使用",
+        "busy_body": "听写或另一个窗口正在使用它，请稍后再试。"
       }
     },
     "quota": {
@@ -2846,7 +2856,9 @@
         "ready": "新的 Cohere 模型已就绪",
         "failed": "无法下载新的 Cohere 模型",
         "retry": "重试"
-      }
+      },
+      "on_call": "你正在与 Nemo 通话",
+      "on_call_body": "挂断后即可听写。"
     },
     "turn_state": {
       "interrupted": "已中断",

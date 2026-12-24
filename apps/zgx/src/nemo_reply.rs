@@ -12,6 +12,8 @@ struct Follow {
     window: u64,
     chat: String,
     message: String,
+    /// The id it went with, when it had to wait in the queue.
+    sent_as: Option<String>,
     reply: Shared,
 }
 
@@ -30,6 +32,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             window,
             chat: String::new(),
             message: String::new(),
+            sent_as: None,
             reply: host.shared("nemo.reply", Value::Nil),
         });
         window
@@ -40,9 +43,19 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
         FOLLOWS.with_borrow_mut(|follows| {
             if let Some(follow) = follows.iter_mut().find(|f| f.window == window) {
                 (follow.chat, follow.message) = (part("chat"), part("message"));
+                follow.sent_as = None;
                 follow.reply.set(Value::Nil);
             }
         });
+    });
+}
+
+/// A message sent while Nemo was at work is queued under an id of its own.
+pub(crate) fn queued(chat: &str, message: &str, id: &str) {
+    FOLLOWS.with_borrow_mut(|follows| {
+        for follow in follows.iter_mut().filter(|f| f.chat == chat && f.message == message) {
+            follow.sent_as = Some(id.into());
+        }
     });
 }
 
@@ -53,7 +66,8 @@ pub(crate) fn heard<'a>(chat: &str, entries: impl Iterator<Item = &'a Json> + Cl
             .iter()
             .filter(|f| f.chat == chat && !f.message.is_empty()))
         .filter_map(|f| {
-            let (words, done) = answer_to(&f.message, entries.clone())?;
+            let id = f.sent_as.as_ref().unwrap_or(&f.message);
+            let (words, done) = answer_to(id, entries.clone())?;
             let reply = Value::record([
                 ("message", Value::from(f.message.as_str())),
                 ("text", Value::from(words.as_str())),

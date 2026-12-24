@@ -3721,11 +3721,21 @@ impl View {
             {
                 params["config"] = config;
             }
-            return engine::get()
+            let queued = engine::get()
                 .call("QueueMessage", params)
                 .await
-                .map(|_| ())
-                .map_err(|e| engine::outcome(&e));
+                .map_err(|e| engine::outcome(&e))?;
+            // Said to Nemo, who hears it at once: they don't finish what they were at first.
+            if req.field("now").is_some_and(Value::truthy)
+                && let Some(item) = queued["id"].as_str()
+            {
+                crate::nemo_reply::queued(&id, &message_id, item);
+                engine::get()
+                    .call("SteerQueuedMessageNow", json!({ "chatId": id, "id": item }))
+                    .await
+                    .map_err(|e| engine::outcome(&e))?;
+            }
+            return Ok(());
         }
         if fresh && config["harness"].is_null() {
             eprintln!("zeron-zgx: chat: {id}: no agent to send with (the chat isn't known here yet)");

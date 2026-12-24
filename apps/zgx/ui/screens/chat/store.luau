@@ -63,6 +63,8 @@ export type Request = {
 	cwd: string?,
 	worktree: boolean?,
 	message_id: string?,
+	-- Heard at once by an agent at work, instead of after its turn.
+	now: boolean?,
 }
 
 M.session = ui.shared("chat.session", nil :: Session?)

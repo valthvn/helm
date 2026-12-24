@@ -45,3 +45,15 @@ Holding the microphone on Nemo's card, or its shortcut (Settings → Voice), rec
 `apps/zgx/src/nemo_reply.rs` follows the answer to that message as it is written, and `apps/zgx/src/speech.rs` gives it to `zeron_voice::speaking`, which says each sentence once it is complete. Piper runs as a separate program, kept open between sentences and closed after five minutes without any. Speaking to Nemo again stops them.
 
 The voice is a download apart (about 167 MB), offered in Settings → Voice; without it Nemo answers in writing. `cargo test -p zeron-voice` covers sentences, order, stopping and failures with a captured output; the ignored test `speaking` says recorded requests' answers with the real models and recognises what came out.
+
+## The open call with Nemo
+
+**Call Nemo** (his card, his conversation, or its shortcut, Settings → Shortcuts) opens the microphone until hanging up. `apps/zgx/src/call.rs` runs the call for the app and `zeron_voice::call` does the work: `ear.rs` takes Nemo's own voice out of what the microphone hears, finds where a sentence begins, and ends it after 700 ms of silence; the dictation model, kept loaded for the length of the call, turns it into words. Nothing is recorded to disk, and muting closes the microphone.
+
+What was heard waits 1.2 seconds, and can be cancelled, before it goes to Nemo; speaking on within that time joins the two. Speaking over Nemo stops his voice, and the new message reaches him at once rather than after his answer.
+
+The echo canceller needs to know how late the echo comes, which changes from one computer to another, so `ear.rs` measures it from the first words Nemo says. Until then the microphone's sound is ignored while he speaks: he can't be interrupted by voice in the first moments of the first call, but never answers himself. With headphones there is no echo, and none is looked for further.
+
+When Nemo asks for permission he asks aloud. Only a plain yes or no, said after the question began, answers it, and only for that request; anything else goes to him as an ordinary message. Hanging up stops no task.
+
+`cargo test -p zeron-voice` covers the ear with recorded speech in a simulated room (echo 5 to 350 ms late, knocks, headphones) and the call with a scripted microphone. A real microphone and real loudspeakers are a separate check.

@@ -631,6 +631,9 @@ end
 nemo.speech = function(op: string, args: any?): any
 	if op == "status" then
 		return settle({ supported = true, installed = spoken_up:peek(), size = 167000000 })
+	elseif op == "ask" then
+		spoke:push(`ask {args.what} {args.title}`)
+		nemo.speaking:set({ phase = "speaking" })
 	elseif op == "say" then
 		spoke:push(`{args.heard}|{args.text}|{tostring(args.done)}`)
 		nemo.speaking:set({ phase = "speaking" })
@@ -643,6 +646,45 @@ local function nemo_hears(text: string)
 	dictation.state:set({ serial = listening, phase = "final", target = "nemo", text = text })
 end
 local call = require("@app/screens/shell/call")
+-- The line, as src/call.rs has it.
+local function on_line(change: { [string]: any })
+	local now: any = table.clone(nemo.line:peek())
+	for k, v in change do
+		now[k] = v
+	end
+	nemo.line:set(now)
+end
+nemo.call = function(op: string, args: any?): any
+	note(`nemo:call:{op}{if args and args.on ~= nil then `:{tostring(args.on)}` else ""}`)
+	if op == "start" then
+		if ear:peek() ~= "ok" then
+			return failing(ear:peek())
+		end
+		nemo.line:set({ phase = "listening", muted = false })
+	elseif op == "mute" then
+		on_line({ muted = args.on })
+	else
+		on_line({ phase = "off", muted = false })
+		nemo.speaking:set({ phase = "quiet" })
+	end
+	return settle(nil)
+end
+local function line_hears(text: string, answer: boolean?)
+	local before = nemo.line:peek().heard
+	nemo.speaking:set({ phase = "quiet" })
+	on_line({ phase = "listening", heard = { n = (if before then before.n else 0) + 1, text = text, answer = answer } })
+end
+for id, run in
+	{
+		voice = function() on_line({ phase = "hearing" }) end,
+		words = function() line_hears("Range le port.") end,
+		more = function() line_hears("Et lance les tests.") end,
+		yes = function() line_hears("Oui.", true) end,
+		cut = function() nemo.line:set({ phase = "off", muted = false, error = "No microphone available" }) end,
+	}
+do
+	ui.command { id = `fixture.line_{id}`, title = `Fixture: the call, {id}`, run = run }
+end
 ui.command { id = "fixture.nemo_hold", title = "Fixture: hold the microphone", run = function() call.hold(nil) end }
 ui.command { id = "fixture.nemo_let_go", title = "Fixture: let go of the microphone", run = call.let_go }
 ui.command { id = "fixture.nemo_hears", title = "Fixture: the microphone heard a request", run = function() nemo_hears(" Range le port. ") end }

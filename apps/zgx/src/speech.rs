@@ -149,17 +149,41 @@ impl Service {
         if sentences.is_empty() {
             return Ok(());
         }
-        if self.speaker.is_none() {
-            self.speaker = Some((self.speak)(
-                self.dir.clone().ok_or("Helm's data folder isn't known")?,
-            ));
-        }
-        let speaker = self.speaker.as_ref().ok_or("nothing to say with")?;
+        let mut spoken = Vec::new();
         for sentence in sentences {
             answer.language = speaking::language_of(&sentence, answer.language);
-            speaker.say(sentence, answer.language);
+            spoken.push((sentence, answer.language));
+        }
+        let speaker = self.speaker()?;
+        for (sentence, language) in spoken {
+            speaker.say(sentence, language);
         }
         Ok(())
+    }
+
+    /// Asks aloud for what Nemo waits for, in the language of what was last said.
+    fn ask(&mut self, args: &Json) -> Result<(), String> {
+        let before = self.answer.as_ref().map_or(Language::English, |a| a.language);
+        let heard = args["heard"].as_str().unwrap_or_default();
+        let language = speaking::language_of(heard, before);
+        let title = args["title"].as_str().unwrap_or_default();
+        let question = question(args["what"].as_str().unwrap_or_default(), title, language)
+            .ok_or("nothing to ask")?;
+        self.stop();
+        self.answer = Some(Answer {
+            id: format!("ask-{}", args["id"].as_str().unwrap_or_default()),
+            sentences: Sentences::default(),
+            language,
+        });
+        self.speaker()?.say(question, language);
+        Ok(())
+    }
+
+    fn speaker(&mut self) -> Result<&Speaker, String> {
+        if self.speaker.is_none() {
+            self.speaker = Some((self.speak)(self.dir()?));
+        }
+        self.speaker.as_ref().ok_or_else(|| "nothing to say with".into())
     }
 
     fn stop(&mut self) {
@@ -192,12 +216,47 @@ impl Service {
     }
 }
 
-struct Speech {
+/// `what`: zeron_proto::nemo::Asking. Always one thing, that a yes or a no answers.
+fn question(what: &str, title: &str, language: Language) -> Option<String> {
+    let french = match what {
+        "keep" => format!("Je garde le travail de « {title} » ? Oui ou non ?"),
+        "discard" => format!("Je jette pour de bon le travail de « {title} » ? Oui ou non ?"),
+        "push" => format!("Je publie le projet {title} ? Oui ou non ?"),
+        "start" => format!("Cinq agents travaillent déjà. J'en lance un autre pour « {title} » ? Oui ou non ?"),
+        "message" => format!("J'écris à ta tâche « {title} » ? Oui ou non ?"),
+        "answer" => format!("Je réponds à ta tâche « {title} » ? Oui ou non ?"),
+        "stop" => format!("J'arrête ta tâche « {title} » ? Oui ou non ?"),
+        "rename" => format!("Je renomme ta tâche « {title} » ? Oui ou non ?"),
+        _ => return None,
+    };
+    let english = match what {
+        "keep" => format!("Keep the work of {title}? Yes or no?"),
+        "discard" => format!("Discard the work of {title} for good? Yes or no?"),
+        "push" => format!("Push the project {title}? Yes or no?"),
+        "start" => format!("Five agents are at work. Start another for {title}? Yes or no?"),
+        "message" => format!("Write to your task {title}? Yes or no?"),
+        "answer" => format!("Answer your task {title}? Yes or no?"),
+        "stop" => format!("Stop your task {title}? Yes or no?"),
+        "rename" => format!("Rename your task {title}? Yes or no?"),
+        _ => return None,
+    };
+    Some(match language {
+        Language::French => french,
+        Language::English => english,
+    })
+}
+
+pub(crate) struct Speech {
     service: RefCell<Service>,
     state: Shared,
     fetched: Shared,
 }
 impl Speech {
+    /// The person has spoken over Nemo, or the call is over.
+    pub(crate) fn hush(&self) {
+        self.service.borrow_mut().stop();
+        self.publish();
+    }
     fn publish(&self) {
         let service = self.service.borrow();
         for (shared, now) in [
@@ -212,7 +271,7 @@ impl Speech {
     }
 }
 
-pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
+pub fn install(cx: &mut WindowContext, host: &ScriptHost) -> Rc<Speech> {
     let (wake, mut work) = zgx::task::latest::<()>();
     let dir = crate::engine::data_dir()
         .map(|data| data.join("models"))
@@ -258,6 +317,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
                     .ok_or("Nemo's voice couldn't be removed")?
                     .map_err(|error| error.to_string())?;
                 }
+                Some("ask") => me.service.borrow_mut().ask(&args)?,
                 Some("say") => me.service.borrow_mut().say(&args)?,
                 Some("stop") => me.service.borrow_mut().stop(),
                 _ => return Err("Unknown speech operation".to_string()),
@@ -267,6 +327,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             Ok(json_value(&answer))
         }
     });
+    let given = me.clone();
     cx.tasks.spawn(async move {
         while work.recv().await.is_some() {
             me.publish();
@@ -277,6 +338,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             }
         }
     });
+    given
 }
 
 #[cfg(test)]
@@ -339,6 +401,30 @@ mod tests {
                 "English: The build is ready."
             ]
         );
+    }
+
+    #[test]
+    fn what_nemo_waits_for_is_asked_in_the_language_of_the_talk() {
+        let words: Arc<Mutex<Vec<String>>> = Arc::default();
+        let made = words.clone();
+        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+            let made = made.clone();
+            Speaker::with(move || Words(made.clone()), || Silence, || {})
+        });
+        let mut ask = |what: &str, heard: &str| {
+            s.ask(&json!({ "id": "a1", "what": what, "title": "Menu", "heard": heard }))
+        };
+        ask("keep", "Garde le menu, c'est très bien").unwrap();
+        let end = std::time::Instant::now() + Duration::from_secs(20);
+        while words.lock().unwrap().is_empty() {
+            assert!(std::time::Instant::now() < end);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(words.lock().unwrap()[0], "French: Je garde le travail de « Menu » ? Oui ou non ?");
+        assert!(ask("dance", "").is_err());
+        for what in ["keep", "discard", "push", "start", "message", "answer", "stop", "rename"] {
+            assert!(question(what, "Menu", Language::English).unwrap().ends_with("Yes or no?"));
+        }
     }
 
     #[test]
