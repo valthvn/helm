@@ -25,7 +25,6 @@ pub(crate) use plugins::is_plugin_tool_name;
 
 const MAX_BATCH: usize = 32;
 const DEFAULT_WAIT: Duration = Duration::from_secs(600);
-const ONLINE_SECS: i64 = 70;
 const MAX_WAIT: Duration = Duration::from_secs(3600);
 
 #[derive(Debug, Clone, Serialize)]
@@ -111,59 +110,48 @@ fn chat_key_schema(extra: Value) -> Value {
     json!({ "type": "object", "properties": properties, "required": ["chat"] })
 }
 
-const DEVICE_STATS: &str = "device_stats";
-
-fn device_schema() -> Value {
-    json!({ "type": "string", "description": "Host device id or exact name. Omit for the local engine." })
-}
+const COMPUTER_STATS: &str = "computer_stats";
 
 fn catalog() -> Vec<ToolDef> {
     let mut tools = vec![
         ToolDef {
             name: "whoami",
-            description: "Which chat and device this server speaks for, plus the engine's workspace mode. Call this first when you need to know your own chat id.",
+            description: "Which chat this server speaks for, plus the engine's workspace mode. Call this first when you need to know your own chat id.",
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDef {
-            name: "list_devices",
-            description: "Devices in this workspace (the local engine's device is flagged). Chats and projects are hosted on a device. `online`: seen in the last 70 s (always true for this one); run_command reaches any online device.",
+            name: COMPUTER_STATS,
+            description: "This computer's stats: OS (name, version, kernel, architecture), CPU (model, physical and logical cores), memory (total and available bytes), storage (the volumes holding Helm's data and the home folder, plus every local volume: mount point, filesystem, total/available/used bytes), GPU names where the platform says them cheaply, uptime, load average (Unix), battery, and the Helm engine version. Any field is null when the computer can't say. Reports are cached for 5 s.",
             input_schema: json!({ "type": "object", "properties": {} }),
-        },
-        ToolDef {
-            name: DEVICE_STATS,
-            description: "One device's machine stats, asked live of that device (local when omitted): OS (name, version, kernel, architecture), CPU (model, physical and logical cores), memory (total and available bytes), storage (the volumes holding Helm's data and the home folder, plus every local volume: mount point, filesystem, total/available/used bytes), GPU names where the platform says them cheaply, uptime, load average (Unix), battery, and the Helm engine version. Any field is null when that machine can't say. Another device answers within about 5 s, or the error says it's offline (with when it was last seen) or its Helm is too old. Reports are cached for 5 s.",
-            input_schema: json!({ "type": "object", "properties": { "device": device_schema() } }),
         },
         ToolDef {
             name: "list_projects",
-            description: "Projects: folders on specific devices. Filter by device (id or name); omit for all projects. Use ids when names or paths repeat.",
-            input_schema: json!({ "type": "object", "properties": { "device": device_schema() } }),
+            description: "Projects: the folders Helm works in. Use ids when names or paths repeat.",
+            input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDef {
             name: "list_harnesses",
-            description: "Agent harnesses (claude-code, codex, cursor, …) on the chosen device (local when omitted). `connected` = installed, enabled and not known to be signed out: those are the providers you can delegate to, whichever provider you are. `signedIn` is null when the login state is unknown.",
-            input_schema: json!({ "type": "object", "properties": { "device": device_schema() } }),
+            description: "Agent harnesses (claude-code, codex, cursor, …). `connected` = installed, enabled and not known to be signed out: those are the providers you can delegate to, whichever provider you are. `signedIn` is null when the login state is unknown.",
+            input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDef {
             name: "list_models",
-            description: "Models a harness offers on the chosen device (local engine when omitted). Model ids are harness-specific strings; pass one to create_chat.",
+            description: "Models a harness offers. Model ids are harness-specific strings; pass one to create_chat.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "harness": { "type": "string", "description": "Harness id, e.g. claude-code or codex." },
-                    "device": device_schema()
+                    "harness": { "type": "string", "description": "Harness id, e.g. claude-code or codex." }
                 },
                 "required": ["harness"]
             }),
         },
         ToolDef {
             name: "list_chats",
-            description: "Chats with project, device, harness/model, sidebar status, and last activity. Status is working, waiting (its turn ended into waiting on work that wakes it: waitingOn says what), awaitingInput (needs input), completed (unseen result), errored, or idle. statusStale marks expired live reports; terminalActivity explains OSC 7501 reports. sessionStatus is native execution state. Newest activity first.",
+            description: "Chats with project, harness/model, sidebar status, and last activity. Status is working, waiting (its turn ended into waiting on work that wakes it: waitingOn says what), awaitingInput (needs input), completed (unseen result), errored, or idle. statusStale marks expired live reports; terminalActivity explains OSC 7501 reports. sessionStatus is native execution state. Newest activity first.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "project": { "type": "string", "description": "Only chats in this project (id, path, or name)." },
-                    "device": { "type": "string", "description": "Only chats hosted on this device (id or name)." },
                     "include_archived": { "type": "boolean", "default": false },
                     "parent": { "type": "string", "description": "Only chats created by this chat (id, prefix, or title) — e.g. your own id to list the chats you spawned." },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": 50 }
@@ -177,16 +165,15 @@ fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: "create_chat",
-            description: "Create a child of your chat to delegate work to (kind subagent, the default when you speak from a chat or pass parent: listed under that chat's Subagents and in its transcript's subagent block), a side chat (kind side: only when the person should treat it as a side conversation of their own), or a standalone session (kind chat, no parent). Any connected provider works (see list_harnesses), whichever provider you run on. Delegation is one level deep: a chat that has a parent cannot create chats. Select a project and/or device; catalogs are validated on that host. Optionally send a first prompt and wait for the reply. For parallel delegation use create_chats, or launch with wait=false and wait only after all chats have started.",
+            description: "Create a child of your chat to delegate work to (kind subagent, the default when you speak from a chat or pass parent: listed under that chat's Subagents and in its transcript's subagent block), a side chat (kind side: only when the person should treat it as a side conversation of their own), or a standalone session (kind chat, no parent). Any connected provider works (see list_harnesses), whichever provider you run on. Delegation is one level deep: a chat that has a parent cannot create chats. Optionally send a first prompt and wait for the reply. For parallel delegation use create_chats, or launch with wait=false and wait only after all chats have started.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "kind": { "type": "string", "enum": ["subagent", "side", "chat"], "description": "subagent (default with a parent or origin chat): delegated work, listed under the parent's Subagents. side: a side conversation for the person, needs a parent or origin. chat: standalone, no parent allowed. Omitted: subagent with a parent/origin, chat otherwise." },
-                    "project": { "type": "string", "description": "Project id, path, or name. Belongs to a specific device; when device is supplied, search only there. Optional." },
-                    "device": { "type": "string", "description": "Host device (id or name). With project, it must own that project. Without either, use the local engine." },
+                    "project": { "type": "string", "description": "Project id, path, or name. Optional." },
                     "parent": { "type": "string", "description": "Parent chat to record (id, prefix, or title). Defaults to the chat you are speaking from." },
-                    "harness": { "type": "string", "description": "Harness id (see list_harnesses with the chosen device). Prefers a connected provider, claude-code first." },
-                    "model": { "type": "string", "description": "Model id from list_models on the chosen device. Omit to use this chat's model when the harness is the same and the device offers it, else the harness default." },
+                    "harness": { "type": "string", "description": "Harness id (see list_harnesses). Prefers a connected provider, claude-code first." },
+                    "model": { "type": "string", "description": "Model id from list_models. Omit to use this chat's model when the harness is the same and still offers it, else the harness default." },
                     "reasoning": { "type": "string", "description": "Reasoning level the model supports (e.g. low, medium, high, max)." },
                     "sandbox": { "type": "string", "enum": ["read-only", "workspace-write", "danger-full-access"], "default": "workspace-write", "description": "Never wider than the sandbox of the chat you are speaking from: more is lowered to it (accessCapped)." },
                     "access": { "type": "string", "enum": ["supervised", "auto-accept-edits", "auto", "full-access"], "description": "What the agent may do without asking: supervised asks before commands and file changes, auto-accept-edits applies edits and asks before the rest, auto lets the agent's own reviewer (Claude Code's auto mode, Codex's auto-review) approve safe actions and ask about the rest, full-access asks nothing. Questions go to the person in the chat. Must be one of the harness's accessModes (list_harnesses). Defaults to the access of the chat you are speaking from, and never exceeds it: more is lowered to it (the reply's accessCapped says so)." },
@@ -367,7 +354,7 @@ fn compact_bridge_catalog() -> Vec<ToolDef> {
     vec![
         ToolDef {
             name: ZERON_DISCOVER,
-            description: "Discover Helm tools (chats, devices, commands, visuals, themes, plugins) or connected external MCP server tools, or inspect one tool's full inputSchema. Pass `tool` (plus `server` for external MCP) for full schema; otherwise lists/searches compact summaries.",
+            description: "Discover Helm tools (chats, commands, visuals, themes, plugins) or connected external MCP server tools, or inspect one tool's full inputSchema. Pass `tool` (plus `server` for external MCP) for full schema; otherwise lists/searches compact summaries.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -728,13 +715,11 @@ struct ChatArgs {
 #[derive(Deserialize)]
 struct ListModelsArgs {
     harness: String,
-    device: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
 struct ListChatsArgs {
     project: Option<String>,
-    device: Option<String>,
     #[serde(default)]
     include_archived: bool,
     parent: Option<String>,
@@ -747,11 +732,6 @@ enum ChatKind {
     Chat,
     Side,
     Subagent,
-}
-
-#[derive(Deserialize, Default)]
-struct DeviceArgs {
-    device: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -786,7 +766,6 @@ struct PendingTurn {
 struct CreateChatArgs {
     kind: Option<ChatKind>,
     project: Option<String>,
-    device: Option<String>,
     parent: Option<String>,
     harness: Option<String>,
     model: Option<String>,
@@ -926,7 +905,6 @@ fn summarize_chat(chat: &Chat, spaces: &[Space], sessions: &[Session]) -> Value 
             "name": s.display_name(),
             "path": s.path,
         })),
-        "deviceId": chat.device_id,
         "cwd": chat.cwd.clone().or_else(|| space.map(|s| s.path.clone())),
         "branch": chat.branch,
         "harness": chat.config.as_ref().map(|c| c.harness),
@@ -1212,10 +1190,9 @@ impl Tools {
             ZERON_DISCOVER => return Box::pin(self.zeron_discover(args)).await,
             ZERON_CALL => return Box::pin(self.zeron_call(args)).await,
             "whoami" => self.whoami().await,
-            "list_devices" => self.list_devices().await,
-            DEVICE_STATS => self.device_stats(parse(args)?).await,
-            "list_projects" => self.list_projects(parse(args)?).await,
-            "list_harnesses" => self.list_harnesses(parse(args)?).await,
+            COMPUTER_STATS => self.computer_stats().await,
+            "list_projects" => self.list_projects().await,
+            "list_harnesses" => self.list_harnesses().await,
             "list_models" => self.list_models(parse(args)?).await,
             "list_chats" => Box::pin(self.list_chats(parse(args)?)).await,
             "get_chat" => Box::pin(self.get_chat(parse(args)?)).await,
@@ -1462,7 +1439,6 @@ impl Tools {
 
     async fn whoami(&self) -> anyhow::Result<Value> {
         let origin = self.zeron.origin().clone();
-        let local_device = self.zeron.local_device_id().await?;
         let engine = self.zeron.engine_info().await.unwrap_or(Value::Null);
         let chat = match origin.chat_id.as_deref() {
             Some(id) => match self.zeron.resolve_chat(id).await {
@@ -1477,8 +1453,6 @@ impl Tools {
         };
         Ok(json!({
             "chat": chat,
-            "originDeviceId": origin.device_id,
-            "localDeviceId": local_device,
             "workspaceScope": engine.get("workspaceScope").cloned().unwrap_or(Value::Null),
             "note": if origin.chat_id.is_some() {
                 "Messages you send are attributed to this chat; it cannot message itself."
@@ -1488,75 +1462,24 @@ impl Tools {
         }))
     }
 
-    async fn list_devices(&self) -> anyhow::Result<Value> {
-        let (devices, local) =
-            tokio::try_join!(self.zeron.devices(), self.zeron.local_device_id())?;
-        let now = chrono::Utc::now();
-        Ok(json!({
-            "devices": devices.iter().map(|d| json!({
-                "id": d.id,
-                "name": d.name,
-                "platform": d.platform,
-                "local": d.id == local,
-                "online": d.id == local
-                    || d.last_seen_at.is_some_and(|at| now - at <= chrono::Duration::seconds(ONLINE_SECS)),
-                "lastSeenAt": d.last_seen_at,
-                "version": d.version,
-            })).collect::<Vec<_>>()
-        }))
+    async fn computer_stats(&self) -> anyhow::Result<Value> {
+        self.zeron.call(zeron_rpc::methods::DEVICE_STATS, json!({})).await
     }
 
-    async fn device_stats(&self, args: DeviceArgs) -> anyhow::Result<Value> {
-        let (devices, local) =
-            tokio::try_join!(self.zeron.devices(), self.zeron.local_device_id())?;
-        let device = self.zeron.resolve_device_id(args.device.as_deref()).await?;
-        let mut params = json!({});
-        if device != local {
-            params["targetDeviceId"] = json!(device);
-        }
-        let stats = match self
-            .zeron
-            .call_rpc(zeron_rpc::methods::DEVICE_STATS, params)
-            .await
-        {
-            Ok(stats) => stats,
-            Err(zeron_rpc::RpcError::UnknownMethod(_)) => anyhow::bail!(
-                "This device's running Helm is too old to report stats: update Helm and restart it"
-            ),
-            Err(error) => anyhow::bail!("{error}"),
-        };
-        let name = devices.iter().find(|d| d.id == device).map(|d| d.name.clone());
-        Ok(json!({
-            "device": { "id": device, "name": name, "local": device == local },
-            "stats": stats,
-        }))
-    }
-
-    async fn list_projects(&self, args: DeviceArgs) -> anyhow::Result<Value> {
-        let (mut spaces, devices) = tokio::try_join!(self.zeron.spaces(), self.zeron.devices())?;
-        if let Some(device) = args.device.as_deref() {
-            let device = self.zeron.resolve_device_id(Some(device)).await?;
-            spaces.retain(|s| s.device_id == device);
-        }
-        let device_name = |id: &str| devices.iter().find(|d| d.id == id).map(|d| d.name.clone());
+    async fn list_projects(&self) -> anyhow::Result<Value> {
+        let spaces = self.zeron.spaces().await?;
         Ok(json!({
             "projects": spaces.iter().map(|s| json!({
                 "id": s.id,
                 "name": s.display_name(),
                 "path": s.path,
-                "deviceId": s.device_id,
-                "deviceName": device_name(&s.device_id),
                 "git": s.git_detected,
             })).collect::<Vec<_>>()
         }))
     }
 
-    async fn list_harnesses(&self, args: DeviceArgs) -> anyhow::Result<Value> {
-        let device = match args.device.as_deref() {
-            Some(key) => Some(self.zeron.resolve_device_id(Some(key)).await?),
-            None => None,
-        };
-        let harnesses = self.zeron.harnesses_on(device.as_deref()).await?;
+    async fn list_harnesses(&self) -> anyhow::Result<Value> {
+        let harnesses = self.zeron.harnesses().await?;
         Ok(json!({
             "harnesses": harnesses.iter().map(|h| json!({
                 "id": h.id,
@@ -1576,11 +1499,7 @@ impl Tools {
     async fn list_models(&self, args: ListModelsArgs) -> anyhow::Result<Value> {
         let harness: HarnessId =
             parse_enum("harness", &args.harness).map_err(anyhow::Error::msg)?;
-        let device = match args.device.as_deref() {
-            Some(key) => Some(self.zeron.resolve_device_id(Some(key)).await?),
-            None => None,
-        };
-        let models = self.zeron.models_on(harness, device.as_deref()).await?;
+        let models = self.zeron.models(harness).await?;
         Ok(json!({
             "harness": harness,
             "models": models.iter().map(|m| json!({
@@ -1599,16 +1518,8 @@ impl Tools {
             self.zeron.sessions()
         )?;
         if let Some(project) = args.project.as_deref() {
-            let (space, _) = self
-                .zeron
-                .resolve_target(Some(project), args.device.as_deref())
-                .await?;
-            let space = space.expect("project provided");
+            let space = self.zeron.resolve_project(project).await?;
             chats.retain(|c| c.space_id.as_deref() == Some(space.id.as_str()));
-        }
-        if args.device.is_some() {
-            let device = self.zeron.resolve_device_id(args.device.as_deref()).await?;
-            chats.retain(|c| c.device_id == device);
         }
         if !args.include_archived {
             chats.retain(|c| !c.archived);
@@ -1638,7 +1549,7 @@ impl Tools {
         let mut summary = summarize_chat(&chat, &spaces, &sessions);
         match self
             .zeron
-            .window_of(&chat, TranscriptWindow::tail(1))
+            .transcript_window(&chat.id, TranscriptWindow::tail(1))
             .await
         {
             Ok(view) => {
@@ -1711,10 +1622,11 @@ impl Tools {
                 parent.title.as_deref().unwrap_or(&parent.id)
             );
         }
-        let (space, device_id) = self
-            .zeron
-            .resolve_target(args.project.as_deref(), args.device.as_deref())
-            .await?;
+        let space = match args.project.as_deref() {
+            Some(project) => Some(self.zeron.resolve_project(project).await?),
+            None => None,
+        };
+        let device_id = self.zeron.local_device_id().await?;
         let own_model = own
             .as_ref()
             .and_then(|own| own.config.as_ref())
@@ -1722,29 +1634,29 @@ impl Tools {
         let inherited = own
             .filter(|_| kind == ChatKind::Subagent && self.delegation() == Delegation::Parent)
             .filter(|own| {
-                args.project.is_none() && own.device_id == device_id && parent_chat_id.as_deref() == Some(own.id.as_str())
+                args.project.is_none() && parent_chat_id.as_deref() == Some(own.id.as_str())
             });
         let space = match inherited.as_ref().and_then(|own| own.space_id.as_deref()) {
             Some(id) if space.is_none() => self.zeron.spaces().await?.into_iter().find(|s| s.id == id),
             _ => space,
         };
-        let harnesses = self.zeron.harnesses_on(Some(&device_id)).await?;
+        let harnesses = self.zeron.harnesses().await?;
         let harness = match args.harness.as_deref() {
             Some(raw) => {
                 let id: HarnessId = parse_enum("harness", raw).map_err(anyhow::Error::msg)?;
                 anyhow::ensure!(
                     harnesses.iter().any(|h| h.id == id && h.available()),
-                    "harness {raw} is not available on device {device_id} (see list_harnesses with device)"
+                    "harness {raw} is not available (see list_harnesses)"
                 );
                 id
             }
-            None => default_harness(&harnesses).with_context(|| format!("device {device_id}"))?,
+            None => default_harness(&harnesses)?,
         };
         if let Some(model) = args.model.as_deref() {
-            let models = self.zeron.models_on(harness, Some(&device_id)).await?;
+            let models = self.zeron.models(harness).await?;
             anyhow::ensure!(
                 models.iter().any(|m| m.id == model),
-                "model {model:?} is not offered by {harness:?} on device {device_id}; available: {}",
+                "model {model:?} is not offered by {harness:?}; available: {}",
                 models
                     .iter()
                     .map(|m| m.id.as_str())
@@ -1760,7 +1672,7 @@ impl Tools {
             {
                 Some(inherited) => self
                     .zeron
-                    .models_on(harness, Some(&device_id))
+                    .models(harness)
                     .await
                     .ok()
                     .filter(|models| models.iter().any(|m| m.id == inherited))
@@ -1802,13 +1714,13 @@ impl Tools {
             let modes = &info.access_modes;
             anyhow::ensure!(
                 access.is_full_access() || modes.contains(&access),
-                "{harness:?} on device {device_id} cannot run {} (accessModes: {})",
+                "{harness:?} cannot run {} (accessModes: {})",
                 access.label(),
                 modes.iter().map(|m| m.label()).collect::<Vec<_>>().join(", ")
             );
             anyhow::ensure!(
                 !args.plan || info.supports_plan,
-                "{harness:?} on device {device_id} has no plan mode"
+                "{harness:?} has no plan mode"
             );
         }
         let config = ChatConfig {
@@ -1855,15 +1767,7 @@ impl Tools {
             .filter(|c| !c.is_empty())
             .map(str::to_owned)
             .or_else(|| inherited.as_ref().and_then(|own| own.cwd.clone()));
-        if space.is_none()
-            && cwd.is_none()
-            && self.zeron.devices().await?.iter().any(|d| {
-                d.id == device_id
-                    && d.capabilities
-                        .iter()
-                        .any(|c| c == zeron_proto::capabilities::PROJECTLESS_SCRATCH_V1)
-            })
-        {
+        if space.is_none() && cwd.is_none() {
             cwd = Some(zeron_proto::projectless::scratch_cwd(
                 &chat_id,
                 chrono::Utc::now(),
@@ -1896,7 +1800,6 @@ impl Tools {
         let mut result = json!({
             "chatId": chat_id,
             "kind": kind,
-            "deviceId": device_id,
             "project": space.as_ref().map(|s| json!({ "id": s.id, "name": s.display_name(), "path": s.path })),
             "harness": harness,
             "model": model,
@@ -1909,7 +1812,7 @@ impl Tools {
         }
         if signed_out {
             result["warning"] = json!(format!(
-                "{harness:?} does not look signed in on this device, so its first turn may fail. Pick a connected harness (list_harnesses) if it does."
+                "{harness:?} does not look signed in, so its first turn may fail. Pick a connected harness (list_harnesses) if it does."
             ));
         }
         if let Some(prompt) = args.prompt.filter(|p| !p.trim().is_empty()) {
@@ -1987,8 +1890,8 @@ impl Tools {
         let limit = args.limit.unwrap_or(40).clamp(1, 500);
         let view = self
             .zeron
-            .window_of(
-                &chat,
+            .transcript_window(
+                &chat.id,
                 TranscriptWindow {
                     limit,
                     offset: args.offset,
@@ -2033,7 +1936,7 @@ impl Tools {
         let harnesses = if chat.config.is_some() {
             Vec::new()
         } else {
-            self.zeron.harnesses_on(Some(&chat.device_id)).await?
+            self.zeron.harnesses().await?
         };
         let space = chat
             .space_id
@@ -2252,7 +2155,7 @@ impl Tools {
             Some(id) => id,
             None => self
                 .zeron
-                .window_of(&chat, TranscriptWindow::tail(1))
+                .transcript_window(&chat.id, TranscriptWindow::tail(1))
                 .await?
                 .info
                 .pending_input
@@ -2470,7 +2373,7 @@ impl Tools {
                 if follow.is_none() {
                     follow = Some(
                         self.zeron
-                            .follow_transcript(&chat.id, Some(&chat.device_id), start.window())
+                            .follow_transcript(&chat.id, start.window())
                             .await?,
                     );
                 }
@@ -2561,7 +2464,7 @@ fn default_harness(harnesses: &[HarnessInfo]) -> anyhow::Result<HarnessId> {
         })
         .map(|h| h.id)
         .ok_or_else(|| {
-            anyhow::anyhow!("no harness is available on this device (see list_harnesses)")
+            anyhow::anyhow!("no harness is available (see list_harnesses)")
         })
 }
 
@@ -2582,9 +2485,6 @@ mod tests {
         beta_parent: Option<String>,
         deep: bool,
         accounts: Option<Value>,
-        remote_accounts: Option<Value>,
-        beta_remote: bool,
-        remote_dark: bool,
         extra_chats: Vec<Value>,
         catalog_error: Option<&'static str>,
         reads: Mutex<Vec<(String, Value)>>,
@@ -2610,33 +2510,19 @@ mod tests {
                     return Err(RpcError::Failed("catalog unavailable".into()));
                 }
             }
-            let remote = params["targetDeviceId"] == "dev-remote";
-            if remote && self.remote_dark && method != methods::LIST_HARNESSES {
-                self.reads
-                    .lock()
-                    .unwrap()
-                    .push((method.into(), params.clone()));
-                return Err(RpcError::Transport(
-                    "peer dev-remote: device is offline (no recent presence)".into(),
-                ));
-            }
             Ok(match method {
                 methods::LOCAL_DEVICE => RpcReply::Value(json!({ "deviceId": "dev-local" })),
                 methods::ENGINE_INFO => RpcReply::Value(json!({
                     "deviceId": "dev-local", "workspaceScope": "local"
                 })),
-                methods::WATCH_DEVICES => stream(json!([{
-                    "id": "dev-local", "name": "Laptop", "platform": "linux",
-                    "lastSeenAt": null
-                }, {"id": "dev-remote", "name": "Worker", "platform": "linux", "lastSeenAt": null}])),
                 methods::WATCH_SPACES => stream(json!([{
                     "id": "space-1", "deviceId": "dev-local", "path": "/repo/comet",
                     "gitDetected": true, "createdAt": "2026-09-01T00:00:00Z"
                 }, {
-                    "id": "space-remote", "deviceId": "dev-remote", "path": "/repo/comet",
+                    "id": "space-2", "deviceId": "dev-local", "path": "/other/comet",
                     "gitDetected": true, "createdAt": "2026-09-01T00:00:00Z"
                 }, {
-                    "id": "space-unique", "deviceId": "dev-remote", "path": "/repo/unique",
+                    "id": "space-unique", "deviceId": "dev-local", "path": "/repo/unique",
                     "gitDetected": true, "createdAt": "2026-09-01T00:00:00Z"
                 }])),
                 methods::WATCH_CHATS => {
@@ -2648,7 +2534,7 @@ mod tests {
                         "createdAt": "2026-09-01T00:00:00Z"
                     },
                     {
-                        "id": "chat-beta-2", "deviceId": if self.beta_remote { "dev-remote" } else { "dev-local" }, "title": "Beta",
+                        "id": "chat-beta-2", "deviceId": "dev-local", "title": "Beta",
                         "parentChatId": self.beta_parent,
                         "archived": false, "spaceId": "space-1",
                         "createdAt": "2026-09-02T00:00:00Z"
@@ -2672,10 +2558,7 @@ mod tests {
                         .extend(self.extra_chats.clone());
                     stream(chats)
                 }
-                methods::LIST_AGENT_ACCOUNTS if remote && self.remote_accounts.is_some() => {
-                    RpcReply::Value(self.remote_accounts.clone().unwrap())
-                }
-                methods::LIST_AGENT_ACCOUNTS if self.accounts.is_some() && !remote => {
+                methods::LIST_AGENT_ACCOUNTS if self.accounts.is_some() => {
                     RpcReply::Value(self.accounts.clone().unwrap())
                 }
                 methods::WATCH_SESSIONS => stream(json!([])),
@@ -2700,24 +2583,17 @@ mod tests {
                 }
                 methods::LIST_DELEGATED_TASKS => RpcReply::Value(json!([{
                     "taskId": "t1", "parentChatId": "chat-alpha-1", "parentTurnId": "turn",
-                    "childChatId": "chat-beta-2", "targetDeviceId": "dev-remote", "messageId": "m",
+                    "childChatId": "chat-beta-2", "targetDeviceId": "dev-local", "messageId": "m",
                     "harness": "codex", "title": "Beta", "mode": "async", "status": "running",
                     "createdAt": "2026-09-01T00:00:00Z", "updatedAt": "2026-09-01T00:00:00Z",
                     "cohort": "open", "unreachable": true,
                 }])),
-                methods::LIST_HARNESSES if remote => RpcReply::Value(json!([
-                    {"id":"codex", "name":"Remote Codex", "installed":true},
-                    {"id":"cursor", "name":"Disabled Cursor", "installed":true, "enabled":false}
-                ])),
                 methods::LIST_HARNESSES => RpcReply::Value(json!([
                     { "id": "claude-code", "name": "Claude Code", "supportsSteering": true,
                       "steeringMode": "step-boundary", "reasoningLevels": [], "installed": true, "enabled": true,
                       "accessModes": ["supervised", "auto-accept-edits", "full-access"], "supportsPlan": true },
                     { "id": "codex", "name": "Codex", "supportsSteering": true,
                       "steeringMode": "turn-boundary", "reasoningLevels": [], "installed": false, "enabled": true }
-                ])),
-                methods::LIST_MODELS if remote => RpcReply::Value(json!([
-                    {"id":"remote-model", "label":"Remote model"}
                 ])),
                 methods::LIST_MODELS => RpcReply::Value(json!([
                     { "id": "opus", "label": "Opus" }, { "id": "sonnet", "label": "Sonnet" }
@@ -2786,50 +2662,27 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn device_stats_asks_the_chosen_device_and_names_it() {
-        let def = catalog().into_iter().find(|d| d.name == DEVICE_STATS).expect("listed");
-        assert_eq!(def.input_schema["properties"]["device"]["type"], "string");
-        assert!(def.input_schema.get("required").is_none(), "device is optional");
-
+    async fn computer_stats_passes_the_report_through() {
         let stats = json!({
-            "os": { "name": "Darwin", "arch": "arm64" },
+            "os": { "name": "Linux", "arch": "x86_64" },
             "memory": { "totalBytes": 34359738368u64, "availableBytes": null },
             "zeron": { "engineVersion": "0.2.139" }
         });
         let world = Arc::new(World { stats: Some(stats.clone()), ..Default::default() });
         let tools = tools(world.clone(), Origin::default());
-        assert!(tools.has(DEVICE_STATS));
-
-        let local = tools.call(DEVICE_STATS, json!({})).await.unwrap();
-        assert_eq!(local["device"], json!({ "id": "dev-local", "name": "Laptop", "local": true }));
-        assert_eq!(local["stats"], stats, "the report passes through as is, nulls kept");
-        let remote = tools.call(DEVICE_STATS, json!({ "device": "worker" })).await.unwrap();
-        assert_eq!(remote["device"], json!({ "id": "dev-remote", "name": "Worker", "local": false }));
-        let reads = world.reads.lock().unwrap().clone();
-        let targets: Vec<&Value> = reads
-            .iter()
-            .filter(|(m, _)| m == methods::DEVICE_STATS)
-            .map(|(_, p)| &p["targetDeviceId"])
-            .collect();
-        assert_eq!(targets, [&Value::Null, &json!("dev-remote")]);
-
-        let error = tools.call(DEVICE_STATS, json!({ "device": "someone-elses" })).await.unwrap_err();
-        assert!(error.contains("no device matches"), "{error}");
-        assert_eq!(world.reads.lock().unwrap().len(), 2);
+        assert!(tools.has(COMPUTER_STATS));
+        assert_eq!(tools.call(COMPUTER_STATS, json!({})).await.unwrap(), stats, "nulls kept");
+        assert_eq!(world.reads.lock().unwrap().len(), 1);
     }
 
-    #[tokio::test]
-    async fn device_stats_says_when_a_device_is_away_or_this_engine_is_old() {
-        let dark = Arc::new(World { stats: Some(json!({})), remote_dark: true, ..Default::default() });
-        let error = tools(dark, Origin::default())
-            .call(DEVICE_STATS, json!({ "device": "dev-remote" }))
-            .await
-            .unwrap_err();
-        assert!(error.contains("offline"), "{error}");
-
-        let old = Arc::new(World::default());
-        let error = tools(old, Origin::default()).call(DEVICE_STATS, json!({})).await.unwrap_err();
-        assert!(error.contains("too old to report stats"), "{error}");
+    #[test]
+    fn no_tool_speaks_of_another_computer() {
+        for def in catalog() {
+            let text = format!("{} {} {}", def.name, def.description, def.input_schema)
+                .replace("tools, devices, native", "")
+                .to_lowercase();
+            assert!(!text.contains("device"), "{}: {text}", def.name);
+        }
     }
 
     #[test]
@@ -3306,8 +3159,6 @@ mod tests {
         assert_eq!((here["spaceId"].as_str(), here["cwd"].as_str()), (Some("space-1"), Some("/repo/comet-worktree")));
         let elsewhere = made(json!({ "title": "x", "cwd": "/tmp/y" })).await;
         assert_eq!(elsewhere["cwd"], "/tmp/y");
-        let remote = made(json!({ "title": "x", "device": "dev-remote", "harness": "codex" })).await;
-        assert!(remote.get("spaceId").is_none() && remote["cwd"] != "/repo/comet-worktree", "{remote}");
         let alone = made(json!({ "title": "x", "kind": "chat" })).await;
         assert!(alone.get("spaceId").is_none(), "{alone}");
     }
@@ -3366,8 +3217,8 @@ mod tests {
         let world = Arc::new(World {
             beta_parent: Some("chat-alpha-1".into()),
             extra_chats: vec![json!({
-                "id": "chat-other-9", "deviceId": "dev-remote", "title": "Other", "archived": false,
-                "spaceId": "space-remote", "createdAt": "2026-09-01T00:00:00Z",
+                "id": "chat-other-9", "deviceId": "dev-local", "title": "Other", "archived": false,
+                "spaceId": "space-2", "createdAt": "2026-09-01T00:00:00Z",
                 "config": { "harness": "codex", "model": null, "reasoning": null, "sandbox": "workspace-write" },
             })],
             ..Default::default()
@@ -3428,7 +3279,6 @@ mod tests {
         let tools = parent_tools(&world, "chat-alpha-1");
         let listed = tools.call("task_status", json!({})).await.unwrap();
         assert_eq!(listed["tasks"][0]["taskId"], "t1");
-        assert_eq!(listed["tasks"][0]["unreachable"], true);
         tools.call("task_status", json!({ "task": "nope" })).await.unwrap_err();
         let cancelled = tools.call("cancel_task", json!({ "task": "t1" })).await.unwrap();
         assert_eq!(cancelled["status"], "cancelled");
@@ -3766,43 +3616,31 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn remote_login_state_and_nested_kinds_use_the_selected_host() {
+    async fn login_state_picks_the_harness_and_children_create_no_chats() {
         let world = Arc::new(World {
             beta_parent: Some("chat-alpha-1".into()),
             deep: true,
-            accounts: Some(json!({"accounts": [], "warnings": []})),
-            remote_accounts: Some(json!({"accounts": [{
-                "id": "remote-account", "harness": "codex", "active": true,
+            accounts: Some(json!({"accounts": [{
+                "id": "account", "harness": "claude-code", "active": true,
                 "email": null, "planLabel": null
             }], "warnings": []})),
             ..Default::default()
         });
         let top = tools(world.clone(), origin("chat-alpha-1"));
-        let listed = top
-            .call("list_harnesses", json!({"device":"Worker"}))
-            .await
-            .unwrap();
+        let listed = top.call("list_harnesses", json!({})).await.unwrap();
         assert_eq!(listed["harnesses"][0]["signedIn"], true);
         assert_eq!(listed["harnesses"][0]["connected"], true);
         assert_eq!(listed["harnesses"][1]["connected"], false);
-        let created = top
-            .call("create_chat", json!({"kind":"side", "device":"Worker"}))
-            .await
-            .unwrap();
+        let created = top.call("create_chat", json!({"kind":"side"})).await.unwrap();
         assert_eq!(created["kind"], "side");
         assert_eq!(created["parentChatId"], "chat-alpha-1");
-        assert_eq!(created["deviceId"], "dev-remote");
-        assert_eq!(created["harness"], "codex");
+        assert_eq!(created["harness"], "claude-code");
         assert!(created.get("warning").is_none(), "{created}");
         for from in ["chat-beta-2", "chat-delta-4"] {
             let batch = tools(world.clone(), origin(from))
                 .call(
                     "create_chats",
-                    json!({"requests":[
-                        {"kind":"side", "device":"Worker"},
-                        {"kind":"chat", "device":"Worker"},
-                        {"parent":"Alpha", "device":"Worker"}
-                    ]}),
+                    json!({"requests":[{"kind":"side"}, {"kind":"chat"}, {"parent":"Alpha"}]}),
                 )
                 .await
                 .unwrap();
@@ -3817,18 +3655,6 @@ mod tests {
                 );
             }
         }
-        let reads = world.reads.lock().unwrap();
-        assert!(
-            reads
-                .iter()
-                .any(|(method, params)| method == methods::LIST_AGENT_ACCOUNTS
-                    && params["targetDeviceId"] == "dev-remote")
-        );
-        assert!(
-            reads
-                .iter()
-                .all(|(_, params)| params["targetDeviceId"] == "dev-remote")
-        );
     }
 
     #[tokio::test]
@@ -3891,90 +3717,47 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn project_and_device_resolution_scopes_names_and_exact_paths() {
+    async fn a_project_is_found_by_id_path_or_unambiguous_name() {
         let world = Arc::new(World::default());
         let tools = tools(world.clone(), Origin::default());
-        for args in [
-            json!({"project":"comet"}),
-            json!({"project":"/repo/comet"}),
-            json!({"project":"space-1", "device":"Worker"}),
-            json!({"project":"missing", "device":"Worker"}),
-            json!({"device":"missing"}),
-        ] {
-            let error = tools.call("create_chat", args).await.unwrap_err();
+        for project in ["comet", "missing"] {
+            let error = tools
+                .call("create_chat", json!({"project":project}))
+                .await
+                .unwrap_err();
             assert!(world.writes.lock().unwrap().is_empty(), "{error}");
         }
         let error = tools
-            .call("create_chat", json!({"project":"/repo/comet"}))
+            .call("create_chat", json!({"project":"comet"}))
             .await
             .unwrap_err();
-        for candidate in ["space-1", "space-remote", "dev-local", "dev-remote"] {
+        for candidate in ["space-1", "space-2", "/repo/comet", "/other/comet"] {
             assert!(error.contains(candidate), "{error}");
         }
-        for project in ["comet", "/repo/comet", "space-remote"] {
+        for (project, id) in [
+            ("/repo/comet", "space-1"),
+            ("space-2", "space-2"),
+            ("unique", "space-unique"),
+        ] {
             let created = tools
-                .call("create_chat", json!({"project":project,"device":"Worker"}))
+                .call("create_chat", json!({"project":project}))
                 .await
                 .unwrap();
-            assert_eq!(created["deviceId"], "dev-remote");
-            assert_eq!(created["project"]["id"], "space-remote");
-            assert_eq!(created["harness"], "codex");
+            assert_eq!(created["project"]["id"], id);
         }
-        let created = tools
-            .call("create_chat", json!({"project":"unique"}))
-            .await
-            .unwrap();
-        assert_eq!(created["deviceId"], "dev-remote");
-        let created = tools
-            .call("create_chat", json!({"device":"dev-remote"}))
-            .await
-            .unwrap();
-        assert!(created["project"].is_null());
-        assert_eq!(created["deviceId"], "dev-remote");
         let created = tools.call("create_chat", json!({})).await.unwrap();
-        assert_eq!(created["deviceId"], "dev-local");
+        assert!(created["project"].is_null());
     }
 
     #[tokio::test]
-    async fn discovery_and_creation_use_the_selected_hosts_catalogs() {
+    async fn discovery_and_creation_use_the_catalogs() {
         let world = Arc::new(World::default());
         let tools = tools(world.clone(), Origin::default());
-        assert_eq!(
-            tools.call("list_projects", json!({})).await.unwrap()["projects"]
-                .as_array()
-                .unwrap()
-                .len(),
-            3
-        );
-        let projects = tools
-            .call("list_projects", json!({"device":"Worker"}))
-            .await
-            .unwrap();
-        assert_eq!(projects["projects"].as_array().unwrap().len(), 2);
-        assert!(
-            projects["projects"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|p| p["deviceId"] == "dev-remote")
-        );
+        let projects = tools.call("list_projects", json!({})).await.unwrap();
+        assert_eq!(projects["projects"].as_array().unwrap().len(), 3);
         assert_eq!(
             tools.call("list_harnesses", json!({})).await.unwrap()["harnesses"][0]["id"],
             "claude-code"
-        );
-        assert_eq!(
-            tools
-                .call("list_harnesses", json!({"device":"Worker"}))
-                .await
-                .unwrap()["harnesses"][0]["id"],
-            "codex"
-        );
-        assert_eq!(
-            tools
-                .call("list_models", json!({"harness":"codex", "device":"Worker"}))
-                .await
-                .unwrap()["models"][0]["id"],
-            "remote-model"
         );
         assert_eq!(
             tools
@@ -3984,24 +3767,19 @@ mod tests {
             "opus"
         );
         for args in [
-            json!({"device":"Worker", "harness":"claude-code"}),
-            json!({"device":"Worker", "harness":"cursor"}),
-            json!({"device":"Laptop", "harness":"codex"}),
-            json!({"device":"Laptop", "harness":"mock"}),
-            json!({"device":"Worker", "harness":"codex", "model":"opus"}),
+            json!({"harness":"codex"}),
+            json!({"harness":"mock"}),
+            json!({"harness":"claude-code", "model":"nope"}),
         ] {
             assert!(tools.call("create_chat", args).await.is_err());
             assert!(world.writes.lock().unwrap().is_empty());
         }
         let created = tools
-            .call(
-                "create_chat",
-                json!({"device":"Worker", "harness":"codex", "model":"remote-model"}),
-            )
+            .call("create_chat", json!({"harness":"claude-code", "model":"sonnet"}))
             .await
             .unwrap();
-        assert_eq!(created["harness"], "codex");
-        assert_eq!(created["model"], "remote-model");
+        assert_eq!(created["harness"], "claude-code");
+        assert_eq!(created["model"], "sonnet");
         for method in [methods::LIST_HARNESSES, methods::LIST_MODELS] {
             let broken = Arc::new(World {
                 catalog_error: Some(method),
@@ -4009,38 +3787,25 @@ mod tests {
             });
             let tools = self::tools(broken.clone(), Origin::default());
             let error = tools
-                .call(
-                    "create_chat",
-                    json!({"device":"Worker", "model":"remote-model"}),
-                )
+                .call("create_chat", json!({"model":"sonnet"}))
                 .await
                 .unwrap_err();
-            assert!(
-                error.contains("dev-remote") && error.contains("catalog unavailable"),
-                "{error}"
-            );
+            assert!(error.contains("catalog unavailable"), "{error}");
             assert!(broken.writes.lock().unwrap().is_empty());
         }
     }
 
     #[tokio::test]
-    async fn remote_send_selects_the_remote_default_harness() {
-        let world = Arc::new(World {
-            beta_remote: true,
-            ..Default::default()
-        });
+    async fn a_send_to_a_chat_without_a_harness_picks_the_default_one() {
+        let world = Arc::new(World::default());
         let tools = tools(world.clone(), Origin::default());
         tools
             .call("send_message", json!({"chat":"Beta", "text":"go"}))
             .await
             .unwrap();
         assert_eq!(
-            world.reads.lock().unwrap().last().unwrap().1["targetDeviceId"],
-            "dev-remote"
-        );
-        assert_eq!(
             world.writes.lock().unwrap().last().unwrap().1["command"]["request"]["harness"],
-            "codex"
+            "claude-code"
         );
     }
 
@@ -4059,7 +3824,7 @@ mod tests {
             .call(
                 "create_chats",
                 json!({"requests":[
-                    {"kind":"chat", "device":"Worker", "project":"comet"},
+                    {"kind":"chat", "project":"unique"},
                     {"kind":"chat", "parent":"Alpha"},
                     {"kind":"side", "project":"space-1"},
                     {"kind":"bogus"}
@@ -4069,7 +3834,7 @@ mod tests {
             .unwrap();
         let results = &result["results"];
         assert_eq!(results[0]["result"]["kind"], "chat");
-        assert_eq!(results[0]["result"]["deviceId"], "dev-remote");
+        assert_eq!(results[0]["result"]["project"]["id"], "space-unique");
         assert_eq!(results[1]["isError"], true);
         assert_eq!(results[2]["result"]["kind"], "side");
         assert_eq!(results[2]["result"]["parentChatId"], "chat-alpha-1");
@@ -4087,7 +3852,6 @@ mod tests {
         never_reply: bool,
         message_id: Mutex<Option<String>>,
         no_transcript: bool,
-        host_skew_millis: i64,
     }
 
     #[async_trait]
@@ -4104,8 +3868,8 @@ mod tests {
                         && chat != "chat-beta-2"
                     {
                         rows.as_array_mut().unwrap().push(json!({
-                            "id": chat, "deviceId":"dev-remote", "archived":false,
-                            "createdAt":chrono::Utc::now(), "config":{"harness":"codex", "sandbox":"workspace-write"}
+                            "id": chat, "deviceId":"dev-local", "archived":false,
+                            "createdAt":chrono::Utc::now(), "config":{"harness":"claude-code", "sandbox":"workspace-write"}
                         }));
                     }
                     Ok(stream(rows))
@@ -4131,7 +3895,7 @@ mod tests {
                         futures::stream::once(async { json!([]) })
                             .chain(futures::stream::once(async move {
                                 tokio::time::sleep(Duration::from_millis(50)).await;
-                                json!([{"chatId":chat, "deviceId":"dev-remote", "status":"idle",
+                                json!([{"chatId":chat, "deviceId":"dev-local", "status":"idle",
                                 "updatedAt":chrono::Utc::now(), "lastCompletedTurn":"new-turn"}])
                             }))
                             .boxed(),
@@ -4144,7 +3908,7 @@ mod tests {
                         let created_at = sent.as_ref().map_or_else(now_millis, |(t, _, _)| *t);
                         messages.as_array_mut().unwrap().push(json!({
                             "id":"previous-reply", "role":"assistant", "createdAt":created_at,
-                            "deviceId":"dev-remote", "status":"complete", "parts":[{"kind":"text", "id":"t", "text":"old reply"}]
+                            "deviceId":"dev-local", "status":"complete", "parts":[{"kind":"text", "id":"t", "text":"old reply"}]
                         }));
                     }
                     if let Some(message_id) = self.message_id.lock().unwrap().clone() {
@@ -4161,8 +3925,8 @@ mod tests {
                         && !self.never_reply
                     {
                         messages.as_array_mut().unwrap().push(json!({
-                            "id":"new-reply", "role":"assistant", "createdAt":timestamp + self.host_skew_millis,
-                            "deviceId":"dev-remote", "status":"complete", "parts":[{"kind":"text", "id":"t", "text":"new reply"}]
+                            "id":"new-reply", "role":"assistant", "createdAt":timestamp,
+                            "deviceId":"dev-local", "status":"complete", "parts":[{"kind":"text", "id":"t", "text":"new reply"}]
                         }));
                     }
                     Ok(stream(json!({"reset":messages})))
@@ -4173,47 +3937,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_send_to_a_sleeping_host_still_goes_out() {
-        let world = Arc::new(World {
-            beta_remote: true,
-            remote_dark: true,
-            ..Default::default()
-        });
-        let tools = tools(world.clone(), Origin::default());
-        let result = tools
-            .call("send_message", json!({"chat":"Beta", "text":"go"}))
-            .await
-            .unwrap();
-        assert_eq!(result["sent"]["delivery"], "run");
-        {
-            let writes = world.writes.lock().unwrap();
-            let (method, params) = writes.last().unwrap();
-            assert_eq!(method, methods::QUEUE_COMMAND);
-            assert!(params.get("targetDeviceId").is_none(), "a local doc write, which wakes the host");
-        }
-        let read = tools
-            .call("read_chat", json!({"chat":"Beta"}))
-            .await
-            .unwrap();
-        assert!(read["total"].as_u64().unwrap() > 0);
-        let info = tools.call("get_chat", json!({"chat":"Beta"})).await.unwrap();
-        assert!(info["messageCount"].as_u64().unwrap() > 0);
-    }
-
-    #[tokio::test]
-    async fn wait_allows_a_missing_session_and_a_late_remote_transcript() {
+    async fn wait_allows_a_missing_session_and_a_late_transcript() {
         for create in [true, false] {
             let service = Arc::new(DelayedTurn {
-                world: World {
-                    beta_remote: true,
-                    ..Default::default()
-                },
+                world: World::default(),
                 sent: Mutex::new(None),
                 reply_delay: Duration::from_millis(450),
                 never_reply: false,
                 message_id: Mutex::new(None),
                 no_transcript: false,
-                host_skew_millis: 0,
             });
             let tools = Tools::new(Arc::new(Zeron::with_client(
                 memory_client(service),
@@ -4222,7 +3954,7 @@ mod tests {
             let (name, args) = if create {
                 (
                     "create_chat",
-                    json!({"kind":"chat", "device":"Worker", "prompt":"go", "wait":true, "timeout_secs":2}),
+                    json!({"kind":"chat", "prompt":"go", "wait":true, "timeout_secs":2}),
                 )
             } else {
                 (
@@ -4245,16 +3977,12 @@ mod tests {
     async fn standalone_wait_after_nonblocking_send_keeps_the_send_baseline() {
         for create in [true, false] {
             let service = Arc::new(DelayedTurn {
-                world: World {
-                    beta_remote: true,
-                    ..Default::default()
-                },
+                world: World::default(),
                 sent: Mutex::new(None),
                 reply_delay: Duration::from_millis(450),
                 never_reply: false,
                 message_id: Mutex::new(None),
                 no_transcript: false,
-                host_skew_millis: 0,
             });
             let tools = Tools::new(Arc::new(Zeron::with_client(
                 memory_client(service),
@@ -4264,7 +3992,7 @@ mod tests {
                 tools
                     .call(
                         "create_chat",
-                        json!({"kind":"chat", "device":"Worker", "prompt":"go", "wait":false}),
+                        json!({"kind":"chat", "prompt":"go", "wait":false}),
                     )
                     .await
                     .unwrap()
@@ -4293,16 +4021,12 @@ mod tests {
     #[tokio::test]
     async fn an_unreadable_transcript_never_makes_a_send_fail() {
         let service = Arc::new(DelayedTurn {
-            world: World {
-                beta_remote: true,
-                ..Default::default()
-            },
+            world: World::default(),
             sent: Mutex::new(None),
             reply_delay: Duration::ZERO,
             never_reply: false,
             message_id: Mutex::new(None),
             no_transcript: true,
-            host_skew_millis: 0,
         });
         let tools = Tools::new(Arc::new(Zeron::with_client(
             memory_client(service.clone()),
@@ -4340,7 +4064,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_older_host_sending_everything_reads_the_same_as_a_window() {
+    async fn a_transcript_sent_whole_reads_the_same_as_a_window() {
         let world = Arc::new(World::default());
         let tools = tools(world, Origin::default());
         let read = tools
@@ -4354,55 +4078,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn wait_returns_the_reply_from_a_host_whose_clock_is_behind() {
-        for create in [true, false] {
-            let service = Arc::new(DelayedTurn {
-                world: World {
-                    beta_remote: true,
-                    ..Default::default()
-                },
-                sent: Mutex::new(None),
-                reply_delay: Duration::from_millis(100),
-                never_reply: false,
-                message_id: Mutex::new(None),
-                no_transcript: false,
-                host_skew_millis: -30_000,
-            });
-            let tools = Tools::new(Arc::new(Zeron::with_client(
-                memory_client(service),
-                Origin::default(),
-            )));
-            let (name, args) = if create {
-                (
-                    "create_chat",
-                    json!({"kind":"chat", "device":"Worker", "prompt":"go", "wait":true, "timeout_secs":2}),
-                )
-            } else {
-                (
-                    "send_message",
-                    json!({"chat":"Beta", "text":"go", "wait":true, "timeout_secs":2}),
-                )
-            };
-            let result = tools.call(name, args).await.unwrap();
-            assert_eq!(result["turn"]["outcome"], "completed", "{result}");
-            let replies = result["turn"]["replies"].as_array().unwrap();
-            assert!(replies.iter().any(|r| r["text"] == "new reply"), "{result}");
-        }
-    }
-
-    #[tokio::test]
     async fn completed_session_without_new_transcript_times_out_without_old_reply() {
         let service = Arc::new(DelayedTurn {
-            world: World {
-                beta_remote: true,
-                ..Default::default()
-            },
+            world: World::default(),
             sent: Mutex::new(None),
             message_id: Mutex::new(None),
             no_transcript: false,
             reply_delay: Duration::ZERO,
             never_reply: true,
-            host_skew_millis: 0,
         });
         let tools = Tools::new(Arc::new(Zeron::with_client(
             memory_client(service),
@@ -4417,62 +4100,6 @@ mod tests {
             .unwrap();
         assert_eq!(result["turn"]["outcome"], "timedOut");
         assert_eq!(result["turn"]["replies"], json!([]));
-    }
-
-    #[tokio::test]
-    async fn remote_replies_do_not_require_synchronized_clocks() {
-        for host_skew_millis in [-1_000, 1_000] {
-            for wait in [true, false] {
-                let service = Arc::new(DelayedTurn {
-                    world: World {
-                        beta_remote: true,
-                        ..Default::default()
-                    },
-                    sent: Mutex::new(None),
-                    reply_delay: Duration::from_millis(450),
-                    never_reply: false,
-                    message_id: Mutex::new(None),
-                    no_transcript: false,
-                    host_skew_millis,
-                });
-                let tools = Tools::new(Arc::new(Zeron::with_client(
-                    memory_client(service),
-                    Origin::default(),
-                )));
-                let sent = tools
-                    .call(
-                        "send_message",
-                        json!({
-                            "chat":"Beta", "text":"go", "wait":wait, "timeout_secs":2
-                        }),
-                    )
-                    .await
-                    .unwrap();
-                let result = if wait {
-                    sent
-                } else {
-                    tools
-                        .call(
-                            "wait_for_turn",
-                            json!({
-                                "chat":sent["chatId"], "timeout_secs":2
-                            }),
-                        )
-                        .await
-                        .unwrap()
-                };
-                assert_eq!(
-                    result["turn"]["outcome"], "completed",
-                    "offset={host_skew_millis}, wait={wait}: {result}"
-                );
-                assert_eq!(
-                    result["turn"]["replies"].as_array().unwrap().len(),
-                    1,
-                    "{result}"
-                );
-                assert_eq!(result["turn"]["replies"][0]["id"], "new-reply");
-            }
-        }
     }
 
     #[tokio::test]
@@ -4524,8 +4151,8 @@ mod tests {
         .await;
         assert_eq!(whoami["result"]["isError"], false);
         assert_eq!(
-            whoami["result"]["structuredContent"]["localDeviceId"],
-            "dev-local"
+            whoami["result"]["structuredContent"]["workspaceScope"],
+            "local"
         );
     }
 

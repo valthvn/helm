@@ -13,7 +13,7 @@ pub use logging::{RotatingLog, init_logging, long_running_setup, open_log_file};
 #[command(
     name = "helm-ade",
     version,
-    about = "Multi-device controller for coding agents"
+    about = "Run your coding agents from one place"
 )]
 struct Cli {
     #[command(subcommand)]

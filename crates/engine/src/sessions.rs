@@ -11095,7 +11095,7 @@ mod tests {
         let exec_call = AgentEvent::ToolCall {
             id: "t-cli".into(),
             call: zeron_proto::ToolCall::Exec {
-                command: "helm-ade tool call list_devices".into(),
+                command: "helm-ade tool call list_projects".into(),
             },
         };
         fold_event_into_parts(&mut folded, &exec_call);
@@ -11404,7 +11404,7 @@ mod tests {
         let ev_cli = AgentEvent::ToolCall {
             id: "t-cli".into(),
             call: zeron_proto::ToolCall::Exec {
-                command: "helm-ade tool call list_devices".into(),
+                command: "helm-ade tool call list_projects".into(),
             },
         };
         let k_cli = correlator.key_for_event(chat, &ev_cli).unwrap();
@@ -11417,7 +11417,7 @@ mod tests {
             chat,
             "t-cli",
             &k_cli,
-            "helm-ade tool call list_devices",
+            "helm-ade tool call list_projects",
             DrainedCliDispatches::default(),
             &mut folded,
             &mut sub_folds,
@@ -11497,7 +11497,7 @@ mod tests {
                 &AgentEvent::ToolCall {
                     id: "t1".into(),
                     call: zeron_proto::ToolCall::Exec {
-                        command: "helm-ade tool call list_devices".into(),
+                        command: "helm-ade tool call list_projects".into(),
                     },
                 },
                 Some("ek-1"),
@@ -11510,7 +11510,7 @@ mod tests {
                 id: "t1".into(),
                 call: zeron_proto::ToolCall::Mcp {
                     server: "zeron".into(),
-                    tool: "list_devices".into(),
+                    tool: "list_projects".into(),
                     input: None,
                 },
                 is_error: false,

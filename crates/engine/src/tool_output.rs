@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn zeron_cli_commands_allow_redacted_full_output_reads() {
         let (_dir, journal) = journal(&[
-            exec("t1", r#"helm-ade tool call list_devices"#),
+            exec("t1", r#"helm-ade tool call list_projects"#),
             result(
                 "t1",
                 "ubuntu-xeon online\nAuthorization: Bearer sk-secret-123456\n",

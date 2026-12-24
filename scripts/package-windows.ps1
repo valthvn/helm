@@ -170,7 +170,7 @@ try {
             if ($binary -eq $built -and $text.Contains('Luau was built with its asserts')) {
                 throw "$built was built with Luau's asserts: LUAU_CXXFLAGS=-DNDEBUG (apps/zgx/.cargo/config.toml) didn't reach it"
             }
-            if ($binary -eq $ZgxEngine -and -not $text.Contains('Multi-device controller for coding agents')) {
+            if ($binary -eq $ZgxEngine -and -not $text.Contains('Run your coding agents from one place')) {
                 throw 'The engine predates the shared command line'
             }
             if ($binary -eq $ZgxEngine -and ($text.Contains('--builtin-plugins-digest') -or $text.Contains('zeron-builtins-v1'))) {

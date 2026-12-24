@@ -36,7 +36,7 @@ if [[ -n "$ZGX_VERSION" ]]; then
   # this engine, as scripts/package-zgx-macos.sh requires of macOS's. (Check the
   # marker BEFORE running `--version`: an engine from before the shared command
   # line starts normally on any argument and would hang packaging.)
-  LC_ALL=C grep -aq "Multi-device controller for coding agents" "$ENGINE_BIN" ||
+  LC_ALL=C grep -aq "Run your coding agents from one place" "$ENGINE_BIN" ||
     { echo "the engine predates the shared command line" >&2; exit 1; }
   probe_engine() {
     if command -v timeout >/dev/null 2>&1; then

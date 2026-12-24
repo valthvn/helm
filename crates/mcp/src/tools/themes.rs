@@ -39,7 +39,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
     vec![
         ToolDef {
             name: LIST_THEMES,
-            description: "Every theme Helm's window can wear on this device: built in, a template's own, and yours (imported or made with create_theme). Each has its id, name, source (\"built in\", \"a template's\" or \"yours\"), whether you can change it (editable: yours only), its variant for each scheme (variants: {light?, dark?}) and the schemes it's worn for now (in_use). `wearing` says what light and dark wear now; `guide` is the full reference (docs/themes.md).",
+            description: "Every theme Helm's window can wear on this computer: built in, a template's own, and yours (imported or made with create_theme). Each has its id, name, source (\"built in\", \"a template's\" or \"yours\"), whether you can change it (editable: yours only), its variant for each scheme (variants: {light?, dark?}) and the schemes it's worn for now (in_use). `wearing` says what light and dark wear now; `guide` is the full reference (docs/themes.md).",
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDef {
@@ -50,7 +50,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         ToolDef {
             name: CREATE_THEME,
             description: concat!(
-                "Make a theme of yours on this device, from palettes (`light`, `dark`: one at least) or from a VS Code colour theme (`vscode`: its JSON, with colors and tokenColors). Returns its id, its variant ids and `adjusted`. To wear it, call use_theme. ",
+                "Make a theme of yours on this computer, from palettes (`light`, `dark`: one at least) or from a VS Code colour theme (`vscode`: its JSON, with colors and tokenColors). Returns its id, its variant ids and `adjusted`. To wear it, call use_theme. ",
                 palette_said!()
             ),
             input_schema: json!({
@@ -82,7 +82,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: DELETE_THEME,
-            description: "Delete one of your themes from this device (built-in and template themes can't be deleted). A scheme it was worn for goes back to the template's theme, or to Helm's.",
+            description: "Delete one of your themes from this computer (built-in and template themes can't be deleted). A scheme it was worn for goes back to the template's theme, or to Helm's.",
             input_schema: json!({ "type": "object", "properties": { "id": id("One of your themes' ids, from list_themes.") }, "required": ["id"] }),
         },
         ToolDef {

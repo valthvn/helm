@@ -3286,7 +3286,10 @@ mod tests {
                 exit_code: None,
             },
         );
-        crate::parts::apply_sidecar_refs("chat-2", &mut folded);
+        let MessagePart::Tool { diff_ref, .. } = &mut folded[0] else {
+            panic!("a tool part");
+        };
+        *diff_ref = Some("chat-2/t1.diff".into());
         writer.sync(&folded).unwrap();
         writer.finish(&folded, MessageStatus::Complete).unwrap();
 

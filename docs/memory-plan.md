@@ -161,7 +161,7 @@ Known follow-ups: GPU atlas tiles for raw-bytes images still free only on
 window close (needs a small gpui-fork patch exposing a drop path for
 `ImageSource::Image`); UI-side full-transcript clone per frame
 (`transcript.rs` sync) could move to Arc-per-entry; boot-time warm-open of
-recent chats (PARITY gap) is unchanged.
+recent chats (a known gap) is unchanged.
 
 ## 8. Acceptance
 
