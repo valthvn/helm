@@ -193,6 +193,8 @@ fn candidates(commands: &[Json], skills: &[Json]) -> Vec<Row> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn decode(link: &str) -> Json {
