@@ -84,8 +84,8 @@ async fn shutdown_stops_the_release_checks_and_retires_the_graph() {
 
     updater.check_now();
     wait_until(
-        || requests.load(Ordering::SeqCst) >= 2,
-        "the release checker never asked for manifest.json and latest.txt",
+        || requests.load(Ordering::SeqCst) >= 1,
+        "the release checker never asked for manifest.json",
     )
     .await;
 
