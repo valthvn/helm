@@ -94,7 +94,6 @@ impl Notice {
 thread_local! {
     static NOTICES: RefCell<Option<zgx::reactive::Signal<Vec<Shown>>>> = const { RefCell::new(None) };
     static NEXT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    static CHINESE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -152,8 +151,7 @@ pub fn dev_toasts(cx: &mut WindowContext) -> Option<View> {
 }
 
 pub fn links_need_keeping() {
-    let title = if CHINESE.with(std::cell::Cell::get) { "保留这个模板后才能打开链接" } else { "Keep this template to open links" };
-    notice(Notice { title: title.into(), body: String::new(), tone: Tone::Neutral, action: None, stays: false });
+    notice(Notice { title: KEEP_FOR_LINKS.into(), body: String::new(), tone: Tone::Neutral, action: None, stays: false });
 }
 
 pub fn compose(chrome: View, scripts: View) -> View {
@@ -218,6 +216,51 @@ const PILL_H: f32 = 28.;
 
 const PREVIEW_LINE: &str = "A preview runs this template's code. Only preview templates you trust.";
 const PREVIEW_LINE_ZH: &str = "预览会运行这个模板的代码。只预览你信任的模板。";
+const PREVIEW_LINE_FR: &str = "Un aperçu fait tourner le code de ce gabarit. N’ouvre que des gabarits de confiance.";
+const KEEP_FOR_LINKS: &str = "Keep this template to open links";
+
+fn in_words_of(language: &str, english: &str) -> String {
+    let said = match language {
+        l if l.starts_with("zh") => match english {
+            PREVIEW_LINE => PREVIEW_LINE_ZH,
+            KEEP_FOR_LINKS => "保留这个模板后才能打开链接",
+            _ => english,
+        },
+        l if l.starts_with("fr") => {
+            if let Some(name) = english.strip_prefix("Previewing ") {
+                return format!("Aperçu de {name}");
+            }
+            if let Some(name) = english.strip_prefix("Switched to ") {
+                return format!("Passé à {name}");
+            }
+            match english {
+                PREVIEW_LINE => PREVIEW_LINE_FR,
+                KEEP_FOR_LINKS => "Garde ce gabarit pour ouvrir des liens",
+                "Keep" => "Garder",
+                "Revert" => "Revenir",
+                "Dismiss" => "Fermer",
+                "Minimize" => "Réduire",
+                "Use default interface" => "Utiliser l’interface par défaut",
+                "Back to the default interface" => "Retour à l’interface par défaut",
+                "Opened with the default interface" => "Ouvert avec l’interface par défaut",
+                "A task switched the template. You didn't choose it here." => "Une tâche a changé de gabarit. Tu ne l’as pas choisi ici.",
+                "The template changed without you choosing it here." => "Le gabarit a changé sans que tu le choisisses ici.",
+                "You held Alt as Helm opened. Pick a template in Settings → Templates to use it again." => {
+                    "Tu maintenais Alt à l’ouverture de Helm. Choisis un gabarit dans Réglages → Gabarits pour le retrouver."
+                }
+                "You held ⌥ as Helm opened. Pick a template in Settings → Templates to use it again." => {
+                    "Tu maintenais ⌥ à l’ouverture de Helm. Choisis un gabarit dans Réglages → Gabarits pour le retrouver."
+                }
+                "Your template closed Helm twice as it opened. Pick it again in Settings → Templates once it's fixed." => {
+                    "Ton gabarit a fermé Helm deux fois à l’ouverture. Choisis-le de nouveau dans Réglages → Gabarits une fois corrigé."
+                }
+                _ => english,
+            }
+        }
+        _ => english,
+    };
+    said.to_owned()
+}
 
 const INFO: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M12 17v-6"/><path stroke-linecap="round" d="M12 7.5h.01"/></g></svg>"#;
 const WARNING: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none"><path stroke="currentColor" stroke-width="1.5" d="M5.312 10.762C8.23 5.587 9.689 3 12 3s3.77 2.587 6.688 7.762l.364.644c2.425 4.3 3.638 6.45 2.542 8.022S17.786 21 12.364 21h-.728c-5.422 0-8.134 0-9.23-1.572s.117-3.722 2.542-8.022z"/><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M12 8v5"/><circle cx="12" cy="16" r="1" fill="currentColor"/></g></svg>"#;
@@ -233,7 +276,7 @@ fn words(value: impl Into<String>, size: f32, line: f32, color: Color) -> View {
     text(value).font_family(FontFamily::from("Geist")).text_size(size).line_height(line).text_color(color).text_wrap(true)
 }
 
-fn action(label: &'static str, ink: Ink, run: impl FnMut() + 'static) -> View {
+fn action(label: &str, ink: Ink, run: impl FnMut() + 'static) -> View {
     button()
         .child(words(label, 12., 16., ink.text).font_weight(500).text_wrap(false))
         .accessible_label(label)
@@ -250,7 +293,7 @@ fn action(label: &'static str, ink: Ink, run: impl FnMut() + 'static) -> View {
         .on_click(run)
 }
 
-fn corner(label: &'static str, source: &'static str, ink: Ink, run: impl FnMut() + 'static) -> View {
+fn corner(label: &str, source: &'static str, ink: Ink, run: impl FnMut() + 'static) -> View {
     button()
         .child(glyph(label, source, 14., ink.faint))
         .accessible_label(label)
@@ -356,51 +399,51 @@ fn toasts(runtime: &zgx::reactive::Runtime, locale: zgx::reactive::Signal<zgx_sc
     let stack = switch(
         move || {
             themes.current();
-            (now.get(), heard.get(), folded.get(), themes.kind().is_dark(), matches!(locale.get(), zgx_script::Value::Str(l) if l.starts_with("zh")))
+            (now.get(), heard.get(), folded.get(), themes.kind().is_dark(), if let zgx_script::Value::Str(l) = locale.get() { l.to_string() } else { "en".to_owned() })
         },
-        move |(preview, list, mini, dark, chinese), _| {
-            CHINESE.with(|c| c.set(chinese));
+        move |(preview, list, mini, dark, language), _| {
+            let say = |english: &str| in_words_of(&language, english);
             let ink = if dark { DARK } else { LIGHT };
             let mut out = column().items_end().gap(GAP);
             for shown in list {
                 let id = shown.id;
                 let gone = notices.clone();
                 let n = &shown.notice;
-                let close = corner("Dismiss", CLOSE, ink, move || dismiss(&gone, id));
+                let close = corner(&say("Dismiss"), CLOSE, ink, move || dismiss(&gone, id));
                 let actions = n
                     .action
                     .map(|a| {
                         let gone = notices.clone();
-                        action(a.label, ink, move || {
+                        action(&say(a.label), ink, move || {
                             dismiss(&gone, id);
                             super::host_command(a.command);
                         })
                     })
                     .into_iter()
                     .collect();
-                out = out.child(card(&format!("host-notice-{id}"), &n.title, &n.body, n.tone, ink, close, actions));
+                out = out.child(card(&format!("host-notice-{id}"), &say(&n.title), &say(&n.body), n.tone, ink, close, actions));
             }
             if let Some(p) = preview {
-                let title = format!("Previewing {}", p.name);
+                let title = say(&format!("Previewing {}", p.name));
                 let fold = minimised.clone();
                 if mini {
                     out = out.child(pill(&title, ink, move || {
                         fold.set(false);
                     }));
                 } else {
-                    let minimise = corner("Minimize", MINUS, ink, move || {
+                    let minimise = corner(&say("Minimize"), MINUS, ink, move || {
                         fold.set(true);
                     });
                     out = out.child(card(
                         "host-preview",
                         &title,
-                        if chinese { PREVIEW_LINE_ZH } else { PREVIEW_LINE },
+                        &say(PREVIEW_LINE),
                         Tone::Neutral,
                         ink,
                         minimise,
                         vec![
-                            action("Revert", ink, || super::host_command(super::USE_ZERON_TEMPLATE)),
-                            action("Keep", ink, || super::host_command(super::KEEP_TEMPLATE)),
+                            action(&say("Revert"), ink, || super::host_command(super::USE_ZERON_TEMPLATE)),
+                            action(&say("Keep"), ink, || super::host_command(super::KEEP_TEMPLATE)),
                         ],
                     ));
                 }
@@ -570,6 +613,22 @@ mod tests {
             }
             preview::set(None);
         }
+    }
+
+    #[test]
+    fn a_preview_speaks_french_when_helm_does() {
+        TEST_LOCALE.with(|l| l.set("fr"));
+        preview::set(Some(sleek()));
+        let mut app = mount();
+        TEST_LOCALE.with(|l| l.set("en"));
+        app.frames(6);
+        links_need_keeping();
+        app.frames(6);
+        let texts = app.texts().join("|");
+        for said in ["Aperçu de Sleek", PREVIEW_LINE_FR, "Garder", "Revenir", "Garde ce gabarit pour ouvrir des liens"] {
+            assert!(texts.contains(said), "{said}: {texts}");
+        }
+        preview::set(None);
     }
 
     #[test]

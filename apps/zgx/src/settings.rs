@@ -113,6 +113,7 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
         }
     });
     crate::quit_prompt::install(host);
+    keep_news_words(host);
     host.async_action("settings.engine", |args| {
         let method = args.field("method").map(text).unwrap_or_default();
         let params = args.field("params").map(value_json).unwrap_or(json!({}));
@@ -213,6 +214,41 @@ fn forget_wallpaper(path: &str, dir: &std::path::Path) {
     if path.parent() == Some(dir) && path.is_file() {
         let _ = std::fs::remove_file(path);
     }
+}
+
+const NEWS_WORDS: &str = "notificationWords";
+const NEWS_KINDS: &[&str] = &["done", "input", "failed", "limited", "asks", "untitled", "updates", "updates_title"];
+
+/// Keeps the notifications' words, in the language shown, where the engine reads them.
+pub fn keep_news_words(host: &zgx_script::ScriptHost) {
+    host.action("app.news_words", |args| {
+        let words: serde_json::Map<String, Json> = NEWS_KINDS
+            .iter()
+            .filter_map(|kind| Some(((*kind).to_owned(), Json::String(args.field(kind).map(crate::auth::text).filter(|text| !text.is_empty())?))))
+            .collect();
+        if cfg!(test) {
+            return;
+        }
+        let Some(path) = ui_settings_path() else { return };
+        std::thread::spawn(move || {
+            // The engine makes the folder on the very first launch.
+            for _ in 0..40 {
+                if path.parent().is_some_and(std::path::Path::is_dir) {
+                    let _ = keep_words_at(&path, words);
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+        });
+    });
+}
+
+fn keep_words_at(path: &std::path::Path, words: serde_json::Map<String, Json>) -> Result<(), ()> {
+    let words = Json::Object(words);
+    if read_settings_at(path)?.is_some_and(|kept| kept[NEWS_WORDS] == words) {
+        return Ok(());
+    }
+    write_settings_at(path, serde_json::Map::from_iter([(NEWS_WORDS.to_owned(), words)]))
 }
 
 async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
@@ -405,6 +441,19 @@ mod tests {
                 .any(|entry| entry.file_name().to_string_lossy().starts_with(&prefix));
             assert!(!left, "the chime's file should be gone");
         }
+    }
+
+    #[test]
+    fn the_notifications_words_are_kept_beside_the_other_settings() {
+        let dir = std::env::temp_dir().join(format!("zgx-news-words-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ui-settings.json");
+        std::fs::write(&path, r#"{"theme":"dark"}"#).unwrap();
+        let words = |done: &str| serde_json::Map::from_iter([("done".to_owned(), json!(done))]);
+        keep_words_at(&path, words("Finished")).unwrap();
+        keep_words_at(&path, words("Finie")).unwrap();
+        assert_eq!(read_settings_at(&path).unwrap(), Some(json!({ "theme": "dark", "notificationWords": { "done": "Finie" } })));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

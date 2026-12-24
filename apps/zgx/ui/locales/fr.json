@@ -1,0 +1,3782 @@
+{
+  "language": {
+    "system": "Système",
+    "en": "English",
+    "fr": "Français",
+    "zh_hans": "简体中文"
+  },
+  "time": {
+    "now": "maintenant",
+    "just_now": "à l’instant",
+    "yesterday": "hier",
+    "short": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} j",
+      "weeks": "{n} sem.",
+      "hours_minutes": "{h} h {m} min",
+      "minutes_seconds": "{m} min {s} s",
+      "hours_minutes_seconds": "{h} h {m} min {s} s"
+    },
+    "ago": {
+      "minutes": "{n, plural, one {il y a # minute} other {il y a # minutes}}",
+      "hours": "{n, plural, one {il y a # heure} other {il y a # heures}}",
+      "days": "{n, plural, one {il y a # jour} other {il y a # jours}}",
+      "weeks": "{n, plural, one {il y a # semaine} other {il y a # semaines}}",
+      "months": "{n, plural, one {il y a # mois} other {il y a # mois}}",
+      "years": "{n, plural, one {il y a # an} other {il y a # ans}}"
+    },
+    "month_short": "{m, select, 1 {janv.} 2 {févr.} 3 {mars} 4 {avr.} 5 {mai} 6 {juin} 7 {juil.} 8 {août} 9 {sept.} 10 {oct.} 11 {nov.} 12 {déc.} other {}}",
+    "weekday_short": "{d, select, 1 {dim.} 2 {lun.} 3 {mar.} 4 {mer.} 5 {jeu.} 6 {ven.} 7 {sam.} other {}}",
+    "date": "{day} {m, select, 1 {janv.} 2 {févr.} 3 {mars} 4 {avr.} 5 {mai} 6 {juin} 7 {juil.} 8 {août} 9 {sept.} 10 {oct.} 11 {nov.} 12 {déc.} other {}} {year}",
+    "month_day": "{day} {m, select, 1 {janv.} 2 {févr.} 3 {mars} 4 {avr.} 5 {mai} 6 {juin} 7 {juil.} 8 {août} 9 {sept.} 10 {oct.} 11 {nov.} 12 {déc.} other {}}",
+    "date_time": "{date} à {time}",
+    "clock_12": "{half, select, am {{h, select, 12 {0} other {{h}}}} other {{h, select, 1 {13} 2 {14} 3 {15} 4 {16} 5 {17} 6 {18} 7 {19} 8 {20} 9 {21} 10 {22} 11 {23} other {12}}}}:{mm}"
+  },
+  "ds": {
+    "status": {
+      "working": "En cours",
+      "connecting": "Connexion",
+      "waiting": "En attente",
+      "input": "Réponse",
+      "input_long": "Attend ta réponse",
+      "approval": "Accord",
+      "approval_long": "Attend ton accord",
+      "plan": "Plan prêt",
+      "plan_long": "Plan prêt",
+      "done": "Fini",
+      "done_long": "Terminé",
+      "failed": "Échec",
+      "limited": "Limité",
+      "woke": "Réveillé",
+      "woke_long": "Sorti de veille"
+    },
+    "file_tree": {
+      "status": {
+        "modified": "Modifié",
+        "added": "Ajouté",
+        "untracked": "Non suivi",
+        "renamed": "Renommé",
+        "deleted": "Supprimé",
+        "conflict": "Conflit"
+      },
+      "holds": {
+        "modified": "Contient des fichiers modifiés",
+        "added": "Contient des fichiers ajoutés",
+        "untracked": "Contient des fichiers non suivis",
+        "renamed": "Contient des fichiers renommés",
+        "deleted": "Contient des fichiers supprimés",
+        "conflict": "Contient des fichiers en conflit"
+      },
+      "name_needed": "Il faut un nom",
+      "name_slash": "Un nom ne peut pas contenir de barre oblique",
+      "name_reserved": "« {name} » est un nom réservé",
+      "name_taken_folder": "Ce dossier contient déjà un dossier nommé « {name} »",
+      "name_taken_file": "Ce dossier contient déjà un fichier nommé « {name} »",
+      "into_itself": "Un dossier ne peut pas aller dans lui-même",
+      "open_new_tab": "Ouvrir dans un nouvel onglet",
+      "reveal": "Afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "new_file": "Nouveau fichier…",
+      "new_folder": "Nouveau dossier…",
+      "add_to_chat": "Ajouter à la tâche",
+      "copy_path": "Copier le chemin",
+      "copy_paths": "Copier les chemins",
+      "copy_relative_path": "Copier le chemin relatif",
+      "copy_relative_paths": "Copier les chemins relatifs",
+      "copied": "{n, plural, one {Chemin copié} other {# chemins copiés}}",
+      "copied_relative": "{n, plural, one {Chemin relatif copié} other {# chemins relatifs copiés}}",
+      "expand_all_inside": "Tout déplier à l’intérieur",
+      "collapse_all_inside": "Tout replier à l’intérieur",
+      "rename": "Renommer…",
+      "trash": "{n, plural, one {Mettre à la corbeille} other {Mettre # éléments à la corbeille}}",
+      "delete": "{n, plural, one {Supprimer} other {Supprimer # éléments}}",
+      "confirm_trash_one": "Mettre « {name} » à la corbeille ?",
+      "confirm_trash_many": "Mettre {n} éléments à la corbeille ?",
+      "confirm_delete_one": "Supprimer « {name} » définitivement ?",
+      "confirm_delete_many": "Supprimer {n} éléments définitivement ?",
+      "collapse_all_folders": "Replier tous les dossiers",
+      "show_ignored_files": "Afficher les fichiers ignorés",
+      "new_folder_name": "Nom du nouveau dossier",
+      "new_file_name": "Nom du nouveau fichier",
+      "rename_named": "Renommer {name}",
+      "folder_name": "Nom du dossier",
+      "file_name": "Nom du fichier",
+      "go_to": "Aller à {name}",
+      "filter": "Filtrer les fichiers",
+      "clear_filter": "Effacer le filtre",
+      "no_match": "Aucun fichier ne correspond à « {q} »",
+      "empty": "Ce dossier est vide",
+      "actions": "Actions sur les fichiers"
+    },
+    "session_lanes": {
+      "open_side": "Ouvrir la tâche annexe {title}",
+      "open_subagent": "Ouvrir le sous-agent {title}",
+      "show_more": "En afficher {n} de plus",
+      "side_chats": "Tâches annexes",
+      "new_side": "Nouvelle tâche annexe",
+      "fork": "Dupliquer la tâche",
+      "subagents": "Sous-agents",
+      "collapse_finished": "Replier {n} sous-agents finis",
+      "expand_finished": "Déplier {n} sous-agents finis",
+      "finished": "{n} finis"
+    },
+    "session_card": {
+      "ago": "il y a {when}",
+      "no_project": "Aucun projet"
+    },
+    "working": {
+      "label": "En cours",
+      "sending": "Envoi…",
+      "word": "{word}…",
+      "words": {
+        "steering": "À la barre",
+        "thinking": "Réflexion",
+        "charting": "Tracé de la route",
+        "sounding": "Sondage des fonds",
+        "hoisting": "Voiles hissées",
+        "trimming": "Réglage des voiles",
+        "tacking": "Virement de bord",
+        "rigging": "Gréement",
+        "anchoring": "Ancre levée",
+        "navigating": "Navigation",
+        "lookout": "À la vigie",
+        "stars": "Lecture des étoiles"
+      }
+    },
+    "badge": {
+      "remove": "Retirer {name}",
+      "pr": {
+        "open": "Ouverte",
+        "merged": "Fusionnée",
+        "closed": "Fermée",
+        "draft": "Brouillon",
+        "tooltip": "{state} · {title}",
+        "label": "Pull request {n}, {state, select, open {ouverte} merged {fusionnée} closed {fermée} other {brouillon}}"
+      },
+      "review": {
+        "approved": "Approuvée",
+        "changes": "Modifications demandées",
+        "commented": "Commentée",
+        "pending": "En attente de relecture"
+      },
+      "checks": {
+        "passing": "Vérifications réussies",
+        "failing": "Vérifications en échec",
+        "running": "Vérifications en cours"
+      },
+      "file": {
+        "added": "Ajouté",
+        "modified": "Modifié",
+        "deleted": "Supprimé",
+        "renamed": "Renommé",
+        "untracked": "Non suivi",
+        "conflict": "Conflit"
+      },
+      "diff": "{added} ajoutées, {removed} supprimées"
+    },
+    "kbd": {
+      "space": "Espace",
+      "spoken": {
+        "command": "Commande",
+        "shift": "Maj",
+        "option": "Option",
+        "control": "Contrôle",
+        "return": "Entrée",
+        "delete": "Effacer",
+        "forward_delete": "Suppr",
+        "escape": "Échap",
+        "tab": "Tab",
+        "up": "Flèche haut",
+        "down": "Flèche bas",
+        "left": "Flèche gauche",
+        "right": "Flèche droite"
+      }
+    },
+    "account_row": {
+      "settings": "Réglages"
+    },
+    "card_actions": {
+      "share_x": "Partager sur X",
+      "shared": "Partagé",
+      "copy_link": "Copier le lien",
+      "copied": "Copié",
+      "save_image": "Enregistrer l’image",
+      "group": "Partager ta carte"
+    },
+    "file_viewer": {
+      "status": {
+        "modified": "Modifié",
+        "added": "Ajouté",
+        "untracked": "Non suivi",
+        "renamed": "Renommé",
+        "deleted": "Supprimé",
+        "conflict": "Conflit",
+        "ignored": "Ignoré"
+      },
+      "bytes": "{n} octets",
+      "image_named": "Image {name}",
+      "show_in_tree": "Montrer {name} dans l’arborescence",
+      "unsaved": "Modifications non enregistrées",
+      "zoom_in": "Zoom avant",
+      "zoom_out": "Zoom arrière",
+      "fit_or_actual": "Ajuster ou taille réelle",
+      "fit_or_actual_tip": "Ajuster {fit} · Taille réelle {actual}",
+      "preview_or_source": "Aperçu ou source",
+      "show": "Afficher",
+      "preview": "Aperçu",
+      "source": "Source",
+      "go_to_line": "Aller à la ligne…",
+      "wrap_lines": "Renvoyer les lignes",
+      "fold_all": "Tout replier",
+      "unfold_all": "Tout déplier",
+      "fit": "Ajuster",
+      "actual_size": "Taille réelle",
+      "copy_path": "Copier le chemin",
+      "reveal": "Afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "open_in_editor": "Ouvrir dans l’éditeur",
+      "find": "Rechercher",
+      "deleted_on_disk": "Supprimé du disque",
+      "changed_on_disk": "Modifié sur le disque",
+      "keep_mine": "Garder ma version",
+      "choose": "Choisis un fichier pour le voir ici",
+      "binary": {
+        "title": "{name} n’est pas du texte",
+        "body_size": "C’est un fichier binaire de {size} : il n’y a rien à lire ici.",
+        "body": "C’est un fichier binaire : il n’y a rien à lire ici.",
+        "open_default": "Ouvrir avec l’application par défaut"
+      },
+      "large": {
+        "title": "{name} est trop gros pour s’afficher ici",
+        "body": "Il fait {size}. Les fichiers jusqu’à {limit} s’ouvrent ici ; ouvre-le plutôt dans un éditeur."
+      },
+      "gone": {
+        "title": "{name} a été supprimé",
+        "body": "Il n’est plus sur le disque. Git l’a encore : restaure-le depuis le dernier commit pour le revoir."
+      },
+      "error": {
+        "title": "Impossible d’ouvrir {name}",
+        "body": "Un problème est survenu à la lecture."
+      },
+      "empty": {
+        "title": "{name} est vide",
+        "body": "Il n’y a encore rien dedans."
+      },
+      "lines": "{n, plural, one {# ligne} other {# lignes}}",
+      "toggle_fit": "Double-clic pour ajuster ou non"
+    },
+    "dropdown": {
+      "placeholder": "Choisir…",
+      "search_placeholder": "Rechercher…",
+      "no_matches": "Aucun résultat",
+      "nothing_matches": "Rien ne correspond à « {query} »"
+    },
+    "select": {
+      "placeholder": "Choisir…"
+    },
+    "context_menu": {
+      "label": "Menu contextuel"
+    },
+    "dialog": {
+      "type_confirm": {
+        "before": "Tape ",
+        "after": " pour confirmer.",
+        "name": "Tape {word} pour confirmer"
+      }
+    },
+    "settings": {
+      "nav": {
+        "pages": "Pages des réglages",
+        "resize": "Redimensionner la barre latérale"
+      },
+      "catalog": {
+        "nothing_matches": "Rien ne correspond à « {query} »",
+        "try_another": "Essaie un autre mot, ou regarde dans l’autre onglet.",
+        "clear_search": "Effacer la recherche"
+      }
+    },
+    "appearance_picker": {
+      "color_scheme": "Thème de couleurs",
+      "scheme": {
+        "system": "Système",
+        "light": "Clair",
+        "dark": "Sombre"
+      },
+      "window": "Fenêtre",
+      "frosted": "Givrée",
+      "opaque": "Opaque",
+      "frosted_hint": "Le bureau transparaît, doucement.",
+      "opaque_hint": "Des surfaces pleines partout.",
+      "accent": "Couleur d’accent"
+    },
+    "look": {
+      "accent": {
+        "default": "Celle du thème",
+        "orange": "Orange",
+        "amber": "Ambre",
+        "green": "Vert",
+        "cyan": "Cyan",
+        "blue": "Bleu",
+        "pink": "Rose"
+      }
+    },
+    "shortcut_recorder": {
+      "none": "Aucun",
+      "name": "Raccourci",
+      "press": "Appuie sur un raccourci",
+      "press_waiting": "Appuie sur un raccourci…",
+      "change": "Changer {name}, actuellement {keys}"
+    },
+    "stepper": {
+      "decrease": "Diminuer",
+      "increase": "Augmenter"
+    },
+    "split_button": {
+      "more": "Plus d’options"
+    },
+    "text_field": {
+      "show_password": "Afficher le mot de passe"
+    },
+    "text_area": {
+      "line_over": "Ligne {line} : {length}/{limit}"
+    },
+    "search_field": {
+      "results": "{n, plural, one {{count} résultat} other {{count} résultats}}"
+    },
+    "progress": {
+      "name": "Progression",
+      "value": "{name}, {percent} %",
+      "working": "{name}, en cours"
+    },
+    "slider": {
+      "name_value": "{name}, {value}"
+    },
+    "private_text": {
+      "show_email": "Afficher l’e-mail"
+    },
+    "layout": {
+      "breadcrumbs": "Fil d’Ariane"
+    },
+    "org_list": {
+      "invited": "{from} t’a invité(e)",
+      "decline": "Refuser",
+      "accept": "Accepter"
+    },
+    "title_bar": {
+      "toggle_sidebar": "Afficher ou masquer la barre latérale",
+      "forward": "Suivant"
+    },
+    "address_line": {
+      "checking_label": "Vérification de l’adresse",
+      "checking": "Vérification",
+      "available": "Disponible",
+      "taken": "Déjà pris"
+    },
+    "files_pane": {
+      "toggle_tree": "Afficher ou masquer l’arborescence",
+      "toggle_tree_tip": "Afficher ou masquer l’arborescence  {keys}",
+      "close_tree": "Fermer l’arborescence"
+    },
+    "code_editor": {
+      "pattern": {
+        "ends_in_backslash": "Se termine par \\",
+        "bracket_open": "Un [ n’est pas fermé",
+        "nothing_to_repeat": "Rien à répéter avant {c}",
+        "group_repeat": "Les groupes ne peuvent pas se répéter ici",
+        "no_alternation": "Pas d’alternative avec | dans les motifs"
+      },
+      "code": "Code",
+      "no_results": "Aucun résultat",
+      "count_of": "{cur} sur {total}",
+      "match_case": "Respecter la casse",
+      "whole_word": "Mot entier",
+      "use_pattern": "Utiliser un motif",
+      "show_options": "Afficher les options",
+      "toggle_replace": "Afficher ou masquer le remplacement",
+      "find": "Rechercher",
+      "previous_match": "Résultat précédent",
+      "next_match": "Résultat suivant",
+      "close": "Fermer",
+      "replace": "Remplacer",
+      "replace_all": "Tout",
+      "go_to_line_label": "Aller à la ligne",
+      "line": "Ligne",
+      "line_range": "1 à {n}",
+      "caret": "L {line}, col. {column}",
+      "caret_selected": "L {line}, col. {column} ({n} sélectionnés)",
+      "go_to_line": "Aller à la ligne",
+      "edited": "Modifié",
+      "tabs": "Tabulations",
+      "spaces": "Espaces : {n}",
+      "wrap": "Avec renvoi",
+      "no_wrap": "Sans renvoi",
+      "toggle_soft_wrap": "Activer ou non le renvoi à la ligne",
+      "cut": "Couper",
+      "paste": "Coller",
+      "select_all": "Tout sélectionner",
+      "add_comment": "Ajouter un commentaire",
+      "go_to_line_menu": "Aller à la ligne…",
+      "toggle_comment": "Commenter ou décommenter",
+      "move_line_up": "Monter la ligne",
+      "move_line_down": "Descendre la ligne",
+      "duplicate_line": "Dupliquer la ligne",
+      "fold": "Replier",
+      "unfold": "Déplier",
+      "fold_all": "Tout replier",
+      "unfold_all": "Tout déplier",
+      "soft_wrap": "Renvoi à la ligne"
+    },
+    "sidebar": {
+      "unknown_device": "Appareil inconnu",
+      "pr": {
+        "open": "Ouverte",
+        "merged": "Fusionnée",
+        "closed": "Fermée",
+        "draft": "Brouillon",
+        "tooltip": "{state} · {title}",
+        "tooltip_untitled": "Pull request {state}",
+        "label": "Pull request {n}, {state, select, open {ouverte} merged {fusionnée} closed {fermée} other {brouillon}}"
+      },
+      "subagents_running": "{n, plural, one {# sous-agent en cours} other {# sous-agents en cours}}",
+      "session_name": "Nom de la tâche",
+      "archive": "Archiver",
+      "unarchive": "Désarchiver",
+      "session_actions": "Actions sur la tâche",
+      "projects": "Projets",
+      "devices": "Appareils",
+      "sessions": "Tâches",
+      "new_chat_in": "Nouvelle tâche dans {name}",
+      "new_chat_in_on": "Nouvelle tâche dans {name} sur {device}",
+      "new_chat": "Nouvelle tâche",
+      "search": "Rechercher",
+      "pinned": "Épinglées",
+      "drop_to_pin": "Dépose ici pour épingler",
+      "drop_sessions": "Dépose des tâches ici",
+      "archived": "Archivées",
+      "section_options": "Options de la section",
+      "rename": "Renommer",
+      "archive_all": "Tout archiver",
+      "delete": "Supprimer",
+      "section_name": "Nom de la section",
+      "project_actions": "Actions sur le projet",
+      "show_more": "En afficher {n} de plus",
+      "new_section": "Nouvelle section",
+      "settings": "Réglages",
+      "view": {
+        "by_project": "Par projet",
+        "by_device": "Par appareil",
+        "none": "Aucun",
+        "last_updated": "Dernière activité",
+        "created": "Création",
+        "branch": "Branche",
+        "pr": "Pull request",
+        "harness": "Agent",
+        "project_icon": "Icône du projet",
+        "location": "Emplacement",
+        "project_filter": "Filtre de projets",
+        "archived": "Archivées",
+        "options": "Options d’affichage de la barre latérale",
+        "organize": "Organiser",
+        "sort": "Trier",
+        "show": "Afficher",
+        "compact": "Compact",
+        "create_section": "Créer une section",
+        "keep_active": "Actives une fois replié",
+        "devices_first": "Appareils d’abord",
+        "projects_first": "Projets d’abord",
+        "empty_projects": "Projets vides",
+        "activity": "Activité",
+        "activity_settings": "Réglages de l’activité…"
+      },
+      "empty": "Aucune tâche pour l’instant",
+      "resize": "Redimensionner la barre latérale",
+      "show_less": "Afficher moins",
+      "empty_projects_word": "Vide",
+      "empty_projects": "{n, plural, one {# projet vide} other {# projets vides}}",
+      "activity": "Activité",
+      "working": "En cours",
+      "asleep": "En veille",
+      "state": {
+        "working": "En cours",
+        "yours": "T’attend",
+        "finished": "Finie",
+        "failed": "Échec",
+        "limited": "Quota épuisé"
+      }
+    },
+    "git": {
+      "pull_request": "Pull request",
+      "file": "Fichier",
+      "comment_on_line": "Commenter la ligne {n}",
+      "comment_on_old_line": "Commenter l’ancienne ligne {n}",
+      "running": "En cours",
+      "see_what_failed": "Voir ce qui a échoué",
+      "log": "Journal",
+      "check_failed": "{name} a échoué",
+      "check_running": "{name} en cours",
+      "passed_of": "{passed} réussies sur {total}",
+      "checks": "Vérifications",
+      "checks_label": "Vérifications : {summary}",
+      "checks_label_called": "Vérifications : {summary}, {called}",
+      "someone": "Quelqu’un",
+      "pushed": "a poussé {n} commits",
+      "pushed_to": "a poussé {n} commits sur {branch}",
+      "commented_on": "a commenté",
+      "commented": "a commenté",
+      "checks_ran": "Vérifications sur {sha} : {summary}",
+      "checks_ran_called": "Vérifications sur {sha} : {summary}, {called}",
+      "approved": "a approuvé",
+      "asked_for_changes": "a demandé des modifications",
+      "merged": "a fusionné",
+      "merged_into": "a fusionné dans {base}",
+      "split": "Côte à côte",
+      "wrap": "Renvoyer les longues lignes",
+      "check_failed_more": "{name} +{n} en échec",
+      "check_running_more": "{name} +{n} en cours"
+    },
+    "git_changes": {
+      "files": "{count} {n, plural, one {fichier} other {fichiers}}",
+      "files_in_folders": "{count} {n, plural, one {fichier} other {fichiers}} dans {folders} dossiers",
+      "files_match": "{n} fichiers sur {total} correspondent",
+      "filter": "Filtrer les fichiers"
+    },
+    "github_block": {
+      "connecting": "Connexion à GitHub",
+      "contacting": "Contact avec GitHub…",
+      "waiting": "En attente de ton accord sur GitHub…",
+      "expired": "Le code a expiré avant d’être approuvé.",
+      "not_connected": "Non connecté",
+      "connect": "Connecter",
+      "disconnect": "Déconnecter",
+      "copy_code": "Copier le code GitHub {code}",
+      "enter_code": "Entre ce code sur GitHub",
+      "approve": "Autorise Helm là-bas. Cette page avance toute seule.",
+      "open_github": "Ouvrir GitHub",
+      "repositories": "{n, plural, one {1 dépôt} other {# dépôts}}",
+      "no_repositories": "Aucun dépôt choisi pour l’instant",
+      "and_more": "{first} et {n} de plus",
+      "choose": "Choisir sur GitHub"
+    },
+    "lightbox": {
+      "image_copied": "Image copiée",
+      "copy_failed": "Impossible de copier l’image",
+      "path_copied": "Chemin copié",
+      "reveal_failed": "Impossible de l’afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "image": "Image",
+      "image_named": "Image {name}",
+      "previous": "Image précédente",
+      "next": "Image suivante",
+      "zoom_out": "Zoom arrière",
+      "zoom_in": "Zoom avant",
+      "fit_or_own": "Ajuster, ou taille réelle",
+      "fit_tip": "Ajuster  {fit}  ·  Taille réelle  {actual}",
+      "copy_image": "Copier l’image",
+      "copy_image_menu": "Copier l’image",
+      "copy_path": "Copier le chemin",
+      "show_in_finder": "Afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "not_shown_named": "Impossible d’afficher {name}",
+      "not_shown": "Impossible d’afficher l’image",
+      "gone": "Son fichier n’existe plus.",
+      "viewer": "Visionneuse d’images",
+      "open_named": "Ouvrir {name}",
+      "open": "Ouvrir l’image",
+      "position": "{i} sur {n}"
+    },
+    "composer": {
+      "access": {
+        "label": "Accès",
+        "supervised": "Surveillé",
+        "supervised_hint": "Demande avant les commandes et les modifications de fichiers.",
+        "edits": "Modifications acceptées",
+        "edits_hint": "Applique les modifications, demande pour le reste.",
+        "auto": "Auto",
+        "auto_hint": "Le relecteur de l’agent autorise ce qui est sûr ; pour le reste, il demande.",
+        "auto_unavailable": "Auto indisponible",
+        "auto_unavailable_hint": "Cet agent ne gère pas le mode Auto. Choisis un autre accès ou un autre agent.",
+        "full": "Accès complet",
+        "full_hint": "Lance les commandes et modifie les fichiers sans demander."
+      },
+      "plan": {
+        "mode": "Mode plan",
+        "hint": "Explore et propose un plan avant de changer quoi que ce soit.",
+        "short": "Plan"
+      },
+      "checkout": {
+        "label": "Dossier de travail",
+        "local": "Dossier du projet",
+        "local_hint": "Travaille dans le dossier même du projet.",
+        "worktree": "Worktree",
+        "worktree_hint": "Une copie isolée, sur sa propre branche."
+      },
+      "work_in": "Travailler dans",
+      "project": {
+        "label": "Projet",
+        "search": "Rechercher un projet…",
+        "none_action": "Travailler hors projet",
+        "new": "Nouveau projet",
+        "none": "Aucun projet"
+      },
+      "device": {
+        "label": "Appareil",
+        "search": "Rechercher un appareil…",
+        "you": "Toi"
+      },
+      "context_used": "Contexte utilisé",
+      "dismiss": "Ignorer",
+      "cancel_dictation": "Annuler la dictée",
+      "attach": "Joindre",
+      "stop_dictating": "Arrêter la dictée",
+      "dictate": "Dicter",
+      "queue_message": "Mettre le message en file",
+      "send_message": "Envoyer le message",
+      "send_auto_unavailable": "Le mode Auto n’est pas disponible pour cet agent. Choisis un autre accès pour envoyer.",
+      "stop": "Arrêter",
+      "back": "Retour",
+      "next": "Suivant",
+      "submit": "Envoyer",
+      "deny": "Refuser",
+      "always_allow": "Toujours autoriser",
+      "allow": "Autoriser",
+      "listening": "À l’écoute",
+      "placeholder": {
+        "answer_picked": "Écris ta réponse, ou laisse vide pour garder l’option choisie",
+        "answer": "Écris ta réponse, ou choisis une option ci-dessus",
+        "instead": "Ou dis quoi faire à la place…",
+        "default": "Demande ce que tu veux…"
+      },
+      "message": "Message",
+      "branch": {
+        "label": "Branche",
+        "no_ref": "Aucune référence",
+        "search": "Rechercher une branche…",
+        "fixed": "Branche {name}"
+      },
+      "context": {
+        "heading": "Fenêtre de contexte",
+        "percent": "{n} %",
+        "of": "{used} / {window} tokens",
+        "left": "{n} tokens restants",
+        "used_only": "{n} tokens utilisés",
+        "no_limit": "Limite de contexte inconnue",
+        "capacity": "Capacité de {n} tokens",
+        "waiting": "En attente du contexte utilisé",
+        "unreported": "Cet agent n’indique pas encore le contexte utilisé"
+      }
+    },
+    "markdown": {
+      "fit_content": "Ajuster au contenu",
+      "copy_code": "Copier le code",
+      "copied": "Copié",
+      "view_named": "Voir {name}",
+      "done": "Fait"
+    },
+    "mermaid": {
+      "show_source": "Afficher la source",
+      "show_diagram": "Afficher le diagramme",
+      "failed": "Impossible de dessiner ce diagramme : {reason}",
+      "view": "Voir le diagramme",
+      "name": "Diagramme Mermaid"
+    },
+    "math": {
+      "style": {
+        "fira": "Sans empattement",
+        "stix": "Style Times",
+        "computer_modern": "Celui de LaTeX",
+        "libertinus": "Empattements de livre",
+        "pagella": "Style Palatino",
+        "euler": "Droit, calligraphique"
+      }
+    },
+    "tool_detail": {
+      "more_lines": "{n, plural, one {… # ligne de plus} other {… # lignes de plus}}",
+      "diff_of": "Modifications de {path}",
+      "diff_of_file": "Modifications du fichier",
+      "earlier_trimmed": "… début de la sortie retiré",
+      "exit_code": "Code de sortie {code}",
+      "loading_all_lines": "Chargement des {n} lignes…",
+      "whole_offline": "L’appareil qui a lancé cette commande est hors ligne. Réessaie quand il sera revenu.",
+      "whole_update": "Mets Helm à jour sur l’appareil qui a lancé cette commande pour voir toute sa sortie.",
+      "whole_unavailable": "Le reste de cette sortie n’a pas été gardé.",
+      "whole_running": "Cette commande n’est pas encore finie.",
+      "whole_failed": "Impossible de charger le reste de cette sortie. Réessaie.",
+      "diff_unavailable": "Les changements de cette modification n’ont pas été gardés.",
+      "diff_failed": "Impossible de charger les changements de cette modification.",
+      "diff_retry": "Réessayer"
+    },
+    "activity": {
+      "phrase": {
+        "thought": "{n, plural, one {a réfléchi} other {a réfléchi # fois}}",
+        "search": "{n, plural, one {a cherché une fois} other {a cherché # fois}}",
+        "glob": "{n, plural, one {a listé des fichiers} other {a listé des fichiers # fois}}",
+        "read": "{n, plural, one {a lu 1 fichier} other {a lu # fichiers}}",
+        "exec": "{n, plural, one {a lancé 1 commande} other {a lancé # commandes}}",
+        "edit": "{n, plural, one {a modifié 1 fichier} other {a modifié # fichiers}}",
+        "write": "{n, plural, one {a écrit 1 fichier} other {a écrit # fichiers}}",
+        "web": "{n, plural, one {a cherché sur le web} other {a cherché sur le web # fois}}",
+        "todo": "{n, plural, one {a mis le plan à jour} other {a mis le plan à jour # fois}}",
+        "agent": "{n, plural, one {a lancé un sous-agent} other {a lancé # sous-agents}}"
+      },
+      "failed": "{n} en échec",
+      "show_fewer_lines": "Afficher moins de lignes",
+      "show_all_lines": "Afficher les {n} lignes",
+      "open_subagent": "Ouvrir le sous-agent {title}",
+      "subagent": "Sous-agent",
+      "worked_for": "{secs} s de travail · {summary}",
+      "review": {
+        "reviewing": "Relecture…",
+        "approved": "Autorisé automatiquement",
+        "denied": "Bloqué par la relecture automatique",
+        "timed-out": "Relecture trop longue",
+        "reviewing_hint": "Le relecteur de l’agent vérifie ceci avant de le lancer.",
+        "approved_hint": "Le relecteur de l’agent a jugé ceci sûr et l’a laissé passer.",
+        "denied_hint": "Le relecteur de l’agent a arrêté ceci. Rien n’a été lancé.",
+        "timed-out_hint": "Le relecteur de l’agent n’a pas tranché à temps : rien n’a été lancé.",
+        "risk": "Risque : {risk}"
+      }
+    },
+    "transcript": {
+      "copy_message": "Copier le message",
+      "switched": "Passé de {from} à {to}",
+      "message_from": "Message de",
+      "not_delivered": "Non remis — renvoie-le",
+      "reply": "Répondre",
+      "you": "Toi",
+      "agent": "Agent",
+      "several_messages": "Plusieurs messages",
+      "two_names": "{first} et {final}",
+      "n_messages": "{n} messages",
+      "mention": "Mentionner",
+      "attach": "Joindre",
+      "mention_hint": "Mentionner la sélection dans le brouillon",
+      "attach_hint": "Joindre la sélection au message",
+      "conversation": "Conversation",
+      "jump_to_latest": "Aller au plus récent",
+      "new_reply": "Nouvelle réponse",
+      "display_failed": "Impossible d’afficher ceci",
+      "image_failed": "Impossible d’afficher cette image",
+      "visual_failed": "Impossible d’afficher ce visuel",
+      "delegated": {
+        "stopped": "Arrêté",
+        "open_chat": "Ouvrir {title}",
+        "delegating": "{n, plural, one {Délègue à un sous-agent} other {Délègue à # sous-agents}}",
+        "delegated": "{n, plural, one {A délégué à un sous-agent} other {A délégué à # sous-agents}}",
+        "starting": "{n, plural, one {Lance une tâche} other {Lance # tâches}}",
+        "started": "{n, plural, one {A lancé une tâche} other {A lancé # tâches}}",
+        "messaging": "{n, plural, one {Écrit à une tâche} other {Écrit à # tâches}}",
+        "messaged": "{n, plural, one {A écrit à une tâche} other {A écrit à # tâches}}",
+        "running": "{n, plural, one {# en cours} other {# en cours}}",
+        "need_you": "{n, plural, one {# a besoin de toi} other {# ont besoin de toi}}",
+        "needs_approval": "Attend ton accord",
+        "asks": "A une question",
+        "failed": "Échec",
+        "untitled": "Sous-agent"
+      }
+    },
+    "user_message": {
+      "open_named": "Ouvrir {name}",
+      "appshot_label": "Appshot de {app} : {title}",
+      "appshot": "{app} · Appshot",
+      "you": "Toi",
+      "collapse": "Replier le message",
+      "expand": "Déplier le message",
+      "show_less": "Afficher moins",
+      "show_more": "Afficher plus"
+    },
+    "reply_picture": {
+      "not_a_picture": "Ce n’est pas une image affichable ici",
+      "gone": "Son fichier n’existe plus",
+      "not_shown": "Impossible d’afficher {name}",
+      "open_named": "Ouvrir {name}",
+      "loading_named": "{name}, chargement",
+      "unavailable": "Image indisponible",
+      "copy_image": "Copier l’image",
+      "copy_image_menu": "Copier l’image",
+      "copy_path": "Copier le chemin",
+      "show_in_finder": "Afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "open": "Ouvrir",
+      "actions": "Actions sur l’image"
+    },
+    "drop_overlay": {
+      "drop": "Dépose pour joindre"
+    },
+    "comment": {
+      "reply_placeholder": "Répondre…",
+      "reply": "Répondre",
+      "send_hint": "{key} pour envoyer",
+      "comment": "Commenter",
+      "resolved": "Résolu",
+      "resolve": "Résoudre",
+      "actions": "Actions sur le commentaire"
+    },
+    "inline_block": {
+      "add_comment": "Ajouter un commentaire",
+      "comment": "Commenter",
+      "placeholder": "Laisse un commentaire"
+    },
+    "selection_menu": {
+      "look_up": "Rechercher « {text} »",
+      "select_all": "Tout sélectionner",
+      "selection": "Sélection"
+    },
+    "composer_ask": {
+      "question": "Question",
+      "approval": "Accord",
+      "close": "Fermer sans répondre",
+      "close_esc": "Fermer sans répondre · Échap",
+      "multi": "Choisis une ou plusieurs options."
+    },
+    "composer_cargo": {
+      "remove": "Retirer {name}",
+      "uploading": "Envoi {n} %",
+      "retry_named": "Réessayer {name}",
+      "retry": "Réessayer",
+      "annotation": "Annotation {n} : {note}",
+      "show_fewer": "Afficher moins de pièces jointes",
+      "show_more": "Afficher {n} pièces jointes de plus",
+      "show_less": "Afficher moins",
+      "more": "+{n} de plus",
+      "comment_from": "De {plugin}"
+    },
+    "composer_dock": {
+      "fold": "Replier {title}",
+      "open": "Ouvrir {title}",
+      "open_all": "Afficher ce qui attend",
+      "waiting": "Ce qui attend",
+      "subagents": "Sous-agents",
+      "alerts": "Alertes",
+      "dismiss_alert": "Ignorer {title}",
+      "fold_all": "Replier ce qui attend",
+      "rest": "{n} de plus : {names}",
+      "send_now": "Envoyer maintenant",
+      "steer": "Orienter",
+      "send_next": "Envoyer ensuite",
+      "send_now_hint": "Envoyer maintenant, en interrompant l’agent",
+      "steer_hint": "Orienter : un mot à l’agent sans l’arrêter",
+      "send_next_hint": "Envoyer quand l’agent aura fini",
+      "hint_last": "{what} · {key}",
+      "save_to_queue": "Mettre en file",
+      "cancel": "Annuler",
+      "edit": "Modifier",
+      "remove": "Retirer",
+      "editing": "En cours de modification",
+      "show_steps": "Afficher {n} étapes {later, select, true {suivantes} other {précédentes}}",
+      "steps": "{n} {later, select, true {suivantes} other {précédentes}}",
+      "stop_named": "Arrêter {name}",
+      "stop": "Arrêter",
+      "all_done": "Tout est fait",
+      "dismiss_todos": "Masquer la liste",
+      "dismiss": "Ignorer",
+      "todo": "À faire",
+      "nothing_running": "Rien en cours",
+      "more_running": "{n} de plus",
+      "stop_all": "Tout arrêter",
+      "running": "En cours",
+      "finished": "Finis",
+      "agents": "{n, plural, one {# agent} other {# agents}}",
+      "processes": "{n, plural, one {# processus} other {# processus}}",
+      "open_agent": "Ouvrir {name}",
+      "n_finished": "{n} finis",
+      "show_finished": "Afficher {n} terminés",
+      "hide_finished": "Masquer {n} terminés",
+      "queued_messages": "Messages en file",
+      "queued": "En file"
+    },
+    "composer_mentions": {
+      "files": "Fichiers",
+      "commands": "Commandes",
+      "skills": "Compétences",
+      "what": {
+        "files": "fichiers",
+        "commands": "commandes",
+        "skills": "compétences"
+      },
+      "none_available": "Pas de {what} disponibles",
+      "none_matching": "Pas de {what} pour cette recherche"
+    },
+    "model_picker": {
+      "starred": "Favoris",
+      "star": "Ajouter aux favoris",
+      "unstar": "Retirer des favoris",
+      "fast_mode": "Mode rapide",
+      "default": "Par défaut",
+      "reasoning": "RÉFLEXION",
+      "account": "Compte",
+      "account_of": "Compte {name}",
+      "no_account": "Aucun",
+      "model": "Modèle",
+      "search_starred": "Rechercher dans les favoris…",
+      "search_agent": "Rechercher un modèle {agent}…",
+      "search_all": "Rechercher un modèle…",
+      "no_starred": "Aucun modèle favori",
+      "no_starred_hint": "Ajoute un modèle aux favoris pour le garder ici",
+      "no_models": "Aucun modèle",
+      "none_to_offer": "{agent} n’en propose aucun",
+      "not_found": "Aucun modèle trouvé",
+      "not_found_hint": "Rien dans {where} ne correspond à « {q} »",
+      "where_starred": "les favoris",
+      "where_models": "les modèles",
+      "add_key": "Ajouter une clé API {name}"
+    },
+    "effort_slider": {
+      "reasoning": "Réflexion"
+    },
+    "provider_card": {
+      "resets_at": "remise à zéro {when}",
+      "usage": "Utilisation : {label}",
+      "session": "5 heures",
+      "week": "Semaine",
+      "account_actions": "Actions sur le compte",
+      "switch": "Utiliser ce compte",
+      "use_banked": "Utiliser une remise à zéro en réserve…",
+      "remove": "Retirer le compte",
+      "reset_just_now": "{plan} · Limites remises à zéro à l’instant",
+      "limit_reached_at": "{plan} · Limite atteinte, remise à zéro à {at}",
+      "limit_reached_plan": "{plan} · Limite atteinte, {words}",
+      "limit_reached": "Limite atteinte, {words}",
+      "window_resets": "{window} : {words}",
+      "windows": "5 heures · Semaine",
+      "account": "Compte",
+      "in_use": "Utilisé",
+      "banked": "{n, plural, =0 {Aucune remise à zéro en réserve} one {# remise à zéro en réserve} other {# remises à zéro en réserve}}",
+      "banked_now": "Une remise à zéro relance tout de suite les limites de 5 heures et de la semaine, sans attendre {at}.",
+      "banked_kept": "Gardée pour la prochaine limite atteinte.",
+      "use_reset": "Remettre à zéro",
+      "connect": "Connecter un compte {name}",
+      "add_account": "Ajouter un compte",
+      "signing_in_to": "Connexion à {name}",
+      "signing_in_hint": "Termine dans le navigateur. Rien ne change tant que tu ne changes pas de compte.",
+      "signing_in": "Connexion",
+      "cancel": "Annuler",
+      "paste_code": "Colle le code d’autorisation",
+      "paste_code_hint": "Une fois connecté, la page affiche un code. Colle-le pour finir la connexion à {name}.",
+      "code_name": "Code d’autorisation",
+      "code": "Code",
+      "finish": "Terminer",
+      "failed": "Impossible de se connecter à {name}",
+      "failed_hint": "Le navigateur n’a pas terminé. Rien n’a changé.",
+      "dismiss": "Fermer",
+      "try_again": "Réessayer",
+      "version_available": "v{v} · v{latest} disponible",
+      "update": "Mettre à jour",
+      "settings": "Réglages de {name}",
+      "enabled": "{name} activé",
+      "installing_named": "Installation de {name}",
+      "installing": "Installation",
+      "install": "Installer",
+      "manual": "Installe {name} toi-même pour l’utiliser.",
+      "unavailable": "Impossible de chercher des agents sur {where}",
+      "unavailable_hint": "Les agents déjà prêts continuent de marcher. Helm regardera de nouveau dès que possible.",
+      "sign_in": "Se connecter à {name}",
+      "sign_in_hint": "Ouvre ton navigateur pour te connecter.",
+      "banked_now_soon": "Une remise à zéro relance tout de suite les limites de 5 heures et de la semaine.",
+      "reset_using": "Remise à zéro…",
+      "reset_failed": "La remise à zéro n’a pas marché",
+      "reset_why": {
+        "mismatch": "Codex a répondu pour un autre compte. Rien n’a été utilisé.",
+        "signed_out": "Codex n’a pas pu confirmer cette connexion. Reconnecte-toi d’abord.",
+        "missing": "Ce compte n’est plus enregistré sur son appareil.",
+        "offline": "Helm n’arrive pas à joindre l’appareil de ce compte.",
+        "failed": "Codex n’a pas confirmé. Réessayer n’en utilisera pas deux."
+      },
+      "reset_nothing": "Aucune limite n’en avait besoin : la remise à zéro reste en réserve.",
+      "reset_gone": "Cette remise à zéro n’était plus disponible.",
+      "reset_last": "C’était la dernière en réserve.",
+      "resets_title": "Utiliser une remise à zéro Codex ?",
+      "resets_body": "Les limites de 5 heures et de la semaine de {email} repartent de zéro maintenant. La remise n’est dépensée que si une limite en avait besoin.",
+      "resets_body_hidden": "Les limites de 5 heures et de la semaine de ce compte repartent de zéro maintenant. La remise n’est dépensée que si une limite en avait besoin.",
+      "resets_label": "Remises à zéro en réserve",
+      "reset_option": "{title} · expire {expires}",
+      "reset_option_soonest": "{title} · expire {expires} (la plus proche)",
+      "resets_unlisted": "Helm n’a pas pu en faire la liste. Ferme ceci et réessaie dans un moment.",
+      "use_reset_confirm": "Remettre à zéro",
+      "open_terminal": "Ouvrir un terminal",
+      "open_page": "Rouvrir la page",
+      "signed_in": "Connecté à {name}",
+      "signed_in_as": "Connecté en tant que {who}.",
+      "signed_in_hint": "Ses tâches utilisent cette connexion.",
+      "sign_out": "Se déconnecter",
+      "code_check": "Vérifie que ce code est bien celui de la page qui s’est ouverte, puis confirme là-bas.",
+      "use_key": "Utiliser {method}",
+      "use_key_hint": "Colle une clé pour {name}. Elle reste sur cet appareil, dans {var}.",
+      "paste_key": "Colle ta clé ({method})",
+      "paste_key_hint": "{name} la lit dans {var}. Elle reste sur cet appareil et n’est plus jamais affichée.",
+      "key_name": "{var}",
+      "get_key": "Obtenir une clé",
+      "save_key": "Enregistrer",
+      "add_named_account": "Ajouter un compte {name}",
+      "add_api_key": "Ajouter une clé API",
+      "key_offline": "Le moteur de Helm ne répond pas. Réessaie dans un moment.",
+      "key_failed": "La clé n’a pas pu être ajoutée. Réessaie.",
+      "key_title": "Ajouter une clé API",
+      "key_provider": "Fournisseur",
+      "key_body": "{agent} utilise cette clé pour les modèles {name}.",
+      "key_field": "Clé API",
+      "key_base_url": "URL de base (facultatif)",
+      "key_kept": "Gardée sur cet ordinateur, dans les réglages de {agent}.",
+      "key_name_label": "Nom",
+      "key_name_placeholder": "Travail, Perso…",
+      "rename": "Renommer",
+      "rename_title": "Renommer la clé API",
+      "rename_hint": "Laisse vide pour garder son nom par défaut.",
+      "key_name_optional": "Nom (facultatif)"
+    },
+    "command_palette": {
+      "scope": {
+        "all": "Tout",
+        "sessions": "Tâches",
+        "commands": "Commandes",
+        "files": "Fichiers",
+        "settings": "Réglages"
+      },
+      "pr": "Pull request {n}, {state, select, open {ouverte} merged {fusionnée} closed {fermée} other {brouillon}}",
+      "pinned": "Épinglées",
+      "recent": "Récents",
+      "loading": "Chargement…",
+      "back_from": "Revenir de {title}",
+      "back_tip": "Retour  ⌫",
+      "search": "Rechercher",
+      "placeholder": "Rechercher des tâches, des commandes et des réglages…",
+      "next_scope": "Filtre suivant",
+      "show_all_n": "Afficher tout : {n} {what}",
+      "archived": "Archivées",
+      "empty": {
+        "nothing_yet": "Rien ici pour l’instant",
+        "nothing_in_scope": "Rien dans ce filtre",
+        "elsewhere": "{n} ailleurs. Retour arrière pour tout chercher.",
+        "no_matches": "Aucun résultat",
+        "nothing_in_page": "Rien dans {title} ne correspond à « {q} ». Retour arrière pour revenir.",
+        "nothing_matches": "Rien ne correspond à « {q} ». Essaie un titre, un projet, une branche ou un appareil."
+      },
+      "verb": {
+        "open": "Ouvrir",
+        "show_all": "Tout afficher",
+        "turn_off": "Désactiver",
+        "turn_on": "Activer",
+        "run": "Lancer"
+      },
+      "clear": "Effacer",
+      "back": "Retour",
+      "close": "Fermer",
+      "navigate": "Se déplacer",
+      "label": "Palette de commandes"
+    },
+    "visual": {
+      "untitled": "Visuel",
+      "loading": "Chargement de {title}…",
+      "unavailable": "Impossible d’afficher {title}",
+      "stopped": "Le visuel s’est arrêté",
+      "copy_error": "Copier l’erreur"
+    },
+    "links": {
+      "open": "Ouvrir",
+      "open_in_panel": "Ouvrir dans le panneau navigateur",
+      "open_outside": "Ouvrir dans le navigateur par défaut",
+      "copy_link": "Copier le lien",
+      "copy_address": "Copier l’adresse",
+      "copy_path": "Copier le chemin",
+      "reveal": "Afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "copied_link": "Lien copié",
+      "link_not_ready": "Le lien de cette tâche n’est pas encore prêt"
+    },
+    "emoji_picker": {
+      "search": "Rechercher un emoji",
+      "results": "Résultats",
+      "none": "Aucun emoji trouvé",
+      "none_hint": "Essaie un autre mot",
+      "hint": "Choisis un emoji",
+      "kind": {
+        "recent": "Récents",
+        "smileys": "Visages et émotions",
+        "people": "Personnes et corps",
+        "nature": "Animaux et nature",
+        "food": "Nourriture et boissons",
+        "travel": "Voyages et lieux",
+        "activities": "Activités",
+        "objects": "Objets",
+        "symbols": "Symboles",
+        "flags": "Drapeaux"
+      },
+      "tone": {
+        "title": "Couleur de peau",
+        "default": "Par défaut",
+        "light": "Clair",
+        "medium_light": "Moyennement claire",
+        "medium": "Moyenne",
+        "medium_dark": "Moyennement foncée",
+        "dark": "Sombre"
+      }
+    },
+    "editor_menu": {
+      "cut": "Couper",
+      "paste": "Coller",
+      "label": "Texte"
+    },
+    "date_picker": {
+      "label": "Jours",
+      "month_year": "{m, select, 1 {janvier} 2 {février} 3 {mars} 4 {avril} 5 {mai} 6 {juin} 7 {juillet} 8 {août} 9 {septembre} 10 {octobre} 11 {novembre} 12 {décembre} other {}} {year}",
+      "previous_month": "Mois précédent",
+      "next_month": "Mois suivant",
+      "time": "Heure",
+      "first_weekday": "2"
+    },
+    "mention_launcher": {
+      "all": "Tout",
+      "result": "{n} résultat",
+      "results": "{n} résultats",
+      "results_label": "Résultats",
+      "navigate": "Se déplacer",
+      "insert": "Insérer",
+      "switch_tab": "Changer d’onglet",
+      "loading": "Recherche…",
+      "empty": {
+        "all": "Rien à mentionner pour l’instant",
+        "files": "Aucun fichier",
+        "chats": "Aucune autre tâche",
+        "attachments": "Rien n’est joint à ce message"
+      },
+      "none": {
+        "all": "Rien ne correspond à « {q} »",
+        "files": "Aucun fichier ne correspond à « {q} »",
+        "chats": "Aucune tâche ne correspond à « {q} »",
+        "attachments": "Aucune pièce jointe ne correspond à « {q} »"
+      },
+      "placeholder": "Rechercher des fichiers, tâches, pièces jointes"
+    }
+  },
+  "settings": {
+    "general": {
+      "language": {
+        "label": "Langue",
+        "terms": "langue traduction français anglais chinois language locale translation chinese english french 中文 简体 语言",
+        "system": "Suit la langue de ton ordinateur.",
+        "chosen": "La barre de menus change à la prochaine ouverture de Helm."
+      },
+      "title": "Général",
+      "terms": "préférences comportement tâche tâches composer preferences conversations behavior task tasks",
+      "send_with": {
+        "label": "Envoyer les messages avec",
+        "terms": "entrée retour envoyer clavier enter return submit modifier keyboard composer",
+        "enter": "Maj Entrée commence une nouvelle ligne.",
+        "mod_enter": "Entrée commence une nouvelle ligne."
+      },
+      "compact_mode": {
+        "label": "Mode compact",
+        "description": "Replie la réflexion et les outils.",
+        "terms": "replier réflexion outils densité collapse thinking tools transcript dense density"
+      },
+      "escape_stops": {
+        "label": "Arrêter l’agent avec Échap",
+        "description": "Quand aucune fenêtre ni aucun menu n’est ouvert.",
+        "terms": "échap interrompre annuler arrêter clavier esc interrupt cancel halt run keyboard"
+      },
+      "close_panel": {
+        "label": "Fermer le panneau avec son dernier onglet",
+        "description": "Sinon, il reste ouvert sur son accueil.",
+        "terms": "panneau droit onglets fermer vide right panel tabs close empty side"
+      },
+      "privacy": "Confidentialité",
+      "hide_emails": {
+        "label": "Masquer les adresses e-mail",
+        "description": "Floutées partout, pour partager ton écran. Clique sur l’une d’elles pour la voir.",
+        "terms": "partage écran enregistrement flou privé masquer screen sharing recording blur blurred mosaic private censor redact"
+      },
+      "links_in": {
+        "external": "Ton navigateur par défaut.",
+        "tab": "Un onglet de navigateur à côté de la tâche."
+      },
+      "open_links": {
+        "label": "Ouvrir les liens dans",
+        "terms": "lien web navigateur onglet panneau web link url browser tab panel helm external"
+      },
+      "thread_naming": {
+        "label": "Nom des tâches",
+        "terms": "titres renommer modèle tâche titles rename sessions model task tasks",
+        "session_agent": "L’agent de la tâche",
+        "auto": "Chaque tâche est nommée par son propre agent.",
+        "model": "Un petit modèle garde les titres rapides et peu coûteux."
+      },
+      "git": "Git",
+      "git_description": "Sur cet ordinateur.",
+      "worktrees": {
+        "label": "Autre emplacement pour les worktrees",
+        "terms": "dossier répertoire chemin branches folder directory path checkout branches",
+        "env": "Fixé par HELM_ADE_WORKTREES_DIR : {path}",
+        "in": "Les nouveaux worktrees vont dans {path}.",
+        "in_zeron": "Les nouveaux worktrees vont dans le dossier de Helm.",
+        "folder": "Dossier",
+        "folder_hint": "Appuie sur Entrée pour l’utiliser.",
+        "folder_name": "Dossier des worktrees"
+      },
+      "commit_credit": {
+        "label": "Mentionner Helm dans les commits",
+        "terms": "co-auteur attribution message co-author coauthor attribution bot commit message",
+        "on": "Les commits des agents ajoutent Helm comme co-auteur"
+      },
+      "keep_running": {
+        "label": "Laisser Helm tourner après avoir quitté",
+        "on": "Les tâches continuent.",
+        "off": "Quand tu quittes, Helm s’arrête dès que ses tâches sont finies.",
+        "terms": "arrière-plan quitter fermer moteur mémoire batterie background quit close engine agents running stop memory battery"
+      },
+      "open_panel": {
+        "label": "Ouvrir le panneau avec chaque tâche",
+        "description": "Le panneau à côté d’une tâche s’ouvre d’emblée, sur l’aperçu.",
+        "terms": "panneau droit aperçu tâche right panel side preview start open task"
+      }
+    },
+    "engine": {
+      "outdated": "Mets Helm à jour sur cet ordinateur pour changer ceci.",
+      "offline": "Helm ne tourne pas sur cet ordinateur.",
+      "couldnt_save": "Impossible d’enregistrer"
+    },
+    "prefs": {
+      "milliseconds": "{n} ms",
+      "seconds": "{n} s",
+      "default_browser": "Navigateur par défaut",
+      "send_with": {
+        "enter": "Entrée",
+        "mod_enter": "{key}"
+      }
+    },
+    "search": {
+      "placeholder": "Rechercher un réglage",
+      "results": "Réglages trouvés",
+      "empty": "Aucun réglage ne correspond."
+    },
+    "appearance": {
+      "title": "Apparence",
+      "terms": "thème look couleurs theme look colors",
+      "description": "L’allure de Helm sur cet ordinateur.",
+      "motion": "Animations",
+      "fonts": "Polices et mise en page",
+      "new_chat": "Nouvelle tâche",
+      "new_chat_description": "Ce qu’une nouvelle tâche affiche en s’ouvrant.",
+      "pt": "{n} pt",
+      "pt_default": "{n} pt (par défaut)",
+      "scheme": {
+        "label": "Mode",
+        "terms": "couleurs système clair sombre color scheme system light dark mode",
+        "description": "Clair, sombre, ou comme le système.",
+        "system": "Système",
+        "light": "Clair",
+        "dark": "Sombre"
+      },
+      "theme": {
+        "light": "Thème clair",
+        "dark": "Thème sombre",
+        "one": "Thème",
+        "terms": "thème couleurs palette theme colors colours palette vscode dracula",
+        "more": "Tous les thèmes",
+        "more_description": "Parcours tous les thèmes, ou importes-en un de VS Code."
+      },
+      "accent": {
+        "label": "Couleur d’accent",
+        "terms": "teinte couleur tint highlight swatch colour"
+      },
+      "reduce_motion": {
+        "label": "Réduire les animations",
+        "terms": "animation accessibilité mouvement animation accessibility movement fade spring",
+        "system_on": "Activé tant que ton ordinateur réduit les animations : les déplacements sont immédiats et les fondus, courts.",
+        "description": "Les déplacements sont immédiats et les fondus, courts. Toujours activé quand ton ordinateur réduit les animations."
+      },
+      "accented": {
+        "label": "Couleur d’accent partout",
+        "terms": "accent couleur liens points listes accent colour color links dots highlights colorful tint",
+        "description": "Les liens, le point d’activité, les résultats de recherche, les @fichiers, les puces, les citations et le code dans le texte prennent ta couleur d’accent."
+      },
+      "glass": {
+        "label": "Verre givré",
+        "terms": "verre translucide opaque transparence flou glass translucent opaque transparency blur vibrancy material",
+        "description": "Le bureau transparaît à travers la fenêtre. Désactivé, elle est opaque."
+      },
+      "font_default": "Par défaut ({name})",
+      "font_search": "Rechercher une police",
+      "font_none": "Aucune police ne correspond.",
+      "interface_font": {
+        "label": "Police de l’interface",
+        "terms": "police caractères menus tâche typeface family font menus conversations geist system installed task tasks",
+        "description": "Menus et tâches."
+      },
+      "code_font": {
+        "label": "Police du code",
+        "terms": "police chasse fixe éditeur terminal monospace typeface family font editor terminal diffs tool output geist mono installed",
+        "description": "Code, modifications et terminaux · polices à chasse fixe seulement."
+      },
+      "text_size": {
+        "label": "Taille du texte de l’interface",
+        "terms": "police taille texte plus grand plus petit interface font typeface text size menus conversations bigger smaller task tasks",
+        "description": "Menus et tâches. Le code a la sienne, plus bas."
+      },
+      "heavier_text": {
+        "label": "Texte plus épais",
+        "terms": "lissage gras épais fin lisibilité font smoothing bold thick thin weight readability accessibility antialiasing",
+        "description": "Dessine le texte avec le lissage plus épais de macOS, pour mieux lire. Désactivé, le texte est fin."
+      },
+      "code_font_size": {
+        "label": "Taille du code et des modifications",
+        "terms": "police éditeur fichiers taille monospace typeface editor files size points",
+        "description": "Code, modifications et fichiers."
+      },
+      "conversation_width": {
+        "label": "Largeur des tâches",
+        "terms": "messages colonne largeur maximum transcript messages composer column maximum wide narrow",
+        "description": "Largeur maximale des messages et de la zone de saisie."
+      },
+      "render_math": {
+        "label": "Afficher les formules",
+        "terms": "formule équation maths latex tex formula equation markdown katex",
+        "description": "Le LaTeX des réponses devient des formules. Désactivé, il s’affiche comme du code."
+      },
+      "math_font": {
+        "label": "Police des formules",
+        "terms": "formule équation maths latex tex formula equation typeface stix computer modern"
+      },
+      "math_size": {
+        "label": "Taille des formules",
+        "terms": "formule équation maths taille latex tex formula equation scale percent",
+        "description": "Par rapport au texte autour."
+      },
+      "wallpaper": {
+        "label": "Fond d’écran",
+        "terms": "fond image décor tâche background image picture new thread plugin scene task tasks",
+        "none": "Aucun",
+        "none_description": "Une nouvelle tâche s’ouvre sur la fenêtre seule.",
+        "image_description": "Une image à toi.",
+        "choose_title": "Choisir une image de fond",
+        "images": "Images",
+        "unsupported": "Impossible d’afficher cette image. Choisis un PNG ou un JPEG.",
+        "couldnt_keep": "Helm n’a pas pu garder cette image. Réessaie.",
+        "image": {
+          "label": "Image",
+          "terms": "fond image photo choisir remplacer background picture photo choose replace remove adjust zoom",
+          "none": "Aucune image choisie",
+          "missing": "Image indisponible. Choisis-en une autre ou retire-la.",
+          "adjust": "Ajuster",
+          "choose": "Choisir une image",
+          "replace": "Remplacer",
+          "remove": "Retirer"
+        },
+        "adjust": {
+          "title": "Ajuster le fond",
+          "body": "Fais glisser l’image pour la cadrer, et zoome avec le curseur.",
+          "done": "Terminé",
+          "preview": "Aperçu du fond",
+          "zoom": "Zoom"
+        },
+        "from_plugin": "Vient de {name}. Choisis Aucun ou Image pour mettre le tien.",
+        "open_plugin": "Ouvrir {name}"
+      },
+      "effect": {
+        "label": "Effet",
+        "terms": "fond effet background effect dither ascii halftone scanlines",
+        "none": {
+          "label": "Aucun",
+          "description": "Montre l’image d’origine."
+        },
+        "dither": {
+          "label": "Tramage",
+          "description": "Recompose l’image avec une palette tramée."
+        },
+        "ascii": {
+          "label": "ASCII",
+          "description": "Dessine la lumière de l’image en caractères colorés."
+        },
+        "halftone": {
+          "label": "Demi-teinte",
+          "description": "Recrée l’image avec les points colorés d’une impression."
+        },
+        "scanlines": {
+          "label": "Lignes d’écran",
+          "description": "Ajoute une texture marquée de lignes horizontales."
+        }
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "terms": "alertes sons alerts sounds banners",
+      "desktop_section": "Bureau",
+      "sounds_section": "Sons",
+      "desktop": {
+        "label": "Notifications du bureau",
+        "terms": "alertes système alerts banners system",
+        "description": "Quand une tâche finit, a besoin de toi ou s’arrête sur une erreur. Pendant un appel, c’est Nemo qui te le dit."
+      },
+      "agent_updates": {
+        "label": "Mises à jour des agents",
+        "terms": "nouvelle version cli banner new version",
+        "description": "Prévenir quand les agents suivis ont une mise à jour."
+      },
+      "background_only": {
+        "label": "Seulement en arrière-plan",
+        "terms": "premier plan focus unfocused",
+        "description": "Aucune tant que tu es dans Helm."
+      },
+      "sounds": {
+        "label": "Sons des tâches",
+        "terms": "audio carillon couper audio chime mute"
+      },
+      "sound_done": {
+        "label": "Tâche finie",
+        "terms": "fini terminé son done finished audio sound",
+        "name": "Son de tâche finie"
+      },
+      "sound_request": {
+        "label": "Réponse attendue",
+        "terms": "question attente accord son question waiting approval audio sound",
+        "name": "Son de réponse attendue"
+      },
+      "sound_attention": {
+        "label": "Erreurs et déconnexions",
+        "terms": "échec hors ligne son failure offline audio sound",
+        "name": "Son d’erreur et de déconnexion"
+      },
+      "unread": {
+        "title": "Impossible de lire les réglages de notification de cet ordinateur",
+        "body": "Les notifications suivent les derniers réglages enregistrés. Réessaie dans un moment."
+      },
+      "news": {
+        "done": "Finie",
+        "input": "T’attend",
+        "failed": "Arrêtée par une erreur",
+        "limited": "En pause : quota épuisé",
+        "untitled": "Une tâche",
+        "several": "Du nouveau pour {n} tâches",
+        "asks": "Nemo a besoin de ton accord",
+        "updates": "Des mises à jour d’agents sont prêtes"
+      }
+    },
+    "files": {
+      "title": "Fichiers",
+      "terms": "éditeur enregistrement renvoi cachés editor autosave wrap hidden",
+      "description": "Comment les fichiers d’une tâche sont modifiés et listés.",
+      "editor": "Éditeur",
+      "tree": "Arborescence",
+      "autosave": {
+        "label": "Enregistrement automatique",
+        "terms": "enregistrer automatiquement save automatically",
+        "description": "Enregistre un fichier un instant après ta dernière frappe."
+      },
+      "autosave_delay": {
+        "label": "Délai d’enregistrement",
+        "terms": "attente délai debounce wait",
+        "description": "Combien de temps après la dernière frappe."
+      },
+      "word_wrap": {
+        "label": "Renvoi à la ligne",
+        "terms": "longues lignes éditeur soft wrap long lines editor",
+        "description": "Renvoie les longues lignes à la largeur de l’éditeur. {key} le change toujours pour un seul fichier."
+      },
+      "show_all": {
+        "label": "Afficher les fichiers cachés et ignorés",
+        "terms": "arborescence dotfiles gitignore tree",
+        "description": "Les fichiers en point, et ce que le .gitignore du projet écarte."
+      }
+    },
+    "shortcuts": {
+      "title": "Raccourcis",
+      "terms": "clavier touches keyboard keybindings hotkeys keys",
+      "row_terms": "raccourci touches shortcut keybinding hotkey keys",
+      "description": "Les touches de ce que tu fais le plus.",
+      "empty_title": "Aucun raccourci pour l’instant",
+      "empty_body": "Les raccourcis de Helm s’affichent ici à mesure qu’ils arrivent.",
+      "reset": "Rétablir",
+      "reset_label": "Rétablir {name} sur {keys}",
+      "restore": "Tout rétablir",
+      "recording": "Appuie sur Échap pour annuler.",
+      "taken": "{keys} sert déjà à {name}.",
+      "appshot": {
+        "section": "Appshots",
+        "label": "Prendre un Appshot",
+        "terms": "raccourci capture shortcut hotkey screenshot capture",
+        "description": "Marche même quand une autre application est devant. Change-le dans Appshots.",
+        "change": "Modifier"
+      }
+    },
+    "appshots": {
+      "title": "Appshots",
+      "terms": "capture fenêtre application raccourci capture screenshot window app shortcut",
+      "description": "À préparer une fois, une autorisation à la fois. L’enregistrement de l’écran capture la fenêtre ; l’accessibilité y ajoute, si tu veux, le texte hors de l’écran.",
+      "capture_section": "Capture",
+      "permissions": "Autorisations",
+      "permissions_description": "macOS les demande pour l’application qui a ouvert Helm : Helm lui-même ou, depuis un terminal ou un éditeur, cette application. Accorde-les dans Réglages Système → Confidentialité et sécurité, puis quitte-la et rouvre-la une fois.",
+      "ready": "Prêt",
+      "required": "Nécessaire",
+      "set_up": "Préparer",
+      "press": "Appuie sur un raccourci",
+      "press_now": "Appuie sur un raccourci…",
+      "change_shortcut": "Changer le raccourci, actuellement {keys}",
+      "open_system_settings": "Ouvrir Réglages Système",
+      "changed": "Tu as changé une autorisation ? Vérifie de nouveau une fois revenu dans Helm.",
+      "check_again": "Vérifier de nouveau",
+      "enabled": {
+        "label": "Prendre des Appshots",
+        "terms": "capture fenêtre screenshot window",
+        "description": "Les captures attendent ta relecture et ne partent jamais toutes seules."
+      },
+      "sound": {
+        "label": "Son de capture",
+        "terms": "carillon chime",
+        "description": "Joue un son quand un Appshot est prêt."
+      },
+      "shortcut": {
+        "label": "Raccourci global",
+        "terms": "touches hotkey keys",
+        "ready": "Le raccourci marche quand une autre application est devant.",
+        "unavailable": "Ce raccourci n’est pas disponible. Choisis une autre combinaison."
+      },
+      "destination": {
+        "label": "Destination",
+        "terms": "tâche session composer task tasks",
+        "last_description": "La tâche ouverte, ou la dernière qui a reçu un Appshot.",
+        "new_description": "Une nouvelle tâche, sans toucher aux brouillons.",
+        "automatic_description": "La tâche ouverte, ou une nouvelle s’il n’y en a pas.",
+        "automatic": "Automatique",
+        "last": "Dernière tâche",
+        "new": "Nouvelle tâche"
+      },
+      "capture": {
+        "label": "Capture de la fenêtre",
+        "terms": "autorisation enregistrement écran screen recording permission",
+        "description": "L’enregistrement de l’écran permet à Helm de capturer la fenêtre du premier plan. macOS peut demander un redémarrage.",
+        "allow": "Autoriser la capture"
+      },
+      "text": {
+        "label": "Texte de l’application",
+        "terms": "accessibilité autorisation accessibility permission",
+        "description": "L’accessibilité ajoute le texte de l’application, visible ou non. Les captures marchent sans.",
+        "allow": "Activer la capture du texte"
+      }
+    },
+    "providers": {
+      "title": "Fournisseurs",
+      "terms": "agents installer activer comptes connexion harnesses agents cli claude code codex cursor devin grok hermes pi opencode antigravity muse omp oh my pi install enable disable accounts sign in login",
+      "agent_settings": "Réglages des agents",
+      "agents": {
+        "label": "Tes agents",
+        "terms": "comptes connexion utilisation forfait accounts sign in usage plan switch remove"
+      },
+      "native_subagents": {
+        "label": "Sous-agents intégrés",
+        "terms": "sous-agent déléguer tâches annexes subagent delegate side chats tasks spawn",
+        "description": "Désactivé, l’agent délègue par des tâches annexes."
+      },
+      "code_mode": {
+        "label": "Mode code",
+        "terms": "script outils code mode javascript script tool calls programmatic",
+        "description": "Enchaîne plusieurs appels d’outils sous forme de code, en une fois."
+      },
+      "update_policy": {
+        "label": "Mises à jour",
+        "terms": "automatique version automatic upgrade version cli"
+      },
+      "skills_dollar": {
+        "label": "Utiliser $ pour les compétences",
+        "terms": "compétence complétion completion composer skill dollar",
+        "description": "Tape $ dans la zone de saisie pour choisir une compétence."
+      },
+      "skills_separate": {
+        "label": "Séparer les commandes /",
+        "terms": "compétences menu completion composer slash skills menu",
+        "description": "Garde les compétences hors du menu /."
+      },
+      "more": {
+        "label": "Plus d’agents",
+        "terms": "installer ajouter nouveau install add new",
+        "description": "Installes-en un : il apparaît au-dessus, prêt à être connecté."
+      },
+      "this_mac": "cet ordinateur",
+      "couldnt_update": "Impossible de mettre {name} à jour",
+      "cant_reach": "Helm n’arrive pas à joindre {device}.",
+      "try_later": "Réessaie dans un moment.",
+      "policy": {
+        "notify": "Prévenir",
+        "auto": "Auto au repos",
+        "off": "Désactivé",
+        "notify_note": "Seulement quand tu choisis de mettre à jour.",
+        "auto_note": "Tout seul, dès qu’aucune tâche ne l’utilise.",
+        "off_note": "Les nouvelles versions ne sont pas cherchées."
+      },
+      "dialog_body": "Sur {device}. Les changements s’appliquent aussitôt.",
+      "done": "Terminé",
+      "updates": "Mises à jour",
+      "description": "Les agents de code de cet ordinateur, et les comptes qu’ils utilisent.",
+      "add": {
+        "row_label": "Ajouter un autre agent",
+        "row_description": "{n, plural, one {# autre agent} other {# autres agents}} dans le registre ACP.",
+        "row_description_none": "Tous les agents du registre ACP.",
+        "back": "Retour à {page}",
+        "title": "Ajouter un agent",
+        "description": "Tous les agents qui parlent l’Agent Client Protocol : {n, plural, one {# aujourd’hui} other {# aujourd’hui}}.",
+        "description_none": "Tous les agents qui parlent l’Agent Client Protocol.",
+        "search": "Rechercher un agent",
+        "built_in": "Intégré",
+        "added": "Ajouté",
+        "update_badge": "Mettre à jour",
+        "no_match_title": "Rien ne s’appelle « {q} »",
+        "no_match_body": "Essaie le nom de son éditeur, ou ce qu’il fait.",
+        "clear": "Effacer la recherche",
+        "offline": "Helm n’arrive pas à joindre le registre : voici la liste d’avant.",
+        "unavailable": "Impossible de lister le registre sur {device}",
+        "unavailable_hint": "Helm n’arrive pas à le joindre. Réessaie dans un moment.",
+        "try_again": "Réessayer",
+        "gone_title": "Cet agent n’est pas dans le registre",
+        "gone_body": "Il en est peut-être sorti. Reviens en arrière pour voir ce qu’il contient.",
+        "fact": {
+          "by": "Créé par",
+          "version": "Version",
+          "license": "Licence",
+          "source": "Source",
+          "runs": "Lancement",
+          "checked": "Contrôle",
+          "models": "Modèles",
+          "sign_in": "Connexion"
+        },
+        "runs": {
+          "binary": "Télécharge sa version pour {device} depuis {host}.",
+          "npx": "Avec Node.js, présent sur {device}.",
+          "npx_missing": "A besoin de Node.js sur {device}, où il manque encore.",
+          "uvx": "Avec uv, présent sur {device}.",
+          "uvx_missing": "A besoin de uv sur {device}, où il manque encore.",
+          "none": "Il n’existe pas de version pour {device}."
+        },
+        "checked": {
+          "sha": "Par la somme de contrôle que publie le registre.",
+          "none": "Le registre ne publie pas de somme de contrôle pour cette version.",
+          "npm": "La version {version} exactement, depuis npm, sans ses scripts d’installation.",
+          "pypi": "La version {version} exactement, depuis PyPI."
+        },
+        "models": "Ceux de {name}, une fois ajouté.",
+        "sign_in": "Dans ton navigateur, avec ton compte pour cet agent.",
+        "consent": "{name} tourne sur {device} avec tes droits. Comme tout agent ici, il peut lire et modifier les fichiers de tes projets et lancer des commandes.",
+        "add": "Ajouter à {device}",
+        "adding_hint": "Cela peut prendre une minute.",
+        "added_title": "{name} est prêt",
+        "added_body": "Il est dans tes fournisseurs sur {device}, activé.",
+        "open_providers": "Ouvrir les fournisseurs",
+        "failed_title": "Impossible d’ajouter {name}",
+        "failed_offline": "Helm n’arrive pas à joindre {device}. Rien n’a changé.",
+        "failed_body": "{reason}. Rien n’a changé sur {device}.",
+        "on_device": "Sur {device}",
+        "installed": "Version {version}, la dernière du registre.",
+        "outdated": "Version {version} ; le registre a la {latest}.",
+        "update_to": "Passer à la {version}",
+        "remove": "Retirer",
+        "remove_row": "Retirer de {device}",
+        "remove_title": "Retirer {name} de {device} ?",
+        "remove_body": "Son installation disparaît. Les tâches qui l’utilisaient restent, et reprennent si tu l’ajoutes de nouveau.",
+        "couldnt_remove": "Impossible de retirer {name}",
+        "own_row": "Lancer ton propre agent",
+        "own_row_description": "Un agent que tu as fait, ou qui n’est pas encore dans le registre.",
+        "own": {
+          "title": "Lancer ton propre agent",
+          "description": "Un agent que tu as fait, ou qui n’est pas encore dans le registre. Il tourne sur {device} et parle l’Agent Client Protocol.",
+          "name": "Nom",
+          "name_hint": "Son nom dans tes fournisseurs et dans la zone de saisie.",
+          "name_placeholder": "Agent Alcyon",
+          "command": "Commande",
+          "command_hint": "Le programme et ses arguments, comme tu les taperais dans un terminal.",
+          "env": "Environnement",
+          "env_hint": "Une par ligne. Gardées sur {device}.",
+          "failed": "Impossible d’ajouter ton agent"
+        },
+        "env": {
+          "label": "Environnement",
+          "description": "Les variables de son démarrage, une par ligne. Gardées sur {device}."
+        },
+        "terminal": {
+          "title": "Se connecter à {name}",
+          "body": "Sa connexion se fait sur {device}. Réponds à ses questions, puis choisis Terminé.",
+          "label": "Connexion de {name}"
+        },
+        "remove_row_description": "Les tâches qui l’utilisaient restent."
+      },
+      "couldnt_switch": "Impossible de changer de compte",
+      "zeron_mcp_only": {
+        "label": "Seulement les serveurs MCP de Helm",
+        "description": "Masque les serveurs MCP et connecteurs propres à {name}, pour qu’il utilise ceux de Réglages → MCP sans doublon ni tokens en plus.",
+        "unavailable": "{name} ne sait pas masquer ses propres serveurs MCP : il les garde à côté de ceux de Helm.",
+        "terms": "serveurs connecteurs doublons masquer mcp servers connectors built-in duplicates tokens chatgpt apps claude.ai own hide"
+      }
+    },
+    "devices": {
+      "try_later": "Réessaie dans un moment.",
+      "this_device": "Cet appareil"
+    },
+    "projects": {
+      "title": "Projets",
+      "description": "Les dossiers où travaillent tes tâches.",
+      "terms": "projets dossiers dépôts renommer retirer icône couleur projects folders repositories repos rename remove delete forget finder file manager explorer icon emoji color picture",
+      "yours": {
+        "label": "Tes projets",
+        "terms": "dossiers chemins appareils tâches folders paths devices sessions task tasks"
+      },
+      "rename_one": {
+        "label": "Renommer un projet",
+        "terms": "nom renommer name rename call"
+      },
+      "remove_one": {
+        "label": "Retirer un projet",
+        "terms": "retirer supprimer oublier remove delete forget"
+      },
+      "find": "Trouver un projet",
+      "add": "Ajouter un projet",
+      "device_gone": "Un appareil retiré",
+      "its_device": "son appareil",
+      "sessions": "{n, plural, one {# tâche} other {# tâches}}",
+      "no_sessions": "Aucune tâche",
+      "more_for": "Plus pour {name}",
+      "name_of": "Nom de {name}",
+      "rename": "Renommer",
+      "icon_of": "Changer l’icône de {name}",
+      "change_icon": "Changer l’icône…",
+      "change_icon_tip": "Changer l’icône",
+      "show": "Afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "remove": "Retirer…",
+      "remove_title": "Retirer « {name} » ?",
+      "remove_sessions": "{n, plural, one {Sa tâche est supprimée définitivement.} other {Ses # tâches sont supprimées définitivement.}}",
+      "remove_none": "Il n’a aucune tâche.",
+      "remove_running": "{n, plural, one {L’une d’elles est en cours et sera d’abord arrêtée.} other {# d’entre elles sont en cours et seront d’abord arrêtées.}}",
+      "remove_running_only": "Elle est en cours et sera d’abord arrêtée.",
+      "remove_keeps_folder": "Le dossier {path} reste sur {device} avec tous ses fichiers. Helm l’oublie, c’est tout.",
+      "remove_confirm": "Retirer le projet",
+      "couldnt_remove": "Impossible de retirer le projet",
+      "couldnt_rename": "Impossible de le renommer",
+      "couldnt_show": "Impossible d’afficher le dossier",
+      "empty_title": "Aucun projet pour l’instant",
+      "empty_body": "Ajoute un dossier pour y lancer des tâches.",
+      "nothing_found": "Aucun projet ne correspond",
+      "nothing_found_body": "Essaie un autre nom ou un autre dossier.",
+      "offline_title": "Impossible d’afficher tes projets"
+    },
+    "about": {
+      "title": "À propos et mises à jour",
+      "terms": "à propos version mise à jour about version build updates upgrade release",
+      "updates_section": "Mises à jour",
+      "links_section": "Liens",
+      "version": {
+        "label": "Version",
+        "terms": "version moteur helm-ade engine version build about",
+        "description": "Le moteur sur cet ordinateur."
+      },
+      "updates": {
+        "label": "Chercher les mises à jour",
+        "terms": "mise à jour nouvelle version télécharger update upgrade newest release download install"
+      },
+      "release_notes": {
+        "label": "Notes de version",
+        "terms": "nouveautés changements changelog what’s new changes",
+        "description": "Ce qui a changé dans chaque version."
+      },
+      "website": {
+        "label": "Site web",
+        "terms": "accueil page github home page"
+      },
+      "zeron": {
+        "description": "Helm est dérivé de Zeron, par Wing et ses contributeurs. Licence MIT.",
+        "label": "Basé sur Zeron",
+        "terms": "zeron dérivé licence crédits fork credits licence license"
+      },
+      "copy_version": {
+        "label": "Copier les versions",
+        "terms": "copier assistance signaler bug copy clipboard support bug report"
+      },
+      "build": "{commit} · {day}",
+      "ago": {
+        "just_now": "à l’instant",
+        "minutes": "il y a {n} min",
+        "hours": "{n, plural, one {il y a une heure} other {il y a # heures}}",
+        "days": "{n, plural, one {hier} other {il y a # jours}}"
+      },
+      "state": {
+        "checking": "Recherche de mises à jour…",
+        "checking_line": "On demande la dernière version.",
+        "updating": "Mise à jour du moteur…",
+        "updating_line": "Téléchargement et mise en place de Helm {version}.",
+        "updated": "Passé à Helm {version}",
+        "updated_running": "Le moteur tourne avec la nouvelle version.",
+        "updated_starting": "Le moteur redémarre avec elle.",
+        "unmanaged": "À mettre à jour depuis l’application Helm",
+        "unmanaged_line": "Le moteur de cet ordinateur est venu avec l’application Helm, qui le met à jour : ouvre Helm et choisis Chercher les mises à jour.",
+        "check_again": "Vérifier de nouveau",
+        "couldnt_check": "Impossible de chercher les mises à jour",
+        "offline_line": "Cet ordinateur semble hors ligne.",
+        "couldnt_update": "Impossible de mettre à jour",
+        "failed_line": "Un problème est survenu. Réessaie dans un moment.",
+        "not_connected": "Non relié au moteur",
+        "not_connected_line": "La version de Helm s’affiche dès que le moteur tourne.",
+        "check": "Chercher les mises à jour",
+        "available": "Helm {version} est disponible",
+        "you_have": "Tu as la {version}.",
+        "update_engine": "Mettre le moteur à jour",
+        "unreachable_line": "Le moteur n’a pas pu joindre la liste des versions.",
+        "up_to_date": "Helm est à jour",
+        "newest_checked": "{version} est la dernière · vérifié {ago}",
+        "downloading": "Téléchargement de Helm {version}…",
+        "downloading_line": "Tu peux continuer à travailler.",
+        "ready": "Helm {version} est prêt",
+        "ready_line": "Redémarre pour terminer. Sinon, il s’installera quand tu quitteras Helm.",
+        "restart": "Redémarrer pour mettre à jour",
+        "download_failed": "Impossible de télécharger Helm {version}",
+        "held": "Helm {version} ne peut pas encore être installé",
+        "available_stable": "Helm {version} (Stable) est disponible",
+        "update": "Mettre à jour",
+        "newest": "{version} est la dernière que l’on connaît."
+      },
+      "description": "De quel Helm il s’agit, et comment le garder à jour.",
+      "app": {
+        "label": "Cette application",
+        "built": "Pas encore empaquetée · construite {built}",
+        "not_packaged": "Pas encore empaquetée.",
+        "packaged": "Construite {built}"
+      },
+      "beta": {
+        "label": "Recevoir les versions bêta",
+        "terms": "bêta essai canal stable avant-première beta early test channel stable preview next",
+        "on": "Tu reçois les versions bêta. Désactive ceci pour revenir à Stable.",
+        "off": "Essaie le prochain Helm en avance. Demande macOS {version} ou plus récent.",
+        "off_any": "Essaie le prochain Helm en avance."
+      },
+      "updates_self_description": "Helm se met à jour tout seul : une nouvelle version se télécharge en arrière-plan et s’installe au redémarrage.",
+      "version_info": {
+        "label": "Versions",
+        "description": "Pour signaler un bug : les versions ci-dessus.",
+        "copied": "Versions copiées"
+      },
+      "updates_description": "Les mises à jour vont au moteur de cet ordinateur, comme celles de l’application Helm. Cette application n’est pas encore empaquetée : elle n’est pas mise à jour ici."
+    },
+    "archived": {
+      "title": "Archivées",
+      "description": "{n, plural, one {# tâche, masquée de la barre latérale jusqu’à sa restauration.} other {# tâches, masquées de la barre latérale jusqu’à leur restauration.}}",
+      "description_none": "Masquées de la barre latérale jusqu’à leur restauration.",
+      "empty_title": "Rien d’archivé",
+      "empty_body": "Archive une tâche depuis son menu dans la barre latérale.",
+      "search": "Rechercher dans les archives",
+      "none_match": "Aucune tâche archivée ne correspond à « {q} »",
+      "group": {
+        "today": "Aujourd’hui",
+        "yesterday": "Hier",
+        "week": "Cette semaine",
+        "earlier": "Plus tôt"
+      },
+      "untitled": "Tâche sans titre",
+      "restore": "Remettre dans la barre latérale",
+      "delete_one": "Supprimer…",
+      "delete_all": "Tout supprimer",
+      "delete_all_title": "Supprimer toutes les tâches archivées ?",
+      "sessions": "{n, plural, one {# tâche archivée} other {# tâches archivées}}",
+      "delete_all_body": "{what} : suppression définitive. On ne peut pas revenir en arrière.",
+      "couldnt_delete": "{n, plural, one {Impossible de supprimer # tâche archivée. Réessaie.} other {Impossible de supprimer # tâches archivées. Réessaie.}}",
+      "show_more": "Afficher plus"
+    },
+    "shell": {
+      "back": "Retour aux tâches",
+      "heading": "Réglages",
+      "group": {
+        "personal": "Personnel",
+        "devices": "Cet ordinateur",
+        "organization": "Organisation",
+        "workspace": "Espace de travail",
+        "customize": "Personnaliser",
+        "plugins": "Plugins",
+        "browser": "Navigateur"
+      }
+    },
+    "browser": {
+      "title": "Navigateur",
+      "description": "Les sites où tu te connectes restent connectés sur cet ordinateur, séparément pour chaque compte.",
+      "terms": "navigateur page site liens recherche accueil zoom historique cookies browser web page website links search engine home page zoom history cookies sign in inspector",
+      "search_engine": {
+        "label": "Moteur de recherche",
+        "description": "Les mots tapés dans la barre d’adresse sont cherchés ici.",
+        "terms": "recherche barre d’adresse search google duckduckgo bing brave kagi ecosia address bar omnibox",
+        "custom": "Autre",
+        "custom_label": "Adresse de recherche",
+        "custom_hint": "Mets %s à la place des mots.",
+        "custom_invalid": "Utilise une adresse web avec %s après le site, comme https://example.com/search?q=%s. D’ici là, Google fait la recherche."
+      },
+      "home_page": {
+        "label": "Un nouvel onglet ouvre",
+        "terms": "page d’accueil nouvel onglet home page start page new tab",
+        "start": "La page de départ : les aperçus de ton projet.",
+        "custom": "Cette page, à chaque fois.",
+        "placeholder": "Page de départ"
+      },
+      "default_zoom": {
+        "label": "Zoom des pages",
+        "description": "Zoome sur un site avec {zoom_in} et {zoom_out} pour lui garder son propre zoom.",
+        "terms": "zoom texte taille agrandir zoom text size scale magnify"
+      },
+      "site_zoom": {
+        "label": "{n, plural, one {# site avec son propre zoom} other {# sites avec leur propre zoom}}",
+        "description": "{n, plural, one {# site garde} other {# sites gardent}} le zoom que tu as choisi.",
+        "reset": "Tout rétablir",
+        "reset_one": "Rétablir le zoom de {site}"
+      },
+      "history": "Historique",
+      "history_terms": "historique pages visitées récent history visited pages recent",
+      "history_description": "Les pages que tu as visitées, gardées sur cet ordinateur pour ton compte.",
+      "keep_history": {
+        "label": "Garder l’historique",
+        "description": "Pour retrouver une page. Désactivé, rien de nouveau n’est gardé.",
+        "terms": "historique privé history private record remember"
+      },
+      "clear_history": {
+        "label": "Effacer l’historique",
+        "description": "{n, plural, =0 {Rien de gardé pour l’instant.} one {# page gardée.} other {# pages gardées.}}",
+        "terms": "effacer supprimer historique données clear delete remove history browsing data",
+        "span": "Période",
+        "button": "Effacer"
+      },
+      "span": {
+        "hour": "Dernière heure",
+        "day": "Dernières 24 heures",
+        "week": "7 derniers jours",
+        "month": "4 dernières semaines",
+        "all": "Tout"
+      },
+      "cleared": "Historique effacé",
+      "history_search": "Rechercher dans l’historique",
+      "history_none_match": "Aucune page ne correspond.",
+      "history_more": "Afficher plus",
+      "forget": "Retirer {page} de l’historique",
+      "developer": "Développeur",
+      "inspectable": {
+        "label": "Permettre d’inspecter les pages",
+        "description": "Ajoute Inspecter la page au menu ⋯ du navigateur, pour les pages ouvertes à partir de maintenant.",
+        "terms": "développeur outils inspecter console devtools developer tools web inspector inspect element console"
+      },
+      "page_title": "Navigation",
+      "links_and_search": "Liens et recherche",
+      "zoom": "Zoom"
+    },
+    "browser_history": {
+      "title": "Historique",
+      "visited": "Pages visitées",
+      "empty": "Les pages que tu visites dans le navigateur s’affichent ici.",
+      "today": "Aujourd’hui",
+      "yesterday": "Hier",
+      "empty_title": "Aucun historique pour l’instant",
+      "off": "L’historique est désactivé : les pages visitées ne sont pas gardées."
+    },
+    "activity": {
+      "title": "Activité",
+      "terms": "activité barre latérale en cours veille archiver activity inbox sidebar working sleep asleep snooze archive auto-archive idle",
+      "description": "Une seule liste des tâches qui ont besoin de toi, la plus récente en haut. Celles qui travaillent, dorment ou sont archivées se replient à la fin.",
+      "view": {
+        "label": "Barre latérale par activité",
+        "description": "Affiche la barre latérale par activité plutôt que par projet ou par appareil. Aussi dans le menu … de la barre latérale.",
+        "terms": "affichage barre latérale inbox view sidebar mode"
+      },
+      "list_section": "Activité",
+      "working": {
+        "label": "Regrouper les tâches en cours",
+        "description": "Une tâche passe dans En cours tant que son agent travaille, ou attend un travail qui la réveillera, et remonte en haut quand elle a fini ou a besoin de toi.",
+        "terms": "en cours agent running agent shelf"
+      },
+      "sleep": {
+        "label": "Veille",
+        "description": "Fais un clic droit sur une tâche et choisis Veille pour la mettre de côté jusqu’au moment voulu. Elle se réveille plus tôt si elle te pose une question, attend un accord ou échoue, et remonte en haut.",
+        "terms": "plus tard rappel réveil snooze later remind wake"
+      },
+      "archive_section": "Archivage",
+      "archive_after": {
+        "label": "Archiver les tâches inactives",
+        "description": "Les tâches sans nouveauté depuis ce délai vont dans Archivées. Les tâches épinglées, en cours ou en veille restent, tout comme celles qui t’attendent.",
+        "terms": "archiver inactif ancien ranger auto archive idle old clean up",
+        "never": "Jamais",
+        "days": "{n, plural, one {Après # jour} other {Après # jours}}"
+      }
+    },
+    "voice": {
+      "title": "Voix",
+      "terms": "voix parole dictée microphone modèle hésitations speech dictation microphone model parakeet cohere hesitations fillers nemo piper speak aloud",
+      "description": "Parle dans la zone de saisie. La transcription se fait sur cet appareil ; le son n’est ni gardé ni envoyé.",
+      "couldnt": "La voix n’a pas pu faire ça",
+      "microphone": "Microphone",
+      "system_default": "Celui du système",
+      "disconnected": "Microphone débranché",
+      "dictation": {
+        "label": "Dictée",
+        "description": "Maintiens le microphone, parle, puis relâche. Tu corriges les mots avant l’envoi.",
+        "needs_download": "L’activer télécharge un modèle de parole de {total}."
+      },
+      "shortcut": {
+        "label": "Raccourci",
+        "description": "Maintiens pour parler, relâche pour transcrire."
+      },
+      "clean": {
+        "label": "Retirer les hésitations",
+        "description": "Enlève de ta dictée les « euh », les répétitions et les faux départs."
+      },
+      "keep": {
+        "label": "Garder le modèle prêt",
+        "description": "Tant qu’il est prêt, {name} occupe {memory} de mémoire. Une fois libéré, il se recharge quand tu recommences à parler.",
+        "instant": "Pas du tout",
+        "s15": "15 secondes",
+        "m1": "1 minute",
+        "m5": "5 minutes",
+        "m15": "15 minutes",
+        "h1": "1 heure",
+        "always": "Toujours"
+      },
+      "model": {
+        "title": "Modèles de parole",
+        "about": "{size} · {n, plural, one {# langue} other {# langues}}",
+        "unsupported": "Le processeur de cet ordinateur ne peut pas faire tourner les modèles de parole (il leur faut AVX2).",
+        "downloading": "Téléchargement · {done} sur {total}",
+        "about_slow": "{size} · {n, plural, one {# langue} other {# langues}} · Plus lent sur cet ordinateur",
+        "mb": "{n} Mo",
+        "gb": "{n} Go",
+        "download": "Télécharger",
+        "use": "Utiliser",
+        "in_use": "Utilisé",
+        "remove": "Retirer",
+        "separator": ", "
+      },
+      "nemo": {
+        "title": "Voix de Nemo",
+        "label": "Pierre et John",
+        "description": "Les voix de Nemo, en français et en anglais. {size}, tout se passe sur cet ordinateur.",
+        "unsupported": "La voix de Nemo n’existe pas encore pour ce système. Les réponses restent écrites.",
+        "shortcut": "Parler à Nemo",
+        "shortcut_description": "Maintiens pour parler, relâche pour envoyer. Le microphone sur la carte de Nemo fait pareil."
+      },
+      "language": {
+        "ar": "arabe",
+        "bg": "bulgare",
+        "cs": "tchèque",
+        "da": "danois",
+        "de": "allemand",
+        "el": "grec",
+        "en": "anglais",
+        "es": "espagnol",
+        "et": "estonien",
+        "fi": "finnois",
+        "fr": "français",
+        "hr": "croate",
+        "hu": "hongrois",
+        "it": "italien",
+        "ja": "japonais",
+        "ko": "coréen",
+        "lt": "lituanien",
+        "lv": "letton",
+        "mt": "maltais",
+        "nl": "néerlandais",
+        "pl": "polonais",
+        "pt": "portugais",
+        "ro": "roumain",
+        "ru": "russe",
+        "sk": "slovaque",
+        "sl": "slovène",
+        "sv": "suédois",
+        "uk": "ukrainien",
+        "vi": "vietnamien",
+        "zh": "chinois"
+      },
+      "words": {
+        "title": "Tes mots",
+        "description": "Les noms que Nemo et la dictée doivent écrire à ta façon : un projet, un outil, une personne. Les mots techniques courants, comme GitHub, sont déjà connus.",
+        "label": "Des mots, un par ligne",
+        "placeholder": "Helm\nZeron = zéro rond",
+        "hint": "Après un signe égal, ce qui est écrit à la place quand c’est mal entendu."
+      }
+    },
+    "mcp": {
+      "title": "MCP",
+      "terms": "serveurs outils connecteurs mcp servers model context protocol tools connectors integrations oauth linear notion sentry stripe vercel",
+      "description_local": "Des outils que tes agents peuvent utiliser dans chaque tâche, avec n’importe quel fournisseur. Gardés sur cet appareil.",
+      "servers": {
+        "title": "Tes serveurs",
+        "terms": "serveurs comptes connexion activer désactiver connected servers accounts sign in sign out enable disable work personal"
+      },
+      "add": {
+        "title": "Ajouter un serveur",
+        "terms": "ajouter connecter serveur commande add connect custom server url command popular",
+        "connect": "Connecter",
+        "custom": "Autre serveur",
+        "custom_description": "N’importe quel serveur MCP, par son URL ou par une commande sur cet ordinateur."
+      },
+      "row": {
+        "waiting": "En attente de connexion…",
+        "signin": "Non connecté",
+        "expired": "Déconnecté. Reconnecte-toi pour l’utiliser.",
+        "client": "A besoin d’une application OAuth pour se connecter",
+        "command": "Lance {command}",
+        "sign_in": "Se connecter",
+        "needs_attention": "À vérifier",
+        "connected": "Connecté",
+        "off_short": "Désactivé",
+        "unnamed": "Compte sans nom",
+        "your_account": "Ton compte",
+        "agent_name_tip": "Le nom que tes agents donnent à ce compte",
+        "account_actions": "Actions sur {name}",
+        "server_actions": "Actions sur {name}",
+        "where_accounts": "{where} · {n} comptes",
+        "add_account": "Ajouter un compte"
+      },
+      "connect": {
+        "title": "Connecter {name}",
+        "waiting_title": "Se connecter à {name}",
+        "waiting_body": "Termine la connexion à {name} dans ton navigateur. Ceci se ferme une fois connecté.",
+        "waiting_hint": "En attente de ton navigateur…",
+        "waiting_label": "En attente de connexion",
+        "waiting_button": "En attente…",
+        "error_title": "Impossible de connecter {name}",
+        "error_body": "Rien n’a été gardé de cette connexion.",
+        "try_again": "Réessayer",
+        "continue": "Continuer dans le navigateur",
+        "connect": "Connecter",
+        "local": "Gardé sur cet appareil"
+      },
+      "client": {
+        "body": "{name} n’accepte que les applications enregistrées chez lui. Crée une application dans ton espace {name}, autorise cette URL de redirection, puis colle l’identifiant client et le secret.",
+        "redirect": "URL de redirection",
+        "copy": "Copier",
+        "id": "Identifiant client",
+        "secret": "Secret client",
+        "how": "Comment créer l’application"
+      },
+      "key": {
+        "body": "Colle la clé API que {name} t’a donnée. Elle est gardée chiffrée et n’est plus jamais affichée.",
+        "label": "Clé API"
+      },
+      "error": {
+        "generic": "Un problème est survenu à la connexion.",
+        "client": "Ce serveur a besoin de ta propre application OAuth pour se connecter.",
+        "timed_out": "La connexion a pris trop de temps. Réessaie quand tu es prêt.",
+        "browser": "Impossible d’ouvrir ton navigateur.",
+        "port": "Une autre connexion utilise encore le port de redirection. Termine-la ou annule-la, puis réessaie.",
+        "offline": "Impossible de joindre Helm. Vérifie ta connexion et réessaie.",
+        "detail": "Impossible de se connecter : {detail}"
+      },
+      "form": {
+        "add_title": "Autre serveur",
+        "add_body": "Connecte n’importe quel serveur MCP par son URL, ou lances-en un sur cet ordinateur.",
+        "name": "Nom",
+        "name_placeholder": "Mon serveur",
+        "kind": "Type de serveur",
+        "kind_remote": "URL distante",
+        "kind_local": "Commande locale",
+        "url": "URL",
+        "auth": "Connexion",
+        "auth_oauth": "OAuth (connexion dans le navigateur)",
+        "auth_bearer": "Clé API ou jeton",
+        "auth_headers": "En-têtes personnalisés",
+        "auth_none": "Aucune",
+        "token": "Clé API ou jeton",
+        "token_kept": "Laisse vide pour garder celui qui est enregistré.",
+        "headers": "En-têtes",
+        "headers_hint": "Un par ligne, sous la forme Nom: valeur.",
+        "headers_kept": "Enregistrés : {keys}. Les en-têtes que tu saisis les remplacent.",
+        "own_client": "Utiliser ta propre application OAuth",
+        "own_client_hint": "Pour un serveur qui n’enregistre pas lui-même les applications. Autorise cette URL de redirection dans les réglages de ton application.",
+        "scopes": "Portées",
+        "scopes_placeholder": "Celles du serveur",
+        "command": "Commande",
+        "args": "Arguments",
+        "env": "Environnement",
+        "env_kept": "Enregistrées : {keys}. Les variables que tu saisis les remplacent.",
+        "local_note": "Les commandes locales tournent sur cet ordinateur seulement et ne sont pas synchronisées.",
+        "save": "Enregistrer",
+        "add": "Ajouter le serveur",
+        "error_name": "Donne un nom au serveur.",
+        "error_url": "Saisis une URL qui commence par https://.",
+        "error_command": "Saisis la commande à lancer.",
+        "error_token": "Colle la clé API ou le jeton.",
+        "error_header_line": "« {line} » n’est pas un en-tête. Écris-le sous la forme Nom: valeur.",
+        "error_env_line": "« {line} » n’est pas une variable. Écris-la sous la forme NOM=valeur."
+      },
+      "remove": {
+        "title": "Retirer {name} ?",
+        "body": "Sa connexion est supprimée de cet appareil. Tu peux le reconnecter quand tu veux.",
+        "body_all": "Retire les {n} comptes et leurs connexions de cet appareil. Tu peux les reconnecter quand tu veux."
+      },
+      "toast": {
+        "added": "{name} ajouté",
+        "saved": "{name} enregistré",
+        "connected": "{name} connecté",
+        "removed": "{name} retiré",
+        "signed_out": "Déconnecté de {name}",
+        "couldnt_add": "Impossible d’ajouter {name}",
+        "couldnt_remove": "Impossible de retirer {name}",
+        "couldnt_switch": "Impossible de changer {name}"
+      },
+      "account": {
+        "full_name": "{name} · {account}",
+        "title": "Ajouter un autre compte {name}",
+        "body": "Connecte-toi avec un autre compte dans ton navigateur. Tes agents peuvent tous les utiliser, chacun par son nom.",
+        "new_key": "Clé API ou jeton du nouveau compte",
+        "switch_hint": "Connecte-toi avec ton autre compte. Si ton navigateur te reconnecte au premier, change de compte sur la page de {name}.",
+        "error_taken": "Tu as déjà un compte {name} appelé « {account} ».",
+        "add": "Ajouter un compte",
+        "name": "Nom du compte",
+        "name_placeholder": "Perso, Travail…",
+        "name_optional": "Facultatif. Tu peux le renommer quand tu veux.",
+        "agents_see_one": "Tes agents le verront sous le nom {agent}."
+      },
+      "menu": {
+        "rename": "Renommer…",
+        "sign_in_again": "Se reconnecter",
+        "sign_out": "Se déconnecter",
+        "remove_account": "Retirer le compte",
+        "edit": "Modifier le serveur…",
+        "remove_server": "Retirer {name}"
+      },
+      "rename": {
+        "title": "Renommer le compte",
+        "body": "Nomme ce compte {name} pour que toi et tes agents le reconnaissiez.",
+        "save": "Enregistrer",
+        "unnamed_hint": "Laissé vide, tes agents le reconnaissent à un numéro."
+      },
+      "requests": {
+        "title": "En attente de ton accord",
+        "description": "Des agents demandent à changer tes serveurs MCP. Rien ne change sans ton accord.",
+        "terms": "demandes agent autoriser refuser attente requests agent asked approve allow decline waiting",
+        "add": "Ajouter {name}",
+        "remove": "Retirer {name}",
+        "enable": "Activer {name}",
+        "disable": "Désactiver {name}",
+        "from_chat": "Demandé par {agent} dans « {chat} »",
+        "an_agent": "Un agent",
+        "from_agent": "Demandé par un agent",
+        "because": "{who} : « {reason} »",
+        "runs": "Lance {command} sur cet ordinateur",
+        "decline": "Refuser",
+        "allow": "Autoriser",
+        "done": "{name} : c’est fait",
+        "couldnt": "{name} : impossible",
+        "notice_body": "Rien ne change sans ton accord.",
+        "notice_add": "Un agent demande à ajouter {name}",
+        "notice_remove": "Un agent demande à retirer {name}",
+        "notice_enable": "Un agent demande à activer {name}",
+        "notice_disable": "Un agent demande à désactiver {name}"
+      }
+    }
+  },
+  "common": {
+    "loading": "Chargement…",
+    "something_went_wrong": "Un problème est survenu.",
+    "open": "Ouvrir",
+    "close": "Fermer",
+    "clear": "Effacer",
+    "rename": "Renommer",
+    "delete": "Supprimer",
+    "remove": "Retirer",
+    "copy": "Copier",
+    "archive": "Archiver",
+    "dismiss": "Ignorer",
+    "save": "Enregistrer",
+    "discard": "Jeter",
+    "reload": "Recharger",
+    "more": "Plus",
+    "try_again": "Réessayer",
+    "continue": "Continuer",
+    "cancel": "Annuler",
+    "search": "Rechercher",
+    "back": "Retour",
+    "retry": "Réessayer",
+    "edit": "Modifier"
+  },
+  "shell": {
+    "sidebar": {
+      "unknown_device": "Appareil inconnu",
+      "chats": "Tâches",
+      "local": "Local",
+      "you": "Toi",
+      "filter": {
+        "a_plugin": "Un plugin",
+        "state": {
+          "working": "en cours",
+          "input": "en attente",
+          "approval": "à autoriser",
+          "failed": "en échec",
+          "done": "finies",
+          "idle": "au repos"
+        },
+        "list_sep": ", ",
+        "list_last": "{rest} et {last}",
+        "notice": "{by} n’affiche que ces tâches : {list}",
+        "show_all": "Tout afficher"
+      },
+      "project_filter": {
+        "search": "Rechercher un projet…",
+        "new_project": "Nouveau projet",
+        "all_projects": "Tous les projets"
+      },
+      "update_notice": "L’avis de mise à jour",
+      "star": "Une étoile sur GitHub",
+      "copied": "{what} : copié",
+      "menu": {
+        "sections": "Sections",
+        "new_section": "Nouvelle section",
+        "path": "Chemin",
+        "no_folder": "Elle n’a pas encore de dossier",
+        "zeron_link": "Lien de la tâche Helm",
+        "link_not_ready": "Le lien de la tâche n’est pas encore prêt",
+        "codex_link": "Lien de la tâche Codex",
+        "harness_session_id": "Identifiant chez l’agent",
+        "session_id": "Identifiant de la tâche",
+        "pin": "Épingler",
+        "unpin": "Désépingler",
+        "move_to": "Déplacer vers",
+        "archive_working": "Arrête-la d’abord : son agent travaille encore",
+        "archive_working_some": "{n, plural, one {Arrête-la d’abord : # d’entre elles travaille encore} other {Arrête-les d’abord : # d’entre elles travaillent encore}}",
+        "delete": "Supprimer…",
+        "rename": "Renommer…",
+        "remove": "Retirer…",
+        "edit_project": "Modifier le projet…"
+      },
+      "project": {
+        "rename_title": "Renommer le projet",
+        "name": "Nom du projet",
+        "remove_title": "Retirer le projet ?",
+        "this_project": "ce projet",
+        "its_device": "son appareil",
+        "removing_where": "Choisis d’où retirer « {name} ». Ses tâches y sont supprimées définitivement. On ne peut pas revenir en arrière.",
+        "checkout": "{n, plural, one {# tâche} other {# tâches}} · {path}",
+        "removing": "Retirer « {name} » supprime définitivement {n, plural, one {sa # tâche} other {ses # tâches}} sur {device}. On ne peut pas revenir en arrière.",
+        "couldnt_remove": "Impossible de retirer le projet",
+        "edit": {
+          "title": "Modifier le projet",
+          "name": "Nom",
+          "name_empty": "Donne-lui un nom",
+          "icon": "Icône",
+          "preview": "L’icône du projet",
+          "kind": {
+            "default": "Par défaut",
+            "emoji": "Emoji",
+            "image": "Image"
+          },
+          "color": "Couleur",
+          "hue": {
+            "violet": "Violet",
+            "indigo": "Indigo",
+            "blue": "Bleu",
+            "sky": "Ciel",
+            "cyan": "Cyan",
+            "teal": "Turquoise",
+            "emerald": "Émeraude",
+            "lime": "Citron vert",
+            "amber": "Ambre",
+            "orange": "Orange",
+            "rose": "Rosé",
+            "pink": "Rose"
+          },
+          "default_artwork": "Le logo de son dépôt, trouvé dans le projet.",
+          "default_initial": "Son initiale, dans la couleur de ton choix.",
+          "drop": "Dépose une image ici",
+          "drop_release": "Relâche pour utiliser cette image",
+          "choose": "Choisir une image",
+          "formats": "PNG ou JPEG, recadrée au carré",
+          "replace": "Remplacer",
+          "zoom": "Zoom",
+          "crop": "L’image, placée dans son carré. Fais-la glisser pour la déplacer.",
+          "save": "Enregistrer",
+          "saving": "Enregistrement…",
+          "error": {
+            "upload": "Impossible d’envoyer l’image. Réessaie.",
+            "offline": "Tu es hors ligne : l’image ne peut pas être envoyée.",
+            "signed_out": "Connecte-toi pour envoyer une image.",
+            "too_large": "Cette image est trop lourde.",
+            "open": "Impossible d’ouvrir cette image. Choisis un PNG ou un JPEG.",
+            "save": "Impossible d’enregistrer le projet. Réessaie.",
+            "save_outdated": "Helm doit être mis à jour sur cet ordinateur pour enregistrer les icônes. Mets-le à jour, puis réessaie.",
+            "save_gone": "Ce projet a été retiré sur un autre appareil.",
+            "save_offline": "Helm ne répond pas sur cet ordinateur. Réessaie dans un moment.",
+            "unavailable": "Les images ne sont pas encore disponibles comme icônes pour ton compte. Choisis un emoji ou une couleur."
+          }
+        }
+      },
+      "session": {
+        "new_session": "Nouvelle tâche",
+        "will_delete": "« {title} » sera supprimée définitivement. On ne peut pas revenir en arrière.",
+        "will_delete_some": "{n, plural, one {# tâche sera supprimée} other {# tâches seront supprimées}} définitivement. On ne peut pas revenir en arrière.",
+        "will_delete_with": "{will} {also}",
+        "also_deletes_side": "{n, plural, one {Cela supprime aussi {of, plural, one {sa} other {leur}} tâche annexe.} other {Cela supprime aussi {of, plural, one {ses} other {leurs}} # tâches annexes.}}",
+        "also_deletes_subagents": "{n, plural, one {Cela supprime aussi {of, plural, one {son} other {leur}} sous-agent.} other {Cela supprime aussi {of, plural, one {ses} other {leurs}} # sous-agents.}}",
+        "also_deletes_both": "Cela supprime aussi {of, plural, one {ses} other {leurs}} {subagents, plural, one {# sous-agent} other {# sous-agents}} et {sides, plural, one {# tâche annexe} other {# tâches annexes}}.",
+        "delete_title": "Supprimer la tâche ?",
+        "delete_title_some": "{n, plural, one {Supprimer # tâche ?} other {Supprimer # tâches ?}}",
+        "couldnt_delete": "Impossible de supprimer « {title} »",
+        "rename_title": "Renommer la tâche",
+        "name": "Nom",
+        "name_placeholder": "Nom de la tâche"
+      }
+    },
+    "boundary": {
+      "failed": {
+        "title": "{name} : chargement impossible",
+        "body": "Enregistre de nouveau le fichier une fois corrigé, et tout revient ici."
+      },
+      "screen": {
+        "update_notice": "L’avis de mise à jour",
+        "session_page": "La page de la tâche",
+        "new_chat_page": "La page de nouvelle tâche",
+        "composer": "La zone de saisie",
+        "panel": "Le panneau",
+        "files": "Fichiers",
+        "sidebar": "La barre latérale",
+        "page": "La page",
+        "rail": "Le rail",
+        "title_bar": "La barre de titre",
+        "settings": "Réglages",
+        "update_watch": "La veille des mises à jour",
+        "search": "Rechercher",
+        "new_project": "Nouveau projet",
+        "call": "Parler à Nemo"
+      }
+    },
+    "title_bar": {
+      "hide_details": "Masquer les détails de la tâche",
+      "show_details": "Afficher les détails de la tâche",
+      "panel": "Panneau",
+      "panel_tooltip": "Panneau  {key}"
+    },
+    "page": {
+      "plugin": "Plugin",
+      "plugin_off": "Son plugin n’est pas activé en ce moment.",
+      "resize_files": "Redimensionner les fichiers"
+    },
+    "keys": {
+      "title": {
+        "shell_new_chat": "Nouvelle tâche",
+        "shell_new_project": "Nouveau projet",
+        "shell_archive": "Archiver la tâche",
+        "shell_pin": "Épingler ou désépingler cette tâche",
+        "shell_model_picker": "Choisir le modèle",
+        "shell_toggle_sidebar": "Afficher ou masquer la barre latérale",
+        "shell_toggle_files": "Afficher ou masquer le panneau",
+        "shell_toggle_files_tab": "Afficher ou masquer les fichiers",
+        "shell_toggle_terminal": "Afficher ou masquer le terminal",
+        "panel_annotate": "Annoter un élément",
+        "panel_new_browser_tab": "Nouvel onglet de navigateur",
+        "panel_focus_address": "Ouvrir une adresse",
+        "panel_reload_page": "Recharger la page",
+        "shell_next_session": "Tâche suivante",
+        "shell_previous_session": "Tâche précédente",
+        "session_n": "Tâche {i}",
+        "shell_palette": "Rechercher",
+        "shell_check_updates": "Chercher les mises à jour…",
+        "shell_settings": "Réglages",
+        "shell_find": "Rechercher",
+        "shell_close": "Fermer",
+        "shell_reload": "Recharger Helm",
+        "shell_reload_interface": "Recharger l’interface",
+        "shell_dictate": "Maintenir pour dicter",
+        "shell_talk_to_nemo": "Maintenir pour parler à Nemo",
+        "shell_call_nemo": "Appeler Nemo ou raccrocher",
+        "shell_mute_nemo": "Couper ou rétablir le micro de l’appel",
+        "shell_focus_composer": "Aller à la zone de saisie"
+      },
+      "group": {
+        "sessions": "Tâches",
+        "panels": "Panneaux",
+        "go": "Aller",
+        "app": "Application"
+      }
+    },
+    "palette": {
+      "sessions": "Tâches",
+      "open": "Ouvrir",
+      "unarchive": "Désarchiver",
+      "new_chat_in": "Nouvelle tâche dans…",
+      "search_projects": "Rechercher un projet…",
+      "projects": "Projets",
+      "start": "Commencer",
+      "no_project": "Aucun projet",
+      "no_projects": "Aucun projet pour l’instant",
+      "scheme": {
+        "system": "Système",
+        "light": "Clair",
+        "dark": "Sombre"
+      },
+      "theme": "Mode",
+      "use_template": "Utiliser le gabarit : {name}",
+      "templates": "Gabarits",
+      "use_theme": "Utiliser le thème : {name}",
+      "themes": "Thèmes",
+      "use": "Utiliser",
+      "recent_files": "Fichiers récents",
+      "files": "Fichiers",
+      "in_files": "Dans les fichiers",
+      "new_chat": "Nouvelle tâche",
+      "actions": "Actions",
+      "new_project": "Nouveau projet",
+      "toggle_sidebar": "Afficher ou masquer la barre latérale",
+      "archive_session": "Archiver la tâche",
+      "settings": "Réglages",
+      "settings_page": "Réglages : {title}",
+      "go_to": "Aller à",
+      "frosted_glass": "Verre givré",
+      "search": "Rechercher des tâches, des commandes et des fichiers…",
+      "app": "Application",
+      "reload_zeron": "Recharger Helm",
+      "reload_interface": "Recharger l’interface",
+      "commands": "Commandes",
+      "run": "Lancer",
+      "default_interface": "Utiliser Helm v3"
+    },
+    "add_project": {
+      "something_went_wrong": "Un problème est survenu",
+      "not_connected": "L’appareil n’est pas connecté",
+      "no_folder_at": "Aucun dossier à {path}",
+      "not_a_folder": "{path} n’est pas un dossier",
+      "couldnt_add": "Impossible d’ajouter le projet",
+      "go_to": "Aller à",
+      "open": "Ouvrir",
+      "add_project": "Ajouter un projet",
+      "search_folders": "Rechercher un dossier…",
+      "loading_folders": "Chargement des dossiers…",
+      "add_this_folder": "Ajouter ce dossier",
+      "add": "Ajouter",
+      "folders": "Dossiers",
+      "folder_failed_hint": "Reviens avec ←, ou essaie un autre dossier.",
+      "no_folders_match": "Aucun dossier ne correspond",
+      "no_folders_hint": "Tape un chemin comme ~/code ou /mnt pour y aller.",
+      "in_home": "Dans le dossier personnel",
+      "clone_here": "Cloner {repo} ici",
+      "clone_section": "Cloner",
+      "clone": "Cloner",
+      "cloning": "Clonage de {repo}…",
+      "couldnt_clone": "Impossible de cloner {repo}",
+      "search_locations": "Rechercher un emplacement…",
+      "loading_locations": "Chargement des emplacements…",
+      "no_locations": "Aucun emplacement trouvé",
+      "no_locations_hint": "Essaie Dossier personnel ou le nom d’un disque.",
+      "home": "Dossier personnel",
+      "locations": "Emplacements",
+      "devices": "Appareils",
+      "offline": "Hors ligne",
+      "title": "Nouveau projet",
+      "search_devices": "Rechercher un appareil…",
+      "no_devices": "Aucun appareil trouvé",
+      "no_devices_hint": "Essaie un autre nom d’appareil.",
+      "private": "Privé",
+      "on_device": "Sur {device}"
+    },
+    "updates": {
+      "available": "Mise à jour disponible",
+      "button": "{n, plural, one {# mise à jour} other {# mises à jour}}",
+      "check_again": "Vérifier de nouveau",
+      "copied": "Copié. Lance-la sur {device}",
+      "copy_command": "Copier la commande",
+      "downloading": "Téléchargement…",
+      "failed": "La mise à jour a échoué",
+      "failed_named": "Impossible de mettre {name} à jour",
+      "installing": "Installation…",
+      "manual": "à faire à la main",
+      "not_applied": "Helm n’a pas été mis à jour",
+      "not_applied_body": "Il a redémarré avec la même version. Tu peux réessayer avec le bouton de mise à jour.",
+      "offline": "Hors ligne",
+      "on_that_device": "se met à jour depuis cet appareil",
+      "plan_agents": "Les agents attendent la fin de ce qui tourne",
+      "plan_chats": "{n, plural, one {Arrête # tâche en cours. Elle reprend après le redémarrage} other {Arrête # tâches en cours. Elles reprennent après le redémarrage}}",
+      "plan_here": "Télécharge Helm pour cet appareil, puis te demande de redémarrer",
+      "preparing": "Préparation…",
+      "ready": "{version} est prête. Redémarre pour terminer",
+      "restart": "Redémarrer",
+      "retry": "Réessayer",
+      "stops_chats": "{n, plural, one {Arrête # tâche en cours, qui reprend ensuite} other {Arrête # tâches en cours, qui reprennent ensuite}}",
+      "this_device": "Cet appareil",
+      "title": "Mises à jour",
+      "update": "Mettre à jour",
+      "update_all": "Tout mettre à jour",
+      "update_anyway": "Mettre à jour quand même",
+      "update_there": "{versions} · mise à jour depuis cet appareil-là",
+      "updated": "Mis à jour",
+      "updated_to": "Mis à jour vers la {version}",
+      "verifying": "Vérification…",
+      "version": "Version {version} disponible",
+      "view_steps": "Voir les étapes",
+      "waiting": "Attend la fin du travail en cours",
+      "all_title": "Tout mettre à jour ?",
+      "all_count": "{n, plural, one {# mise à jour} other {# mises à jour}}",
+      "all_count_devices": "{n, plural, one {# mise à jour} other {# mises à jour}} sur {devices} appareils",
+      "not_included": "Non compris",
+      "skip": "Ignorer",
+      "skip_all": "Tout ignorer",
+      "skipped": "{n, plural, one {# mise à jour ignorée} other {# mises à jour ignorées}}",
+      "skipped_body": "Tu la reverras quand une version plus récente sortira",
+      "undo": "Annuler",
+      "skip_hint": "Masquer jusqu’à la prochaine version"
+    },
+    "activity": {
+      "wake": "Réveiller",
+      "sleep": {
+        "title": "Veille",
+        "choice": "{name} · {when}",
+        "in_hour": "Dans 1 heure",
+        "in_hours": "Dans 3 heures",
+        "evening": "Ce soir",
+        "tomorrow": "Demain",
+        "next_week": "La semaine prochaine",
+        "custom": "Choisir…",
+        "custom_title": "En veille jusqu’à",
+        "failed": "Impossible de mettre cette tâche en veille",
+        "needs_update": "Helm doit être mis à jour sur l’appareil de cette tâche pour la mettre en veille.",
+        "until_when": "{day} {date} à {time}"
+      },
+      "stop_waiting": "Ne plus attendre",
+      "stop_waiting_failed": "Impossible d’arrêter l’attente",
+      "wake_failed": "Impossible de réveiller cette tâche",
+      "waiting_more": "{first} et {n} de plus",
+      "waiting_on_chat": "Une autre tâche",
+      "stop_delegated": "Arrêter les sous-agents",
+      "stop_delegated_failed": "Impossible d’arrêter les sous-agents"
+    },
+    "nemo": {
+      "open": "Aller à Nemo",
+      "portrait": {
+        "idle": "Nemo, le capitaine",
+        "listening": "Nemo, le capitaine, écoute",
+        "thinking": "Nemo, le capitaine, réfléchit",
+        "speaking": "Nemo, le capitaine, parle"
+      },
+      "off_call": "Pas en appel",
+      "waits": "Attend ton accord",
+      "listening": "Écoute",
+      "thinking": "Réfléchit",
+      "speaking": "Parle",
+      "muted": "Micro coupé",
+      "call": {
+        "hold": "Maintenir pour parler à Nemo",
+        "hold_hint": "Garde-le enfoncé pendant que tu parles, puis relâche.",
+        "listening": "Je t’écoute…",
+        "hearing": "Je comprends ce que tu as dit…",
+        "send_now": "Envoyer maintenant",
+        "nothing_heard": "Nemo n’a rien entendu",
+        "no_model": "Nemo ne peut pas encore t’entendre",
+        "no_model_body": "Télécharge un modèle de parole : il écoute sur cet ordinateur, et rien de ce que tu dis n’en sort.",
+        "no_microphone": "Aucun microphone trouvé",
+        "no_microphone_body": "Branches-en un, ou choisis-le dans les réglages.",
+        "couldnt_listen": "Nemo n’a pas pu écouter",
+        "couldnt_send": "Nemo n’a pas reçu tes mots",
+        "couldnt_speak": "Nemo n’a pas pu parler",
+        "no_voice": "Nemo te répondra par écrit",
+        "no_voice_body": "Télécharge sa voix pour l’entendre.",
+        "set_up": "Préparer",
+        "start": "Appeler Nemo",
+        "hang_up": "Raccrocher",
+        "mute": "Couper le microphone",
+        "unmute": "Rétablir le microphone",
+        "bar": "L’appel avec Nemo",
+        "busy": "Le microphone est occupé",
+        "busy_body": "Une dictée ou une autre fenêtre l’utilise. Réessaie quand ce sera fini.",
+        "offer": "En parler avec Nemo ?"
+      }
+    },
+    "quota": {
+      "title": "Ce qu’il reste de tes abonnements",
+      "label": "{name} : il reste {percent} %",
+      "left": "Il reste {percent} %",
+      "window": "{window} : il reste {percent} %"
+    },
+    "shown": {
+      "page": "Nemo a une page à te montrer : {title}",
+      "preview": "Nemo veut te montrer l’aperçu de « {title} »",
+      "file": "Nemo veut te montrer un fichier de « {title} »",
+      "changes": "Nemo veut te montrer les changements de « {title} »",
+      "see": "Voir"
+    }
+  },
+  "onboarding": {
+    "skip_for_now": "Passer pour l’instant",
+    "appearance": {
+      "title": "Mets-le à ton goût",
+      "body": "Choisis une apparence. Tu peux en changer quand tu veux dans les réglages."
+    },
+    "done": {
+      "local": {
+        "label": "Les tâches restent sur cet ordinateur",
+        "description": "Rien n’est envoyé à un serveur de Helm : il n’y en a pas."
+      },
+      "open_zeron": "Ouvrir Helm",
+      "title": "Tout est prêt",
+      "body": "Voici ce qui est en place."
+    },
+    "providers": {
+      "title_install": "Installe un agent",
+      "title": "Tes agents",
+      "looking": "Recherche d’agents de code sur cet ordinateur…",
+      "unavailable": "Helm fait tourner les agents de code que tu utilises déjà.",
+      "none": "Il n’y en a pas encore sur cet ordinateur. Installes-en un pour continuer.",
+      "found": "{n, plural, one {# agent trouvé sur cet ordinateur. Connecte-toi à ceux que tu veux utiliser.} other {# agents trouvés sur cet ordinateur. Connecte-toi à ceux que tu veux utiliser.}}",
+      "this_mac": "cet ordinateur"
+    },
+    "welcome": {
+      "title": "Bienvenue\ndans Helm",
+      "lines": {
+        "agents": "Fais travailler plusieurs agents de code côte à côte.",
+        "local": "Tes tâches et ton code restent sur cet ordinateur.",
+        "account": "Pas de compte à créer : utilise les abonnements que tu as."
+      },
+      "start": "Commencer"
+    }
+  },
+  "intro": {
+    "headline": {
+      "your": "Tes",
+      "agents": "agents,",
+      "anywhere": "partout."
+    },
+    "get_started": "Commencer"
+  },
+  "chat": {
+    "init": {
+      "couldnt_show": "{what} : affichage impossible",
+      "home": "La page de nouvelle tâche",
+      "session": "Cette tâche",
+      "composer": "La zone de saisie"
+    },
+    "session": {
+      "missing_title": "Cette tâche n’est pas ici",
+      "missing_body": "Elle a peut-être été archivée, ou se trouve sur un appareil qui n’est pas encore synchronisé.",
+      "new_chat": "Nouvelle tâche",
+      "offline_title": "Impossible de charger cette tâche pour le moment",
+      "offline_body": "Helm l’affichera dès qu’il pourra de nouveau joindre tes agents."
+    },
+    "home": {
+      "title": "Ajoute un projet pour commencer",
+      "body": "Un projet est un dossier sur l’un de tes appareils.",
+      "action": "Ajouter un projet"
+    },
+    "link_notice": {
+      "the_host": "l’hôte",
+      "unreachable": "Impossible de joindre {host} : les messages partiront dès qu’il répondra."
+    },
+    "lane_tab": {
+      "subagent": "Sous-agent",
+      "side_chat": "Tâche annexe",
+      "placeholder": "Demande à la tâche annexe…",
+      "didnt_send": "Ton message n’est pas parti",
+      "file_too_large": "Ce fichier est trop lourd (24 Mo au maximum).",
+      "couldnt_fork": "Impossible de dupliquer cette tâche",
+      "forking": "Duplication…",
+      "retry": "Réessayer"
+    },
+    "lanes": {
+      "subagent": "Sous-agent",
+      "need_conversation": "Lance la tâche avant de créer une tâche annexe.",
+      "new_side_chat": "Nouvelle tâche annexe",
+      "side_chat": "Tâche annexe",
+      "couldnt_create": "Impossible de créer la tâche annexe."
+    },
+    "zeron_commands": {
+      "model": "Helm : choisir l’agent, le modèle et la réflexion",
+      "new": "Helm : lancer une nouvelle tâche",
+      "resume": "Helm : chercher et ouvrir des tâches",
+      "settings": "Helm : ouvrir les réglages",
+      "files": "Helm : ouvrir les fichiers du projet",
+      "terminal": "Helm : ouvrir un terminal",
+      "rename": "Helm : renommer cette tâche",
+      "stop": "Helm : arrêter le travail en cours"
+    },
+    "find": {
+      "no_results": "Aucun résultat",
+      "tally": "{at} sur {n}",
+      "toolbar": "Rechercher dans la tâche",
+      "find": "Rechercher",
+      "previous": "Résultat précédent",
+      "next": "Résultat suivant"
+    },
+    "appshots": {
+      "limit": "Retire un Appshot avant d’en ajouter un autre (96 Mo au maximum).",
+      "couldnt_capture": "Impossible de prendre un Appshot"
+    },
+    "chat_links": {
+      "untitled": "Tâche sans titre"
+    },
+    "invocations": {
+      "couldnt_list": "Impossible de lister les commandes"
+    },
+    "reply_images": {
+      "couldnt_read": "Lecture impossible"
+    },
+    "where": {
+      "ago": {
+        "just_now": "à l’instant",
+        "minutes": "il y a {n} min",
+        "hours": "il y a {n} h",
+        "days": "il y a {n} j"
+      },
+      "device": {
+        "offline": "Hors ligne",
+        "offline_seen": "Hors ligne · vu {ago}"
+      },
+      "project": {
+        "missing": "Projet introuvable",
+        "elsewhere": "Sur un autre appareil",
+        "gone": "N’est plus sur cet appareil"
+      },
+      "branch": {
+        "current": "Actuelle",
+        "worktree": "Worktree"
+      },
+      "branches_empty": {
+        "no_matches": "Aucun résultat",
+        "no_matches_hint": "Aucune branche ne correspond à « {query} »",
+        "loading": "Chargement des branches…",
+        "offline": "Appareil hors ligne",
+        "offline_hint": "Ses branches s’afficheront à son retour.",
+        "error": "Impossible de lire les branches",
+        "error_hint": "Git n’a pas répondu pour ce projet.",
+        "none": "Aucune branche",
+        "none_hint": "Le dossier de ce projet n’en a pas encore."
+      },
+      "blocked": {
+        "project_gone": "Ce projet n’est plus là. Choisis-en un autre, ou aucun."
+      }
+    },
+    "composer": {
+      "account_not_switched": "Impossible de changer de compte",
+      "placeholder": "Demande ce que tu veux, @ pour mentionner…",
+      "comments": "{n, plural, one {# commentaire} other {# commentaires}}",
+      "edit_conflict": "Le message en attente a changé entre-temps : ta modification n’est pas enregistrée",
+      "edit_not_saved": "Ta modification n’est pas enregistrée",
+      "didnt_send": "Ton message n’est pas parti",
+      "file_too_large": "Ce fichier est trop lourd (24 Mo au maximum).",
+      "starting": "Démarrage de la tâche…",
+      "didnt_start": "La tâche n’a pas démarré",
+      "attach_files": "Joindre des fichiers",
+      "edit_locked": "Ce message est en cours de modification sur un autre appareil",
+      "edit_unavailable": "Ce message ne peut pas être modifié maintenant",
+      "couldnt_stop_task": "Impossible d’arrêter ce processus",
+      "commands_or_skills": "commandes ou compétences",
+      "drop_to_mention": "Dépose pour mentionner",
+      "mention_sections": {
+        "files": "Fichiers",
+        "chats": "Tâches",
+        "attachments": "Pièces jointes"
+      },
+      "attachment_kind": {
+        "comment": "Commentaire",
+        "quote": "Citation",
+        "annotation": "Annotation",
+        "chat": "Tâche",
+        "appshot": "Appshot",
+        "image": "Image",
+        "file": "Fichier"
+      }
+    },
+    "dictation": {
+      "failed": "La dictée s’est arrêtée",
+      "hold": "Maintenir pour dicter",
+      "hold_hint": "Maintiens le microphone ou le raccourci pendant que tu parles.",
+      "no_speech": "Aucune parole reconnue. Ton brouillon n’a pas changé.",
+      "late": "Transcription toujours en cours",
+      "late_body": "Les mots arriveront dans ton brouillon dès qu’ils seront prêts. Échap pour arrêter.",
+      "transcribing": "Transcription…",
+      "starting": "Démarrage…",
+      "upgrade": {
+        "title": "Téléchargement de {name}",
+        "body": "Il remplace le modèle Cohere que tu utilisais ({size} Go).",
+        "waits": "Ton modèle de parole se télécharge encore",
+        "progress": "{done} sur {total} Go. Tu pourras dicter une fois terminé.",
+        "ready": "Le nouveau modèle Cohere est prêt",
+        "failed": "Impossible de télécharger le nouveau modèle Cohere",
+        "retry": "Réessayer"
+      },
+      "on_call": "Tu es en appel avec Nemo",
+      "on_call_body": "Raccroche pour dicter."
+    },
+    "turn_state": {
+      "interrupted": "Interrompu",
+      "the_host": "son ordinateur",
+      "unreachable": "Interrompu : impossible de joindre {host}"
+    },
+    "delegates": {
+      "allow": "Autoriser une fois",
+      "deny": "Refuser",
+      "answer": "Répondre dans sa tâche",
+      "other": "Autre chose",
+      "failed": "Impossible de répondre à ce sous-agent",
+      "stop_failed": "Impossible d’arrêter ce sous-agent"
+    },
+    "queue_age": {
+      "ago_minutes": "{n, plural, one {il y a # minute} other {il y a # minutes}}",
+      "ago_hours": "{n, plural, one {il y a # heure} other {il y a # heures}}",
+      "ago_days": "{n, plural, one {il y a # jour} other {il y a # jours}}"
+    },
+    "outcome": {
+      "label": "Que faire du travail de cette tâche",
+      "title": "Essaie le résultat, puis décide.",
+      "one_file": "1 fichier changé (+{add} −{del}), à part de ton projet.",
+      "files": "{n} fichiers changés (+{add} −{del}), à part de ton projet.",
+      "keep": "Garder",
+      "keep_again": "Garder de nouveau",
+      "change": "Changer",
+      "discard": "Jeter",
+      "kept": "Gardé dans {branch}",
+      "discarded": "Jeté",
+      "discard_title": "Jeter le travail de cette tâche ?",
+      "discard_body": "Ce qu’elle a changé est supprimé définitivement. Ton projet reste comme il est.",
+      "and_more": "{files} et {n} de plus",
+      "merge_request": "Fusionne la branche {branch} dans la tienne et résous les conflits dans {files}, en gardant l’intention des deux côtés.",
+      "conflict": {
+        "title": "{branch} et cette tâche ont changé les mêmes lignes.",
+        "body": "Dans {files}. Rien n’a été touché. Laisse la tâche démêler ça, puis garde de nouveau.",
+        "ask": "Demander à la tâche de démêler ça"
+      },
+      "blocked": {
+        "title": "Tu as du travail sans commit dans les mêmes fichiers.",
+        "body": "Dans {files}. Rien n’a été touché. Fais un commit ou mets-le de côté, puis garde de nouveau."
+      },
+      "failed": {
+        "title": "Ça n’a pas marché. Rien n’est perdu."
+      },
+      "title_paused": "Pas terminé, mais tu peux déjà décider."
+    },
+    "nemo": {
+      "brain": "Cerveau de Nemo",
+      "brain_on": "Cerveau : {model}",
+      "brain_hint": "Ce avec quoi Nemo réfléchit. Un changement s’applique à la prochaine conversation ; tes tâches gardent leurs propres agents.",
+      "auto": "Choisi par Helm",
+      "auto_hint": "Un modèle rapide, sur l’abonnement où il reste le plus",
+      "brain_next": "La prochaine conversation de Nemo l’utilisera",
+      "fresh": "Nouvelle conversation",
+      "placeholder": "Dis à Nemo ce que tu veux faire",
+      "hello": "On met le cap où ?",
+      "what": "Dis ce que tu veux, avec tes mots. Nemo trouve le projet, met des agents au travail et te prévient quand c’est fini.",
+      "failed": "Impossible d’ouvrir la conversation de Nemo",
+      "no_brain_title": "Nemo a besoin d’un agent pour réfléchir",
+      "no_brain_body": "Installe Claude Code ou Codex et connecte-toi, puis reviens ici.",
+      "no_brain_action": "Préparer",
+      "ask": {
+        "label": "Ce que Nemo te demande",
+        "allow": "Autoriser",
+        "refuse": "Refuser",
+        "failed": "Ça n’a pas pu se faire",
+        "keep": "Garder le travail de « {title} » ?",
+        "discard": "Jeter définitivement le travail de « {title} » ?",
+        "push": "Pousser le projet {title} ?",
+        "start": "Cinq agents sont au travail. En lancer un autre pour « {title} » ?",
+        "message": "Écrire à ta tâche « {title} » ?",
+        "answer": "Répondre à ta tâche « {title} » ?",
+        "stop": "Arrêter ta tâche « {title} » ?",
+        "rename": "Renommer ta tâche « {title} » ?"
+      },
+      "memory": {
+        "button": "Mémoire",
+        "title": "Ce que Nemo retient",
+        "body": "Tes préférences et l’essentiel de chaque projet, dans des fichiers texte sur cet ordinateur. Nemo les lit au début de chaque conversation. Ce que tu changes ou supprimes le reste.",
+        "empty": "Rien pour l’instant. Dis à Nemo « retiens que… », ou laisse Nemo noter ce qui compte au fil de vos échanges.",
+        "preferences": "Tes préférences",
+        "lines": "{n, plural, one {# ligne} other {# lignes}}",
+        "open": "Ouvrir",
+        "sure": "Supprimer définitivement ce souvenir ?",
+        "unread": "Impossible de lire la mémoire de Nemo",
+        "unopened": "Impossible d’ouvrir le fichier",
+        "undeleted": "Impossible de supprimer le souvenir"
+      }
+    },
+    "quota": {
+      "label": "Cette tâche n’a plus de quota",
+      "title": "{name} n’a plus de quota",
+      "back_at": "Rien n’est perdu. Son quota revient à {at}.",
+      "back_unknown": "Rien n’est perdu. Helm ne sait pas quand son quota revient.",
+      "waits": "Elle reprend toute seule à {at}.",
+      "elsewhere": "Continuer avec {name} (il reste {percent} %)",
+      "elsewhere_unknown": "Continuer avec {name} (quota inconnu)",
+      "wait": "Attendre son retour",
+      "no_wait": "Ne pas attendre",
+      "again": "Réessayer",
+      "failed": "La tâche n’a pas pu continuer"
+    }
+  },
+  "panel": {
+    "tab": {
+      "plugin": "Plugin",
+      "browser": "Navigateur",
+      "files": "Fichiers",
+      "terminal": "Terminal {n}",
+      "actions": "Actions de l’onglet",
+      "close": "Fermer l’onglet",
+      "close_tooltip": "Fermer l’onglet  {key}",
+      "close_others": "Fermer les autres onglets",
+      "close_left": "Fermer les onglets à gauche",
+      "close_right": "Fermer les onglets à droite",
+      "unsaved": "Modifications non enregistrées"
+    },
+    "strip": {
+      "label": "Onglets du panneau",
+      "new_tab": "Nouvel onglet",
+      "expand": "Agrandir le panneau",
+      "collapse": "Réduire le panneau"
+    },
+    "empty": {
+      "browser": "Navigateur",
+      "files": "Lecteur de fichiers",
+      "terminal": "Terminal",
+      "title": "Ouvre un onglet",
+      "side_chat": "Tâche annexe",
+      "fork": "Dupliquer la tâche"
+    },
+    "plugin_off": "Son plugin n’est pas activé en ce moment.",
+    "broken": {
+      "browser": {
+        "title": "Le navigateur ne s’est pas chargé",
+        "body": "Enregistre de nouveau le fichier une fois corrigé, et tout revient ici."
+      },
+      "terminals": {
+        "title": "Les terminaux ne se sont pas chargés",
+        "body": "Enregistre de nouveau le fichier une fois corrigé, et ils reviennent ici."
+      },
+      "tab": {
+        "title": "Cet onglet ne s’est pas chargé",
+        "body": "Enregistre de nouveau le fichier une fois corrigé, et il revient ici tel quel."
+      }
+    },
+    "escape_hint": "Échap ramène à l’onglet du fichier",
+    "nothing": {
+      "title": "Rien d’ouvert",
+      "body": "Ouvre une tâche pour utiliser son panneau."
+    },
+    "close_question": {
+      "title": "Fermer cet onglet ?",
+      "running": "Quelque chose tourne encore dans « {title} ». Fermer l’onglet l’arrête.",
+      "unsaved": "« {title} » a des changements non enregistrés. Fermer l’onglet les abandonne."
+    },
+    "terminal": {
+      "no_session": "Cet onglet n’a pas de tâche où tourner.",
+      "offline": "Helm ne peut pas joindre l’appareil de cette tâche en ce moment.",
+      "update": "Mets Helm à jour pour utiliser les terminaux ici.",
+      "failed": "Le terminal ne s’est pas ouvert",
+      "label": "Terminal"
+    },
+    "browser": {
+      "command": {
+        "annotate": "Annoter un élément",
+        "new_tab": "Nouvel onglet de navigateur",
+        "open_location": "Ouvrir une adresse",
+        "reload": "Recharger la page",
+        "zoom_in": "Zoom avant",
+        "zoom_out": "Zoom arrière",
+        "zoom_reset": "Taille réelle"
+      },
+      "bar": "Navigateur",
+      "history": "Historique",
+      "forward": "Suivant",
+      "address": "Adresse",
+      "address_placeholder": "Site web ou localhost:3000",
+      "page_controls": "Page",
+      "stop": "Arrêter",
+      "annotate": "Annoter",
+      "annotate_tooltip": "Annoter un élément  {key}",
+      "open_in_browser": "Ouvrir dans le navigateur",
+      "find": {
+        "no_results": "Aucun résultat",
+        "tally": "{current} sur {count}",
+        "label": "Rechercher dans la page",
+        "placeholder": "Rechercher",
+        "previous": "Résultat précédent",
+        "next": "Résultat suivant"
+      },
+      "start": {
+        "open_preview": "Ouvrir l’aperçu de {name}",
+        "preview_title": "Vois ton travail en direct",
+        "browse_title": "Navigue à côté de la tâche",
+        "preview_body": "Un serveur de développement qui tourne dans ce projet, ou n’importe quel site ou adresse localhost ci-dessus.",
+        "looking": "Recherche de serveurs de développement dans ce projet…",
+        "body": "Saisis un site ou une adresse localhost. Désigne des parties de la page pour les joindre à ton message."
+      },
+      "web_page": "Page web",
+      "offline_title": "Tu es hors ligne",
+      "offline_body": "Vérifie la connexion, puis réessaie.",
+      "failed_title": "Impossible de charger cette page",
+      "note": {
+        "label": "Note d’annotation",
+        "field": "Note",
+        "placeholder": "Ajoute une note…"
+      },
+      "zoom": {
+        "reset": "Rétablir le zoom",
+        "reset_to": "Zoom {level}, rétablir le zoom normal"
+      },
+      "more": "Plus",
+      "menu": {
+        "zoom": "Zoom {level}",
+        "copy_link": "Copier le lien",
+        "inspect": "Inspecter la page",
+        "history": "Historique…",
+        "settings": "Réglages du navigateur…"
+      },
+      "file_title": "Ce fichier ne peut pas s’afficher ici",
+      "file_body": "Ouvre-le dans ton navigateur habituel pour le télécharger.",
+      "suggest": {
+        "label": "Suggestions",
+        "go": "Ouvrir l’adresse",
+        "search": "Rechercher avec {engine}",
+        "dev_server": "Serveur de développement",
+        "remove": "Retirer {page} de l’historique"
+      },
+      "navigation": "Navigation",
+      "annotate_page": {
+        "hint": "Désigne un élément, ou trace une zone",
+        "keys": "Maj-clic pour ajouter · Échap pour terminer",
+        "selected": "{n} sélectionnés",
+        "region": "zone"
+      },
+      "download": {
+        "label": "Téléchargements",
+        "untitled": "Téléchargement",
+        "asking": "Choisis où l’enregistrer…",
+        "percent": "{n} %",
+        "saved": "Enregistré",
+        "failed": "Téléchargement impossible",
+        "failed_why": "Téléchargement impossible : {why}",
+        "show": "Afficher dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+        "dismiss": "Fermer {name}",
+        "saving": "Enregistrement…"
+      },
+      "dismiss_error": "Fermer"
+    },
+    "browser_api": {
+      "empty": "Saisis un site web ou une adresse localhost.",
+      "invalid_characters": "Cette adresse contient des caractères interdits.",
+      "local_file": "Le navigateur n’ouvre pas les fichiers locaux. Ouvre-les depuis Fichiers ou par un lien dans la tâche.",
+      "invalid": "Saisis un site web ou une adresse localhost valide.",
+      "scheme": "Seules les adresses http et https sont acceptées.",
+      "credentials": "Utilise une adresse sans nom d’utilisateur ni mot de passe."
+    },
+    "home": {
+      "label": "Accueil de la tâche",
+      "open": "Ouvrir",
+      "unknown_device": "Appareil inconnu",
+      "away": "Absent : injoignable pour l’instant",
+      "no_project": "Aucun projet",
+      "actions": "Actions",
+      "actions_loading": "Chargement des actions…",
+      "retry": "Réessayer",
+      "add_action": "Ajouter une action",
+      "setup_suffix": "{name} (préparation)",
+      "edit_action": "Modifier l’action",
+      "edit_named": "Modifier {name}",
+      "run_named": "Lancer {name}",
+      "import": "Importer",
+      "import_named": "Importer {name}",
+      "side_chats": "Tâches annexes",
+      "subagents": "Sous-agents",
+      "open_side": "Ouvrir la tâche annexe {title}",
+      "open_subagent": "Ouvrir le sous-agent {title}",
+      "working_first": "En cours d’abord",
+      "mark_all_read": "Marquer les terminées comme lues",
+      "new_side_in": "Nouvelle tâche annexe dans {name}",
+      "new_side_on": "Nouvelle tâche annexe sur {name}",
+      "editor": {
+        "add_title": "Ajouter une action",
+        "edit_title": "Modifier l’action",
+        "name": "Nom",
+        "command": "Commande",
+        "icon": "Icône",
+        "setup": "Lancer automatiquement à la création d’un worktree",
+        "save": "Enregistrer l’action",
+        "saving": "Enregistrement…",
+        "delete": "Supprimer l’action",
+        "delete_title": "Supprimer l’action ?",
+        "delete_body": "« {name} » sera supprimée définitivement.",
+        "delete_confirm": "Supprimer",
+        "err_name": "L’action doit avoir un nom",
+        "err_name_long": "Le nom de l’action ne doit pas dépasser 80 caractères",
+        "err_command": "L’action doit avoir une commande",
+        "err_command_long": "La commande de l’action ne doit pas dépasser 16384 octets",
+        "icon_play": "Lancer",
+        "icon_test": "Tester",
+        "icon_lint": "Vérifier le style",
+        "icon_configure": "Configurer",
+        "icon_build": "Construire",
+        "icon_debug": "Déboguer"
+      },
+      "ports": "Ports",
+      "port_open_external": "Ouvrir dans le navigateur habituel",
+      "port_copy": "Copier l’URL",
+      "port_copied": "URL copiée",
+      "port_closed": "Fermé",
+      "previews_unavailable": "Les aperçus locaux ne sont pas disponibles en ce moment"
+    },
+    "places": {
+      "label": "Vues",
+      "preview": "Aperçu",
+      "changes": "Changements",
+      "files": "Fichiers",
+      "terminal": "Terminal"
+    }
+  },
+  "files": {
+    "name_fallback": "Fichiers",
+    "delete": {
+      "title": "Supprimer définitivement ?",
+      "one": "« {name} » sera supprimé du disque, sans passer par la corbeille. On ne peut pas revenir en arrière.",
+      "many": "{n} éléments seront supprimés du disque, sans passer par la corbeille. On ne peut pas revenir en arrière."
+    },
+    "comment": {
+      "placeholder": "Laisse un commentaire",
+      "submit": "Commenter",
+      "you": "Toi"
+    },
+    "unreachable": {
+      "title": "Impossible de joindre ces fichiers",
+      "body": "L’appareil où tourne cette tâche ne répond pas."
+    },
+    "unreadable": {
+      "title": "Impossible de lire ces fichiers",
+      "body": "Helm n’a pas pu lister ce dossier."
+    },
+    "none": {
+      "title": "Aucun fichier ici",
+      "body": "Ouvre une tâche dans un projet pour voir ses fichiers."
+    },
+    "broken": {
+      "title": "Les fichiers ne se sont pas chargés",
+      "body": "Enregistre de nouveau le fichier une fois corrigé, et ils reviennent ici tels quels."
+    },
+    "workspace": {
+      "offline": "Helm ne peut pas joindre l’appareil de cette tâche en ce moment.",
+      "unreadable_text": "Ce n’est pas du texte que Helm sait lire.",
+      "not_remade": "Impossible de recréer {name}",
+      "not_saved": "Impossible d’enregistrer {name}",
+      "not_read_yet": "Il n’a pas encore été lu sur le disque.",
+      "cant_save_here": "{name} ne peut pas être enregistré ici",
+      "read_only": "Helm peut afficher ce fichier, mais pas y écrire.",
+      "not_moved": "Impossible de déplacer {name}",
+      "changed": "Il a changé entre-temps. Réessaie.",
+      "cant_rename": "Les fichiers ne peuvent pas être renommés ici",
+      "cant_move": "Les fichiers ne peuvent pas être déplacés ici",
+      "not_made": "Impossible de créer {name}",
+      "cant_delete": "Les fichiers ne peuvent pas être supprimés ici",
+      "not_deleted": "Impossible de supprimer {name}",
+      "not_revealed": "Impossible d’afficher {name} dans {platform, select, linux {le gestionnaire de fichiers} windows {l’Explorateur} other {le Finder}}",
+      "not_opened": "Impossible d’ouvrir {name}"
+    }
+  },
+  "engine": {
+    "update": {
+      "restart": "Redémarrer pour mettre à jour",
+      "out_of_date": "Le moteur de Helm n’est plus à jour",
+      "restart_tip": "Helm s’est mis à jour en arrière-plan. Redémarrer son moteur arrête ce qui y tourne.",
+      "theirs_tip": "Il a été lancé en dehors de cette application : redémarre-le là-bas pour le mettre à jour.",
+      "short": "Moteur pas à jour",
+      "old": "Ce Helm a besoin d’un moteur plus récent",
+      "old_tip": "Son moteur est plus ancien que ce qu’il faut à cette version. Ouvre À propos et mises à jour pour revenir à Stable.",
+      "short_old": "Il faut un moteur plus récent"
+    },
+    "quit": {
+      "working": "{n, plural, one {# tâche travaille encore.} other {# tâches travaillent encore.}}",
+      "detail": "Continuer en arrière-plan jusqu’à la fin, ou tout arrêter maintenant ?",
+      "keep": "Laisser continuer",
+      "stop": "Arrêter maintenant"
+    }
+  },
+  "plugins": {
+    "words": {
+      "place": {
+        "window": "la fenêtre",
+        "sidebar": "la barre latérale",
+        "sidebar_row": "une ligne de la barre latérale",
+        "title_bar": "la barre de titre",
+        "rail": "le rail de la barre latérale",
+        "settings": "Réglages",
+        "new_chat": "une nouvelle tâche",
+        "new_chat_background": "le fond d’une nouvelle tâche",
+        "chat": "une tâche",
+        "chat_header": "l’en-tête d’une tâche",
+        "message": "un message",
+        "message_box": "la zone de saisie",
+        "files_pane": "le volet des fichiers",
+        "file_row": "la ligne d’un fichier",
+        "file_tab": "l’onglet d’un fichier",
+        "open_file": "le fichier ouvert",
+        "side_panel": "le panneau latéral",
+        "chats": "les tâches",
+        "main_window": "la fenêtre principale",
+        "page_area": "la zone de page",
+        "chat_page": "la page d’une tâche",
+        "new_chat_page": "la page de nouvelle tâche",
+        "zeron": "une partie de Helm",
+        "zeron_parts": "des parties de Helm"
+      },
+      "list": "{rest} et {last}",
+      "list_sep": ", ",
+      "none_listed": "aucun indiqué",
+      "programs": "des programmes",
+      "permission": {
+        "ui_add": {
+          "title": "Ajouter des éléments à l’interface de Helm"
+        },
+        "ui_change": {
+          "title": "Changer l’affichage de certains endroits : {places}",
+          "detail": "Il peut masquer, réordonner, renommer ou redessiner ce qui s’y trouve."
+        },
+        "ui_replace": {
+          "title": "Remplacer {places} par sa propre version",
+          "detail": "Son code tourne comme une partie de Helm : il peut faire tout ce que tu peux faire."
+        },
+        "profile_read": {
+          "title": "Voir ton nom, ton nom d’utilisateur et ta photo"
+        },
+        "sessions_read": {
+          "title": "Voir le titre et l’état de tes tâches"
+        },
+        "messages_read": {
+          "title": "Lire les messages de la tâche ouverte"
+        },
+        "account_email": {
+          "title": "Voir ton adresse e-mail"
+        },
+        "files_read": {
+          "title": "Voir le nom et le chemin des fichiers de tes projets"
+        },
+        "panel_tabs": {
+          "title": "Ouvrir des onglets dans le panneau de tes tâches"
+        },
+        "pages_add": {
+          "title": "Ajouter des pages à la barre latérale"
+        },
+        "github": {
+          "title": "Voir tes pull requests sur GitHub",
+          "detail": "Par le GitHub CLI où tu es déjà connecté (gh). Le plugin ne voit jamais tes identifiants."
+        },
+        "github_write": {
+          "title": "Commenter des pull requests en ton nom"
+        },
+        "notifications": {
+          "title": "T’envoyer des notifications",
+          "detail": "Comme toute autre notification, à régler dans Réglages → Notifications."
+        },
+        "usage_read": {
+          "title": "Voir ce que tu as utilisé des forfaits de tes agents",
+          "detail": "L’utilisation de chaque compte, son forfait et sa remise à zéro. Pas à qui est le compte."
+        },
+        "accounts_read": {
+          "title": "Voir les comptes enregistrés de tes agents",
+          "detail": "Lequel est actif, et l’e-mail et le nom de chacun. Jamais un mot de passe ni une connexion."
+        },
+        "accounts_switch": {
+          "title": "Changer le compte que tes agents utilisent",
+          "detail": "Il peut rendre actif un autre compte enregistré. Il ne peut ni se connecter ni retirer un compte."
+        },
+        "accounts_pin": {
+          "title": "Lancer des tâches sur d’autres comptes enregistrés",
+          "detail": "Il peut lancer une tâche sur un compte enregistré autre que le compte actif, et choisir celui d’une nouvelle tâche. Le compte actif reste le même. Il ne peut ni se connecter ni retirer un compte."
+        },
+        "models_read": {
+          "title": "Voir les modèles de tes agents",
+          "detail": "Les modèles, les efforts et les options de chacun, et ce qu’une tâche utilise."
+        },
+        "models_set": {
+          "title": "Changer le modèle que tes tâches utilisent",
+          "detail": "Le modèle, l’effort et les options d’une tâche pour son prochain tour, et ceux des nouvelles tâches."
+        },
+        "messages_send": {
+          "title": "Envoyer des messages à tes agents en ton nom",
+          "detail": "Il peut écrire à n’importe quelle tâche, en lancer de nouvelles et répondre à leurs questions, comme si tu l’avais tapé. Tes agents font ensuite ce qu’il dit."
+        },
+        "links_open": {
+          "title": "Ouvrir des liens",
+          "detail": "Là où tu ouvres tes liens : Réglages → Liens."
+        },
+        "navigate": {
+          "title": "Ouvrir des tâches et des pages"
+        },
+        "compose": {
+          "title": "Mettre du texte dans la zone de saisie",
+          "detail": "Il peut compléter ce que tu as écrit, ou le remplacer. C’est toujours toi qui envoies."
+        },
+        "draft": {
+          "title": "Lire ce que tu tapes dans la zone de saisie, et le mettre de côté",
+          "detail": "Il voit tes mots dans toutes les tâches avant leur envoi, et peut retirer le brouillon puis le remettre plus tard. Il ne l’envoie jamais."
+        },
+        "network": {
+          "title": "Se connecter à internet",
+          "title_any": "Se connecter à n’importe quel site internet",
+          "title_hosts": "Se connecter à ces adresses",
+          "detail_named": "Un hôte nommé peut être sur cet ordinateur ou sur ton réseau."
+        },
+        "clipboard": {
+          "title": "Lire et changer ton presse-papiers"
+        },
+        "files": {
+          "title": "Ouvrir et enregistrer des fichiers que tu choisis"
+        },
+        "web": {
+          "title": "Afficher des pages web"
+        },
+        "windows": {
+          "title": "Ouvrir ses propres fenêtres"
+        },
+        "scene3d": {
+          "title": "Dessiner des scènes 3D"
+        },
+        "tools": {
+          "title": "Donner des outils à tes agents"
+        },
+        "devices": {
+          "title": "Échanger des données entre tes propres appareils"
+        },
+        "commands": {
+          "title": "Lancer {list} sur cet ordinateur en ton nom",
+          "detail": "Il peut faire tout ce que {list} peut faire avec tes connexions.",
+          "detail_anything": "Ces programmes peuvent faire tout ce que tu peux faire, avec tes connexions.",
+          "detail_each": "Ils tournent en ton nom, avec tes connexions."
+        },
+        "native": {
+          "title": "Lancer son propre programme sur cet ordinateur pour tes agents",
+          "detail": "Il peut faire tout ce que tu peux faire."
+        },
+        "service": {
+          "title": "Tourner en arrière-plan sur cet appareil",
+          "detail": "Pour que ses fenêtres et tes agents l’utilisent depuis tous tes appareils. Il ne fait que ce que tu lui autorises par ailleurs."
+        }
+      },
+      "author": {
+        "zeron": "par Helm",
+        "you": "par toi",
+        "verified": "par @{username}",
+        "unknown": "Auteur inconnu"
+      },
+      "about": {
+        "failed": "Ne fonctionne plus : {reason}",
+        "broken": "Il ne peut pas se charger.",
+        "tampered": "Modifié depuis ton accord.",
+        "asks_more": "Demande plus que ce que tu as autorisé.",
+        "waiting": "Attend ton accord.",
+        "no_description": "Aucune description."
+      },
+      "grants": "Il peut {list}.",
+      "update": {
+        "refused": "La version {version} n’a pas été installée : {reason}.",
+        "refused_unversioned": "La version n’a pas été installée : {reason}.",
+        "available": "Mise à jour disponible : {version}.",
+        "available_unversioned": "Mise à jour disponible.",
+        "added": "Il demande aussi à {list} ; ton accord te sera demandé d’abord.",
+        "removed": "Il ne demande plus à {list}."
+      },
+      "unverified": "Non vérifié",
+      "from": "Vient de {where}",
+      "from_file": "Vient d’un fichier",
+      "more": "et {n} de plus",
+      "diff": {
+        "commands": "Lancer plus de programmes en ton nom",
+        "mcp": "Lancer un autre programme à côté de tes agents",
+        "mcp_gone": "Ne plus lancer son programme à côté de tes agents",
+        "tools_added": "De nouveaux outils pour tes agents",
+        "tools_changed": "Des outils qui disent maintenant autre chose à tes agents",
+        "service": "Lancer un autre service d’arrière-plan",
+        "entry": "Démarrer depuis un autre fichier",
+        "network": "Se connecter à plus d’adresses",
+        "settings": "Ses réglages ont changé",
+        "ui_replace": "Remplacer {places} par sa propre version"
+      },
+      "can_anything": "{name} : peut faire tout ce que tu peux faire",
+      "full_control": "Il peut lancer {name}, ce qui lui donne le contrôle complet de ton ordinateur.",
+      "any_site": "N’importe quel site internet",
+      "near_host": "{host} : cet ordinateur ou ton réseau",
+      "details": {
+        "changes": "Parties de Helm qu’il change",
+        "replaces": "Écrans qu’il remplace",
+        "changes_since": "Change aussi, depuis ton accord"
+      }
+    },
+    "page": {
+      "title": "Plugins",
+      "description": "Ce que les plugins ajoutent à Helm sur chacun de tes ordinateurs, et les outils qu’ils donnent à tes agents.",
+      "search": "Rechercher des plugins",
+      "tabs": "Plugins",
+      "installed": "Installés",
+      "yours": "Les tiens",
+      "package_filter": "Plugin Helm",
+      "install_title": "Installer le plugin",
+      "installed_toast": "{name} installé",
+      "installed_toast_version": "{name} {version} installé",
+      "updated_toast": "{name} mis à jour",
+      "updated_toast_version": "{name} {version} : mise à jour faite",
+      "couldnt_install": "Impossible d’installer le plugin",
+      "couldnt_update": "Impossible de mettre {name} à jour",
+      "settings_of": "Réglages de {name}",
+      "review": "Examiner",
+      "show_folder": "Afficher le dossier",
+      "builtin": "{name} fait partie de Helm",
+      "remove_named": "Retirer {name}",
+      "update": "Mettre à jour",
+      "updating": "Mise à jour…",
+      "none_yours": "Aucun à toi pour l’instant",
+      "none": "Aucun plugin pour l’instant",
+      "none_body": "Demande à un agent d’en faire un.",
+      "show_plugins_folder": "Afficher le dossier des plugins",
+      "remove_title": "Retirer ce plugin ?",
+      "remove_body": "Il s’arrête aussitôt partout dans Helm. Son dossier va dans les éléments retirés du dossier des plugins, au cas où tu voudrais le reprendre.",
+      "new_title": "Nouveau plugin",
+      "new_body": "Un dossier à toi, signé à ton nom. Demande à un agent de le remplir, ou modifie init.luau toi-même.",
+      "make_it": "Le créer",
+      "name": "Nom",
+      "name_placeholder": "Mon plugin",
+      "install_dialog_title": "Installer un plugin",
+      "install_dialog_body": "Colle le lien d’un fichier .zeron-plugin, d’une version GitHub ou d’un dépôt, ou choisis un fichier. Helm vérifie qui l’a signé, et tu autorises ce qu’il demande avant qu’il tourne.",
+      "install": "Installer",
+      "link": "Lien",
+      "choose_file": "Choisir un fichier",
+      "offline_title": "Les plugins ne sont pas disponibles en ce moment",
+      "offline_body": "Ceux que tu as autorisés reviennent dès que Helm tourne de nouveau.",
+      "couldnt_switch": "Impossible d’activer ou de désactiver {name}",
+      "couldnt_remove": "Impossible de retirer le plugin",
+      "install_link": "Installer depuis un lien",
+      "install_more": "Installer"
+    },
+    "consent": {
+      "made_by_you": "Fait par toi",
+      "made_by": "Fait par @{username}",
+      "unknown_author": "Auteur inconnu",
+      "tampered_why": "Il a changé après ton accord : il ne tournera donc pas. Retire-le, ou réinstalle-le depuis sa source.",
+      "unknown_why": "Helm ne peut pas dire qui l’a fait. Ne l’autorise que si tu fais confiance à sa source.",
+      "nothing": "Rien à autoriser",
+      "asks_nothing": "Il ne demande rien de plus que de tourner dans son propre espace.",
+      "allow_title": "Autoriser {name} ?",
+      "tampered": "Modifié depuis ton accord",
+      "asks_again": "Il demande maintenant aussi à :",
+      "asks": "Il demande à :",
+      "mine": "C’est le mien…",
+      "not_now": "Pas maintenant",
+      "allow": "Autoriser",
+      "unverified_why": "Helm ne peut pas confirmer qui l’a fait. Ne l’autorise que si tu fais confiance à sa source.",
+      "unverified_why_from": "Helm ne peut pas confirmer qui l’a fait. Ne l’autorise que si tu fais confiance à sa source : {where}.",
+      "made_on_your_device": "Fait sur l’un de tes appareils",
+      "grew": "Nouveau depuis ton accord :",
+      "mine_confirm": "Signer {name} comme le tien ? Seulement si tu l’as écrit toi-même : Helm le considérera désormais comme à toi, sur cet ordinateur.",
+      "mine_cancel": "Annuler",
+      "mine_sign": "Signer comme le mien",
+      "details": "Détails",
+      "details_hide": "Masquer les détails",
+      "remove": "Retirer",
+      "reinstall": "Réinstaller",
+      "tampered_why_no_source": "Il a changé après ton accord : il ne tournera donc pas. Retire-le, puis réinstalle-le si tu le veux toujours."
+    },
+    "permissions": {
+      "screen_recording": {
+        "title": "Enregistrement de l’écran",
+        "description": "Permet à {name} de capturer la fenêtre au premier plan. macOS peut te demander de rouvrir Helm une fois.",
+        "grant": "Autoriser l’enregistrement de l’écran"
+      },
+      "accessibility": {
+        "title": "Accessibilité",
+        "description": "Permet à {name} de lire le texte des fenêtres des autres applications.",
+        "grant": "Autoriser l’accessibilité"
+      },
+      "note": "macOS les demande pour l’application qui a ouvert Helm : Helm lui-même, ou le terminal ou l’éditeur d’où il a été lancé. Accorde-les dans Réglages Système → Confidentialité et sécurité, puis quitte cette application et rouvre-la une fois."
+    },
+    "settings": {
+      "granted": "Accordé",
+      "required": "Nécessaire",
+      "open_system_settings": "Ouvrir Réglages Système",
+      "check_named": "Vérifier de nouveau {name}",
+      "check_again": "Vérifier de nouveau",
+      "a_number": "Un nombre",
+      "at_least": "Au moins {n}",
+      "at_most": "Au plus {n}",
+      "none": "Aucun",
+      "choose_named": "Choisir {name}",
+      "folder_title": "{plugin} : {setting}",
+      "couldnt_choose_folder": "Impossible de choisir ce dossier",
+      "choose": "Choisir",
+      "description": "Les réglages du plugin {name}. Il les lit au fur et à mesure de tes changements.",
+      "terms": "plugin extension",
+      "permission_terms": "autorisation confidentialité macos autoriser permission privacy allow",
+      "wallpaper": {
+        "label": "Utiliser comme fond d’écran",
+        "on": "Une nouvelle tâche s’ouvre sur ce que {name} dessine, à la place du fond d’écran d’Apparence.",
+        "off": "Ouvre les nouvelles tâches sur ce que {name} dessine. Désactivé, le fond d’écran d’Apparence revient.",
+        "instead_of": "{other} est le fond d’écran actuel. Activer ceci utilise {name} à la place.",
+        "terms": "fond d’écran arrière-plan nouvelle tâche effet wallpaper background new chat effect task tasks"
+      }
+    },
+    "init": {
+      "waiting": "{name} attend ton accord",
+      "review": "Examiner",
+      "template_waiting_body": "Un gabarit de quelqu’un d’autre.",
+      "failed": "{name} ne fonctionne plus",
+      "failed_body": "Helm continue sans lui jusqu’à sa mise à jour ou sa correction.",
+      "show_folder": "Afficher le dossier",
+      "template_failed": "{name}, dans ton gabarit, a une erreur",
+      "template_failed_body": "Cette partie affiche l’interface par défaut jusqu’à ce qu’elle soit corrigée et enregistrée.",
+      "template_broken": "{name} ne peut pas tourner",
+      "template_broken_body": "L’interface par défaut s’affiche jusqu’à ce que le gabarit soit corrigé et enregistré."
+    },
+    "failure": {
+      "not_a_package": "Ce fichier n’est pas un plugin Helm.",
+      "unsigned": "Il n’est pas signé : impossible de savoir qui l’a fait.",
+      "tampered": "Ses fichiers ont changé après sa signature. Redemande-le à son auteur.",
+      "bad_signature": "Sa signature n’est pas valable. Redemande-le à son auteur.",
+      "too_big": "Il est trop gros pour un plugin.",
+      "bad_file": "Il contient un fichier que Helm refuse d’écrire.",
+      "git_missing": "Installer depuis un dépôt demande git, qui n’est pas installé ici. Installe git puis réessaie, ou installe depuis un fichier .zeron-plugin ou une version GitHub.",
+      "git_timeout": "Le dépôt a mis trop de temps à répondre. Réessaie dans un moment.",
+      "repo_unreadable": "Impossible de lire ce dépôt. Vérifie qu’il est public et que la branche est la bonne.",
+      "ref_not_found": "Cette branche ou ce tag est introuvable.",
+      "no_manifest": "Il n’y a pas de zeron-plugin.json à cet endroit.",
+      "rate_limited": "GitHub refuse pour l’instant les demandes de cet appareil. Réessaie plus tard, ou connecte-toi avec l’outil en ligne de commande de GitHub (gh auth login) pour que Helm demande en ton nom.",
+      "github_unreachable": "Impossible de joindre GitHub. Vérifie ta connexion et réessaie.",
+      "release_not_found": "Cette version est introuvable.",
+      "no_package": "Cette version n’a aucun fichier que Helm peut installer.",
+      "download_failed": "Impossible de le télécharger. Vérifie ta connexion et réessaie.",
+      "not_a_link": "Ce lien n’est ni un plugin ni un dépôt git.",
+      "https_only": "Les plugins viennent de liens https.",
+      "other_signer": "Un plugin de ce nom est déjà installé, signé par quelqu’un d’autre. Retire-le d’abord pour installer celui-ci.",
+      "new_signer": "La nouvelle version est signée par quelqu’un d’autre : elle ne sera pas installée.",
+      "installed_unsigned": "Un plugin de ce nom est déjà installé, et il n’est pas signé. Retire-le d’abord pour installer celui-ci.",
+      "not_newer": "Cette version n’est pas plus récente que celle installée : elle ne la remplacera pas.",
+      "different_plugin": "La nouvelle version est un autre plugin.",
+      "up_to_date": "Il est à jour.",
+      "no_source": "On ne sait plus d’où il venait : impossible de le réinstaller depuis là. Retire-le, puis installe-le de nouveau."
+    }
+  },
+  "templates": {
+    "page": {
+      "title": "Gabarits",
+      "description": "Des interfaces entières pour Helm. Ce qu’un gabarit laisse de côté vient de l’interface par défaut.",
+      "search": "Rechercher des gabarits",
+      "tabs": "Gabarits",
+      "installed": "Installés",
+      "yours": "Les tiens",
+      "author": {
+        "zeron": "par Helm",
+        "you": "par toi",
+        "verified": "par @{username}",
+        "unknown": "par un auteur inconnu",
+        "named": "par {name}"
+      },
+      "about": {
+        "broken": "Ne peut pas tourner, l’interface par défaut s’affiche donc : {error}",
+        "errors": "Certaines parties affichent l’interface par défaut : {error}",
+        "out_of_date": "Fait pour Helm {version}. Helm a été mis à jour depuis.",
+        "out_of_date_unversioned": "Fait pour un Helm plus ancien. Helm a été mis à jour depuis.",
+        "no_description": "Aucune description."
+      },
+      "package_filter": "Gabarit Helm",
+      "export_title": "Exporter le gabarit",
+      "couldnt_export": "Impossible d’exporter {name}",
+      "exported": "{name} exporté",
+      "exported_body": "Signé à ton nom : ceux qui l’installent voient qu’il vient de toi.",
+      "import_title": "Importer le gabarit",
+      "couldnt_import": "Impossible d’importer le gabarit",
+      "installed_toast": "{name} installé",
+      "waiting": "{name} t’attend",
+      "waiting_body": "Un gabarit de quelqu’un d’autre. Regarde qui l’a signé avant de l’installer.",
+      "review": "Examiner",
+      "more_for": "Plus pour {name}",
+      "show_folder": "Afficher le dossier",
+      "duplicate": "Dupliquer",
+      "couldnt_duplicate": "Impossible de dupliquer {name}",
+      "export": "Exporter…",
+      "use": "Utiliser",
+      "couldnt_use": "Impossible d’utiliser {name}",
+      "in_use": "Utilisé",
+      "none_yours": "Aucun à toi pour l’instant",
+      "none_body": "Demande à un agent d’en faire un, ou pars d’une copie de celui par défaut.",
+      "show_templates_folder": "Afficher le dossier des gabarits",
+      "delete_title": "Supprimer ce gabarit ?",
+      "delete_body": "Il est mis de côté dans le dossier des gabarits, tu peux donc le reprendre. S’il est utilisé, Helm passe à l’interface par défaut.",
+      "couldnt_delete": "Impossible de supprimer le gabarit",
+      "new_title": "Nouveau gabarit",
+      "new_body": "Une copie de l’interface par défaut, que tu peux changer. Demande à un agent de la changer, ou modifie ses fichiers toi-même.",
+      "make_it": "Le créer",
+      "couldnt_make": "Impossible de créer le gabarit",
+      "name": "Nom",
+      "name_placeholder": "Mon gabarit",
+      "install_more": "Installer",
+      "install_title": "Installer le gabarit",
+      "install_dialog_title": "Installer un gabarit",
+      "install_dialog_body": "Colle le lien d’un fichier .zeron-template, d’une version GitHub ou d’un dépôt, ou choisis un fichier. Helm vérifie qui l’a signé, et tu l’autorises avant qu’il soit utilisé.",
+      "link": "Lien",
+      "install": "Installer",
+      "choose_file": "Choisir un fichier",
+      "couldnt_install": "Impossible d’installer le gabarit",
+      "update": "Mettre à jour",
+      "updating": "Mise à jour",
+      "updated_toast": "{name} mis à jour",
+      "updated_toast_version": "{name} {version} : mise à jour faite",
+      "couldnt_update": "Impossible de mettre {name} à jour"
+    },
+    "consent": {
+      "made_by_you": "Fait par toi",
+      "made_by": "Fait par @{username}",
+      "unknown_author": "Auteur inconnu",
+      "whom_verified": "@{username}",
+      "whom_you": "toi-même",
+      "whom_unknown": "la personne qui l’a envoyé",
+      "checking": "Vérification du gabarit…",
+      "nothing": "Rien en attente",
+      "nothing_body": "Tu as déjà répondu pour ce gabarit.",
+      "install_title": "Installer {name} ?",
+      "keep_title": "Garder {name} ?",
+      "keep_trust": "Ne le garde que si tu fais confiance à ce qui l’a fait",
+      "keep_body": "Un agent a créé, changé ou activé ce gabarit, ou il n’a pas été gardé depuis son dernier changement. Tant que tu ne le gardes pas, c’est un aperçu. Gardé, il tourne avec tout ce que Helm peut faire.",
+      "keep_files": "{n, plural, one {# fichier à lui, tel qu’il est} other {# fichiers à lui, tels qu’ils sont}} maintenant",
+      "keep_files_detail": "S’ils changent de nouveau, Helm redemande.",
+      "keep": "Garder",
+      "trust": "Ne l’installe que si tu fais confiance à {whom}",
+      "trust_body": "Un gabarit tourne comme une partie de Helm : il remplace l’interface de Helm et peut faire tout ce que Helm peut faire, avec tes tâches, tes fichiers, tes comptes et tes agents.",
+      "unknown_body": "Helm ne peut pas dire à qui est la clé qui l’a signé. Ne l’installe que si tu fais confiance à sa source.",
+      "signature": "Sa signature est valable",
+      "signature_detail": "Rien n’y a changé depuis sa signature, par la clé {key}.",
+      "files": "{n, plural, one {# fichier} other {# fichiers}}",
+      "files_made_for": "{n, plural, one {# fichier} other {# fichiers}} · fait pour Helm {version}",
+      "left_out": "{n, plural, one {# fichier laissé} other {# fichiers laissés}} de côté",
+      "left_out_detail": "Les gabarits ne peuvent pas remplacer ceux-ci, Helm garde donc ses versions : {files}",
+      "not_now": "Pas maintenant",
+      "install": "Installer",
+      "unverified_body": "Helm ne peut pas confirmer qui l’a fait. Ne l’installe que si tu fais confiance à sa source.",
+      "unverified_body_from": "Helm ne peut pas confirmer qui l’a fait. Ne l’installe que si tu fais confiance à sa source : {where}."
+    }
+  },
+  "themes": {
+    "page": {
+      "title": "Thèmes",
+      "description": "Des couleurs pour Helm. Ton thème s’applique avec n’importe quel gabarit.",
+      "search": "Rechercher des thèmes",
+      "tabs": "Thèmes",
+      "all": "Tous",
+      "builtin": "Intégré",
+      "from_templates": "Venus des gabarits",
+      "yours": "Les tiens",
+      "import": "Importer un thème",
+      "hint": "Un thème n’est fait que de couleurs : il marche avec n’importe quel gabarit, et ne peut rien faire d’autre.",
+      "about": {
+        "default": "Celui par défaut, clair et sombre",
+        "both": "Clair et sombre",
+        "light": "Clair seulement",
+        "dark": "Sombre seulement"
+      },
+      "byline": {
+        "builtin": "Intégré",
+        "template": "Vient de {name}",
+        "imported": "Importé"
+      },
+      "needs_fixing": "Quelque chose est à corriger dans ce thème.",
+      "in_use": "Utilisé",
+      "for_light": "Clair",
+      "for_dark": "Sombre",
+      "use": "Utiliser",
+      "couldnt_use": "Impossible d’utiliser le thème",
+      "use_light": "Utiliser pour le clair seulement",
+      "use_dark": "Utiliser pour le sombre seulement",
+      "show_template": "Afficher dans Gabarits",
+      "more_for": "Plus pour {name}",
+      "rename": "Renommer",
+      "remove": "Retirer",
+      "rename_title": "Renommer le thème",
+      "couldnt_rename": "Impossible de renommer le thème",
+      "name": "Nom",
+      "remove_title": "Retirer ce thème ?",
+      "remove_body": "Il disparaît de Les tiens. Là où il est utilisé, celui par défaut revient.",
+      "none_yours": "Aucun à toi pour l’instant",
+      "none_yours_body": "Importe un thème de couleurs VS Code : son fichier .json, ou le dossier d’une extension. Tu peux aussi le déposer sur cette page.",
+      "none_templates": "Aucun gabarit n’apporte de thème",
+      "none_templates_body": "Quand un gabarit a ses propres couleurs, elles s’affichent ici, utilisables avec n’importe quel gabarit.",
+      "choose_source": "Choisir un thème",
+      "vscode_theme": "Thème VS Code",
+      "drop": "Dépose pour importer",
+      "import_failed": "Impossible d’importer ce thème",
+      "skipped": "Certains de ses thèmes n’ont pas été importés : {names}",
+      "imported_toast": "{count, plural, one {Thème importé} other {# thèmes importés}}",
+      "imported_body": "Il est dans Les tiens."
+    }
+  }
+}

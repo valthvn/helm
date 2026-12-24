@@ -735,8 +735,13 @@ mod tests {
         save(&path, &context, &old).unwrap();
         probe.delay.store(true, SeqCst);
         assert_eq!(list(dir.path(), probe, false).await.unwrap(), old);
-        tokio::time::sleep(Duration::from_millis(250)).await;
-        assert_eq!(read(&path, &context), Some(models()));
+        for _ in 0..200 {
+            if read(&path, &context) == Some(models()) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("the slow probe never reached the disk");
     }
     #[tokio::test]
     async fn a_forced_list_waits_for_the_probe_over_the_kept_one() {

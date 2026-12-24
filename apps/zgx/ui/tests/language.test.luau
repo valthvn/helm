@@ -22,6 +22,7 @@ test("Language follows the Mac's until one is chosen, and lists each language in
 	app:click(`{PAGE} >> role:button "Language"`)
 	app:frames(10)
 	expect(app:has('role:menuitem "English"')).to_be(true)
+	expect(app:has('role:menuitem "Français"')).to_be(true)
 	expect(app:has('role:menuitem "简体中文"')).to_be(true)
 end)
 
@@ -44,6 +45,27 @@ test("choosing 简体中文 changes the page's words at once, and English brings
 	expect(app:state("settings_language")).to_be("en")
 	expect(shows(app, PAGE, "Send messages with")).to_be(true)
 	expect(shows(app, PAGE, "Compact mode")).to_be(true)
+end)
+
+test("choosing Français puts the page, the sidebar and Nemo in French", function()
+	local app = open()
+	app:click(`{PAGE} >> role:button "Language"`)
+	app:frames(10)
+	app:click('role:menuitem "Français"')
+	app:frames(20)
+	expect(app:state("settings_language")).to_be("fr")
+	expect(shows(app, PAGE, "Langue")).to_be(true)
+	expect(shows(app, PAGE, "Send messages with")).to_be(false)
+	expect(app:has('"Appeler Nemo"')).to_be(true)
+	expect(app:has('"Call Nemo"')).to_be(false)
+end)
+
+test("French counts the hours to 24", function()
+	local app = mount("french_clock.luau")
+	app:frames(5)
+	for _, said in { "nuit 0:05", "matin 9:30", "midi 12:00", "soir 17:45" } do
+		expect(app:has(`"{said}"`)).to_be(true)
+	end
 end)
 
 test("Settings search finds Language by its Chinese name, in English too", function()
