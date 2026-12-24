@@ -10,7 +10,7 @@ case "${1:-}" in
     skips=()
     while IFS= read -r name; do skips+=(--skip "$name"); done < <(listed rust)
     cd "$root/apps/zgx"
-    exec cargo test --locked --bin zeron-zgx -- --exact ${skips[@]+"${skips[@]}"}
+    exec "$root/scripts/ci/guarded.sh" 25 zeron_zgx- cargo test --locked --bin zeron-zgx -- --exact ${skips[@]+"${skips[@]}"}
     ;;
   tests)
     skips=()
