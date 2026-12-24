@@ -1,7 +1,7 @@
 -- Nemo's face says what they are doing, to the eye and to a screen reader.
 
 local MOODS = {
-	{ "idle", "Nemo, the captain", "Not in a call" },
+	{ "idle", "Nemo, the captain", "Ask me anything." },
 	{ "listening", "Nemo, the captain, listening", "Listening" },
 	{ "thinking", "Nemo, the captain, thinking", "Thinking" },
 	{ "speaking", "Nemo, the captain, speaking", "Speaking" },

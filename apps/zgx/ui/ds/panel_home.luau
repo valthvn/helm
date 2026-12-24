@@ -616,7 +616,6 @@ function M.Lanes(props: LanesProps): Node
 					props.on_expand(it.gkey, not whole())
 				end
 			end,
-			harness = harness,
 			tree = tree_of(now),
 		}
 	end

@@ -52,7 +52,7 @@ test("what was heard shows, and cancelling it sends nothing", function()
 	pass(app, 2700)
 	expect(app:has("#nemo-heard")).to_be(false)
 	expect(sent(app)).to_be("")
-	expect(app:has('#nemo-card >> "Not in a call"')).to_be(true)
+	expect(app:has('#nemo-card >> "Ask me anything."')).to_be(true)
 	expect(app:error()).to_be_nil()
 end)
 
@@ -76,7 +76,7 @@ test("left alone, it goes by itself, and the answer is said as it is written", f
 	})
 	app:command("fixture.nemo_spoke")
 	app:frames(4)
-	expect(app:has('#nemo-card >> "Not in a call"')).to_be(true)
+	expect(app:has('#nemo-card >> "Ask me anything."')).to_be(true)
 	expect(app:error()).to_be_nil()
 end)
 

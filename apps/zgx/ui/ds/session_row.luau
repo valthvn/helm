@@ -29,6 +29,8 @@ export type Session = {
 	branch: string?,
 	subagents: number?,
 	pr: { number: number, state: string?, title: string? }?,
+	added: number?,
+	removed: number?,
 }
 
 function M.line(text: Node, ...: Node?): Node
@@ -49,11 +51,13 @@ function M.line(text: Node, ...: Node?): Node
 	return ui.row(parts)
 end
 
-function M.label(text: string | () -> string, strong: (() -> boolean)?, weight: string?, class: string?, ink: string?): Node
+-- `snug`: no wider than its words, for what comes after to start where they end.
+function M.label(text: string | () -> string, strong: (() -> boolean)?, weight: string?, class: string?, ink: string?, snug: boolean?): Node
 	return FadeText {
 		text,
 		class = class,
-		grow = 1,
+		grow = if snug then 0 else 1,
+		shrink = 1,
 		text_size = "$font.size.md",
 		weight = function()
 			if weight then
@@ -150,6 +154,78 @@ function M.standing(cur: () -> Session): Node
 	end)
 end
 
+-- What a task is up to, by shape as well as colour: turning while it works, full when it's the person's turn, crossed when it failed, hollow at rest.
+local FULL: { [string]: boolean } = { input = true, approval = true, plan = true, limited = true, done = true, woke = true }
+function M.lead(cur: () -> Session): Node
+	return ui.presence(function(): string
+		local kind = cur().status
+		return if kind == nil then "rest" elseif FULL[kind] then "full" else kind
+	end, function(shape: string): Node
+		if shape == "rest" then
+			return ui.div { w = 8, h = 8, rounded = "$radius.full", border = 1, border_color = "$text.tertiary" }
+		elseif shape == "full" then
+			return ui.div {
+				w = 8,
+				h = 8,
+				rounded = "$radius.full",
+				bg = "$text.primary",
+				label = function(): string
+					local kind = cur().status
+					return if kind then status.KINDS[kind].long else ""
+				end,
+			}
+		end
+		return M.state(shape :: status.Kind)
+	end)
+end
+
+local YOURS: { [string]: boolean } = { input = true, approval = true, plan = true, limited = true, failed = true }
+-- At the end of a task's line: that it waits for the person, else what it changed, else when it last moved.
+function M.tally(cur: () -> Session): Node
+	local function changed(): boolean
+		local s = cur()
+		return (s.added or 0) + (s.removed or 0) > 0
+	end
+	local function small(text: () -> string, ink: string): Node
+		return ui.text { text, literal = true, shrink = 0, text_size = "$font.size.xs", font = "$font.mono", color = ink, tabular = true }
+	end
+	return ui.presence(function(): string
+		local kind = cur().status
+		return if kind and YOURS[kind] then "yours" elseif changed() then "changed" else "time"
+	end, function(what: string): Node
+		if what == "yours" then
+			return ui.text {
+				function(): string
+					return M.standing_words(cur().status)
+				end,
+				literal = true,
+				shrink = 0,
+				text_size = "$font.size.xs",
+				weight = "$font.weight.semibold",
+				color = "$text.primary",
+			}
+		elseif what == "changed" then
+			return ui.row {
+				shrink = 0,
+				gap = "$space.1",
+				label = function(): string
+					local s = cur()
+					return locale.s("ds.sidebar.changed", { added = s.added or 0, removed = s.removed or 0 })
+				end,
+				small(function(): string
+					return `+{cur().added or 0}`
+				end, "$zeron.diff.added"),
+				small(function(): string
+					return `−{cur().removed or 0}`
+				end, "$zeron.diff.removed"),
+			}
+		end
+		return small(function(): string
+			return M.when(cur())
+		end, "$text.tertiary")
+	end)
+end
+
 function M.corner_button(key: string, icon: Icon.Name, on_click: (() -> ())?, args: { [string]: any }?): Node
 	local button: icon_button.Props = {
 		icon = icon,
@@ -167,6 +243,7 @@ export type CornerProps = {
 	hovered: State<boolean>,
 	jump: (() -> number?)?,
 	action: Node?,
+	standing: Node?,
 }
 
 function M.Corner(props: CornerProps): Node
@@ -187,7 +264,7 @@ function M.Corner(props: CornerProps): Node
 				return if (action ~= nil and hovered:get()) or jump() ~= nil then 0 else 1
 			end,
 			pointer_events = "none",
-			M.standing(props.cur),
+			props.standing or M.standing(props.cur),
 		},
 		ui.show(
 			function(): boolean
@@ -711,7 +788,7 @@ function M.Row(props: RowProps): Node
 		return true
 	end
 	local function lead_at(): number
-		return if harness() then (M.SLOT - 14) / 2 else words_inset()
+		return (M.SLOT - 14) / 2
 	end
 	local tree = props.tree
 	local compact = props.compact or function(): boolean
@@ -738,6 +815,16 @@ function M.Row(props: RowProps): Node
 			title,
 		}
 	end
+	if not props.lead then
+		title = ui.row {
+			grow = 1,
+			min_w = 0,
+			gap = "$zeron.space.tight",
+			items = "center",
+			ui.show(harness, ui.div { shrink = 0, y = M.OPTICAL, M.mark(cur, strong) }),
+			title,
+		}
+	end
 	local body = M.Frame {
 		class = props.class,
 		h = function(): number
@@ -749,8 +836,7 @@ function M.Row(props: RowProps): Node
 		hovered = hovered,
 		selected = props.selected,
 		on_click = props.on_click,
-		leads = harness,
-		lead = props.lead or M.mark(cur, strong),
+		lead = props.lead or M.lead(cur),
 		indent = if tree
 			then function(): number
 				local t = tree()
@@ -771,7 +857,7 @@ function M.Row(props: RowProps): Node
 				M.subagents(function(): number
 					return cur().subagents or 0
 				end),
-				M.Corner { cur = cur, hovered = hovered, jump = props.jump, action = props.action }
+				M.Corner { cur = cur, hovered = hovered, jump = props.jump, action = props.action, standing = M.tally(cur) }
 			),
 			ui.div {
 				mt = ui.raw(M.PULL, "up a row's inset, under the title"),
@@ -872,21 +958,16 @@ export type PagerProps = {
 	whole: () -> boolean,
 	more: () -> number,
 	on_click: () -> (),
-	harness: (() -> boolean)?,
 	tree: (() -> Tree?)?,
 }
 
 function M.Pager(props: PagerProps): Node
 	local says = M.pager_says(props.whole, props.more)
-	local harness = props.harness or function(): boolean
-		return true
-	end
 	local tree = props.tree
 	local body = M.Frame {
 		id = props.id,
 		class = "group-pager",
 		name = says,
-		leads = harness,
 		lead = M.pager_lead(props.whole),
 		indent = if tree
 			then function(): number
@@ -899,7 +980,7 @@ function M.Pager(props: PagerProps): Node
 	}
 	if tree then
 		return M.on_tree(body, tree, function(): number
-			return if harness() then (M.SLOT - 14) / 2 else words_inset()
+			return (M.SLOT - 14) / 2
 		end)
 	end
 	return body

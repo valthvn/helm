@@ -387,6 +387,7 @@ return {
 	["ds.sidebar.state.finished"] = "Finished",
 	["ds.sidebar.state.failed"] = "Failed",
 	["ds.sidebar.state.limited"] = "Out of quota",
+	["ds.sidebar.changed"] = "{added} lines added, {removed} removed",
 	["ds.git.pull_request"] = "Pull request",
 	["ds.git.file"] = "File",
 	["ds.git.comment_on_line"] = "Comment on line {n}",

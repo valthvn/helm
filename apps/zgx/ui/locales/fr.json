@@ -503,7 +503,8 @@
         "finished": "Finie",
         "failed": "Échec",
         "limited": "Quota épuisé"
-      }
+      },
+      "changed": "{added} lignes ajoutées, {removed} retirées"
     },
     "git": {
       "pull_request": "Pull request",
@@ -2626,8 +2627,7 @@
         "thinking": "Nemo, le capitaine, réfléchit",
         "speaking": "Nemo, le capitaine, parle"
       },
-      "off_call": "Pas en appel",
-      "waits": "Attend ton accord",
+      "off_call": "Demande-moi ce que tu veux.",
       "listening": "Écoute",
       "thinking": "Réfléchit",
       "speaking": "Parle",
@@ -2665,7 +2665,10 @@
         "stopped": "La voix de Nemo n’est pas encore là",
         "stopped_body": "Le téléchargement s’est arrêté. Il reprendra là où il en était.",
         "coming": "La voix de Nemo arrive ({percent} %). Il t’appellera dès qu’elle est là."
-      }
+      },
+      "yes": "Oui",
+      "see": "Voir",
+      "write": "Écrire"
     },
     "quota": {
       "title": "Ce qu’il reste de tes abonnements",

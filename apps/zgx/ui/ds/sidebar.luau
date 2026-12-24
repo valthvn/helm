@@ -12,6 +12,7 @@ local Switch = require("@self/switch")
 local Glass = require("@self/glass")
 local Menu = require("@self/menu")
 local icon_button = require("@self/icon_button")
+local Dots = require("@self/dots").Dots
 local IconButton = icon_button.IconButton
 local ToggleButton = require("@self/toggle_button")
 local ContextMenu = require("@self/context_menu")
@@ -1064,10 +1065,13 @@ return ui.component(function(props: Props): Node
 	end
 	local function session_glyph(s: Session, strong: () -> boolean, row: (() -> Session)?): Node
 		local cur = row or now_of(s)
+		if not railed() then
+			return SessionRow.lead(cur)
+		end
 		return ui.div {
 			ui.show(
 				function(): boolean
-					return railed() and cur().status ~= nil
+					return cur().status ~= nil
 				end,
 				status.StatusIcon {
 					kind = function(): status.Kind
@@ -1077,13 +1081,13 @@ return ui.component(function(props: Props): Node
 				}
 			),
 			ui.show(function(): boolean
-				return not railed() or cur().status == nil
+				return cur().status == nil
 			end, agent(s, strong, cur)),
 		}
 	end
 
 	local function lead_at(): number
-		return if details.harness:get() then (SLOT - 14) / 2 else words_inset()
+		return (SLOT - 14) / 2
 	end
 	local function on_tree(body: Node, now_tree: () -> Tree?): Node
 		return SessionRow.on_tree(body, now_tree, lead_at, list_gap())
@@ -1270,7 +1274,7 @@ return ui.component(function(props: Props): Node
 			})),
 			label(function(): string
 				return cur().title
-			end, strong, nil)
+			end, strong, nil, nil, nil, true)
 		)
 		local function tiled(): string?
 			if not details.project_icon:get() or SessionRow.groups_by(by_here:get(), "project") then
@@ -1305,8 +1309,15 @@ return ui.component(function(props: Props): Node
 			class = "session-title",
 			grow = 1,
 			min_w = 0,
+			gap = "$zeron.space.tight",
 			items = "center",
+			ui.show(function(): boolean
+				return details.harness:get()
+			end, ui.div { shrink = 0, y = OPTICAL, agent(s, strong, cur) }),
 			title,
+			ui.show(function(): boolean
+				return is_open() and not editing() and not hovered:get()
+			end, Dots { class = "session-shade", from = { 1, 0.5 }, reach = { 1, 1.4 }, ink = "$text.tertiary", grow = 1, h = SLOT - 6, min_w = 0 }),
 		}
 		local body = row {
 			class = "session-row",
@@ -1337,9 +1348,6 @@ return ui.component(function(props: Props): Node
 					return gutter(place.tree :: Tree)
 				end
 				else nil,
-			leads = function(): boolean
-				return details.harness:get()
-			end,
 			wide = in_flyout,
 			hovered = hovered,
 			lead = if in_flyout then agent(s, strong, cur) else session_glyph(s, strong, cur),
@@ -1356,6 +1364,7 @@ return ui.component(function(props: Props): Node
 						cur = cur,
 						hovered = hovered,
 						jump = jump,
+						standing = SessionRow.tally(cur),
 						action = ui.show(
 							function(): boolean
 								return on_shelf:get()
@@ -1907,13 +1916,42 @@ return ui.component(function(props: Props): Node
 		}, tall
 	end
 
+	local bar: Node? = nil
+	if not is_island then
+		bar = ui.row {
+			id = "sidebar-bar",
+			w_full = true,
+			h = SLOT,
+			shrink = 0,
+			pl = "$space.2",
+			gap = "$zeron.list.gap",
+			items = "center",
+			ui.text { "helm", literal = true, grow = 1, min_w = 0, text_size = "$font.size.lg", weight = "$font.weight.bold", color = "$text.primary" },
+			icon_button.IconButton {
+				icon = "search",
+				label = locale.t("ds.sidebar.search"),
+				tooltip = `{locale.s("ds.sidebar.search")} {ui.shortcut_text("cmd+k")}`,
+				on_click = props.on_search,
+			},
+			icon_button.IconButton {
+				icon = "plus",
+				label = locale.t("ds.sidebar.new_chat"),
+				tooltip = `{locale.s("ds.sidebar.new_chat")} {ui.shortcut_text("cmd+n")}`,
+				on_click = function()
+					if props.on_new then
+						props.on_new(nil)
+					end
+				end,
+			},
+		}
+	end
 	local top = ui.column {
 		hook = if is_island then "rail.actions" else "sidebar.actions",
 		id = if is_island then nil else "sidebar-actions",
 		w_full = true,
 		gap = "$zeron.list.gap",
 		shrink = 0,
-		row {
+		if bar then nil else row {
 			name = function(): string
 				return locale.s("ds.sidebar.new_chat")
 			end,
@@ -1927,7 +1965,7 @@ return ui.component(function(props: Props): Node
 				end
 			end,
 		},
-		row {
+		if bar then nil else row {
 			name = function(): string
 				return locale.s("ds.sidebar.search")
 			end,
@@ -3674,9 +3712,6 @@ fn layer(input:LayerInput)->vec4<f32> {
 							local t = tree_now()
 							return if t then gutter(t) else 0
 						end,
-						leads = function(): boolean
-							return details.harness:get()
-						end,
 						lead = SessionRow.pager_lead(all_shown),
 						words = SessionRow.pager_words(says),
 						on_click = function()
@@ -4491,6 +4526,7 @@ fn layer(input:LayerInput)->vec4<f32> {
 				end,
 			gap = "$space.2",
 		}
+		table.insert(body, bar :: Node)
 		if props.head then
 			table.insert(body, props.head)
 		end
