@@ -34,7 +34,6 @@ pub trait VoiceControlTransport: Send + Sync {
 }
 pub struct RpcTransport {
     pub client: Arc<RpcClient>,
-    pub host: String,
 }
 #[async_trait]
 impl VoiceControlTransport for RpcTransport {
@@ -46,10 +45,7 @@ impl VoiceControlTransport for RpcTransport {
     ) -> Result<Value, VoiceRejection> {
         tokio::time::timeout(
             Duration::from_secs(seconds),
-            self.client.call(
-                method,
-                json!({"targetDeviceId":self.host,"payload":payload}),
-            ),
+            self.client.call(method, payload),
         )
         .await
         .map_err(|_| VoiceRejection::Protocol)?
@@ -63,7 +59,7 @@ impl VoiceControlTransport for RpcTransport {
             Duration::from_secs(8),
             self.client.subscribe_checked(
                 methods::OWN_VOICE_V2,
-                json!({"targetDeviceId":self.host,"payload":lease}),
+                json!(lease),
             ),
         )
         .await
@@ -91,7 +87,6 @@ pub fn rejection(error: zeron_rpc::RpcError) -> VoiceRejection {
         VoiceRejection::ChatgptRequired,
         VoiceRejection::Busy,
         VoiceRejection::InvalidLease,
-        VoiceRejection::RemoteHost,
         VoiceRejection::WrongHarness,
         VoiceRejection::Unsupported,
         VoiceRejection::Overflow,

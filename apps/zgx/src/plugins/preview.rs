@@ -92,7 +92,7 @@ pub struct Preview {
 thread_local! {
     static NOW: RefCell<Option<Preview>> = const { RefCell::new(None) };
     static HEARD: RefCell<Vec<Box<dyn Fn(Option<&Preview>)>>> = RefCell::default();
-    static TEMPLATE_TERMINALS: RefCell<Vec<(String, Option<String>)>> = RefCell::default();
+    static TEMPLATE_TERMINALS: RefCell<Vec<String>> = RefCell::default();
 }
 
 static SAFE: AtomicBool = AtomicBool::new(false);
@@ -452,20 +452,17 @@ pub fn leave_safe() {
     }
 }
 
-pub fn terminal_opened(id: &str, device: Option<String>) {
+pub fn terminal_opened(id: &str) {
     if TEMPLATE_RUNNING.load(Ordering::Relaxed) && !id.is_empty() {
-        TEMPLATE_TERMINALS.with(|t| t.borrow_mut().push((id.to_string(), device)));
+        TEMPLATE_TERMINALS.with(|t| t.borrow_mut().push(id.to_string()));
     }
 }
 
 fn close_template_terminals() {
     let all = TEMPLATE_TERMINALS.with(|t| std::mem::take(&mut *t.borrow_mut()));
-    for (id, device) in all {
+    for id in all {
         crate::engine::get().spawn(async move {
-            let mut params = serde_json::json!({ "terminalId": id });
-            if let Some(device) = device {
-                params["targetDeviceId"] = serde_json::json!(device);
-            }
+            let params = serde_json::json!({ "terminalId": id });
             if let Err(error) = crate::engine::get().call("CloseTerminal", params).await {
                 eprintln!("zeron-zgx: safe mode: a template's terminal didn't close: {error}");
             }

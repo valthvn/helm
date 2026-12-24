@@ -47,9 +47,6 @@ struct Chats {
     views: RefCell<Vec<Weak<View>>>,
     listening: RefCell<Vec<engine::lists::Listening>>,
     made_here: RefCell<Vec<String>>,
-    /// Hosts the engine named when it made a chat, kept until WatchChats
-    /// lists the chat with its own, so a snapshot from before it can't lose it.
-    made_hosts: RefCell<HashMap<String, String>>,
     starting: RefCell<HashMap<String, Json>>,
     rpc: RefCell<Option<Rpc>>,
     asks: RefCell<HashMap<String, &'static str>>,
@@ -59,15 +56,6 @@ struct Chats {
     answered: RefCell<std::collections::HashSet<String>>,
     ask_parts_shared: RefCell<Vec<Shared>>,
     ask_looks: RefCell<HashMap<String, Watch>>,
-    remote: RefCell<Option<Remote>>,
-    known_remotes: RefCell<HashMap<String, Remote>>,
-    remote_generations: RefCell<HashMap<String, u64>>,
-    remote_preserved_inconclusive: RefCell<std::collections::HashSet<String>>,
-    remote_inconclusive_pending: Cell<bool>,
-    remote_harness_revisions: RefCell<HashMap<String, u64>>,
-    remote_probe_seq: Cell<u64>,
-    remote_turn: Cell<u64>,
-    remote_settled: Cell<u64>,
     let_go: RefCell<Vec<LetGo>>,
     let_go_turn: Cell<u64>,
     pending_switches: RefCell<HashMap<String, Vec<PendingSwitch>>>,
@@ -188,7 +176,6 @@ struct FoldedEntry {
 
 struct RowContext {
     doc: String,
-    device: Option<String>,
     model: Option<String>,
 }
 
@@ -196,9 +183,9 @@ impl zgx_script::Unfold for FoldedEntry {
     fn unfold(&self) -> Value {
         let json = lz4_flex::block::decompress_size_prepended(&self.bytes).ok();
         let entry = json.and_then(|bytes| serde_json::from_slice::<Json>(&bytes).ok()).unwrap_or(Json::Null);
-        let RowContext { doc, device, model } = &*self.context;
+        let RowContext { doc, model } = &*self.context;
         COMPACT_ANYWAY.set(true);
-        let row = built_entry(&entry, doc, device.as_deref(), model.as_deref()).unwrap_or(Value::Nil);
+        let row = built_entry(&entry, doc, model.as_deref()).unwrap_or(Value::Nil);
         COMPACT_ANYWAY.set(false);
         row
     }
@@ -391,14 +378,14 @@ pub(crate) fn reply_functions(host: &ScriptHost) {
 
 #[cfg(test)]
 pub(crate) fn built_as_shown(entry: &Json, model: Option<&str>) -> (Option<Value>, Option<Rc<dyn std::any::Any>>) {
-    let context = Rc::new(RowContext { doc: "doc".into(), device: None, model: model.map(Into::into) });
+    let context = Rc::new(RowContext { doc: "doc".into(), model: model.map(Into::into) });
     let built = built_for(entry, &context, false);
     (built.row, built.aside.map(|aside| aside as Rc<dyn std::any::Any>))
 }
 
 fn built_for(entry: &Json, context: &Rc<RowContext>, fold: bool) -> Built {
-    let RowContext { doc, device, model } = &**context;
-    let row = built_entry(entry, doc, device.as_deref(), model.as_deref());
+    let RowContext { doc, model } = &**context;
+    let row = built_entry(entry, doc, model.as_deref());
     let subagents = row.as_ref().and_then(subagents_in);
     let (row, aside) = match row {
         Some(row) if !fold => {
@@ -492,9 +479,9 @@ fn names_subagent(entry: &Json) -> bool {
     entry["parts"].as_array().into_iter().flatten().any(|part| part["subagentRef"].as_str().is_some_and(|name| !name.is_empty()))
 }
 
-fn fold_off(at: usize, id: String, entry: &Json, doc: &str, device: Option<&str>, model: Option<&str>) -> FoldedOff {
+fn fold_off(at: usize, id: String, entry: &Json, doc: &str, model: Option<&str>) -> FoldedOff {
     let plain = plainly_has_row(entry) && !names_subagent(entry);
-    let row = (!plain).then(|| built_entry(entry, doc, device, model)).flatten();
+    let row = (!plain).then(|| built_entry(entry, doc, model)).flatten();
     let subagents = row.as_ref().and_then(subagents_in).map_or(Vec::new(), |found| found.iter().filter_map(SubagentOff::of).collect());
     let bytes = (plain || row.is_some()).then(|| serde_json::to_vec(entry).ok()).flatten().map(|bytes| compressed(&bytes));
     FoldedOff { at, id, bytes, subagents, sum: sum_of(entry), todo: latest_todo(std::iter::once(entry)).cloned() }
@@ -504,11 +491,11 @@ const FOLDED_AT_ONCE: usize = 64;
 
 fn folding(entries: Vec<(usize, String, Json)>, context: &RowContext) -> Folding {
     let (sender, results) = std::sync::mpsc::channel();
-    let (doc, device, model) = (context.doc.clone(), context.device.clone(), context.model.clone());
+    let (doc, model) = (context.doc.clone(), context.model.clone());
     let spawned = std::thread::Builder::new().name("zeron-fold".into()).spawn(move || {
         let mut batch = Vec::with_capacity(FOLDED_AT_ONCE);
         for (at, id, entry) in entries {
-            batch.push(fold_off(at, id, &entry, &doc, device.as_deref(), model.as_deref()));
+            batch.push(fold_off(at, id, &entry, &doc, model.as_deref()));
             if batch.len() == FOLDED_AT_ONCE {
                 if sender.send(std::mem::take(&mut batch)).is_err() {
                     return;
@@ -582,8 +569,6 @@ fn prune_let_go(kept: &mut Vec<LetGo>) {
     }
 }
 
-const LOOK_AHEAD_AFTER: std::time::Duration = std::time::Duration::from_secs(6);
-
 const ASK_LOOK_AGAIN: std::time::Duration = std::time::Duration::from_millis(400);
 const ASK_LOOKS_MOST: u32 = 30;
 const RETRY_AFTER: [std::time::Duration; 4] = [
@@ -592,28 +577,11 @@ const RETRY_AFTER: [std::time::Duration; 4] = [
     std::time::Duration::from_secs(8),
     std::time::Duration::from_secs(15),
 ];
-const SETTLE_AFTER: std::time::Duration = std::time::Duration::from_secs(4);
-
 const MODEL_RETRIES: usize = 2;
 
 const BUILT_AT_ONCE: usize = 64;
 const BUILD_SLICE: std::time::Duration = std::time::Duration::from_millis(3);
 const BUILD_REST: std::time::Duration = std::time::Duration::from_millis(5);
-
-#[derive(Clone)]
-struct Remote {
-    device: String,
-    harnesses: Vec<Json>,
-    models: HashMap<String, Vec<Json>>,
-    ready: bool,
-}
-
-fn keep_known(known: &mut HashMap<String, Remote>, remote: Remote) {
-    let key = remote.device.clone();
-    if known.get(&key).is_none_or(|r| !r.ready && remote.ready) {
-        known.insert(key, remote);
-    }
-}
 
 #[derive(Clone, Copy, Default, PartialEq)]
 enum CatalogState {
@@ -731,8 +699,6 @@ impl Chats {
                 .map(str::to_owned)
         };
         find(&self.harnesses.borrow())
-            .or_else(|| self.remote.borrow().as_ref().and_then(|r| find(&r.harnesses)))
-            .or_else(|| self.known_remotes.borrow().values().find_map(|r| find(&r.harnesses)))
             .unwrap_or_else(|| known_harness_name(id).to_owned())
     }
 
@@ -980,11 +946,6 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
             c.load_catalog(refresh, refresh).await;
         });
     });
-    let c = chats.clone();
-    host.action("chat.catalog_on", move |arg| {
-        let device = arg.field("device").map(crate::auth::text).unwrap_or_default();
-        c.catalog_on(&device);
-    });
     let pick = which.clone();
     host.async_action("chat.send", move |req| {
         let v = pick(&req);
@@ -1078,11 +1039,7 @@ fn lane_view(host: &ScriptHost, slot: &str) -> Rc<View> {
 async fn refs(args: Value) -> Result<Value, Outcome> {
     let field = |key: &str| args.field(key).map(text).filter(|s| !s.is_empty());
     let path = field("path").ok_or("missing")?;
-    let mut params = json!({ "repoPath": path });
-    if let Some(device) = field("device") {
-        params["targetDeviceId"] = Json::from(device);
-    }
-    let found = engine::get().call("ListRefs", params).await.map_err(|e| engine::outcome(&e))?;
+    let found = engine::get().call("ListRefs", json!({ "repoPath": path })).await.map_err(|e| engine::outcome(&e))?;
     Ok(refs_value(&found))
 }
 
@@ -1142,7 +1099,6 @@ impl Chats {
                         chats.remove(&id);
                     }
                 }
-                me.forget_listed_hosts(frame.list);
                 me.starting
                     .borrow_mut()
                     .retain(|id, sent| chats.get(id).is_none_or(|c| c["config"]["harness"] != sent["harness"]));
@@ -1156,8 +1112,6 @@ impl Chats {
         let turn = self.advance_catalog_turn();
         self.catalog_state.set(CatalogState::Looking);
         self.ask_looks.borrow_mut().clear();
-        let prefetch = self.clone();
-        engine::get().spawn(async move { prefetch.look_ahead(conn_turn).await });
         let me = self.clone();
         let rpc = rpc.clone();
         engine::get().spawn(async move {
@@ -1170,7 +1124,6 @@ impl Chats {
             if rpc.is_closed() || me.connect_turn.get() != conn_turn {
                 return;
             }
-            me.reload_remote();
             if me.catalog_turn.get() == turn {
                 me.load_catalog_on(rpc, turn, false).await;
             }
@@ -1408,10 +1361,6 @@ impl Chats {
             state.account_refresh = false;
         }
         self.preserved_inconclusive.borrow_mut().clear();
-        self.remote_turn.set(self.remote_turn.get().wrapping_add(1));
-        self.remote_harness_revisions.borrow_mut().clear();
-        self.remote_preserved_inconclusive.borrow_mut().clear();
-        self.remote_inconclusive_pending.set(false);
         conn
     }
 
@@ -1901,85 +1850,53 @@ impl Chats {
             || self.harnesses.borrow().iter().any(|h| h["id"].as_str() == Some(harness))
     }
 
-    fn remote_generation(&self, device: &str) -> u64 {
-        self.remote_generations
-            .borrow()
-            .get(device)
-            .copied()
-            .unwrap_or(0)
-    }
-
-    fn invalidate_remote(&self, device: &str) {
-        let key = device.to_owned();
-        let mut gens = self.remote_generations.borrow_mut();
-        let entry = gens.entry(key.clone()).or_insert(0);
-        *entry = entry.wrapping_add(1);
-        self.known_remotes.borrow_mut().remove(&key);
-    }
-
-    fn store_known_remote(&self, remote: Remote, generation: u64, conn_turn: u64) -> bool {
-        if self.connect_turn.get() != conn_turn || self.remote_generation(&remote.device) != generation {
-            return false;
+    fn accounts_changed(self: &Rc<Self>, harness: &str) {
+        if !self.picks_from(harness) {
+            return;
         }
-        keep_known(&mut self.known_remotes.borrow_mut(), remote);
-        true
-    }
-
-    fn accounts_changed(self: &Rc<Self>, device: &str, harness: &str) {
-        let here = self.here.borrow().clone();
-        if device.is_empty() || here.as_deref() == Some(device) {
-            if !self.picks_from(harness) {
-                return;
-            }
-            let Some(rpc) = self.rpc.borrow().clone().filter(|r| !r.is_closed()) else {
-                return;
-            };
-            let conn = self.connect_turn.get();
-            let rev = self.advance_account_refresh_revision(harness);
-            let (me, id) = (self.clone(), harness.to_owned());
-            engine::get().spawn(async move {
-                let fetched = fetch_models_with_retry(
-                    || {
-                        let (rpc, id) = (rpc.clone(), id.clone());
-                        async move {
-                            rpc.call("ListModels", json!({ "harness": id, "force": true }))
-                                .await
-                        }
-                    },
-                    || {
-                        me.connect_turn.get() == conn
-                            && me.account_refresh_current(&id, rev)
-                            && !rpc.is_closed()
-                    },
-                    |wait| zgx::timer::sleep(wait),
-                    1,
-                )
-                .await;
-                if me.connect_turn.get() != conn {
-                    return;
-                }
-                if rpc.is_closed() {
-                    me.clear_account_refresh_if_current(&id, rev);
-                    return;
-                }
-                match me.apply_account_refresh_models(&id, rev, fetched) {
-                    Some(true) => me.publish_catalog(),
-                    Some(false) => {
-                        eprintln!("zeron-zgx: chat: {id}'s models didn't list again");
-                        if me.needs_missing_recovery(&id, rev) {
-                            let turn = me.catalog_turn.get();
-                            me.schedule_missing_retry(rpc, turn, vec![(id, rev)]);
-                        }
+        let Some(rpc) = self.rpc.borrow().clone().filter(|r| !r.is_closed()) else {
+            return;
+        };
+        let conn = self.connect_turn.get();
+        let rev = self.advance_account_refresh_revision(harness);
+        let (me, id) = (self.clone(), harness.to_owned());
+        engine::get().spawn(async move {
+            let fetched = fetch_models_with_retry(
+                || {
+                    let (rpc, id) = (rpc.clone(), id.clone());
+                    async move {
+                        rpc.call("ListModels", json!({ "harness": id, "force": true }))
+                            .await
                     }
-                    None => {}
-                }
-            });
-        } else {
-            self.invalidate_remote(device);
-            if self.showing_remote(device) {
-                self.reload_remote();
+                },
+                || {
+                    me.connect_turn.get() == conn
+                        && me.account_refresh_current(&id, rev)
+                        && !rpc.is_closed()
+                },
+                |wait| zgx::timer::sleep(wait),
+                1,
+            )
+            .await;
+            if me.connect_turn.get() != conn {
+                return;
             }
-        }
+            if rpc.is_closed() {
+                me.clear_account_refresh_if_current(&id, rev);
+                return;
+            }
+            match me.apply_account_refresh_models(&id, rev, fetched) {
+                Some(true) => me.publish_catalog(),
+                Some(false) => {
+                    eprintln!("zeron-zgx: chat: {id}'s models didn't list again");
+                    if me.needs_missing_recovery(&id, rev) {
+                        let turn = me.catalog_turn.get();
+                        me.schedule_missing_retry(rpc, turn, vec![(id, rev)]);
+                    }
+                }
+                None => {}
+            }
+        });
     }
 
     fn harnesses_changed(self: &Rc<Self>) {
@@ -1987,574 +1904,11 @@ impl Chats {
         engine::get().spawn(async move { me.load_catalog(true, false).await });
     }
 
-    fn showing_remote(&self, device: &str) -> bool {
-        self.remote
-            .borrow()
-            .as_ref()
-            .is_some_and(|r| r.device == device)
-    }
-
-    fn catalog_on(self: &Rc<Self>, device: &str) {
-        let here = self.here.borrow().clone();
-        if device.is_empty() || here.as_deref() == Some(device) {
-            if self.remote.borrow_mut().take().is_some() {
-                self.remote_turn.set(self.remote_turn.get() + 1);
-                self.remote_preserved_inconclusive.borrow_mut().clear();
-                self.remote_inconclusive_pending.set(false);
-                self.remote_harness_revisions.borrow_mut().clear();
-                self.publish_catalog();
-            }
-            return;
-        }
-        if self.remote.borrow().as_ref().is_some_and(|r| r.device == device) {
-            return;
-        }
-        self.remote_preserved_inconclusive.borrow_mut().clear();
-        self.remote_inconclusive_pending.set(false);
-        self.remote_harness_revisions.borrow_mut().clear();
-        let known = self.known_remotes.borrow().get(device).cloned().map(|mut known| {
-            known.device = device.to_owned();
-            known
-        });
-        *self.remote.borrow_mut() = Some(known.unwrap_or_else(|| Remote {
-            device: device.to_owned(),
-            harnesses: Vec::new(),
-            models: HashMap::new(),
-            ready: false,
-        }));
-        self.publish_catalog();
-        self.reload_remote();
-    }
-
-    fn reload_remote(self: &Rc<Self>) {
-        let Some(device) = self.remote.borrow().as_ref().map(|r| r.device.clone()) else { return };
-        let turn = self.remote_turn.get() + 1;
-        self.remote_turn.set(turn);
-        let me = self.clone();
-        let look = device.clone();
-        engine::get().spawn(async move { me.load_remote(look, turn).await });
-        let me = self.clone();
-        engine::get().spawn(async move {
-            zgx::timer::sleep(SETTLE_AFTER).await;
-            me.settle_remote(&device, turn);
-        });
-    }
-
-    fn settle_remote(&self, device: &str, turn: u64) {
-        if !self.on_remote(device, turn) {
-            return;
-        }
-        self.remote_settled.set(turn);
-        let changed = match self.remote.borrow_mut().as_mut() {
-            Some(r) if !r.ready => {
-                r.ready = true;
-                true
-            }
-            _ => false,
-        };
-        if changed {
-            self.publish_catalog();
-        }
-    }
-
-    fn settled(&self, turn: u64) -> bool {
-        self.remote_settled.get() == turn
-    }
-
-    fn on_remote(&self, device: &str, turn: u64) -> bool {
-        self.remote_turn.get() == turn && self.remote.borrow().as_ref().is_some_and(|r| r.device == device)
-    }
-
-    fn on_remote_generation(&self, device: &str, turn: u64, generation: u64) -> bool {
-        self.on_remote(device, turn) && self.remote_generation(device) == generation
-    }
-
-    fn retain_remote_harnesses(&self, keep: &std::collections::HashSet<&str>) {
-        self.remote_harness_revisions
-            .borrow_mut()
-            .retain(|id, _| keep.contains(id.as_str()));
-    }
-
-    fn advance_remote_harness_revision(&self, id: &str) -> u64 {
-        let rev = self.remote_probe_seq.get().wrapping_add(1).max(1);
-        self.remote_probe_seq.set(rev);
-        self.remote_harness_revisions
-            .borrow_mut()
-            .insert(id.to_owned(), rev);
-        rev
-    }
-
-    fn remote_probe_current(
-        &self,
-        device: &str,
-        turn: u64,
-        generation: u64,
-        id: &str,
-        rev: u64,
-    ) -> bool {
-        self.on_remote_generation(device, turn, generation)
-            && self.remote_harness_revisions.borrow().get(id) == Some(&rev)
-            && self
-                .remote
-                .borrow()
-                .as_ref()
-                .is_some_and(|r| r.harnesses.iter().any(|h| h["id"].as_str() == Some(id)))
-    }
-
-    fn apply_remote_probe_models(
-        &self,
-        device: &str,
-        turn: u64,
-        generation: u64,
-        id: &str,
-        rev: u64,
-        models: Vec<Json>,
-    ) -> bool {
-        if !self.remote_probe_current(device, turn, generation, id, rev) {
-            return false;
-        }
-        let mut remote = self.remote.borrow_mut();
-        let Some(r) = remote.as_mut() else {
-            return false;
-        };
-        r.models.insert(id.to_owned(), models);
-        true
-    }
-
-    fn record_known_remote(&self, device: &str, generation: u64, whole: bool) {
-        if self.remote_generation(device) != generation {
-            return;
-        }
-        let remote = self.remote.borrow();
-        let Some(r) = remote.as_ref().filter(|r| r.device == device) else {
-            return;
-        };
-        let all_present = r
-            .harnesses
-            .iter()
-            .all(|h| h["id"].as_str().is_some_and(|id| r.models.contains_key(id)));
-        let mut kept = r.clone();
-        kept.ready = whole && all_present && !self.remote_inconclusive_pending.get();
-        if kept.ready {
-            self.known_remotes
-                .borrow_mut()
-                .insert(device.to_owned(), kept);
-        } else {
-            keep_known(&mut self.known_remotes.borrow_mut(), kept);
-        }
-    }
-
-    async fn load_remote(self: &Rc<Self>, device: String, turn: u64) {
-        let generation = self.remote_generation(&device);
-        let mut tries = 0;
-        let list = loop {
-            let list = engine::get()
-                .call("ListHarnesses", json!({ "targetDeviceId": device, "includeRegistry": true }))
-                .await;
-            if !self.on_remote_generation(&device, turn, generation) {
-                return;
-            }
-            match list {
-                Ok(list) => break list,
-                Err(error) => {
-                    eprintln!("zeron-zgx: chat: {device}'s agents didn't list: {error}");
-                    self.settle_remote(&device, turn);
-                    zgx::timer::sleep(RETRY_AFTER[tries.min(RETRY_AFTER.len() - 1)]).await;
-                    tries += 1;
-                    if !self.on_remote_generation(&device, turn, generation) {
-                        return;
-                    }
-                }
-            }
-        };
-        let (harnesses, ids, preserved_ids, retry_after_ms) = {
-            let remote = self.remote.borrow();
-            let previous_harnesses = remote
-                .as_ref()
-                .map(|r| r.harnesses.as_slice())
-                .unwrap_or_default();
-            let previous_models = remote.as_ref().map(|r| &r.models);
-            merge_remote_harnesses_preserving_inconclusive(
-                previous_harnesses,
-                previous_models,
-                list.as_array().map(Vec::as_slice).unwrap_or_default()
-            )
-        };
-        if !self.on_remote_generation(&device, turn, generation) {
-            return;
-        }
-        let keep_ids: std::collections::HashSet<&str> = harnesses
-            .iter()
-            .filter_map(|h| h["id"].as_str())
-            .collect();
-        self.retain_remote_harnesses(&keep_ids);
-        if let Some(r) = self.remote.borrow_mut().as_mut() {
-            crate::agents::remember_icons(&harnesses);
-            r.models.retain(|id, _| keep_ids.contains(id.as_str()));
-            r.harnesses = harnesses;
-            r.ready = ids.is_empty() || self.settled(turn);
-        }
-        *self.remote_preserved_inconclusive.borrow_mut() = preserved_ids.into_iter().collect();
-        self.remote_inconclusive_pending.set(retry_after_ms.is_some());
-        if let Some(wait_ms) = retry_after_ms {
-            self.schedule_remote_harness_retry(
-                device.clone(),
-                turn,
-                generation,
-                HARNESS_RETRY_WAKES,
-                wait_ms,
-                std::time::Instant::now() + HARNESS_RETRY_BUDGET,
-            );
-        }
-        self.publish_catalog();
-        if ids.is_empty() {
-            self.record_known_remote(&device, generation, true);
-            return;
-        }
-        let probes: Vec<(String, u64)> = ids
-            .into_iter()
-            .map(|id| {
-                let rev = self.advance_remote_harness_revision(&id);
-                (id, rev)
-            })
-            .collect();
-        let left = Rc::new(Cell::new(probes.len()));
-        let whole = Rc::new(Cell::new(true));
-        for (id, rev) in probes {
-            let (me, left, whole, device) = (self.clone(), left.clone(), whole.clone(), device.clone());
-            engine::get().spawn(async move {
-                let mut tries = 0;
-                let mut superseded = false;
-                let list = loop {
-                    if !me.remote_probe_current(&device, turn, generation, &id, rev) {
-                        superseded = true;
-                        break None;
-                    }
-                    let list = engine::get()
-                        .call("ListModels", json!({ "harness": id, "targetDeviceId": device }))
-                        .await;
-                    if !me.remote_probe_current(&device, turn, generation, &id, rev) {
-                        superseded = true;
-                        break None;
-                    }
-                    match list {
-                        Ok(list) => break Some(list),
-                        Err(error) => {
-                            eprintln!("zeron-zgx: chat: {id}'s models on {device} didn't list: {error}");
-                            if tries == MODEL_RETRIES {
-                                break None;
-                            }
-                            zgx::timer::sleep(RETRY_AFTER[tries]).await;
-                            tries += 1;
-                        }
-                    }
-                };
-                if !me.on_remote_generation(&device, turn, generation) {
-                    return;
-                }
-                left.set(left.get() - 1);
-                let all = left.get() == 0;
-                let mut updated = false;
-                if !superseded {
-                    match list {
-                        Some(list) => {
-                            let rows = list.as_array().cloned().unwrap_or_default();
-                            updated = me.apply_remote_probe_models(&device, turn, generation, &id, rev, rows);
-                        }
-                        None => whole.set(false),
-                    }
-                }
-                {
-                    let mut remote = me.remote.borrow_mut();
-                    let Some(r) = remote.as_mut() else { return };
-                    r.ready = r.ready || all || me.settled(turn);
-                }
-                if all {
-                    me.record_known_remote(&device, generation, whole.get());
-                }
-                if updated || all {
-                    me.publish_catalog();
-                }
-            });
-        }
-    }
-
-    fn schedule_remote_harness_retry(
-        self: &Rc<Self>,
-        device: String,
-        turn: u64,
-        generation: u64,
-        remaining: u8,
-        wait_ms: u64,
-        deadline: std::time::Instant,
-    ) {
-        let Some(wait) =
-            next_harness_retry_delay(remaining, wait_ms, std::time::Instant::now(), deadline)
-        else {
-            return;
-        };
-        let weak = Rc::downgrade(self);
-        engine::get().spawn(async move {
-            zgx::timer::sleep(wait).await;
-            let Some(me) = weak.upgrade() else { return };
-            if !me.on_remote_generation(&device, turn, generation) {
-                return;
-            }
-            me.retry_inconclusive_remote_harnesses(device, turn, generation, remaining - 1, deadline)
-                .await;
-        });
-    }
-
-    async fn retry_inconclusive_remote_harnesses(
-        self: &Rc<Self>,
-        device: String,
-        turn: u64,
-        generation: u64,
-        remaining: u8,
-        deadline: std::time::Instant,
-    ) {
-        if !self.on_remote_generation(&device, turn, generation) {
-            return;
-        }
-        let list = match fetch_with_retry(
-            || {
-                let device = device.clone();
-                async move {
-                    engine::get()
-                        .call(
-                            "ListHarnesses",
-                            json!({ "targetDeviceId": device, "includeRegistry": true }),
-                        )
-                        .await
-                }
-            },
-            || self.on_remote_generation(&device, turn, generation),
-            |wait| zgx::timer::sleep(wait),
-            MODEL_RETRIES,
-        )
-        .await
-        {
-            FetchOutcome::Ok(list) => list,
-            FetchOutcome::Exhausted => {
-                if self.on_remote_generation(&device, turn, generation) {
-                    self.schedule_remote_harness_retry(
-                        device,
-                        turn,
-                        generation,
-                        remaining,
-                        HARNESS_RETRY_FAILURE_DELAY_MS,
-                        deadline,
-                    );
-                }
-                return;
-            }
-            FetchOutcome::Cancelled => return,
-        };
-        if !self.on_remote_generation(&device, turn, generation) {
-            return;
-        }
-        let (harnesses, added_ids, next_preserved, next_retry_ms) = {
-            let remote = self.remote.borrow();
-            let previous_harnesses = remote
-                .as_ref()
-                .map(|r| r.harnesses.as_slice())
-                .unwrap_or_default();
-            let previous_models = remote.as_ref().map(|r| &r.models);
-            let previous_preserved = self.remote_preserved_inconclusive.borrow();
-            let (harnesses, probe_ids, preserved_ids, retry_ms) =
-                merge_remote_harnesses_preserving_inconclusive(
-                    previous_harnesses,
-                    previous_models,
-                    list.as_array().map(Vec::as_slice).unwrap_or_default()
-                );
-            let added = inconclusive_retry_probe_ids(
-                previous_harnesses,
-                &previous_preserved,
-                &probe_ids,
-            );
-            (harnesses, added, preserved_ids, retry_ms)
-        };
-        let keep_ids: std::collections::HashSet<&str> = harnesses
-            .iter()
-            .filter_map(|h| h["id"].as_str())
-            .collect();
-        self.retain_remote_harnesses(&keep_ids);
-        if let Some(r) = self.remote.borrow_mut().as_mut() {
-            crate::agents::remember_icons(&harnesses);
-            r.models.retain(|id, _| keep_ids.contains(id.as_str()));
-            r.harnesses = harnesses;
-        }
-        *self.remote_preserved_inconclusive.borrow_mut() = next_preserved.into_iter().collect();
-        self.remote_inconclusive_pending.set(next_retry_ms.is_some());
-        if let Some(wait_ms) = next_retry_ms {
-            self.schedule_remote_harness_retry(
-                device.clone(),
-                turn,
-                generation,
-                remaining,
-                wait_ms,
-                deadline,
-            );
-        }
-        if added_ids.is_empty() {
-            if next_retry_ms.is_none() {
-                self.record_known_remote(&device, generation, true);
-            }
-            self.publish_catalog();
-            return;
-        }
-        let probes: Vec<(String, u64)> = added_ids
-            .into_iter()
-            .map(|id| {
-                let rev = self.advance_remote_harness_revision(&id);
-                (id, rev)
-            })
-            .collect();
-        let left = Rc::new(Cell::new(probes.len()));
-        let whole = Rc::new(Cell::new(true));
-        for (id, rev) in probes {
-            let (me, left, whole, device) =
-                (self.clone(), left.clone(), whole.clone(), device.clone());
-            engine::get().spawn(async move {
-                let mut tries = 0;
-                let mut superseded = false;
-                let list = loop {
-                    if !me.remote_probe_current(&device, turn, generation, &id, rev) {
-                        superseded = true;
-                        break None;
-                    }
-                    let list = engine::get()
-                        .call("ListModels", json!({ "harness": id, "targetDeviceId": device }))
-                        .await;
-                    if !me.remote_probe_current(&device, turn, generation, &id, rev) {
-                        superseded = true;
-                        break None;
-                    }
-                    match list {
-                        Ok(list) => break Some(list),
-                        Err(error) => {
-                            eprintln!(
-                                "zeron-zgx: chat: {id}'s models on {device} didn't list: {error}"
-                            );
-                            if tries == MODEL_RETRIES {
-                                break None;
-                            }
-                            zgx::timer::sleep(RETRY_AFTER[tries]).await;
-                            tries += 1;
-                        }
-                    }
-                };
-                if !me.on_remote_generation(&device, turn, generation) {
-                    return;
-                }
-                left.set(left.get() - 1);
-                let all = left.get() == 0;
-                let mut updated = false;
-                if !superseded {
-                    match list {
-                        Some(list) => {
-                            let rows = list.as_array().cloned().unwrap_or_default();
-                            updated = me.apply_remote_probe_models(&device, turn, generation, &id, rev, rows);
-                        }
-                        None => whole.set(false),
-                    }
-                }
-                if all {
-                    let mut remote = me.remote.borrow_mut();
-                    let Some(r) = remote.as_mut() else { return };
-                    let all_present = r
-                        .harnesses
-                        .iter()
-                        .all(|h| h["id"].as_str().is_some_and(|id| r.models.contains_key(id)));
-                    r.ready = r.ready || all_present || me.settled(turn);
-                }
-                if all {
-                    me.record_known_remote(&device, generation, whole.get());
-                }
-                if updated || all {
-                    me.publish_catalog();
-                }
-            });
-        }
-    }
-
-    async fn look_ahead(self: &Rc<Self>, conn_turn: u64) {
-        zgx::timer::sleep(LOOK_AHEAD_AFTER).await;
-        if self.connect_turn.get() != conn_turn {
-            return;
-        }
-        for device in crate::sessions::other_devices_online() {
-            if self.connect_turn.get() != conn_turn {
-                return;
-            }
-            if self.known_remotes.borrow().get(&device).is_some_and(|r| r.ready) {
-                continue;
-            }
-            let generation = self.remote_generation(&device);
-            let params = json!({ "targetDeviceId": device, "includeRegistry": true });
-            let Ok(list) = engine::get().call("ListHarnesses", params).await else { continue };
-            if self.connect_turn.get() != conn_turn {
-                return;
-            }
-            if self.remote_generation(&device) != generation {
-                continue;
-            }
-            let listed = list.as_array().map(Vec::as_slice).unwrap_or_default();
-            let has_inconclusive = listed.iter().any(|h| {
-                h["id"].as_str() != Some("mock")
-                    && !offered(h)
-                    && h["probeInconclusive"].as_bool() == Some(true)
-            });
-            let harnesses: Vec<Json> = listed
-                .iter()
-                .filter(|h| offered(h))
-                .cloned()
-                .collect();
-            let mut models = HashMap::new();
-            let mut whole = !has_inconclusive;
-            let mut stale = false;
-            for id in harnesses.iter().filter_map(|h| h["id"].as_str()) {
-                let params = json!({ "harness": id, "targetDeviceId": device });
-                match engine::get().call("ListModels", params).await {
-                    Ok(list) => {
-                        if self.connect_turn.get() != conn_turn {
-                            return;
-                        }
-                        if self.remote_generation(&device) != generation {
-                            stale = true;
-                            break;
-                        }
-                        models.insert(id.to_owned(), list.as_array().cloned().unwrap_or_default());
-                    }
-                    Err(_) => {
-                        if self.connect_turn.get() != conn_turn {
-                            return;
-                        }
-                        whole = false;
-                    }
-                }
-            }
-            if stale || self.connect_turn.get() != conn_turn {
-                continue;
-            }
-            crate::agents::remember_icons(&harnesses);
-            self.store_known_remote(
-                Remote { device, harnesses, models, ready: whole },
-                generation,
-                conn_turn,
-            );
-        }
-    }
-
     fn catalog_value(&self) -> Value {
-        if let Some(r) = self.remote.borrow().as_ref() {
-            return catalog_of(&r.harnesses, &r.models, r.ready, Some(&r.device));
-        }
         catalog_of(
             &self.harnesses.borrow(),
             &self.models.borrow(),
             self.catalog_state.get() == CatalogState::Ready,
-            None,
         )
     }
 
@@ -2587,11 +1941,7 @@ impl Chats {
         if !self.chats.borrow().contains_key(id) {
             self.made_here.borrow_mut().push(id.to_owned());
         }
-        // A row may already be here: fill in what it lacks, such as the host
-        // device, so the first send's files go to the device that runs the chat.
-        if let Some(device) = row["deviceId"].as_str().filter(|d| !d.is_empty()) {
-            self.made_hosts.borrow_mut().insert(id.to_owned(), device.to_owned());
-        }
+        // A row may already be here: fill in what it lacks.
         let mut chats = self.chats.borrow_mut();
         match chats.get_mut(id) {
             Some(have) => fill_missing(have, &row),
@@ -2616,8 +1966,6 @@ impl Chats {
                 .and_then(|m| m["label"].as_str().map(Into::into))
         };
         find(&self.models.borrow())
-            .or_else(|| self.remote.borrow().as_ref().and_then(|r| find(&r.models)))
-            .or_else(|| self.known_remotes.borrow().values().find_map(|r| find(&r.models)))
     }
 
     fn steers(&self, harness: &str) -> bool {
@@ -2627,35 +1975,7 @@ impl Chats {
             })
         };
         steers(&self.harnesses.borrow())
-            .or_else(|| self.remote.borrow().as_ref().and_then(|r| steers(&r.harnesses)))
-            .or_else(|| self.known_remotes.borrow().values().find_map(|r| steers(&r.harnesses)))
             .unwrap_or(false)
-    }
-
-    fn target(&self, chat: &Json) -> Option<String> {
-        let device = chat["deviceId"].as_str()?;
-        (self.here.borrow().as_deref() != Some(device)).then(|| device.to_owned())
-    }
-
-    /// Lets go of a made chat's host once WatchChats itself lists the chat
-    /// with one; rows the client put back don't count.
-    fn forget_listed_hosts(&self, list: &Json) {
-        let Some(rows) = list.as_array() else { return };
-        self.made_hosts.borrow_mut().retain(|id, _| {
-            !rows.iter().any(|r| {
-                r["id"].as_str() == Some(id.as_str()) && r["deviceId"].as_str().is_some_and(|d| !d.is_empty())
-            })
-        });
-    }
-
-    /// Where a send's files go: the chat row's host, or for a chat made a
-    /// moment ago whose row isn't listed yet, the host the engine named.
-    fn send_target(&self, id: &str, chat: &Json) -> Option<String> {
-        if chat["deviceId"].as_str().is_some_and(|d| !d.is_empty()) {
-            return self.target(chat);
-        }
-        let made = self.made_hosts.borrow().get(id).cloned()?;
-        self.target(&json!({ "deviceId": made }))
     }
 }
 
@@ -2668,8 +1988,8 @@ fn fill_missing(row: &mut Json, from: &Json) {
     }
 }
 
-pub(crate) fn accounts_changed(device: &str, harness: &str) {
-    CHATS.with(|c| c.clone().accounts_changed(device, harness));
+pub(crate) fn accounts_changed(harness: &str) {
+    CHATS.with(|c| c.clone().accounts_changed(harness));
 }
 
 pub(crate) fn harnesses_changed() {
@@ -2877,44 +2197,6 @@ fn merge_harnesses_preserving_inconclusive(
     (harnesses, probe_ids, preserved_ids, retry_after_ms)
 }
 
-fn merge_remote_harnesses_preserving_inconclusive(
-    previous_harnesses: &[Json],
-    previous_models: Option<&HashMap<String, Vec<Json>>>,
-    listed: &[Json],
-) -> (Vec<Json>, Vec<String>, Vec<String>, Option<u64>) {
-    let mut harnesses = Vec::new();
-    let mut probe_ids = Vec::new();
-    let mut preserved_ids = Vec::new();
-    let mut retry_after_ms: Option<u64> = None;
-    for h in listed {
-        let id = h["id"].as_str().unwrap_or_default();
-        if id == "mock" {
-            continue;
-        }
-        if offered(h) {
-            harnesses.push(h.clone());
-            probe_ids.push(id.to_owned());
-        } else if h["probeInconclusive"].as_bool() == Some(true) {
-            let delay = h["probeRetryAfterMs"]
-                .as_u64()
-                .unwrap_or(16_000)
-                .clamp(500, 30_000);
-            retry_after_ms = Some(retry_after_ms.map_or(delay, |cur| cur.max(delay)));
-            if previous_models
-                .and_then(|models| models.get(id))
-                .is_some_and(|m| !m.is_empty())
-                && let Some(prev) = previous_harnesses
-                    .iter()
-                    .find(|p| p["id"].as_str() == Some(id))
-            {
-                harnesses.push(prev.clone());
-                preserved_ids.push(id.to_owned());
-            }
-        }
-    }
-    (harnesses, probe_ids, preserved_ids, retry_after_ms)
-}
-
 pub(crate) fn made(params: &Json) {
     let Some(id) = params["chatId"].as_str() else { return };
     let mut row = json!({ "id": id });
@@ -2926,7 +2208,7 @@ pub(crate) fn made(params: &Json) {
     CHATS.with(|c| c.made(id, row));
 }
 
-fn catalog_of(listed: &[Json], by: &HashMap<String, Vec<Json>>, done: bool, device: Option<&str>) -> Value {
+fn catalog_of(listed: &[Json], by: &HashMap<String, Vec<Json>>, done: bool) -> Value {
     let any = by.values().any(|l| !l.is_empty());
     let state = if any || done { "ready" } else { "looking" };
     let mut harnesses = Vec::new();
@@ -2950,16 +2232,12 @@ fn catalog_of(listed: &[Json], by: &HashMap<String, Vec<Json>>, done: bool, devi
             models.push(model_value(id, m));
         }
     }
-    let mut fields = vec![
+    Value::record([
         ("state", Value::from(state)),
         ("complete", Value::Bool(done)),
         ("harnesses", Value::List(harnesses.into())),
         ("models", Value::List(models.into())),
-    ];
-    if let Some(device) = device {
-        fields.push(("device", Value::from(device)));
-    }
-    Value::record(fields)
+    ])
 }
 
 fn model_value(harness: &str, m: &Json) -> Value {
@@ -3585,7 +2863,6 @@ impl View {
             chats.starts_with(&id, merged_config(&chat["config"], &req));
             chats.publish_views();
         }
-        let target = chats.send_target(&id, &chat);
         let words = req.field("text").map(text).unwrap_or_default();
         let message_id = req
             .field("message_id")
@@ -3660,12 +2937,12 @@ impl View {
                 images += 1;
             }
             if a.field("on_host").is_some_and(Value::truthy)
-                || use_local_path_directly(&path, is_img, Some(&cwd), target.as_deref())
+                || use_local_path_directly(&path, is_img, Some(&cwd))
             {
                 paths.push(path);
                 continue;
             }
-            let uploaded = upload(&path, &name, target.as_deref()).await;
+            let uploaded = upload(&path, &name).await;
             match uploaded {
                 Ok(at) => {
                     sent_as.insert(path.clone(), at.clone());
@@ -3941,16 +3218,13 @@ impl View {
         let chats = CHATS.with(Rc::clone);
         let id = args.field("id").map(text).unwrap_or_default();
         let item = args.field("item").map(text).unwrap_or_default();
-        let chat = chats.chat(&id).ok_or("missing")?;
-        let mut params = json!({
+        chats.chat(&id).ok_or("missing")?;
+        let params = json!({
             "chatId": id,
             "id": item,
             "editorDeviceId": chats.here.borrow().clone(),
             "editorInstanceId": instance_id(),
         });
-        if let Some(t) = chats.target(&chat) {
-            params["targetDeviceId"] = json!(t);
-        }
         let answer = engine::get()
             .call("BeginQueuedMessageEdit", params)
             .await
@@ -4038,7 +3312,6 @@ impl View {
             "leaseId": lease.lease,
             "action": action,
         });
-        let target = chats.target(&chat);
         let cwd = chat["cwd"].as_str();
         if action == "commit" {
             params["text"] = json!(args.field("text").map(text).unwrap_or_default());
@@ -4053,19 +3326,16 @@ impl View {
                     let is_img =
                         a.field("kind").map(text).as_deref() == Some("image") || is_image(&path);
                     if a.field("on_host").is_some_and(Value::truthy)
-                        || use_local_path_directly(&path, is_img, cwd, target.as_deref())
+                        || use_local_path_directly(&path, is_img, cwd)
                     {
                         paths.push(path);
                         continue;
                     }
                     let name = a.field("name").map(text).unwrap_or_else(|| path.clone());
-                    paths.push(upload(&path, &name, target.as_deref()).await?);
+                    paths.push(upload(&path, &name).await?);
                 }
                 params["attachments"] = json!(paths);
             }
-        }
-        if let Some(t) = &target {
-            params["targetDeviceId"] = json!(t);
         }
         let answer = engine::get()
             .call("FinishQueuedMessageEdit", params)
@@ -4084,15 +3354,8 @@ impl View {
         let item = args.field("item").map(text).unwrap_or_default();
         let chat = chats.chat(&id).ok_or("missing")?;
         let mut params = json!({ "chatId": id, "id": item });
-        let target = chats.target(&chat);
-        let routed = |mut p: Json| {
-            if let Some(t) = &target {
-                p["targetDeviceId"] = json!(t);
-            }
-            p
-        };
         let (method, params) = match args.field("op").map(text).as_deref() {
-            Some("remove") => ("RemoveQueuedMessage", routed(params)),
+            Some("remove") => ("RemoveQueuedMessage", params),
             Some("send") => {
                 let row_reconfigures = self
                     .open
@@ -4107,7 +3370,7 @@ impl View {
                 } else {
                     "SendQueuedMessageNow"
                 };
-                (method, routed(params))
+                (method, params)
             }
             Some("move") => {
                 let to = args.field("to").and_then(Value::as_f64).unwrap_or(1.);
@@ -4152,11 +3415,7 @@ async fn stop_task(args: Value) -> Result<Value, Outcome> {
     if id.is_empty() || task.is_empty() {
         return Err("missing");
     }
-    let chats = CHATS.with(Rc::clone);
-    let mut params = json!({ "chatId": id, "taskId": task });
-    if let Some(t) = chats.chat(&id).and_then(|c| chats.target(&c)) {
-        params["targetDeviceId"] = json!(t);
-    }
+    let params = json!({ "chatId": id, "taskId": task });
     let answer = engine::get()
         .call("StopBackgroundTask", params)
         .await
@@ -4168,11 +3427,7 @@ async fn stop_waiting(id: String) -> Result<Value, Outcome> {
     if id.is_empty() {
         return Err("missing");
     }
-    let chats = CHATS.with(Rc::clone);
-    let mut params = json!({ "chatId": id });
-    if let Some(t) = chats.chat(&id).and_then(|c| chats.target(&c)) {
-        params["targetDeviceId"] = json!(t);
-    }
+    let params = json!({ "chatId": id });
     let answer = engine::get()
         .call("StopWaiting", params)
         .await
@@ -4377,11 +3632,7 @@ fn use_local_path_directly(
     path: &str,
     is_img: bool,
     cwd: Option<&str>,
-    target: Option<&str>,
 ) -> bool {
-    if target.is_some() {
-        return false;
-    }
     let file = std::path::Path::new(path);
     if path_is_within(file, &crate::pasted::folder())
         || path_is_within(file, &crate::appshots::appshot_dir())
@@ -4419,8 +3670,8 @@ fn base_name(name: &str) -> &str {
         .unwrap_or(name)
 }
 
-async fn upload(path: &str, name: &str, target: Option<&str>) -> Result<String, Outcome> {
-    upload_as(&new_id(), path, name, target).await
+async fn upload(path: &str, name: &str) -> Result<String, Outcome> {
+    upload_as(&new_id(), path, name).await
 }
 
 struct UploadChunkRead {
@@ -4478,18 +3729,11 @@ async fn upload_as(
     upload_id: &str,
     path: &str,
     name: &str,
-    target: Option<&str>,
 ) -> Result<String, Outcome> {
     let owned = path.to_owned();
     let mut file = off_thread(move || open_upload_file(&owned, MAX_ATTACHMENT_BYTES))
         .await
         .ok_or("failed")??;
-    let routed = |mut p: Json| {
-        if let Some(t) = target {
-            p["targetDeviceId"] = json!(t);
-        }
-        p
-    };
     let mut seq = 0u64;
     let mut total_read = 0u64;
     loop {
@@ -4515,7 +3759,7 @@ async fn upload_as(
         engine::get()
             .call(
                 "UploadChunk",
-                routed(json!({ "uploadId": upload_id, "seq": seq, "data": data })),
+                json!({ "uploadId": upload_id, "seq": seq, "data": data }),
             )
             .await
             .map_err(|e| engine::outcome(&e))?;
@@ -4526,7 +3770,7 @@ async fn upload_as(
     }
     let file_name = base_name(name);
     let committed = engine::get()
-        .call("UploadCommit", routed(json!({ "uploadId": upload_id, "fileName": file_name })))
+        .call("UploadCommit", json!({ "uploadId": upload_id, "fileName": file_name }))
         .await
         .map_err(|e| engine::outcome(&e))?;
     committed["path"].as_str().map(Into::into).ok_or("failed")
@@ -4984,11 +4228,10 @@ fn build_context(open: &mut Open, chats: &Chats) -> Rc<RowContext> {
         }
         open.built_model = Some(model.clone());
     }
-    let device = chats.target(&chat);
     match &open.row_context {
-        Some(context) if context.doc == open.id && context.device == device && context.model == model => context.clone(),
+        Some(context) if context.doc == open.id && context.model == model => context.clone(),
         _ => {
-            let context = Rc::new(RowContext { doc: open.id.clone(), device, model });
+            let context = Rc::new(RowContext { doc: open.id.clone(), model });
             open.row_context = Some(context.clone());
             context
         }
@@ -4998,7 +4241,6 @@ fn build_context(open: &mut Open, chats: &Chats) -> Rc<RowContext> {
 pub(crate) fn built_entry(
     entry: &Json,
     doc: &str,
-    device: Option<&str>,
     model: Option<&str>,
 ) -> Option<Value> {
     let settled = entry["status"].as_str() != Some("streaming");
@@ -5011,7 +4253,7 @@ pub(crate) fn built_entry(
             return Some(row);
         }
     }
-    let mut row = match with_host(entry, doc, device) {
+    let mut row = match with_doc(entry, doc) {
         Some(entry) => message(&entry, model),
         None => message(entry, model),
     };
@@ -5554,31 +4796,19 @@ fn apply_counted(entries: &mut Vec<Entry>, frame: &mut Json, counted: bool) -> R
     })
 }
 
-fn with_host(entry: &Json, doc: &str, device: Option<&str>) -> Option<Json> {
-    let parts = entry["parts"].as_array()?;
-    let visual = |p: &Json| device.is_some() && p["kind"].as_str() == Some("visual");
+/// Names the chat on command output that was cut, so the row can ask for the rest.
+fn with_doc(entry: &Json, doc: &str) -> Option<Json> {
     let cut = |p: &Json| p["kind"].as_str() == Some("tool") && p["outputTruncated"].as_bool() == Some(true);
-    if !parts.iter().any(|p| visual(p) || cut(p)) {
+    if !entry["parts"].as_array()?.iter().any(cut) {
         return None;
     }
     let mut entry = entry.clone();
     for part in entry["parts"].as_array_mut().into_iter().flatten() {
-        if visual(part)
-            && let Some(device) = device
-        {
-            part["device"] = Json::String(device.to_owned());
-        }
         if cut(part) {
             part["chat"] = Json::String(doc.to_owned());
         }
     }
     Some(entry)
-}
-
-pub(crate) fn host_of(doc: &str) -> Option<String> {
-    let chats = CHATS.with(Rc::clone);
-    let source = doc.split_once("--sub--").map_or(doc, |(chat, _)| chat);
-    chats.target(&chats.chat(source)?)
 }
 
 fn entry_text(entry: &Json) -> String {
@@ -6148,7 +5378,6 @@ fn visual_block(part: &Json) -> Value {
         ("kind", Value::from("visual")),
         ("path", field("path")),
         ("title", field("title")),
-        ("device", field("device")),
     ])
 }
 
@@ -7051,12 +6280,6 @@ fn waiting_value(items: &[Json]) -> Value {
     )
 }
 
-fn offered(h: &Json) -> bool {
-    h["id"].as_str() != Some("mock")
-        && h["installed"].as_bool() != Some(false)
-        && h["enabled"].as_bool() != Some(false)
-}
-
 fn stale(updated: &Json) -> bool {
     seconds(updated).is_some_and(|at| now_seconds() - at > STALE_SECONDS)
 }
@@ -7360,7 +6583,7 @@ mod tests {
                   "call": { "kind": "mcp", "tool": "Agent: look", "server": "s" } },
             ],
         });
-        let context = Rc::new(super::RowContext { doc: "chat".into(), device: None, model: Some("Opus".into()) });
+        let context = Rc::new(super::RowContext { doc: "chat".into(), model: Some("Opus".into()) });
         let here = super::built_for(&entry, &context, true);
         let folding = super::folding(vec![(0, "e1".into(), entry.clone())], &context);
         let folded = folding.results.recv().unwrap().pop().unwrap();
@@ -7403,7 +6626,7 @@ mod tests {
                   "call": { "kind": "mcp", "tool": "Agent: look", "server": "s" } },
             ],
         });
-        let context = Rc::new(super::RowContext { doc: "chat".into(), device: None, model: Some("Opus".into()) });
+        let context = Rc::new(super::RowContext { doc: "chat".into(), model: Some("Opus".into()) });
         super::COMPACT_SHOWN.set(true);
         let whole = super::built_for(&entry, &context, false);
         super::COMPACT_SHOWN.set(false);
@@ -7462,7 +6685,7 @@ mod tests {
                 { "id": "w", "kind": "text", "text": "Done." },
             ],
         });
-        let row = super::built_entry(&entry, "doc", None, None).unwrap();
+        let row = super::built_entry(&entry, "doc", None).unwrap();
         assert_eq!(row, super::message(&entry, None).unwrap());
         let tools = row.field("tools").unwrap().list();
         let grouped = row.field("blocks").unwrap().list()[0].field("tools").unwrap().list();
@@ -7668,38 +6891,6 @@ mod tests {
     }
 
     #[test]
-    fn another_devices_catalog_is_the_composers_and_names_its_device() {
-        let chats = Rc::new(Chats::default());
-        *chats.here.borrow_mut() = Some("mac".into());
-        *chats.harnesses.borrow_mut() = vec![json!({ "id": "codex", "name": "Codex" })];
-        chats.models.borrow_mut().insert("codex".into(), vec![json!({ "id": "gpt", "label": "GPT" })]);
-        let local = chats.catalog_value();
-        assert!(local.field("device").is_none());
-        *chats.remote.borrow_mut() = Some(Remote {
-            device: "box".into(),
-            harnesses: vec![json!({ "id": "claude-code", "name": "Claude Code" })],
-            models: HashMap::new(),
-            ready: false,
-        });
-        let waiting = chats.catalog_value();
-        assert!(matches!(waiting.field("state"), Some(Value::Str(s)) if s.as_ref() == "looking"));
-        assert!(matches!(waiting.field("device"), Some(Value::Str(s)) if s.as_ref() == "box"));
-        if let Some(r) = chats.remote.borrow_mut().as_mut() {
-            r.models.insert("claude-code".into(), vec![json!({ "id": "opus", "label": "Opus" })]);
-            r.ready = true;
-        }
-        let there = chats.catalog_value();
-        let Some(Value::List(harnesses)) = there.field("harnesses") else { panic!("harnesses") };
-        assert_eq!(harnesses.len(), 1);
-        assert!(matches!(harnesses[0].field("id"), Some(Value::Str(s)) if s.as_ref() == "claude-code"));
-        assert_eq!(chats.label_of("codex", Some("gpt")).as_deref(), Some("GPT"));
-        assert_eq!(chats.label_of("claude-code", Some("opus")).as_deref(), Some("Opus"));
-        chats.catalog_on("mac");
-        assert!(chats.remote.borrow().is_none());
-        assert!(chats.catalog_value().field("device").is_none());
-    }
-
-    #[test]
     fn a_warm_start_is_asked_only_for_a_new_chat_here_as_its_send_would_run() {
         let chats = Chats::default();
         let req = |fields: Json| Value::from_json(&fields.to_string()).unwrap();
@@ -7732,68 +6923,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_latest_look_at_a_devices_catalog_counts() {
-        let chats = Chats::default();
-        *chats.remote.borrow_mut() = Some(Remote {
-            device: "laptop".into(),
-            harnesses: Vec::new(),
-            models: HashMap::new(),
-            ready: false,
-        });
-        chats.remote_turn.set(2);
-        assert!(chats.on_remote("laptop", 2));
-        assert!(!chats.on_remote("laptop", 1), "an earlier look at the same device");
-        assert!(!chats.on_remote("linux", 2), "another device's");
-        chats.remote.borrow_mut().take();
-        assert!(!chats.on_remote("laptop", 2), "back here");
-    }
-
-    #[test]
-    fn an_unanswered_look_at_a_devices_catalog_settles_with_what_it_has() {
-        let chats = Chats::default();
-        *chats.here.borrow_mut() = Some("mac".into());
-        *chats.harnesses.borrow_mut() = vec![json!({ "id": "codex", "name": "Codex" })];
-        chats.models.borrow_mut().insert("codex".into(), vec![json!({ "id": "gpt", "label": "GPT" })]);
-        *chats.remote.borrow_mut() = Some(Remote {
-            device: "box".into(),
-            harnesses: Vec::new(),
-            models: HashMap::new(),
-            ready: false,
-        });
-        chats.remote_turn.set(2);
-        let complete = |chats: &Chats| matches!(chats.catalog_value().field("complete"), Some(Value::Bool(true)));
-        assert!(!complete(&chats), "looking");
-        chats.settle_remote("box", 1);
-        assert!(!complete(&chats), "an earlier look settles nothing");
-        chats.settle_remote("box", 2);
-        assert!(complete(&chats), "settled");
-        let settled = chats.catalog_value();
-        assert!(matches!(settled.field("device"), Some(Value::Str(s)) if s.as_ref() == "box"));
-        let Some(Value::List(harnesses)) = settled.field("harnesses") else { panic!("harnesses") };
-        assert!(harnesses.is_empty(), "nothing listed: never this device's in its place");
-        assert!(chats.settled(2) && !chats.settled(3));
-    }
-
-    #[test]
-    fn a_catalog_short_of_an_agents_models_gives_way_to_a_whole_one() {
-        let remote = |ready: bool, model: &str| Remote {
-            device: "laptop".into(),
-            harnesses: vec![json!({ "id": "codex" })],
-            models: [("codex".to_owned(), vec![json!({ "id": model })])].into_iter().collect(),
-            ready,
-        };
-        let mut known = HashMap::new();
-        keep_known(&mut known, remote(false, "short"));
-        assert!(!known["laptop"].ready);
-        keep_known(&mut known, remote(true, "whole"));
-        assert!(known["laptop"].ready);
-        keep_known(&mut known, remote(true, "later"));
-        keep_known(&mut known, remote(false, "later"));
-        assert_eq!(known["laptop"].models["codex"][0]["id"], "whole");
-    }
-
-    #[test]
-    fn a_sessions_model_is_named_without_its_devices_catalog() {
+    fn a_sessions_model_is_named_once_the_catalog_lists_it() {
         let chats = Chats::default();
         chats.chats.borrow_mut().insert(
             "c".into(),
@@ -7802,15 +6932,7 @@ mod tests {
         let open = Open { id: "c".into(), ..Open::default() };
         let label = |chats: &Chats| session_value(chats, &open, false).field("model_label").map(text);
         assert_eq!(label(&chats).as_deref(), Some("kimi-k3"));
-        chats.known_remotes.borrow_mut().insert(
-            "laptop".into(),
-            Remote {
-                device: "laptop".into(),
-                harnesses: Vec::new(),
-                models: [("pi".to_owned(), vec![json!({ "id": "kimi-k3", "label": "Kimi K3" })])].into_iter().collect(),
-                ready: true,
-            },
-        );
+        chats.models.borrow_mut().insert("pi".into(), vec![json!({ "id": "kimi-k3", "label": "Kimi K3" })]);
         assert_eq!(label(&chats).as_deref(), Some("Kimi K3"));
         let model = session_value(&chats, &open, false).field("model").map(text);
         assert_eq!(model.as_deref(), Some("pi/kimi-k3"));
@@ -7831,46 +6953,13 @@ mod tests {
     }
 
     #[test]
-    fn a_made_chat_learns_its_host_even_over_the_composers_stub() {
+    fn a_made_chat_fills_in_what_the_composers_stub_lacks() {
         let chats = Chats::default();
         chats.made("c", json!({ "id": "c", "spaceId": "p" }));
-        assert_eq!(chats.target(&chats.chat("c").unwrap()), None, "no host known yet");
         chats.made("c", json!({ "id": "c", "deviceId": "desk-abc", "spaceId": "other" }));
         let row = chats.chat("c").unwrap();
         assert_eq!(row["deviceId"], "desk-abc");
         assert_eq!(row["spaceId"], "p", "what the row had stays");
-        *chats.here.borrow_mut() = Some("laptop".into());
-        assert_eq!(chats.target(&row).as_deref(), Some("desk-abc"));
-    }
-
-    #[test]
-    fn a_first_send_keeps_the_made_host_when_an_older_snapshot_drops_the_row() {
-        let chats = Chats::default();
-        *chats.here.borrow_mut() = Some("laptop".into());
-        assert_eq!(chats.send_target("c", &Json::Null), None, "nothing known: here");
-        chats.made("c", json!({ "id": "c", "spaceId": "p", "deviceId": "desktop" }));
-        chats.chats.borrow_mut().remove("c");
-        assert_eq!(chats.send_target("c", &Json::Null).as_deref(), Some("desktop"));
-        let listed = json!({ "id": "c", "deviceId": "laptop" });
-        assert_eq!(chats.send_target("c", &listed), None, "the listed row's host wins");
-    }
-
-    #[test]
-    fn a_made_host_outlasts_watch_frames_until_one_lists_the_chat() {
-        let chats = Chats::default();
-        *chats.here.borrow_mut() = Some("laptop".into());
-        chats.made("c", json!({ "id": "c", "deviceId": "desk-abc" }));
-        let before = json!([{ "id": "other", "deviceId": "laptop" }]);
-        chats.forget_listed_hosts(&before);
-        chats.chats.borrow_mut().remove("c");
-        chats.forget_listed_hosts(&before);
-        assert_eq!(chats.send_target("c", &Json::Null).as_deref(), Some("desk-abc"), "frames before the chat keep it");
-        let hostless = json!({ "id": "c", "deviceId": "" });
-        chats.forget_listed_hosts(&json!([hostless.clone()]));
-        assert!(chats.made_hosts.borrow().contains_key("c"), "a listed row with no host doesn't count");
-        assert_eq!(chats.send_target("c", &hostless).as_deref(), Some("desk-abc"), "nor does it override the made host");
-        chats.forget_listed_hosts(&json!([{ "id": "c", "deviceId": "desk-abc" }]));
-        assert!(chats.made_hosts.borrow().is_empty(), "the listed host takes over");
     }
 
     #[test]
@@ -8080,53 +7169,6 @@ mod tests {
         assert_ne!(before_turn, after_turn);
         assert_eq!(chats.connect_turn.get(), conn_before);
 
-        let generation = chats.remote_generation("laptop");
-        let prefetch_conn = chats.connect_turn.get();
-        chats.invalidate_remote("laptop");
-        assert!(!chats.store_known_remote(
-            Remote {
-                device: "laptop".into(),
-                harnesses: vec![json!({ "id": "codex" })],
-                models: HashMap::new(),
-                ready: true,
-            },
-            generation,
-            prefetch_conn,
-        ));
-        assert!(!chats.known_remotes.borrow().contains_key("laptop"));
-        let fresh_generation = chats.remote_generation("laptop");
-        assert!(chats.store_known_remote(
-            Remote {
-                device: "laptop".into(),
-                harnesses: vec![json!({ "id": "claude-code" })],
-                models: HashMap::new(),
-                ready: true,
-            },
-            fresh_generation,
-            prefetch_conn,
-        ));
-        assert_eq!(
-            chats.known_remotes.borrow()["laptop"].harnesses[0]["id"],
-            "claude-code"
-        );
-        let pre_reconnect_conn = chats.connect_turn.get();
-        let desktop_gen = chats.remote_generation("desktop");
-        chats.advance_connect_turn();
-        assert!(
-            !chats.store_known_remote(
-                Remote {
-                    device: "desktop".into(),
-                    harnesses: vec![json!({ "id": "codex" })],
-                    models: HashMap::new(),
-                    ready: true,
-                },
-                desktop_gen,
-                pre_reconnect_conn,
-            ),
-            "reconnect must reject pre-reconnect remote prefetch results even when device generation did not change"
-        );
-        assert!(!chats.known_remotes.borrow().contains_key("desktop"));
-
         let recovery_rev = chats.advance_catalog_probe_revision("claude-code").unwrap();
         let fresh_rev = chats.advance_account_refresh_revision("claude-code");
         assert_ne!(recovery_rev, fresh_rev);
@@ -8296,226 +7338,6 @@ mod tests {
         ));
         assert_eq!(chats.models.borrow()["codex"][0]["id"], "gpt-recovered");
 
-        *chats.remote.borrow_mut() = Some(Remote {
-            device: "desk-123".into(),
-            harnesses: Vec::new(),
-            models: HashMap::new(),
-            ready: false,
-        });
-        chats.remote_turn.set(7);
-        let cloud_gen = chats.remote_generation("desk-123");
-        assert!(chats.showing_remote("desk-123"));
-        assert!(chats.on_remote_generation("desk-123", 7, cloud_gen));
-        chats.invalidate_remote("desk-123");
-        assert!(!chats.on_remote_generation("desk-123", 7, cloud_gen));
-    }
-
-    #[test]
-    fn remote_inconclusive_probe_preserves_models_and_recovers_with_guards() {
-        let prev_harnesses = vec![
-            json!({ "id": "codex", "name": "Codex", "installed": true, "enabled": true }),
-            json!({ "id": "claude-code", "name": "Claude Code", "installed": true, "enabled": true }),
-        ];
-        let mut prev_models = HashMap::new();
-        prev_models.insert("codex".into(), vec![json!({ "id": "gpt-5" })]);
-        prev_models.insert("claude-code".into(), vec![json!({ "id": "claude-opus-5-5" })]);
-
-        let listed_cold = vec![
-            json!({ "id": "codex", "name": "Codex", "installed": true, "enabled": true }),
-            json!({
-                "id": "claude-code",
-                "name": "Claude Code",
-                "installed": false,
-                "enabled": false,
-                "probeInconclusive": true,
-                "probeRetryAfterMs": 15250
-            }),
-            json!({ "id": "mock", "installed": true, "enabled": true }),
-        ];
-
-        let (cold_harnesses, cold_probes, cold_preserved, cold_retry) =
-            merge_remote_harnesses_preserving_inconclusive(&[], None, &listed_cold);
-        assert_eq!(cold_harnesses.len(), 1);
-        assert_eq!(cold_harnesses[0]["id"], "codex");
-        assert_eq!(cold_probes, vec!["codex".to_owned()]);
-        assert!(cold_preserved.is_empty());
-        assert_eq!(cold_retry, Some(15_250));
-
-        let (warm_harnesses, warm_probes, warm_preserved, warm_retry) =
-            merge_remote_harnesses_preserving_inconclusive(
-                &prev_harnesses,
-                Some(&prev_models),
-                &listed_cold
-            );
-        assert_eq!(warm_harnesses.len(), 2);
-        assert_eq!(warm_probes, vec!["codex".to_owned()]);
-        assert_eq!(warm_preserved, vec!["claude-code".to_owned()]);
-        assert_eq!(warm_retry, Some(15_250));
-
-        let listed_recovered = vec![
-            json!({ "id": "codex", "name": "Codex", "installed": true, "enabled": true }),
-            json!({ "id": "claude-code", "name": "Claude Code", "installed": true, "enabled": true }),
-        ];
-        let preserved_set: std::collections::HashSet<String> = warm_preserved.into_iter().collect();
-        let (rec_harnesses, rec_probes, rec_preserved, rec_retry) =
-            merge_remote_harnesses_preserving_inconclusive(
-                &warm_harnesses,
-                Some(&prev_models),
-                &listed_recovered
-            );
-        assert_eq!(rec_harnesses.len(), 2);
-        assert!(rec_preserved.is_empty());
-        assert_eq!(rec_retry, None);
-        assert_eq!(
-            inconclusive_retry_probe_ids(&warm_harnesses, &preserved_set, &rec_probes),
-            vec!["claude-code".to_owned()],
-            "recovered remote harness must be re-probed without re-probing already-healthy harnesses"
-        );
-        assert_eq!(
-            inconclusive_retry_probe_ids(&cold_harnesses, &std::collections::HashSet::new(), &rec_probes),
-            vec!["claude-code".to_owned()],
-            "cold remote harness appearing after shell PATH recovery must be probed"
-        );
-
-        let chats = Chats::default();
-        let laptop_gen = chats.remote_generation("laptop");
-        *chats.remote.borrow_mut() = Some(Remote {
-            device: "laptop".into(),
-            harnesses: cold_harnesses,
-            models: [("codex".to_owned(), vec![json!({ "id": "gpt-5" })])]
-                .into_iter()
-                .collect(),
-            ready: true,
-        });
-        chats.remote_turn.set(4);
-        chats.remote_inconclusive_pending.set(true);
-        chats.record_known_remote("laptop", laptop_gen, true);
-        assert!(
-            !chats.known_remotes.borrow()["laptop"].ready,
-            "inconclusive remote catalog must not be cached as ready"
-        );
-        chats.remote_inconclusive_pending.set(false);
-        chats.record_known_remote("laptop", laptop_gen, true);
-        assert!(
-            chats.known_remotes.borrow()["laptop"].ready,
-            "resolved remote catalog is promoted to ready in known_remotes"
-        );
-
-        chats.remote.borrow_mut().as_mut().unwrap().harnesses = vec![
-            json!({ "id": "codex", "name": "Codex", "installed": true, "enabled": true }),
-            json!({ "id": "claude-code", "name": "Claude Code", "installed": true, "enabled": true }),
-        ];
-        let old_claude_rev = chats.advance_remote_harness_revision("claude-code");
-        let keep_codex: std::collections::HashSet<&str> = ["codex"].into_iter().collect();
-        {
-            let mut remote = chats.remote.borrow_mut();
-            let r = remote.as_mut().unwrap();
-            r.harnesses.retain(|h| h["id"].as_str() == Some("codex"));
-            r.models.retain(|id, _| keep_codex.contains(id.as_str()));
-        }
-        chats.retain_remote_harnesses(&keep_codex);
-        assert!(
-            !chats.apply_remote_probe_models(
-                "laptop",
-                4,
-                laptop_gen,
-                "claude-code",
-                old_claude_rev,
-                vec![json!({ "id": "stale-claude" })],
-            ),
-            "late model reply must not restore a harness removed by a retry scan"
-        );
-        assert!(!chats.remote.borrow().as_ref().unwrap().models.contains_key("claude-code"));
-
-        chats
-            .remote
-            .borrow_mut()
-            .as_mut()
-            .unwrap()
-            .harnesses
-            .push(json!({ "id": "claude-code", "name": "Claude Code", "installed": true, "enabled": true }));
-        let new_claude_rev = chats.advance_remote_harness_revision("claude-code");
-        assert_ne!(old_claude_rev, new_claude_rev);
-        assert!(chats.apply_remote_probe_models(
-            "laptop",
-            4,
-            laptop_gen,
-            "claude-code",
-            new_claude_rev,
-            vec![json!({ "id": "fresh-claude" })],
-        ));
-        assert!(
-            !chats.apply_remote_probe_models(
-                "laptop",
-                4,
-                laptop_gen,
-                "claude-code",
-                old_claude_rev,
-                vec![json!({ "id": "stale-claude" })],
-            ),
-            "late reply from an earlier probe must not overwrite a rediscovered harness's newer models"
-        );
-        assert_eq!(
-            chats.remote.borrow().as_ref().unwrap().models["claude-code"][0]["id"],
-            "fresh-claude"
-        );
-
-        assert!(chats.on_remote_generation("laptop", 4, laptop_gen));
-        assert!(chats.remote_probe_current("laptop", 4, laptop_gen, "claude-code", new_claude_rev));
-        chats.advance_connect_turn();
-        assert!(
-            !chats.on_remote_generation("laptop", 4, laptop_gen),
-            "reconnect must immediately invalidate pre-reconnect remote discovery turns before reload_remote runs"
-        );
-        assert!(
-            !chats.remote_probe_current("laptop", 4, laptop_gen, "claude-code", new_claude_rev),
-            "reconnect must immediately invalidate pre-reconnect remote harness probes"
-        );
-        assert_eq!(
-            chats.remote.borrow().as_ref().unwrap().models["claude-code"][0]["id"],
-            "fresh-claude",
-            "reconnect must preserve displayed remote rows until the new turn delivers replacements"
-        );
-        chats.remote_turn.set(4);
-        assert!(chats.on_remote_generation("laptop", 4, laptop_gen));
-        chats.remote_turn.set(5);
-        assert!(!chats.on_remote_generation("laptop", 4, laptop_gen));
-        chats.remote_turn.set(4);
-        chats.invalidate_remote("laptop");
-        assert!(!chats.on_remote_generation("laptop", 4, laptop_gen));
-
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
-        let exhausted = rt.block_on(fetch_with_retry(
-            || async { Err("temporary forwarding error".to_owned()) },
-            || true,
-            |_| async {},
-            2,
-        ));
-        assert_eq!(
-            exhausted,
-            FetchOutcome::Exhausted,
-            "exhausted RPC retries while still current must be distinguishable from cancellation"
-        );
-        let attempts = std::cell::Cell::new(0usize);
-        let cancelled = rt.block_on(fetch_with_retry(
-            || {
-                attempts.set(attempts.get() + 1);
-                async { Err("temporary forwarding error".to_owned()) }
-            },
-            || attempts.get() < 1,
-            |_| async {},
-            2,
-        ));
-        assert_eq!(cancelled, FetchOutcome::Cancelled);
-        let ok = rt.block_on(fetch_with_retry(
-            || async { Ok(json!([])) },
-            || true,
-            |_| async {},
-            1,
-        ));
-        assert_eq!(ok, FetchOutcome::Ok(json!([])));
     }
 
     #[test]
@@ -9090,14 +7912,14 @@ mod tests {
                 { "id": "p2", "kind": "text", "text": "Done." }] });
         let compact = |row: &Value| row.field("compact").is_some_and(|v| !matches!(v, Value::Nil));
         assert!(!COMPACT_SHOWN.get());
-        let row = built_entry(&reply, "doc", None, None).expect("a row");
+        let row = built_entry(&reply, "doc", None).expect("a row");
         assert!(!compact(&row), "no compact layout while it doesn't show");
         assert!(row.field("blocks").is_some());
         COMPACT_SHOWN.set(true);
-        let shown = built_entry(&reply, "doc", None, None).expect("a row");
+        let shown = built_entry(&reply, "doc", None).expect("a row");
         COMPACT_SHOWN.set(false);
         assert!(compact(&shown), "laid out compact while that shows");
-        let context = Rc::new(RowContext { doc: "doc".into(), device: None, model: None });
+        let context = Rc::new(RowContext { doc: "doc".into(), model: None });
         let Built { row: Some(folded), .. } = built_for(&reply, &context, true) else { panic!("a folded row") };
         assert!(matches!(folded, Value::Folded(_)));
         assert!(folded.field("compact").is_some_and(|v| !matches!(v, Value::Nil)), "a folded row opens laid out compact too");
@@ -9171,7 +7993,7 @@ mod tests {
     }
 
     #[test]
-    fn local_chats_pass_large_and_non_image_paths_directly_but_upload_remote_and_ephemeral() {
+    fn local_chats_pass_large_and_non_image_paths_directly_but_upload_ephemeral() {
         let root = std::env::temp_dir().join(format!("zeron-zgx-local-att-{}", std::process::id()));
         let workspace = root.join("repo");
         let outside = root.join("downloads");
@@ -9202,19 +8024,15 @@ mod tests {
         let cwd = workspace.to_str();
 
         // Local chats: non-images of any size, workspace images, and oversized images pass directly.
-        assert!(use_local_path_directly(big_log.to_str().unwrap(), false, cwd, None));
-        assert!(use_local_path_directly(small_csv.to_str().unwrap(), false, cwd, None));
-        assert!(use_local_path_directly(repo_img.to_str().unwrap(), true, cwd, None));
-        assert!(use_local_path_directly(huge_img.to_str().unwrap(), true, cwd, None));
+        assert!(use_local_path_directly(big_log.to_str().unwrap(), false, cwd));
+        assert!(use_local_path_directly(small_csv.to_str().unwrap(), false, cwd));
+        assert!(use_local_path_directly(repo_img.to_str().unwrap(), true, cwd));
+        assert!(use_local_path_directly(huge_img.to_str().unwrap(), true, cwd));
 
         // Local chats: small images outside cwd and ephemeral pasted/appshot files still upload.
-        assert!(!use_local_path_directly(small_img.to_str().unwrap(), true, cwd, None));
-        assert!(!use_local_path_directly(pasted_img.to_str().unwrap(), true, cwd, None));
-        assert!(!use_local_path_directly(appshot_img.to_str().unwrap(), true, cwd, None));
-
-        // Remote chats: always upload local files.
-        assert!(!use_local_path_directly(big_log.to_str().unwrap(), false, cwd, Some("dev-1")));
-        assert!(!use_local_path_directly(repo_img.to_str().unwrap(), true, cwd, Some("dev-2")));
+        assert!(!use_local_path_directly(small_img.to_str().unwrap(), true, cwd));
+        assert!(!use_local_path_directly(pasted_img.to_str().unwrap(), true, cwd));
+        assert!(!use_local_path_directly(appshot_img.to_str().unwrap(), true, cwd));
 
         // Oversized local images are not given preview src so ui.image won't read them on UI thread.
         assert!(previewable_local_image(small_img.to_str().unwrap()));
@@ -9290,7 +8108,7 @@ mod tests {
     }
 
     #[test]
-    fn a_visual_part_is_a_block_of_its_own_read_from_its_host() {
+    fn a_visual_part_is_a_block_of_its_own() {
         let entry = json!({ "id": "a1", "role": "assistant", "status": "complete", "parts": [
             { "kind": "text", "id": "t1", "text": "Here it is:" },
             { "kind": "visual", "id": "v:1", "path": "/u/v_1-visual.luau", "title": "Latency" },
@@ -9300,11 +8118,6 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(list[1].field("kind"), Some(&Value::from("visual")));
         assert_eq!(list[1].field("id"), Some(&Value::from("v:1")));
-        assert!(list[1].field("device").is_none_or(|d| *d == Value::Nil), "this device's: no device");
-        assert!(with_host(&entry, "c1", None).is_none());
-        let remote = with_host(&entry, "c1", Some("dev-2")).expect("it has a visual");
-        let shown = blocks(&remote);
-        assert_eq!(shown.list()[1].field("device"), Some(&Value::from("dev-2")));
     }
 
     #[test]
@@ -9320,7 +8133,7 @@ mod tests {
         };
         let entry = json!({ "id": "a1", "role": "assistant", "status": "complete",
                             "parts": [exec("t1", true), exec("t2", false)] });
-        let stamped = with_host(&entry, "c1--sub--x", None).expect("a cut output");
+        let stamped = with_doc(&entry, "c1--sub--x").expect("a cut output");
         let row = tool(&stamped["parts"][0]).unwrap();
         assert_eq!(row.field("chat"), Some(&Value::from("c1--sub--x")));
         assert_eq!(row.field("output_truncated"), Some(&Value::Bool(true)));
@@ -9328,7 +8141,7 @@ mod tests {
         assert!(matches!(row.field("exit_code"), Some(Value::Num(n)) if *n == 2.0));
         let whole = tool(&stamped["parts"][1]).unwrap();
         assert!(whole.field("chat").is_none() && whole.field("output_truncated").is_none());
-        assert!(with_host(&json!({ "parts": [exec("t2", false)] }), "c1", None).is_none());
+        assert!(with_doc(&json!({ "parts": [exec("t2", false)] }), "c1").is_none());
     }
 
     #[test]
@@ -9463,15 +8276,6 @@ mod tests {
         let out: Json = serde_json::from_str(&super::waiting_value(&items).to_json()).unwrap();
         assert_eq!(out[0]["text"], "Look at these");
         assert_eq!(out[1]["text"], "a.png, b.pdf");
-    }
-
-    #[test]
-    fn only_installed_agents_left_on_are_offered() {
-        let codex = json!({ "id": "codex", "installed": true, "enabled": false });
-        assert!(!super::offered(&codex));
-        assert!(!super::offered(&json!({ "id": "mock" })));
-        assert!(!super::offered(&json!({ "id": "claude-code", "installed": false })));
-        assert!(super::offered(&json!({ "id": "claude-code" })));
     }
 
     #[test]
@@ -9891,7 +8695,7 @@ mod tests {
                 .collect()
         };
         let chats = Rc::new(Chats::default());
-        let context = Rc::new(RowContext { doc: "doc".into(), device: None, model: Some("Opus".into()) });
+        let context = Rc::new(RowContext { doc: "doc".into(), model: Some("Opus".into()) });
         let base = footprint_mb();
         println!("KEPT base {base:.1} MB");
         let build = |c: usize| {

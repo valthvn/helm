@@ -15,17 +15,13 @@ local function signer(it: any): Node
 	local kind = it.author and it.author.kind
 	if kind == "you" then
 		return ds.Badge { ui.t("templates.consent.made_by_you"), tone = "success", icon = "shield-check" }
-	elseif kind == "verified" then
-		return ds.Badge { ui.t("templates.consent.made_by", { username = it.author.username }), tone = "info", icon = "shield-check" }
 	end
 	return ds.Badge { ui.t("plugins.words.unverified"), tone = "warning", icon = "danger-triangle" }
 end
 
 local function whom(it: any): string
 	local kind = it.author and it.author.kind
-	if kind == "verified" then
-		return ui.t("templates.consent.whom_verified", { username = it.author.username }):get()
-	elseif kind == "you" then
+	if kind == "you" then
 		return ui.t("templates.consent.whom_you"):get()
 	end
 	return ui.t("templates.consent.whom_unknown"):get()
@@ -70,7 +66,7 @@ local function body(key: string): Node
 		}
 	end
 	local it = item()
-	local unknown = not (it.author and (it.author.kind == "you" or it.author.kind == "verified"))
+	local unknown = not (it.author and it.author.kind == "you")
 	local ignored: { string } = it.ignored or {}
 	local made_for = if it.zeron_version and it.zeron_version ~= "" then it.zeron_version else nil
 	local files = tonumber(it.files) or 0
@@ -230,7 +226,7 @@ function M.View(): Node
 				return if s.busy then "loading" else "none"
 			end
 			local a = it.author or {}
-			return `{it.keep or it.pending}@{it.hash}:{a.kind or ""}:{a.username or ""}:{a.reason or ""}`
+			return `{it.keep or it.pending}@{it.hash}:{a.kind or ""}:{a.reason or ""}`
 		end, body, { w_full = true, h_full = true, enter = { opacity = { 0, 1 }, duration = 120 }, exit = { opacity = 0, duration = 60 }, mode = "wait" }),
 	}
 end

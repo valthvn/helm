@@ -211,7 +211,7 @@ ui.command {
 			builtin = false,
 			active = false,
 			status = "ok",
-			imported = { key = "k-ada", author = { kind = "verified", username = "ada" } },
+			imported = { key = "k-ada", author = { kind = "unknown" }, source = { kind = "release", url = "https://github.com/ada/ledger" } },
 		})
 		table.insert(model, {
 			id = "mystery",

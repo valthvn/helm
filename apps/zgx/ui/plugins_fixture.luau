@@ -14,7 +14,7 @@ local function plugin(id: string, name: string, kind: string, status: string, ex
 		name = name,
 		version = "1.0.0",
 		description = `What {name} does.`,
-		author = if kind == "verified" then { kind = kind, username = "ada" } else { kind = kind },
+		author = { kind = kind },
 		status = status,
 		permissions = { "ui.add" },
 		allowed = if status == "on" or status == "off" then { "ui.add" } else {},
@@ -31,7 +31,7 @@ end
 
 local model: { state.Item } = {
 	plugin("compact-sidebar", "Compact sidebar", "you", "on"),
-	plugin("focus", "Focus", "verified", "on"),
+	plugin("focus", "Focus", "unknown", "on"),
 	plugin("notes-tool", "Notes tool", "you", "off"),
 }
 
@@ -118,7 +118,7 @@ ui.command {
 	id = "installed",
 	title = "The install finishes: Clock, waiting for you",
 	run = function()
-		local clock: any = plugin("clock", "Clock", "verified", "pending")
+		local clock: any = plugin("clock", "Clock", "unknown", "pending")
 		clock.source = { kind = "git", url = "https://github.com/ada/clock.git" }
 		table.insert(model, clock)
 		publish()

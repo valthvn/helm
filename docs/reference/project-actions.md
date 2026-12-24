@@ -8,8 +8,6 @@ Actions are private configuration on the device that owns the project. Zeron sto
 
 Opening a repository never authorizes a command. A repository may offer Actions through `zeron.json`, but each candidate must be explicitly imported before it can be run or selected as setup.
 
-For a remote project, list, edit, delete, and run requests are sent to the owning device through `targetDeviceId`. The viewing device never resolves the remote path or falls back to running the command locally when the owner is offline.
-
 ## `zeron.json`
 
 Place `zeron.json` at the exact project root to offer version-controlled imports:
@@ -46,7 +44,7 @@ ZERON_PROJECT_ROOT=<canonical project root>
 ZERON_WORKTREE_PATH=<canonical chat worktree, only outside the main checkout>
 ```
 
-The terminal output is replayable, so output produced before the desktop subscribes is still displayed. Subscribe, resize, write, and close requests retain the terminal's owning `targetDeviceId`.
+The terminal output is replayable, so output produced before the desktop subscribes is still displayed.
 
 The main title-bar segment remembers the last successfully started Action for that project in viewport-local UI settings. If it no longer exists, Zeron chooses the first non-setup Action and then the first Action as a final fallback.
 

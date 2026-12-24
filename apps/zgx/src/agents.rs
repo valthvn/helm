@@ -215,15 +215,14 @@ pub fn install(host: &ScriptHost) {
         }
     });
     let a = agents.clone();
-    host.action("agents.watch_device", move |key| a.watch_device(text(&key)));
+    host.action("agents.watch_device", move |_| a.watch_device(HERE.into()));
     let a = agents.clone();
-    host.action("agents.refresh_device", move |key| a.load_device(text(&key), true));
+    host.action("agents.refresh_device", move |_| a.load_device(HERE.into(), true));
     let a = agents.clone();
     host.async_action("agents.switch_on", move |args| {
         let a = a.clone();
-        let key = args.field("device").map(text).unwrap_or_default();
         let (id, account) = harness_and_account(&args);
-        async move { a.switch_on(key, id, account).await.map_err(String::from) }
+        async move { a.switch_on(HERE.into(), id, account).await.map_err(String::from) }
     });
     let a = agents.clone();
     host.action("agents.load", move |_| {
@@ -934,7 +933,7 @@ impl Agents {
         };
         self.publish_devices();
         for harness in changed {
-            crate::chat::accounts_changed(&key, &harness);
+            crate::chat::accounts_changed(&harness);
         }
     }
 
@@ -1013,8 +1012,7 @@ impl Agents {
             token: force_token,
         };
         engine::get().spawn(async move {
-            let target = (!key.is_empty()).then_some(key.as_str());
-            let params = |force: bool| addressed_to(target, json!({ "forceUsage": force }));
+            let params = |force: bool| json!({ "forceUsage": force });
             if let Some(paint_gen) = paint_generation {
                 if !me.is_current_device_load(&key, paint_gen) {
                     return;
@@ -1175,8 +1173,7 @@ impl Agents {
         let _lock = self.lock_device_switch(&key).await;
         guard.switch_id = self.reapply_pending_switch(&key, guard.switch_id, &id, &account);
         self.publish_devices();
-        let target = (!key.is_empty()).then_some(key.as_str());
-        let params = addressed_to(target, json!({ "harness": id, "accountId": account }));
+        let params = json!({ "harness": id, "accountId": account });
         match call(params).await {
             Ok(snapshot) => {
                 if snapshot["accounts"].as_array().is_some() {
@@ -1502,19 +1499,7 @@ impl Agents {
         } else {
             self.changed(HERE);
             self.invalidate_device_loads(HERE);
-            self.reconcile(HERE, false).await;
-        }
-    }
-
-    async fn reconcile(&self, key: &str, fresh_usage: bool) {
-        if key == HERE {
-            return self.load_accounts(fresh_usage).await;
-        }
-        let generation = self.start_device_load(key);
-        let target = (!key.is_empty()).then_some(key);
-        let params = addressed_to(target, json!({ "forceUsage": fresh_usage }));
-        if let Ok(snapshot) = engine::get().call("ListAgentAccounts", params).await {
-            self.keep_device_if_current(key.to_owned(), generation, &snapshot);
+            self.load_accounts(false).await;
         }
     }
 
@@ -2651,13 +2636,6 @@ mod tests {
 pub(crate) fn reload() {
     let agents = AGENTS.with(Rc::clone);
     engine::get().spawn(async move { agents.load().await });
-}
-
-fn addressed_to(target: Option<&str>, mut params: Json) -> Json {
-    if let (Some(target), Some(object)) = (target, params.as_object_mut()) {
-        object.insert("targetDeviceId".into(), json!(target));
-    }
-    params
 }
 
 #[derive(Clone, PartialEq)]

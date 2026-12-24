@@ -6,7 +6,7 @@ use crate::{auth::text, engine};
 pub fn install(host: &ScriptHost) {
     host.async_action("home.actions", |arg| async move {
         let space = field(&arg, "space").ok_or("no project")?;
-        let snapshot = call("ListProjectActions", json!({ "spaceId": space }), &arg).await?;
+        let snapshot = call("ListProjectActions", json!({ "spaceId": space })).await?;
         Ok(value(&snapshot_for_script(&snapshot)))
     });
     host.async_action("home.save_action", |arg| { let allowed = crate::plugins::preview::refuse("home.save_action"); async move { allowed?;
@@ -22,13 +22,13 @@ pub fn install(host: &ScriptHost) {
             "actionId": field(&arg, "id").map_or(Json::Null, Json::from),
             "action": draft,
         });
-        let snapshot = call("UpsertProjectAction", params, &arg).await?;
+        let snapshot = call("UpsertProjectAction", params).await?;
         Ok(value(&snapshot_for_script(&snapshot)))
     } });
     host.async_action("home.delete_action", |arg| async move {
         let space = field(&arg, "space").ok_or("no project")?;
         let id = field(&arg, "id").ok_or("no action")?;
-        let snapshot = call("DeleteProjectAction", json!({ "spaceId": space, "actionId": id }), &arg).await?;
+        let snapshot = call("DeleteProjectAction", json!({ "spaceId": space, "actionId": id })).await?;
         Ok(value(&snapshot_for_script(&snapshot)))
     });
     host.async_action("home.run_action", |arg| { let allowed = crate::plugins::preview::refuse("home.run_action"); async move { allowed?;
@@ -36,16 +36,13 @@ pub fn install(host: &ScriptHost) {
         let chat = field(&arg, "chat").ok_or("no session")?;
         let id = field(&arg, "id").ok_or("no action")?;
         let params = json!({ "spaceId": space, "chatId": chat, "actionId": id, "cols": 80, "rows": 24 });
-        let run = call("RunProjectAction", params, &arg).await?;
+        let run = call("RunProjectAction", params).await?;
         let terminal = run["terminal"]["id"].as_str().ok_or("The action's terminal didn't open.")?;
         Ok(Value::from(terminal))
     } });
 }
 
-async fn call(method: &str, mut params: Json, arg: &Value) -> Result<Json, String> {
-    if let Some(device) = crate::files::route_to(field(arg, "device")).await {
-        params["targetDeviceId"] = Json::from(device);
-    }
+async fn call(method: &str, params: Json) -> Result<Json, String> {
     engine::get().call(method, params).await.map_err(said)
 }
 

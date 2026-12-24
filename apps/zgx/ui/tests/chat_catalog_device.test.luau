@@ -1,19 +1,3 @@
-test("a session on another device reads that device's catalog, and back", function()
-	local app = mount("chat_fixture.luau")
-	app:resize(900, 700)
-	app:command("go_s2")
-	app:frames(30)
-	app:command("session_on_box")
-	app:frames(30)
-	expect(app:state("calls")).to_contain("catalog_on:box")
-	local _, n = string.gsub(app:state("calls"), "catalog_on:box", "")
-	app:command("session_on_box")
-	app:frames(30)
-	local _, again = string.gsub(app:state("calls"), "catalog_on:box", "")
-	expect(again).to_be(n)
-	expect(app:error()).to_be(nil)
-end)
-
 local function chip_text(app: any, name: string): string
 	local out = {}
 	for line in app:tree(`role:button "{name}"`):gmatch("[^\n]+") do
@@ -26,24 +10,6 @@ local function chip_text(app: any, name: string): string
 	end
 	return table.concat(out, " ")
 end
-
-test("a device's catalog is asked for once, whatever catalog shows meanwhile", function()
-	local app = mount("chat_fixture.luau")
-	app:resize(900, 700)
-	app:command("go_s2")
-	app:frames(30)
-	app:command("session_on_box")
-	app:frames(30)
-	local _, n = string.gsub(app:state("calls"), "catalog_on:box", "")
-	expect(n).to_be(1)
-	app:command("catalog_of_box")
-	app:frames(30)
-	app:command("catalog_grows")
-	app:frames(30)
-	local _, again = string.gsub(app:state("calls"), "catalog_on:box", "")
-	expect(again).to_be(1)
-	expect(app:error()).to_be(nil)
-end)
 
 test("a chat that names no model shows its agent's own, not the last chat's", function()
 	local app = mount("chat_fixture.luau")

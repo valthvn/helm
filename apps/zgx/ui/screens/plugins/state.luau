@@ -2,7 +2,7 @@
 
 local M = {}
 
-export type Author = { kind: string, username: string? }
+export type Author = { kind: string, reason: string? }
 export type Item = {
 	id: string,
 	name: string,

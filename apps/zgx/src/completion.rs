@@ -1,34 +1,20 @@
-use std::{cell::RefCell, future::Future, pin::Pin, rc::Rc, task::Poll};
+use std::{future::Future, pin::Pin, task::Poll};
 
-use serde_json::{Map, Value as Json, json};
+use serde_json::{Map, Value as Json};
 use zeron_proto::invocation::{Invocation, SkillCommand};
 use zgx_script::{ScriptHost, Value};
 
 use crate::engine;
 
 pub fn install(host: &ScriptHost) {
-    let local: Rc<RefCell<Option<String>>> = Rc::default();
-    host.async_action("chat.invocations", move |arg| {
-        let local = local.clone();
-        async move { invocations(arg, local).await }
-    });
+    host.async_action("chat.invocations", |arg| async move { invocations(arg).await });
 }
 
 fn text(value: Option<&Value>) -> String {
     value.map(crate::auth::text).unwrap_or_default()
 }
 
-async fn local_device(cache: &RefCell<Option<String>>) -> Option<String> {
-    if let Some(id) = cache.borrow().clone() {
-        return Some(id);
-    }
-    let info = engine::get().call("EngineInfo", json!({})).await.ok()?;
-    let id = info["deviceId"].as_str()?.to_string();
-    *cache.borrow_mut() = Some(id.clone());
-    Some(id)
-}
-
-async fn invocations(arg: Value, local: Rc<RefCell<Option<String>>>) -> Result<Value, String> {
+async fn invocations(arg: Value) -> Result<Value, String> {
     let harness = text(arg.field("harness"));
     if harness.is_empty() {
         return Err("no agent".into());
@@ -47,10 +33,6 @@ async fn invocations(arg: Value, local: Rc<RefCell<Option<String>>>) -> Result<V
         params.insert("path".into(), Json::String(path));
     } else {
         return Err("no session or project".into());
-    }
-    let device = text(target.field("device"));
-    if !device.is_empty() && local_device(&local).await.is_none_or(|here| here != device) {
-        params.insert("targetDeviceId".into(), Json::String(device));
     }
     let params = Json::Object(params);
     let (commands, skills) = join(
@@ -211,6 +193,8 @@ fn candidates(commands: &[Json], skills: &[Json]) -> Vec<Row> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn decode(link: &str) -> Json {

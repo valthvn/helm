@@ -339,33 +339,12 @@ local function Composer(): Node
 		end
 	end)
 
-	local catalog_device = ui.state("chat_catalog_device", nil :: string?)
-	local function run_device(): string?
-		local d = device:get()
-		if d == nil and session_id:get() == nil then
-			local p = route.project:get()
-			d = if p then p.device else nil
-		end
-		return d
-	end
-	local function shows_catalog_of(d: string?): boolean
-		local shown = (store.catalog:get() :: any).device
-		return shown == d or (shown == nil and (d == nil or d == sessions.now:get().here))
-	end
-	ui.effect(function()
-		local d = run_device()
-		if d ~= catalog_device:peek() then
-			catalog_device:set(d)
-			store.catalog_on(d)
-		end
-	end)
 	ui.effect(function()
 		local cat = store.catalog:get()
 		if session_id:get() ~= nil then
 			return
 		end
-		local d = run_device()
-		if (cat :: any).complete ~= true or not shows_catalog_of(d) then
+		if (cat :: any).complete ~= true then
 			return
 		end
 		local picked = model:peek()
@@ -863,7 +842,7 @@ local function Composer(): Node
 			end
 		end, function() end)
 	end)
-	local accounts = shared.model_accounts(run_device)
+	local accounts = shared.model_accounts()
 	local branch_fixed_state = ui.computed(function(): ds.ComposerFixed?
 		local s = open()
 		if not s then

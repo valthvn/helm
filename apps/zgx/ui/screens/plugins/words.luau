@@ -408,8 +408,6 @@ function M.author(item: any): string
 		return s("plugins.words.author.zeron")
 	elseif a.kind == "you" then
 		return s("plugins.words.author.you")
-	elseif a.kind == "verified" and a.username then
-		return s("plugins.words.author.verified", { username = a.username })
 	end
 	return M.from(item.source) or s("plugins.words.author.unknown")
 end

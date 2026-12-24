@@ -218,108 +218,24 @@ async fn checkout_change_request_accepts_a_local_chats_source_root() {
     core.shutdown().await;
 }
 
-#[tokio::test]
-async fn a_call_for_another_device_is_refused_and_never_runs_here() {
-    let dirs = tempfile::tempdir().expect("tempdir");
-    let core = assemble(&dirs.path().join("solo"), "device-solo");
-    let client = zeron_rpc::memory_client(core.rpc_service());
-    for (method, params) in [
-        (
-            methods::LIST_PROJECT_ACTIONS,
-            serde_json::json!({
-                "spaceId": "remote-space",
-                "targetDeviceId": "device-elsewhere",
-            }),
-        ),
-        (
-            methods::UPSERT_PROJECT_ACTION,
-            serde_json::json!({
-                "spaceId": "remote-space",
-                "action": { "name": "Build", "command": "make", "icon": "build" },
-                "targetDeviceId": "device-elsewhere",
-            }),
-        ),
-        (
-            methods::RUN_PROJECT_ACTION,
-            serde_json::json!({
-                "spaceId": "remote-space",
-                "chatId": "remote-chat",
-                "actionId": "build",
-                "cols": 80,
-                "rows": 24,
-                "targetDeviceId": "device-elsewhere",
-            }),
-        ),
-    ] {
-        let err = client
-            .call(method, params)
-            .await
-            .expect_err("an action for another device must fail");
-        assert!(
-            err.to_string().contains("Helm only works on this computer"),
-            "{method}: {err}"
-        );
-    }
-    let mut offline_stream = client
-        .subscribe(
-            methods::SUBSCRIBE_TERMINAL,
-            serde_json::json!({
-                "terminalId": "remote-terminal",
-                "targetDeviceId": "device-elsewhere",
-            }),
-        )
-        .await
-        .expect("stream request is accepted before the server reports routing failure");
-    assert!(
-        tokio::time::timeout(Duration::from_secs(1), offline_stream.recv())
-            .await
-            .expect("offline stream closes promptly")
-            .is_none(),
-        "offline subscribe must not produce local terminal output"
-    );
-    let err = client
-        .call(
-            methods::LIST_WORKSPACE_DIRECTORY,
-            serde_json::json!({
-                "chatId": "missing-local-chat",
-                "targetDeviceId": "device-elsewhere",
-            }),
-        )
-        .await
-        .expect_err("workspace call must not fall back locally");
-    assert!(
-        err.to_string().contains("Helm only works on this computer"),
-        "got: {err}"
-    );
-    core.shutdown().await;
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_warm_start_for_another_device_starts_nothing() {
+async fn a_warm_start_is_answered_and_kept() {
     let dirs = tempfile::tempdir().unwrap();
-    let viewer = assemble(&dirs.path().join("viewer"), "warm-viewer");
+    let core = assemble(&dirs.path().join("core"), "warm-core");
     let folder = dirs.path().join("project");
     std::fs::create_dir(&folder).unwrap();
-    let client = zeron_rpc::memory_client(viewer.rpc_service());
+    let client = zeron_rpc::memory_client(core.rpc_service());
     let chat = "3f3b2a1c-9d4e-4c5b-8a7f-123456789abc";
     let request = serde_json::json!({ "prompt": "", "harness": "mock", "model": "instant-1", "reasoning": null,
         "cwd": folder.to_string_lossy(), "sandbox": "workspace-write", "resume": null });
-    client
-        .call(
-            methods::WARM_START,
-            serde_json::json!({ "chatId": chat, "targetDeviceId": "warm-host", "typed": false, "request": request }),
-        )
-        .await
-        .expect_err("a warm start for another device is refused");
-    assert!(viewer.sessions.warm_chats().is_empty());
     let answer = client
         .call(
             methods::WARM_START,
-            serde_json::json!({ "chatId": chat, "targetDeviceId": "warm-viewer", "typed": false, "request": request }),
+            serde_json::json!({ "chatId": chat, "typed": false, "request": request }),
         )
         .await
         .expect("warm start answered");
     assert_eq!(answer["outcome"], "started");
-    assert_eq!(viewer.sessions.warm_chats(), vec![chat.to_string()]);
-    viewer.shutdown().await;
+    assert_eq!(core.sessions.warm_chats(), vec![chat.to_string()]);
+    core.shutdown().await;
 }

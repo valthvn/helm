@@ -68,7 +68,6 @@ async fn remote_failed_prepare_after_rotation_preserves_thread_for_retry() {
         config,
         voice: Some("invalid-voice".into()),
     };
-    let envelope = |p: serde_json::Value| json!({"targetDeviceId":core.device_id,"payload":p});
 
     let previous = format!("{ORCHESTRATOR_CHAT_PREFIX}previous");
     core.workspace
@@ -90,7 +89,7 @@ async fn remote_failed_prepare_after_rotation_preserves_thread_for_retry() {
     }
 
     let failure = client
-        .call(methods::PREPARE_VOICE_V2, envelope(json!(request)))
+        .call(methods::PREPARE_VOICE_V2, json!(request))
         .await
         .unwrap_err();
     assert!(
@@ -123,7 +122,7 @@ async fn remote_failed_prepare_after_rotation_preserves_thread_for_retry() {
     request.attempt_key = wire::AttemptKey::new();
     request.voice = None;
     let prepared: wire::Prepared = client
-        .call_as(methods::PREPARE_VOICE_V2, envelope(json!(request)))
+        .call_as(methods::PREPARE_VOICE_V2, json!(request))
         .await
         .unwrap();
     assert_ne!(prepared.chat_id, previous);
@@ -137,7 +136,7 @@ async fn remote_failed_prepare_after_rotation_preserves_thread_for_retry() {
     );
     assert!(core.workspace.chat(&previous).unwrap().is_some());
     client
-        .call(methods::STOP_VOICE_V2, envelope(json!(prepared.lease)))
+        .call(methods::STOP_VOICE_V2, json!(prepared.lease))
         .await
         .unwrap();
     core.sessions.shutdown().await;
@@ -161,19 +160,18 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
             .unwrap(),
         voice: None,
     };
-    let envelope = |p: serde_json::Value| json!({"targetDeviceId":core.device_id,"payload":p});
     let info: zeron_proto::EngineInfo = client
         .call_as(methods::ENGINE_INFO, json!({}))
         .await
         .unwrap();
     assert!(info.supports(wire::CAPABILITY));
     let capabilities: wire::Capabilities = client
-        .call_as(methods::VOICE_CAPABILITIES_V2, envelope(json!({})))
+        .call_as(methods::VOICE_CAPABILITIES_V2, json!({}))
         .await
         .unwrap();
     assert_eq!(capabilities.protocol, wire::CAPABILITY);
     assert!(capabilities.client_webrtc);
-    let call = envelope(serde_json::to_value(&request).unwrap());
+    let call = serde_json::to_value(&request).unwrap();
     let prepared: wire::Prepared = client
         .call_as(methods::PREPARE_VOICE_V2, call.clone())
         .await
@@ -200,7 +198,7 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
     let mut owner = client
         .subscribe_checked(
             methods::OWN_VOICE_V2,
-            envelope(serde_json::to_value(&prepared.lease).unwrap()),
+            serde_json::to_value(&prepared.lease).unwrap(),
         )
         .await
         .unwrap();
@@ -208,7 +206,7 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
         client
             .subscribe_checked(
                 methods::OWN_VOICE_V2,
-                envelope(serde_json::to_value(&prepared.lease).unwrap())
+                serde_json::to_value(&prepared.lease).unwrap()
             )
             .await
             .is_err()
@@ -222,7 +220,7 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
     let reply: wire::Negotiated = client
         .call_as(
             methods::NEGOTIATE_VOICE_V2,
-            envelope(serde_json::to_value(&negotiation).unwrap()),
+            serde_json::to_value(&negotiation).unwrap(),
         )
         .await
         .unwrap();
@@ -230,7 +228,7 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
     let repeat: wire::Negotiated = client
         .call_as(
             methods::NEGOTIATE_VOICE_V2,
-            envelope(serde_json::to_value(&negotiation).unwrap()),
+            serde_json::to_value(&negotiation).unwrap(),
         )
         .await
         .unwrap();
@@ -238,14 +236,12 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
     client
         .call(
             methods::CONFIRM_VOICE_MEDIA_V2,
-            envelope(
-                serde_json::to_value(wire::Confirm {
-                    lease: prepared.lease.clone(),
+            serde_json::to_value(wire::Confirm {
+                lease: prepared.lease.clone(),
                     negotiation_id: id,
                     muted: false,
                 })
                 .unwrap(),
-            ),
         )
         .await
         .unwrap();
@@ -267,7 +263,7 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
         client
             .call(
                 methods::PREPARE_VOICE_V2,
-                envelope(serde_json::to_value(request).unwrap())
+                serde_json::to_value(request).unwrap()
             )
             .await
             .is_err()
@@ -283,7 +279,6 @@ async fn remote_cancel_before_prepare_and_owner_drop_preserve_other_calls() {
     let temp = tempfile::tempdir().unwrap();
     let core = native_core(&temp).await;
     let client = zeron_rpc::memory_client(core.rpc_service());
-    let wrap = |p: serde_json::Value| json!({"targetDeviceId":core.device_id,"payload":p});
     let config =
         serde_json::from_value(json!({"harness":"codex","sandbox":"danger-full-access"})).unwrap();
     let mut request = wire::Prepare {
@@ -294,24 +289,24 @@ async fn remote_cancel_before_prepare_and_owner_drop_preserve_other_calls() {
     client
         .call(
             methods::CANCEL_VOICE_ATTEMPT_V2,
-            wrap(json!({"attemptKey":request.attempt_key})),
+            json!({"attemptKey":request.attempt_key}),
         )
         .await
         .unwrap();
     assert!(
         client
-            .call(methods::PREPARE_VOICE_V2, wrap(json!(request)))
+            .call(methods::PREPARE_VOICE_V2, json!(request))
             .await
             .is_err()
     );
     assert!(!temp.path().join("codex-package/voice-wire.jsonl").exists());
     request.attempt_key = wire::AttemptKey::new();
     let prepared: wire::Prepared = client
-        .call_as(methods::PREPARE_VOICE_V2, wrap(json!(request)))
+        .call_as(methods::PREPARE_VOICE_V2, json!(request))
         .await
         .unwrap();
     let owner = client
-        .subscribe_checked(methods::OWN_VOICE_V2, wrap(json!(prepared.lease)))
+        .subscribe_checked(methods::OWN_VOICE_V2, json!(prepared.lease))
         .await
         .unwrap();
     drop(owner);
@@ -328,15 +323,15 @@ async fn remote_cancel_before_prepare_and_owner_drop_preserve_other_calls() {
         .unwrap();
     request.attempt_key = wire::AttemptKey::new();
     let next: wire::Prepared = client
-        .call_as(methods::PREPARE_VOICE_V2, wrap(json!(request)))
+        .call_as(methods::PREPARE_VOICE_V2, json!(request))
         .await
         .unwrap();
     client
-        .call(methods::STOP_VOICE_V2, wrap(json!(prepared.lease)))
+        .call(methods::STOP_VOICE_V2, json!(prepared.lease))
         .await
         .unwrap();
     let next_owner = client
-        .subscribe_checked(methods::OWN_VOICE_V2, wrap(json!(next.lease)))
+        .subscribe_checked(methods::OWN_VOICE_V2, json!(next.lease))
         .await
         .unwrap();
     drop(next_owner);

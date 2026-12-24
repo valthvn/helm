@@ -1067,22 +1067,6 @@ function M.renumber(list: { any }): { any }
 	return out
 end
 
-local here_device = ui.computed(function(): string?
-	for _, d in sessions.devices:get() or {} do
-		if d.here then
-			return d.id
-		end
-	end
-	return nil
-end)
-
-local function account_key(device: string?): string
-	if device == nil or device == here_device:get() then
-		return ""
-	end
-	return device
-end
-
 local CURSOR_OWN = { "default", "auto", "composer", "vega", "grok", "cursor-grok" }
 local function cursor_pool(model: string): string
 	for _, prefix in CURSOR_OWN do
@@ -1169,12 +1153,15 @@ local function per_provider(harness: string, list: { any }?): boolean
 	return false
 end
 
-function M.model_accounts(device: () -> string?): any
+-- The key this computer's accounts are kept under.
+local HERE = ""
+
+function M.model_accounts(): any
 	ui.effect(function()
-		agents.watch_device(account_key(device()))
+		agents.watch_device(HERE)
 	end)
 	local function listed(harness: string): { any }?
-		local on = agents.on_device:get()[account_key(device())]
+		local on = agents.on_device:get()[HERE]
 		return on and on[harness]
 	end
 	return {
@@ -1220,8 +1207,7 @@ function M.model_accounts(device: () -> string?): any
 			if not name then
 				return nil
 			end
-			local key = account_key(device())
-			if offer and offer.login and key == "" then
+			if offer and offer.login then
 				return {
 					name = name,
 					add = locale.s("ds.provider_card.add_named_account", { name = offer.login }),
@@ -1230,7 +1216,7 @@ function M.model_accounts(device: () -> string?): any
 						agents.sign_in_to(harness, provider)
 					end,
 				}
-			elseif offer and offer.key and key == "" then
+			elseif offer and offer.key then
 				return {
 					name = name,
 					add = locale.s("ds.model_picker.add_key", { name = offer.key }),
@@ -1243,12 +1229,12 @@ function M.model_accounts(device: () -> string?): any
 			return { name = name }
 		end,
 		on_account = function(harness: string, id: string)
-			agents.switch_on(account_key(device()), harness, id):after(function() end, function()
+			agents.switch_on(HERE, harness, id):after(function() end, function()
 				toast.show { title = locale.s("chat.composer.account_not_switched"), tone = "warning" }
 			end)
 		end,
 		on_accounts_open = function()
-			agents.refresh_device(account_key(device()))
+			agents.refresh_device(HERE)
 		end,
 	}
 end

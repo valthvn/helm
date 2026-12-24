@@ -2090,28 +2090,9 @@ impl EngineRpc {
 #[async_trait]
 impl RpcService for EngineRpc {
     async fn handle(&self, method: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
-        let mut params = self.agent_gate(method, params)?;
+        let params = self.agent_gate(method, params)?;
         if let Some(asked) = self.nemo_asks(method, &params)? {
             return Ok(asked);
-        }
-        if method == methods::ADD_AGENT_API_KEY {
-            match params.get("targetDeviceId") {
-                None | Some(serde_json::Value::Null) => {}
-                Some(serde_json::Value::String(target)) if target.is_empty() => {
-                    params.as_object_mut().map(|p| p.remove("targetDeviceId"));
-                }
-                Some(serde_json::Value::String(_)) => {}
-                Some(_) => return Err(RpcError::BadParams("targetDeviceId must be a device id".into())),
-            }
-        }
-        if !voice_remote::handles(method)
-            && let Some(target) = params.get("targetDeviceId").and_then(|v| v.as_str())
-            && !target.is_empty()
-            && target != self.doc_host.device_id()
-        {
-            return Err(RpcError::Failed(format!(
-                "cannot reach device {target}: Helm only works on this computer"
-            )));
         }
         if method == methods::DEVICE_STATS {
             return self.device_stats().await;
@@ -4759,7 +4740,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_voice_chat_cannot_reach_another_device() {
+    async fn a_voice_chat_makes_the_chat_it_asks_for() {
         let temp = tempfile::tempdir().unwrap();
         let core = crate::EngineCore::assemble_with_profile(
             crate::EngineProfile::local(temp.path()).unwrap(),
@@ -4770,15 +4751,6 @@ mod tests {
         let rpc = core.rpc_service();
         let lease = rpc.voice.reserve("voice-origin").unwrap();
         let owner = rpc.voice.own(lease).unwrap();
-        for method in [methods::QUEUE_COMMAND, methods::QUEUE_MESSAGE] {
-            let error = match rpc.handle(method, serde_json::json!({"originChatId":"voice-origin","targetDeviceId":"remote","chatId":"other"})).await {
-                Err(error) => error,
-                Ok(_) => panic!("another device was reached"),
-            };
-            assert!(
-                matches!(error, RpcError::Failed(ref message) if message == "cannot reach device remote: Helm only works on this computer")
-            );
-        }
         rpc.handle(
             methods::MUTATE,
             serde_json::json!({"op":"createChat", "chatId":"remote-grok",
@@ -5295,7 +5267,6 @@ mod tests {
             "id": "acct-1",
             "accountId": "acct-1",
             "harness": "claude-code",
-            "targetDeviceId": "dev-2",
         }))
         .expect("ui param shape");
         assert_eq!(p.account_id, "acct-1");

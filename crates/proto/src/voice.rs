@@ -20,7 +20,6 @@ pub fn is_orchestrator_chat(chat_id: &str) -> bool {
 pub enum VoiceRejection {
     Disabled,
     Unsupported,
-    RemoteHost,
     WrongHarness,
     ChatgptRequired,
     IncludedUsageUnavailable,

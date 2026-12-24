@@ -344,7 +344,7 @@ mod tests {
         chat(&core, "app", "App", "workspace-write", "full-access").await;
         chat(&core, "free", "Free", "danger-full-access", "full-access").await;
         let rpc = core.rpc_service();
-        let open = json!({"command":"ls", "targetDeviceId":"laptop", "chatId":"careful"});
+        let open = json!({"command":"ls", "chatId":"careful"});
         let as_from = |chat: &str, method: &str| {
             let mut params = open.clone();
             if matches!(method, methods::RUN_COMMAND | methods::LIST_BACKGROUND_COMMANDS) {

@@ -1,9 +1,6 @@
-local function row(device: string, name: string, harness: string, action: string?, connected: boolean?): any
+local function row(name: string, harness: string, action: string?, connected: boolean?): any
 	return {
-		id = `{device}:{harness}`,
-		device = device,
-		device_name = device,
-		here = device == "here",
+		id = `agent:{harness}`,
 		connected = connected ~= false,
 		kind = "agent",
 		harness = harness,
@@ -32,11 +29,11 @@ end)
 
 test("the button wears three marks at most and says how many", function()
 	local app = open({
-		row("here", "Claude Code", "claude-code", "update"),
-		row("here", "Codex", "codex", "update"),
-		row("metal", "Claude Code", "claude-code", "update"),
-		row("metal", "Grok", "grok", "update"),
-		row("metal", "Pi", "pi", "update"),
+		row("Claude Code", "claude-code", "update"),
+		row("Codex", "codex", "update"),
+		row("OpenCode", "opencode", "update"),
+		row("Grok", "grok", "update"),
+		row("Pi", "pi", "update"),
 	})
 	expect(app:has('role:button "5 updates"')).to_be(true)
 	expect(app:has("#updates-mark-3")).to_be(true)
@@ -50,9 +47,9 @@ end
 
 test("each mark sits in the middle of its own circle", function()
 	local app = open({
-		row("here", "Claude Code", "claude-code", "update"),
-		row("here", "Codex", "codex", "update"),
-		row("metal", "Grok", "grok", "update"),
+		row("Claude Code", "claude-code", "update"),
+		row("Codex", "codex", "update"),
+		row("Grok", "grok", "update"),
 	})
 	for at = 1, 3 do
 		local circle, glyph = box(app, `#updates-mark-{at}`), box(app, `#updates-mark-{at}-glyph`)
@@ -60,69 +57,25 @@ test("each mark sits in the middle of its own circle", function()
 	end
 end)
 
-test("the same thing on two devices is one mark", function()
+test("the list offers what each row can do", function()
 	local app = open({
-		row("here", "Claude Code", "claude-code", "update"),
-		row("metal", "Claude Code", "claude-code", "update"),
-	})
-	expect(app:has("#updates-mark-1")).to_be(true)
-	expect(app:has("#updates-mark-2")).to_be(false)
-end)
-
-test("the list goes by device, and offers what each row can do", function()
-	local app = open({
-		row("here", "Claude Code", "claude-code", "update"),
-		row("metal", "Codex", "codex", "steps"),
-		row("metal", "Grok", "grok", "update", false),
+		row("Claude Code", "claude-code", "update"),
+		row("Codex", "codex", "steps"),
+		row("Grok", "grok", "update", false),
 	})
 	app:click("#updates-button")
 	app:frames(10)
-	expect(app:has('"metal"')).to_be(true)
 	expect(app:has('role:button "Update · Claude Code"')).to_be(true)
 	expect(app:has('role:button "View steps · Codex"')).to_be(true)
 	expect(app:has('"Offline"')).to_be(true)
 end)
 
-test("another device's Helm says when it updates there, and what stopping costs", function()
-	local app = open({
-		{
-			id = "mac:zeron",
-			device = "mac",
-			device_name = "mac",
-			here = false,
-			connected = true,
-			kind = "zeron",
-			phase = "available",
-			installed = "1.0",
-			latest = "1.1",
-			active = false,
-		},
-		{
-			id = "metal:zeron",
-			device = "metal",
-			device_name = "metal",
-			here = false,
-			connected = true,
-			kind = "zeron",
-			phase = "available",
-			installed = "1.0",
-			latest = "1.1",
-			action = "update",
-			active = false,
-		},
-	})
-	app:click("#updates-button")
-	app:frames(10)
-	expect(app:has('"1.0 → 1.1 · update from that device"')).to_be(true)
-	expect(app:has('role:button "Update · Helm"')).to_be(true)
-end)
-
 test("Update all says what it will do first, and what it can't reach", function()
 	local app = open({
-		row("here", "Claude Code", "claude-code", "update"),
-		row("metal", "Grok", "grok", "update"),
-		row("metal", "Codex", "codex", "steps"),
-		row("away", "Pi", "pi", "update", false),
+		row("Claude Code", "claude-code", "update"),
+		row("Grok", "grok", "update"),
+		row("Codex", "codex", "steps"),
+		row("Pi", "pi", "update", false),
 	})
 	app:click("#updates-button")
 	app:frames(10)
@@ -130,9 +83,9 @@ test("Update all says what it will do first, and what it can't reach", function(
 	app:frames(20)
 	expect(app:has("#updates-review")).to_be(true)
 	expect(app:has('"Update all?"')).to_be(true)
-	expect(app:has('"2 updates across 2 devices"')).to_be(true)
+	expect(app:has('"2 updates"')).to_be(true)
 	expect(app:has('"Not included"')).to_be(true)
-	expect(app:has('"away · Offline"')).to_be(true)
+	expect(app:has('"Offline"')).to_be(true)
 	expect(app:has('"Agents wait for what\'s running to finish"')).to_be(true)
 	app:click('role:button "Cancel"')
 	app:wait('"never shown, only waited past"', { timeout_ms = 200 })
@@ -140,36 +93,12 @@ test("Update all says what it will do first, and what it can't reach", function(
 	expect(not app:has("#updates-review") or string.find(app:tree("#updates-review"), " hidden", 1, true) ~= nil).to_be(true)
 end)
 
-test("a device that says it can't update from here says why, and offers what to run", function()
-	local app = open({
-		{
-			id = "box:zeron",
-			device = "box",
-			device_name = "box",
-			here = false,
-			connected = true,
-			kind = "zeron",
-			phase = "available",
-			installed = "1.0",
-			latest = "1.1",
-			why_not = "It was started by hand",
-			manual_command = "helm-ade update",
-			action = "copy",
-			active = false,
-		},
-	})
-	app:click("#updates-button")
-	app:frames(10)
-	expect(app:has('"It was started by hand"')).to_be(true)
-	expect(app:has('role:button "Copy command · Helm"')).to_be(true)
-end)
-
 test("an update waiting says why in the engine's words, or its own", function()
-	local waiting = row("metal", "Codex", "codex", "cancel")
+	local waiting = row("Codex", "codex", "cancel")
 	waiting.phase = "waiting"
 	waiting.active = true
 	waiting.message = "Waiting for running chats to finish."
-	local plain = row("metal", "Claude Code", "claude-code", "cancel")
+	local plain = row("Claude Code", "claude-code", "cancel")
 	plain.phase = "waiting"
 	plain.active = true
 	local app = open({ waiting, plain })
@@ -192,7 +121,7 @@ end)
 test("the list scrolls under the head, which stays and takes its own presses", function()
 	local many = {}
 	for i = 1, 12 do
-		table.insert(many, row("here", `Agent {i}`, `agent-{i}`, "update"))
+		table.insert(many, row(`Agent {i}`, `agent-{i}`, "update"))
 	end
 	local app = open(many)
 	app:click("#updates-button")
@@ -213,7 +142,7 @@ end)
 local function some(n: number): { any }
 	local out = {}
 	for i = 1, n do
-		table.insert(out, row("here", `Agent {i}`, `agent-{i}`, "update"))
+		table.insert(out, row(`Agent {i}`, `agent-{i}`, "update"))
 	end
 	return out
 end
@@ -223,19 +152,19 @@ test("skipping a row hides it until a newer version, and Undo brings it back", f
 	local app = open(list)
 	app:click("#updates-button")
 	app:frames(10)
-	app:click("#update-skip-here:agent-1")
+	app:click("#update-skip-agent:agent-1")
 	app:frames(10)
-	expect(app:has("#update-row-here:agent-1")).to_be(false)
-	expect(app:has("#update-row-here:agent-2")).to_be(true)
+	expect(app:has("#update-row-agent:agent-1")).to_be(false)
+	expect(app:has("#update-row-agent:agent-2")).to_be(true)
 	expect(app:tree("#updates-button")).to_contain("1 update")
 	app:click('role:button "Undo"')
 	app:frames(10)
 	expect(app:tree("#updates-button")).to_contain("2 updates")
-	if not app:has("#update-row-here:agent-1") or string.find(app:tree("#update-row-here:agent-1"), " hidden", 1, true) then
+	if not app:has("#update-row-agent:agent-1") or string.find(app:tree("#update-row-agent:agent-1"), " hidden", 1, true) then
 		app:click("#updates-button")
 		app:frames(10)
 	end
-	app:click("#update-skip-here:agent-1")
+	app:click("#update-skip-agent:agent-1")
 	app:frames(10)
 	local newer = some(2)
 	app:set_state("updates", { rows = newer })
@@ -261,54 +190,54 @@ test("skipping them all from the dialog puts the button away", function()
 end)
 
 test("what's under way can't be skipped", function()
-	local going = row("here", "Codex", "codex", "cancel")
+	local going = row("Codex", "codex", "cancel")
 	going.phase = "downloading"
 	going.active = true
 	local app = open({ going })
 	app:click("#updates-button")
 	app:frames(10)
-	expect(app:has("#update-skip-here:codex")).to_be(false)
+	expect(app:has("#update-skip-agent:codex")).to_be(false)
 end)
 
 test("a long line fades at its end, beside Skip and its action", function()
-	local long = row("here", "Muse Code", "muse", "retry")
+	local long = row("Muse Code", "muse", "retry")
 	long.phase = "failed"
 	long.message = "verification returned something much longer than this row has any room for"
 	local app = open({ long })
 	app:click("#updates-button")
 	app:frames(10)
-	expect(app:has("#update-skip-here:muse")).to_be(true)
-	expect(app:has("#update-action-here:muse")).to_be(true)
-	local width = string.match(app:tree("#update-row-here:muse"), 'text "verification.-" %-?%d+,%-?%d+ (%d+)x')
+	expect(app:has("#update-skip-agent:muse")).to_be(true)
+	expect(app:has("#update-action-agent:muse")).to_be(true)
+	local width = string.match(app:tree("#update-row-agent:muse"), 'text "verification.-" %-?%d+,%-?%d+ (%d+)x')
 	expect((tonumber(width) or 0) > 340).to_be(true)
 end)
 
 test("Skip sits before a row's action, and actions keep the row's end", function()
-	local long = row("here", "Muse Code", "muse", "retry")
+	local long = row("Muse Code", "muse", "retry")
 	long.phase = "failed"
 	long.message = "it failed"
-	local going = row("here", "Grok", "grok", "cancel")
+	local going = row("Grok", "grok", "cancel")
 	going.phase = "downloading"
 	going.active = true
-	local app = open({ row("here", "Codex", "codex", "update"), long, going })
+	local app = open({ row("Codex", "codex", "update"), long, going })
 	app:click("#updates-button")
 	app:frames(10)
 	local function span(sel: string): (number, number)
 		local x, w = string.match(string.match(app:tree(sel), "[^\n]+") or "", " (%-?%d+),%-?%d+ (%d+)x")
 		return tonumber(x) or 0, (tonumber(x) or 0) + (tonumber(w) or 0)
 	end
-	local _, skip_end = span("#update-skip-here:codex")
-	local action_start, action_end = span("#update-action-here:codex")
+	local _, skip_end = span("#update-skip-agent:codex")
+	local action_start, action_end = span("#update-action-agent:codex")
 	expect(skip_end <= action_start).to_be(true)
-	local _, muse_end = span("#update-action-here:muse")
-	local _, grok_end = span("#update-action-here:grok")
+	local _, muse_end = span("#update-action-agent:muse")
+	local _, grok_end = span("#update-action-agent:grok")
 	expect(muse_end).to_be(action_end)
 	expect(grok_end).to_be(action_end)
-	expect(app:has("#update-skip-here:grok")).to_be(false)
+	expect(app:has("#update-skip-agent:grok")).to_be(false)
 end)
 
 test("no title: Update all alone over the list, and with nothing to run together, no room for it", function()
-	local app = open({ row("here", "Codex", "codex", "update"), row("here", "Grok", "grok", "update") })
+	local app = open({ row("Codex", "codex", "update"), row("Grok", "grok", "update") })
 	app:click("#updates-button")
 	app:frames(10)
 	expect(string.find(app:tree(), 'text "Updates"', 1, true)).to_be(nil)
@@ -316,18 +245,18 @@ test("no title: Update all alone over the list, and with nothing to run together
 	local function top(sel: string): number
 		return tonumber(string.match(string.match(app:tree(sel), "[^\n]+") or "", " %-?%d+,(%-?%d+) ")) or 0
 	end
-	local with_head = top("#update-row-here:codex")
-	app:set_state("updates", { rows = { row("here", "Codex", "codex", "update") } })
+	local with_head = top("#update-row-agent:codex")
+	app:set_state("updates", { rows = { row("Codex", "codex", "update") } })
 	app:frames(20)
 	expect(app:has("#updates-all")).to_be(false)
-	expect(top("#update-row-here:codex") < with_head).to_be(true)
+	expect(top("#update-row-agent:codex") < with_head).to_be(true)
 end)
 
 test("the panel is as tall as its rows, up to its most", function()
 	local function list(n: number): { any }
 		local out = {}
 		for i = 1, n do
-			table.insert(out, row("here", `Agent {i}`, `agent-{i}`, "update"))
+			table.insert(out, row(`Agent {i}`, `agent-{i}`, "update"))
 		end
 		return out
 	end
@@ -354,7 +283,7 @@ test("the panel is as tall as its rows, up to its most", function()
 end)
 
 test("with nothing over them, the rows sit in the middle of the panel", function()
-	local app = open({ row("here", "Codex", "codex", "update") })
+	local app = open({ row("Codex", "codex", "update") })
 	app:click("#updates-button")
 	app:frames(10)
 	local function box(sel: string): (number, number)
@@ -362,6 +291,6 @@ test("with nothing over them, the rows sit in the middle of the panel", function
 		return tonumber(y) or 0, tonumber(h) or 0
 	end
 	local panel_y, panel_h = box(".updates-panel")
-	local row_y, row_h = box("#update-row-here:codex")
+	local row_y, row_h = box("#update-row-agent:codex")
 	expect(row_y - panel_y).to_be((panel_y + panel_h) - (row_y + row_h))
 end)

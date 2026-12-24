@@ -525,13 +525,7 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 			focus:add(1)
 		end)
 	end
-	local accounts = Shared.model_accounts(function(): string?
-		if unsent() then
-			return device:get()
-		end
-		local s = session:get()
-		return if s then s.device else nil
-	end)
+	local accounts = Shared.model_accounts()
 	local function run_command(command: string)
 		if command == "model" then
 			open_model:add(1)

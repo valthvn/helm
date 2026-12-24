@@ -90,9 +90,6 @@ local function zeron_here(): any?
 	if a.moved_on_to then
 		return {
 			id = "here:zeron",
-			device = "",
-			device_name = "",
-			here = true,
 			connected = true,
 			kind = "zeron",
 			installed = a.app_version,
@@ -111,9 +108,6 @@ local function zeron_here(): any?
 	end
 	local row: any = {
 		id = "here:zeron",
-		device = "",
-		device_name = "",
-		here = true,
 		connected = true,
 		kind = "zeron",
 		installed = a.app_version,
@@ -229,10 +223,10 @@ local function name_of(r: any): string
 	return if r.kind == "zeron" then "Helm" else r.name or ""
 end
 
-local function running_on(device: string, here: boolean): number
+local function running(): number
 	local n = 0
 	for _, c in sessions.now:get().chats or {} do
-		if (c.device == device or (here and device == "")) and (c.status == "working" or c.status == "input" or c.status == "waiting") then
+		if c.status == "working" or c.status == "input" or c.status == "waiting" then
 			n += 1
 		end
 	end
@@ -257,7 +251,7 @@ local function line_of(r: any): string
 	elseif p == "verifying" then
 		return locale.s("shell.updates.verifying")
 	elseif p == "ready" then
-		local n = running_on("", true)
+		local n = running()
 		if n > 0 then
 			return locale.s("shell.updates.stops_chats", { n = n })
 		end
@@ -271,34 +265,17 @@ local function line_of(r: any): string
 		then `{r.installed} → {r.latest}`
 		elseif r.latest then locale.s("shell.updates.version", { version = r.latest })
 		else locale.s("shell.updates.available")
-	if r.kind == "zeron" and not r.here then
-		if r.why_not then
-			return r.why_not
-		end
-		if r.action == nil then
-			return locale.s("shell.updates.update_there", { versions = versions })
-		end
-		local n = running_on(r.device, false)
-		if n > 0 then
-			return locale.s("shell.updates.stops_chats", { n = n })
-		end
-	end
 	return versions
 end
 
 local function label_of(r: any): string
 	local a = r.action
 	if a == "update" then
-		if r.kind == "zeron" and not r.here and running_on(r.device, false) > 0 then
-			return locale.s("shell.updates.update_anyway")
-		end
 		return locale.s("shell.updates.update")
 	elseif a == "restart" then
 		return locale.s("shell.updates.restart")
 	elseif a == "steps" then
 		return locale.s("shell.updates.view_steps")
-	elseif a == "copy" then
-		return locale.s("shell.updates.copy_command")
 	elseif a == "cancel" then
 		return locale.s("common.cancel")
 	elseif a == "retry" then
@@ -319,18 +296,13 @@ end
 
 local function act(r: any, close: () -> ())
 	local a = r.action
-	if a == "copy" then
-		ui.clipboard.write(r.manual_command or "")
-		toast.show { title = locale.s("shell.updates.copied", { device = r.device_name }) }
-		return
-	end
 	if a == "steps" then
 		close()
 		route.settings("providers")
 		return
 	end
 	local name = name_of(r)
-	if r.kind == "zeron" and r.here then
+	if r.kind == "zeron" then
 		if a == "restart" then
 			local about_now: any = about:peek()
 			asked_this_run = true
@@ -341,12 +313,8 @@ local function act(r: any, close: () -> ())
 			restarted_from:set(nil)
 			failed(name, err)
 		end)
-	elseif r.kind == "zeron" then
-		ui.call("updates.apply_zeron", { device = r.device }):after(function() end, function(err: any)
-			failed(name, err)
-		end)
 	else
-		ui.call("updates.run", { device = r.device, harness = r.harness, action = a }):after(function() end, function(err: any)
+		ui.call("updates.run", { harness = r.harness, action = a }):after(function() end, function(err: any)
 			failed(name, err)
 		end)
 	end
@@ -354,7 +322,7 @@ end
 
 local function action_button(r: any, close: () -> ()): Node
 	local primary = r.action == "restart" or (#rows:peek() == 1 and (r.action == "update" or r.action == "retry"))
-	local enabled = r.connected or r.action == "steps" or r.action == "copy"
+	local enabled = r.connected or r.action == "steps"
 	return ui.button {
 		id = `update-action-{r.id}`,
 		label = `{label_of(r)} · {name_of(r)}`,
@@ -432,22 +400,6 @@ local function row(r: any, close: () -> ()): Node
 	}
 end
 
-local function by_device(list: { any }): { { name: string, rows: { any } } }
-	local out: { { name: string, rows: { any } } } = {}
-	local at: { [string]: number } = {}
-	for _, r in list do
-		local key = if r.here then "" else r.device
-		local i = at[key]
-		if not i then
-			table.insert(out, { name = if r.here then locale.s("shell.updates.this_device") else r.device_name, rows = {} })
-			i = #out
-			at[key] = i
-		end
-		table.insert(out[i].rows, r)
-	end
-	return out
-end
-
 local function signature(): string
 	local parts: { string } = {}
 	for _, r in rows:get() do
@@ -459,29 +411,23 @@ local function signature(): string
 			r.installed or "",
 			r.latest or "",
 			tostring(r.connected),
-			tostring(if r.kind == "zeron" and not r.here then running_on(r.device, false) else 0),
 		}, "\0"))
 	end
 	return table.concat(parts, "\n")
 end
 
 local function plan(list: { any }): any
-	local out: any = { agents = {}, zerons = {}, here = nil, chats = 0, skipped = {} }
+	local out: any = { agents = {}, zeron = nil, skipped = {} }
 	for _, r in list do
 		local go = r.connected and r.action == "update"
 		if go and r.kind == "agent" then
 			table.insert(out.agents, r)
-		elseif go and r.here then
-			out.here = r
 		elseif go then
-			table.insert(out.zerons, r)
-			out.chats += running_on(r.device, false)
+			out.zeron = r
 		elseif r.phase == "available" and not r.connected then
 			table.insert(out.skipped, { r = r, why = locale.s("shell.updates.offline") })
 		elseif r.phase == "available" and r.action == "steps" then
 			table.insert(out.skipped, { r = r, why = locale.s("shell.updates.manual") })
-		elseif r.phase == "available" and r.kind == "zeron" and (r.action == nil or r.action == "copy") then
-			table.insert(out.skipped, { r = r, why = r.why_not or locale.s("shell.updates.on_that_device") })
 		end
 	end
 	return out
@@ -493,17 +439,17 @@ local function update_all()
 	for _, r in p.agents do
 		act(r, close)
 	end
-	for _, r in p.zerons do
-		act(r, close)
-	end
-	if p.here then
-		act(p.here, close)
+	if p.zeron then
+		act(p.zeron, close)
 	end
 end
 
+local function going(p: any): number
+	return #p.agents + (if p.zeron then 1 else 0)
+end
+
 local function can_update_all(): boolean
-	local p = plan(rows:get())
-	return #p.agents + #p.zerons + (if p.here then 1 else 0) > 1
+	return going(plan(rows:get())) > 1
 end
 
 local function review_row(r: any, side: string, out: boolean?): Node
@@ -555,34 +501,21 @@ end
 
 local function review_list(): Node
 	local p = plan(rows:peek())
-	local going: { any } = {}
-	for _, list in { p.agents, p.zerons } do
-		for _, r in list do
-			table.insert(going, r)
-		end
-	end
-	if p.here then
-		table.insert(going, 1, p.here)
-	end
-	local groups = by_device(going)
 	local parts: { any } = { w_full = true, pb = "$space.1" }
-	for _, g in groups do
-		if #groups > 1 then
-			table.insert(parts, review_caption(g.name))
-		end
-		for _, r in g.rows do
-			table.insert(parts, review_row(r, going_to(r)))
-		end
+	if p.zeron then
+		table.insert(parts, review_row(p.zeron, going_to(p.zeron)))
+	end
+	for _, r in p.agents do
+		table.insert(parts, review_row(r, going_to(r)))
 	end
 	if #p.skipped > 0 then
 		table.insert(parts, review_caption(locale.s("shell.updates.not_included")))
 		for _, s in p.skipped do
-			local where = if s.r.here or #groups < 2 then s.why else `{s.r.device_name} · {s.why}`
-			table.insert(parts, review_row(s.r, where, true))
+			table.insert(parts, review_row(s.r, s.why, true))
 		end
 	end
 	local notes: { any } = { w_full = true, gap = "$space.1" }
-	local function note(words: string, ink: string?)
+	local function note(words: string)
 		table.insert(notes, ui.text {
 			words,
 			literal = true,
@@ -590,16 +523,13 @@ local function review_list(): Node
 			w_full = true,
 			text_size = "$font.size.xs",
 			line_height = "$font.line.xs",
-			color = ink or "$text.secondary",
+			color = "$text.secondary",
 		})
 	end
 	if #p.agents > 0 then
 		note(locale.s("shell.updates.plan_agents"))
 	end
-	if p.chats > 0 then
-		note(locale.s("shell.updates.plan_chats", { n = p.chats }), "$text.primary")
-	end
-	if p.here then
+	if p.zeron then
 		note(locale.s("shell.updates.plan_here"))
 	end
 	return ui.column {
@@ -622,25 +552,7 @@ local function review(open: any): Node
 		open = open,
 		title = ui.t("shell.updates.all_title"),
 		body = function(): string
-			local p = plan(rows:get())
-			local n = #p.agents + #p.zerons + (if p.here then 1 else 0)
-			local devices: { [string]: boolean } = {}
-			for _, list in { p.agents, p.zerons } do
-				for _, r in list do
-					devices[if r.here then "" else r.device] = true
-				end
-			end
-			if p.here then
-				devices[""] = true
-			end
-			local d = 0
-			for _ in devices do
-				d += 1
-			end
-			if d > 1 then
-				return locale.s("shell.updates.all_count_devices", { n = n, devices = d })
-			end
-			return locale.s("shell.updates.all_count", { n = n })
+			return locale.s("shell.updates.all_count", { n = going(plan(rows:get())) })
 		end,
 		size = "md",
 		build = review_list,
@@ -703,23 +615,9 @@ local function panel(open: any, anchor: any, reviewing: any): Node
 							end
 						end,
 						ui.presence(signature, function(_: string): Node
-							local groups = by_device(rows:peek())
 							local parts: { any } = { w_full = true }
-							for _, g in groups do
-								if #groups > 1 then
-									table.insert(parts, ds.FadeText {
-										g.name,
-										literal = true,
-										w_full = true,
-										px = "$space.3",
-										pt = "$space.2",
-										text_size = "$font.size.xs",
-										color = "$text.tertiary",
-									})
-								end
-								for _, r in g.rows do
-									table.insert(parts, row(r, close))
-								end
+							for _, r in rows:peek() do
+								table.insert(parts, row(r, close))
 							end
 							return ui.column(parts)
 						end, { w_full = true }),

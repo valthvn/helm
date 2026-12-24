@@ -29,8 +29,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     host.async_action("terminal.start", |arg| { let allowed = crate::plugins::preview::refuse("terminal.start"); async move { allowed?; start(arg).await } });
     host.async_action("terminal.claimed", |arg| async move { claimed(arg).await });
     host.async_action("terminal.command", |arg| { let allowed = crate::plugins::preview::refuse("terminal.command"); async move { allowed?;
-        let device = crate::files::route_to(opt_text(arg.field("device"))).await;
-        command(arg, device)
+        command(arg)
     } });
     host.async_action("terminal.status", |arg| async move {
         let reply = call_for("TerminalStatus", &arg, Map::new()).await?;
@@ -74,13 +73,10 @@ fn said(error: String) -> String {
 
 async fn call_for(method: &str, arg: &Value, mut params: Map<String, Json>) -> Result<Json, String> {
     params.insert("terminalId".into(), Json::String(text(arg.field("id"))));
-    if let Some(device) = crate::files::route_to(opt_text(arg.field("device"))).await {
-        params.insert("targetDeviceId".into(), Json::String(device));
-    }
     engine::get().call(method, Json::Object(params)).await.map_err(said)
 }
 
-async fn open_params(target: &Value) -> Result<Map<String, Json>, String> {
+fn open_params(target: &Value) -> Result<Map<String, Json>, String> {
     let mut params = Map::new();
     if let Some(chat) = opt_text(target.field("chat")) {
         params.insert("chatId".into(), Json::String(chat));
@@ -92,9 +88,6 @@ async fn open_params(target: &Value) -> Result<Map<String, Json>, String> {
     } else {
         return Err("no session or project".into());
     }
-    if let Some(device) = crate::files::route_to(opt_text(target.field("device"))).await {
-        params.insert("targetDeviceId".into(), Json::String(device));
-    }
     Ok(params)
 }
 
@@ -104,7 +97,7 @@ fn claims_dir() -> PathBuf {
 
 async fn start(arg: Value) -> Result<Value, String> {
     let target = arg.field("target").ok_or("no target")?;
-    let params = open_params(target).await?;
+    let params = open_params(target)?;
     let (port, data) = engine::get().ipc_endpoint().ok_or("Helm isn't available here")?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = claims_dir();
@@ -139,7 +132,7 @@ async fn claimed(arg: Value) -> Result<Value, String> {
         tx.send(await_claim(&claim, CLAIM_WAIT));
     });
     let id = rx.recv().await.unwrap_or_else(|| Err("The terminal didn't open.".into()))?;
-    crate::plugins::preview::terminal_opened(&id, None);
+    crate::plugins::preview::terminal_opened(&id);
     Ok(Value::from(id.as_str()))
 }
 
@@ -201,22 +194,19 @@ fn quote_windows(word: &str) -> String {
     quoted
 }
 
-fn command(arg: Value, device: Option<String>) -> Result<Value, String> {
+fn command(arg: Value) -> Result<Value, String> {
     let (port, data) = engine::get().ipc_endpoint().ok_or("Helm isn't available here")?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let id = text(arg.field("id"));
     if id.is_empty() {
         return Err("no terminal".into());
     }
-    let mut line = format!(
+    let line = format!(
         "{} terminal-bridge --port {port} --data {} --terminal {}",
         quote(&exe.to_string_lossy()),
         quote(&data.to_string_lossy()),
         quote(&id),
     );
-    if let Some(device) = device {
-        line.push_str(&format!(" --device {}", quote(&device)));
-    }
     let line = runnable(line);
     note_issued(&line);
     Ok(Value::from(line.as_str()))
@@ -249,7 +239,6 @@ struct Args {
     terminal: Option<String>,
     open: Option<Map<String, Json>>,
     claim: Option<PathBuf>,
-    device: Option<String>,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -258,7 +247,6 @@ fn parse(args: &[String]) -> Result<Args, String> {
     let mut terminal = None;
     let mut open = None;
     let mut claim = None;
-    let mut device = None;
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let value = it.next().ok_or_else(|| format!("{flag} needs a value"))?;
@@ -274,7 +262,6 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 }
             }
             "--claim" => claim = Some(PathBuf::from(value)),
-            "--device" => device = Some(value.clone()),
             other => return Err(format!("unknown flag {other}")),
         }
     }
@@ -287,7 +274,6 @@ fn parse(args: &[String]) -> Result<Args, String> {
         terminal,
         open,
         claim,
-        device,
     })
 }
 
@@ -368,7 +354,7 @@ fn open_terminal(socket: &mut Socket, open: &Map<String, Json>, size: (u16, u16)
     let mut params = open.clone();
     params.insert("cols".into(), json!(size.0));
     params.insert("rows".into(), json!(size.1));
-    send(socket, OPEN_ID, "OpenTerminal", params, &None).map_err(|e| e.to_string())?;
+    send(socket, OPEN_ID, "OpenTerminal", params).map_err(|e| e.to_string())?;
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     while std::time::Instant::now() < deadline {
         match socket.read() {
@@ -480,10 +466,7 @@ fn raw_input_mode(mode: u32) -> u32 {
     (mode & !(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT)) | ENABLE_VIRTUAL_TERMINAL_INPUT
 }
 
-fn send(socket: &mut Socket, id: u64, method: &str, mut params: Map<String, Json>, device: &Option<String>) -> tungstenite::Result<()> {
-    if let Some(device) = device {
-        params.insert("targetDeviceId".into(), Json::String(device.clone()));
-    }
+fn send(socket: &mut Socket, id: u64, method: &str, params: Map<String, Json>) -> tungstenite::Result<()> {
     let frame = json!({ "id": id, "method": method, "params": Json::Object(params) });
     socket.send(tungstenite::Message::text(frame.to_string()))
 }
@@ -535,7 +518,6 @@ pub fn bridge(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let mut device = args.device.clone();
     #[cfg(any(unix, windows))]
     let _raw = Raw::new();
     let mut size = None;
@@ -545,11 +527,10 @@ pub fn bridge(args: &[String]) -> i32 {
             let now = settled_size();
             match open_terminal(&mut socket, open, now) {
                 Ok(id) => {
-                    device = open.get("targetDeviceId").and_then(Json::as_str).map(str::to_owned);
                     if !leave_claim(claim, &id) {
                         let mut params = Map::new();
                         params.insert("terminalId".into(), Json::String(id));
-                        let _ = send(&mut socket, 1, "CloseTerminal", params, &device);
+                        let _ = send(&mut socket, 1, "CloseTerminal", params);
                         print!("\r\nThe terminal took too long to open. Open another.\r\n");
                         let _ = std::io::stdout().flush();
                         return 1;
@@ -559,7 +540,7 @@ pub fn bridge(args: &[String]) -> i32 {
                 }
                 Err(why) => {
                     leave_claim(claim, &format!("error: {why}"));
-                    let shown = if why == "offline" { "Helm can't reach this task's device right now.".to_owned() } else { why };
+                    let shown = if why == "offline" { "Helm can't reach its engine right now.".to_owned() } else { why };
                     print!("\r\n{shown}\r\n");
                     let _ = std::io::stdout().flush();
                     return 1;
@@ -572,7 +553,7 @@ pub fn bridge(args: &[String]) -> i32 {
     let mut params = Map::new();
     params.insert("terminalId".into(), terminal.clone());
     params.insert("hostReplies".into(), Json::Bool(false));
-    if failed(send(&mut socket, 1, "SubscribeTerminal", params, &device)) {
+    if failed(send(&mut socket, 1, "SubscribeTerminal", params)) {
         return 1;
     }
     let mut next_id = 2u64;
@@ -613,7 +594,7 @@ pub fn bridge(args: &[String]) -> i32 {
             p.insert("terminalId".into(), terminal.clone());
             p.insert("cols".into(), json!(cols));
             p.insert("rows".into(), json!(rows));
-            if failed(send(&mut socket, next_id, "ResizeTerminal", p, &device)) {
+            if failed(send(&mut socket, next_id, "ResizeTerminal", p)) {
                 return 1;
             }
             next_id += 1;
@@ -630,7 +611,7 @@ pub fn bridge(args: &[String]) -> i32 {
             let mut p = Map::new();
             p.insert("terminalId".into(), terminal.clone());
             p.insert("data".into(), Json::String(b64.encode(bytes)));
-            if failed(send(&mut socket, next_id, "WriteTerminal", p, &device)) {
+            if failed(send(&mut socket, next_id, "WriteTerminal", p)) {
                 return 1;
             }
             next_id += 1;
@@ -768,14 +749,13 @@ mod tests {
         assert_eq!(quote_windows(r#"{"chatId":"c1"}"#), r#""{\"chatId\":\"c1\"}""#);
         assert_eq!(quote_windows(r#"a\"b"#), r#""a\\\"b""#);
         assert_eq!(quote_windows(""), r#""""#);
-        let args: Vec<String> = ["--port", "27897", "--data", "/tmp/d", "--terminal", "t1", "--device", "dev"]
+        let args: Vec<String> = ["--port", "27897", "--data", "/tmp/d", "--terminal", "t1"]
             .iter()
             .map(|s| s.to_string())
             .collect();
         let parsed = parse(&args).unwrap();
         assert_eq!(parsed.port, 27897);
         assert_eq!(parsed.terminal.as_deref(), Some("t1"));
-        assert_eq!(parsed.device.as_deref(), Some("dev"));
         assert!(parse(&["--port".to_string()]).is_err());
         let args: Vec<String> = ["--port", "1", "--data", "/d", "--open", r#"{"chatId":"c1"}"#, "--claim", "/tmp/x"]
             .iter()

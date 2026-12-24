@@ -18,7 +18,7 @@ local PACKAGES: { [string]: any } = {
 		ignored = { "screens/plugins/page.luau", "account/sessions.luau" },
 		hash = "ledger-hash-1",
 		source = "ledger.zeron-template",
-		author = { kind = "verified", username = "ada" },
+		author = { kind = "you" },
 	},
 	mystery = {
 		pending = "mystery-1700000001",
@@ -68,14 +68,6 @@ ui.actions {
 ui.command { id = "ledger", title = "Show Ledger", run = function() show("ledger") end }
 ui.command { id = "mystery", title = "Show Mystery", run = function() show("mystery") end }
 ui.command { id = "sleek", title = "Keep Sleek", run = function() show("sleek") end }
-ui.command {
-	id = "found",
-	title = "Mystery's signer is looked up",
-	run = function()
-		PACKAGES.mystery.author = { kind = "verified", username = "grace" }
-		show("mystery")
-	end,
-}
 ui.command {
 	id = "loading",
 	title = "Still fetching",

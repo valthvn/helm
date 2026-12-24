@@ -59,40 +59,6 @@ test("the fullest window is the figure shown, whichever and however many", funct
 	expect(app:tree("#model-picker-account")).to_contain("80%")
 end)
 
-test("a chat on another computer reads that computer's accounts", function()
-	local app = with_accounts({
-		[""] = { ["claude-code"] = accounts() },
-		box = {
-			["claude-code"] = {
-				{ id = "b1", email = "box@example.test", plan = "Max", active = true, can_switch = true, windows = { window("Week", 0.77) } },
-				{ id = "b2", email = "spare@example.test", plan = "Pro", active = false, can_switch = true, windows = {} },
-			},
-		},
-	})
-	app:set_state("chat_device", "box")
-	app:frames(10)
-	expect(app:has("#model-picker-usage")).to_be(true)
-	app:click('role:button "Model"')
-	app:frames(30)
-	local row = app:tree("#model-picker-account")
-	expect(row).to_contain("box@example.test")
-	expect(row).to_contain("77%")
-	expect(app:state("calls")).to_contain("watch_device:box")
-	app:click("#model-picker-account")
-	app:frames(30)
-	app:click('~"spare@example.test"')
-	app:frames(30)
-	expect(app:state("calls")).to_contain("switch_on:box:claude-code:b2")
-end)
-
-test("a computer whose accounts haven't come has neither, and is asked", function()
-	local app = with_accounts(here(accounts()))
-	app:set_state("chat_device", "somewhere-else")
-	app:frames(10)
-	expect(app:has("#model-picker-usage")).to_be(false)
-	expect(app:state("calls")).to_contain("watch_device:somewhere-else")
-end)
-
 test("opening the panel asks after the usage again", function()
 	local app = with_accounts(here(accounts()))
 	app:click('role:button "Model"')

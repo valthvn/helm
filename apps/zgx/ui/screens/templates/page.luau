@@ -31,11 +31,8 @@ local function author(t: state.Template): string
 	elseif state.yours(t) then
 		return ui.t("templates.page.author.you"):get()
 	end
-	local signed = t.imported and t.imported.author
-	if signed then
-		return if signed.kind == "verified" and signed.username
-			then ui.t("templates.page.author.verified", { username = signed.username }):get()
-			else words.from(t.imported and t.imported.source) or ui.t("templates.page.author.unknown"):get()
+	if t.imported and t.imported.author then
+		return words.from(t.imported.source) or ui.t("templates.page.author.unknown"):get()
 	end
 	return ui.t("templates.page.author.named", { name = tostring(t.author) }):get()
 end

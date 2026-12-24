@@ -823,22 +823,6 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     host.action("sessions.places", move |wanted| a.want(places_of_value(&wanted)));
 }
 
-pub(crate) fn other_devices_online() -> Vec<String> {
-    let now = now_seconds();
-    SESSIONS.with(|s| {
-        let here = s.here.borrow().clone();
-        s.devices
-            .borrow()
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|d| d["lastSeenAt"].as_str().and_then(unix_seconds).is_some_and(|at| now - at <= ONLINE_SECS))
-            .filter_map(|d| d["id"].as_str().map(str::to_owned))
-            .filter(|id| Some(id.as_str()) != here.as_deref())
-            .collect()
-    })
-}
-
 #[derive(Clone, Copy)]
 enum Slot {
     Chats,
@@ -1367,7 +1351,7 @@ impl Sessions {
         let field = |key: &str| args.field(key).map(text).filter(|s| !s.is_empty());
         let source = field("source").ok_or("Start the task before creating a side task.")?;
         let id = field("id").filter(|id| plain_id(id)).unwrap_or_else(new_id);
-        let params = fork_params(&self.chats.borrow(), &id, &source, field("parent").as_deref());
+        let params = fork_params(&id, &source, field("parent").as_deref());
         engine::get().call("ForkSideChat", params).await?;
         Ok(Value::from(id.as_str()))
     }
@@ -1467,13 +1451,8 @@ fn where_parent_is(chats: &Json, parent: &str) -> Option<Json> {
     Some(out)
 }
 
-fn fork_params(chats: &Json, id: &str, source: &str, parent: Option<&str>) -> Json {
-    let device = chats.as_array().into_iter().flatten().find(|c| c["id"].as_str() == Some(source)).and_then(|c| c["deviceId"].as_str());
-    let mut params = json!({ "chatId": id, "sourceChatId": source, "parentChatId": parent.unwrap_or(source) });
-    if let Some(device) = device {
-        params["targetDeviceId"] = Json::from(device);
-    }
-    params
+fn fork_params(id: &str, source: &str, parent: Option<&str>) -> Json {
+    json!({ "chatId": id, "sourceChatId": source, "parentChatId": parent.unwrap_or(source) })
 }
 
 fn chat_title(title: Option<&str>) -> &str {
@@ -2294,10 +2273,10 @@ mod tests {
         );
         assert!(super::where_parent_is(&chats, "nope").is_none());
         assert_eq!(
-            super::fork_params(&chats, "new", "p", None),
-            serde_json::json!({ "chatId": "new", "sourceChatId": "p", "parentChatId": "p", "targetDeviceId": "mac" })
+            super::fork_params("new", "p", None),
+            serde_json::json!({ "chatId": "new", "sourceChatId": "p", "parentChatId": "p" })
         );
-        assert_eq!(super::fork_params(&chats, "new", "p", Some("top"))["parentChatId"], "top");
+        assert_eq!(super::fork_params("new", "p", Some("top"))["parentChatId"], "top");
     }
 
     #[test]
