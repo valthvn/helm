@@ -18,7 +18,7 @@ M.ID = "mcp"
 M.TITLE = "MCP"
 
 search.index(M.ID, ui.t("settings.mcp.title"), ui.t("settings.mcp.terms"), {
-	{ key = "requests", title = ui.t("settings.mcp.requests.title"), terms = ui.t("settings.mcp.requests.terms") },
+	{ key = "requests", title = ui.t("settings.mcp.requests.title"), about = ui.t("settings.mcp.requests.description"), terms = ui.t("settings.mcp.requests.terms") },
 	{ key = "servers", title = ui.t("settings.mcp.servers.title"), terms = ui.t("settings.mcp.servers.terms") },
 	{ key = "add", title = ui.t("settings.mcp.add.title"), terms = ui.t("settings.mcp.add.terms") },
 })

@@ -72,7 +72,7 @@ search.index(M.ID, ui.t("settings.providers.title"), ui.t("settings.providers.te
 		section = ui.t("settings.providers.agent_settings"),
 		terms = ui.t("settings.providers.skills_separate.terms"),
 	},
-	{ key = "more", title = ui.t("settings.providers.more.label"), terms = ui.t("settings.providers.more.terms") },
+	{ key = "more", title = ui.t("settings.providers.more.label"), about = ui.t("settings.providers.more.description"), terms = ui.t("settings.providers.more.terms") },
 })
 
 local function now(): agents.Now

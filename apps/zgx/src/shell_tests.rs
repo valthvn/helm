@@ -108,7 +108,7 @@ fn the_title_bar_moves_the_window_across_its_width() {
     app.click("#titlebar >> role:button \"Toggle sidebar\"");
     app.frames(40);
 
-    app.click("#shell-sidebar >> role:button \"Local\"");
+    app.click("#shell-sidebar >> role:checkbox \"Settings\"");
     app.frames(30);
     assert!(app.find("#settings").is_some(), "settings opened");
     dead.push(("settings' strip", dead_zones(&mut app, BAR)));
@@ -263,7 +263,7 @@ fn the_places_plugins_target_are_there() {
     assert!(app.find("#shell-sidebar >> role:button \"New task\"").is_some(), "New task isn't in the sidebar");
     assert!(app.find("#shell-sidebar >> #sidebar").is_some(), "#sidebar isn't the sidebar's");
     assert!(app.find("#rail").is_none(), "a rail with the rail off");
-    app.click("#shell-sidebar >> role:button \"Local\"");
+    app.click("#shell-sidebar >> role:checkbox \"Settings\"");
     app.frames(30);
     for target in ["#settings-nav", "#settings-page"] {
         assert!(app.find(target).is_some(), "no {target}:\n{}", app.tree());

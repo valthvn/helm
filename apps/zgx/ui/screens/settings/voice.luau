@@ -21,12 +21,12 @@ local SHORTCUT = "shell.dictate"
 local NEMO_SHORTCUT = "shell.talk_to_nemo"
 
 search.index(M.ID, ui.t("settings.voice.title"), ui.t("settings.voice.terms"), {
-	{ key = "dictation", title = ui.t("settings.voice.dictation.label") },
+	{ key = "dictation", title = ui.t("settings.voice.dictation.label"), about = ui.t("settings.voice.dictation.description") },
 	{ key = "microphone", title = ui.t("settings.voice.microphone") },
-	{ key = "shortcut", title = ui.t("settings.voice.shortcut.label") },
+	{ key = "shortcut", title = ui.t("settings.voice.shortcut.label"), about = ui.t("settings.voice.shortcut.description") },
 	{ key = "nemo_shortcut", title = ui.t("settings.voice.nemo.shortcut") },
 	{ key = "model", title = ui.t("settings.voice.model.title") },
-	{ key = "words", title = ui.t("settings.voice.words.title") },
+	{ key = "words", title = ui.t("settings.voice.words.title"), about = ui.t("settings.voice.words.description") },
 	{ key = "nemo_voice", title = ui.t("settings.voice.nemo.title") },
 })
 

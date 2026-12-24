@@ -33,18 +33,31 @@ local function open(page: string?): any
 	app:frames(30)
 	app:command("shell.settings")
 	app:frames(20)
+	local IN: { [string]: string } = { Notifications = "General", Activity = "General", Files = "General", Themes = "Appearance", Voice = "Nemo and their voice", Providers = "Subscriptions", Archived = "Projects" }
+	local ADVANCED = { Browsing = true, History = true, MCP = true, Appshots = true, Plugins = true, Templates = true, ["About & updates"] = true }
 	if page then
-		app:click(`{NAV} >> role:tab "{page}"`)
+		local section = if ADVANCED[page] then "Advanced" else IN[page]
+		if section then
+			app:click(`{NAV} >> role:tab "{section}"`)
+			app:frames(20)
+		end
+		if app:has(`{NAV} >> role:tab "{page}"`) then
+			app:click(`{NAV} >> role:tab "{page}"`)
+		end
 		app:frames(30)
 	end
 	return app
 end
 
-test("the pages list under Personal and This computer, none for an account", function()
+test("the sections list a line each, the open one's pages under it, none for an account", function()
 	local app = open()
-	for _, label in { "Personal", "This computer", "General", "Appearance", "Notifications", "Providers" } do
-		expect(app:has(`{NAV} >> "{label}"`)).to_be(true)
+	local SECTIONS = { "General", "Appearance", "Nemo and their voice", "Subscriptions", "Projects", "Shortcuts", "Advanced" }
+	for _, label in SECTIONS do
+		expect(app:has(`{NAV} >> role:tab "{label}"`)).to_be(true)
 	end
+	expect(app:has(`{NAV} >> role:tab "Notifications"`)).to_be(true)
+	expect(app:has(`{NAV} >> role:tab "MCP"`)).to_be(false)
+	expect(app:has("#nemo-card")).to_be(true)
 	for _, label in { "Account", "Profile", "Organization", "Members", "Cloud", "Billing" } do
 		expect(app:has(`{NAV} >> "{label}"`)).to_be(false)
 	end
@@ -91,17 +104,24 @@ test("an engine switch flips at once, and back if refused", function()
 	expect(app:tree(credit)).never.to_contain("unchecked")
 end)
 
-test("each heading shows once, its pages under it, ahead of Archived", function()
+test("Advanced opens on its first page, its pages under it and About last", function()
 	local app = open()
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(20)
+	expect(app:state("shell_route_path")).to_be("/settings/browser")
+	expect(app:has(`{NAV} >> role:tab "Notifications"`)).to_be(false)
 	local tree = app:tree(NAV)
 	local function at(label: string): number
 		return (tree:find(`"{label}"`, 1, true)) or 0
 	end
-	local _, headings = tree:gsub('"Personal"', "")
-	expect(headings).to_be(1)
-	expect(at("Personal") < at("General")).to_be(true)
-	expect(at("General") < at("Providers")).to_be(true)
-	expect(at("Providers") < at("Archived")).to_be(true)
+	expect(at("Advanced") < at("Browsing") and at("Browsing") < at("MCP") and at("MCP") < at("About & updates")).to_be(true)
+end)
+
+test("the search finds a setting by what its page says of it", function()
+	local app = open()
+	app:type(`{NAV} >> #settings-search`, "keystroke")
+	app:frames(10)
+	expect(app:has(`#settings-search-results >> role:option "Autosave delay"`)).to_be(true)
 end)
 
 local function box(app: any, target: string): (number, number, number, number)
@@ -142,6 +162,8 @@ end)
 test("Notifications says when this computer's banner settings can't be read, and holds its switches", function()
 	local app = open("General")
 	app:command("settings_stub.refuse_next")
+	app:click(`{NAV} >> role:tab "General"`)
+	app:frames(10)
 	app:click(`{NAV} >> role:tab "Notifications"`)
 	app:frames(20)
 	expect(shows(app, PAGE, "Couldn't read this computer's notification settings")).to_be(true)
@@ -443,11 +465,11 @@ test("the pages are one tab list: the open one selected, the arrows between them
 	app:click(`{NAV} >> role:textbox "Search settings"`)
 	app:key("Tab")
 	app:frames(4)
-	expect(app:tree(`{NAV} >> role:tab "Providers"`)).to_contain("focused")
+	expect(app:tree(`{NAV} >> role:tab "Subscriptions"`)).to_contain("focused")
 	expect(app:tree(`{NAV} >> role:tab "General"`)).never.to_contain("focused")
 	app:key("ArrowDown")
 	app:frames(4)
-	expect(app:tree(`{NAV} >> role:tab "Providers"`)).never.to_contain("focused")
+	expect(app:tree(`{NAV} >> role:tab "Subscriptions"`)).never.to_contain("focused")
 	expect(app:tree(`{NAV} >> role:tablist "Settings pages"`)).to_contain("focused")
 	app:key("Tab")
 	app:frames(4)
@@ -478,7 +500,7 @@ test("Providers stands on the page's middle, as General does", function()
 	app:resize(1400, 900)
 	app:frames(30)
 	local gx = box(app, `{PAGE} >> role:heading "General"`)
-	app:click(`{NAV} >> role:tab "Providers"`)
+	app:click(`{NAV} >> role:tab "Subscriptions"`)
 	app:frames(40)
 	local px = box(app, `{PAGE} >> role:heading "Providers"`)
 	expect(gx > 0).to_be(true)

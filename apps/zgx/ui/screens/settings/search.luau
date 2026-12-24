@@ -6,7 +6,7 @@ local route = require("@app/screens/shell/route")
 local M = {}
 
 export type Words = string | Message
-export type Row = { key: string, title: Words, section: Words?, terms: Words? }
+export type Row = { key: string, title: Words, section: Words?, terms: Words?, about: Words? }
 export type Hit = {
 	page: string,
 	key: string?,
@@ -15,9 +15,9 @@ export type Hit = {
 	score: number,
 }
 
-type Entry = { page: string, key: string?, title: Words, page_title: Words, section: Words?, terms: Words }
+type Entry = { page: string, key: string?, title: Words, page_title: Words, section: Words?, terms: Words, about: Words? }
 
-local TITLE, TERMS, SECTION, PAGE, EXACT = 100, 40, 30, 20, 100
+local TITLE, TERMS, SECTION, PAGE, ABOUT, EXACT = 100, 40, 30, 20, 10, 100
 
 M.revision = ui.state("settings_search_revision", 0)
 local pages: { [string]: { Entry } } = {}
@@ -33,6 +33,7 @@ function M.index(page: string, title: Words, terms: Words, rows: { Row })
 			page_title = title,
 			section = r.section,
 			terms = r.terms or "",
+			about = r.about,
 		})
 	end
 	if not pages[page] then
@@ -102,12 +103,14 @@ function M.find(query: string): { Hit }
 			local title, page_title = said(e.title), said(e.page_title)
 			local section = if e.section then said(e.section) else nil
 			local terms = said(e.terms)
+			local about = if e.about then said(e.about) else nil
 			for _, w in q do
 				local s = math.max(
 					match(w, title, TITLE),
 					match(w, terms, TERMS),
 					if section then match(w, section, SECTION) else 0,
-					match(w, page_title, PAGE)
+					match(w, page_title, PAGE),
+					if about then match(w, about, ABOUT) else 0
 				)
 				if s == 0 then
 					all = false

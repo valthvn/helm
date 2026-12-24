@@ -13,7 +13,7 @@ M.ID = "browser_history"
 M.TITLE = "History"
 
 search.index(M.ID, ui.t("settings.browser_history.title"), ui.t("settings.browser.history_terms"), {
-	{ key = "keep_history", title = ui.t("settings.browser.keep_history.label"), terms = ui.t("settings.browser.keep_history.terms") },
+	{ key = "keep_history", title = ui.t("settings.browser.keep_history.label"), about = ui.t("settings.browser.keep_history.description"), terms = ui.t("settings.browser.keep_history.terms") },
 	{ key = "clear_history", title = ui.t("settings.browser.clear_history.label"), terms = ui.t("settings.browser.clear_history.terms") },
 	{ key = "history", title = ui.t("settings.browser.history_search"), terms = ui.t("settings.browser.history_terms") },
 })

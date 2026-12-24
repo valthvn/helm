@@ -222,6 +222,63 @@ type Row = {
 	on_press: ((e: PointerEvent) -> ())?,
 }
 type Tree = SessionRow.Tree
+
+-- The lines of the tree beside a row, which only this look draws.
+local function on_tree_line(body: Node, now_tree: () -> Tree?, lead_at: () -> number, gap: number?): Node
+	local none: Tree = { trunk = function(): number
+		return 0
+	end, last = function(): boolean
+		return true
+	end }
+	local function current(): Tree
+		return now_tree() or none
+	end
+	local t = {
+		trunk = function(): number
+			return current().trunk()
+		end,
+		last = function(): boolean
+			return current().last()
+		end,
+		through = function(): { number }
+			local th = current().through
+			return if th then th() else {}
+		end,
+	} :: Tree
+	return ui.div {
+		relative = true,
+		w_full = true,
+		shrink = 0,
+		body,
+		ui.canvas {
+			absolute = true,
+			left = 0,
+			hidden = function(): boolean
+				return now_tree() == nil
+			end,
+			top = 0,
+			bottom = -(gap or 0),
+			w = function(): number
+				return SessionRow.gutter(t) + lead_at()
+			end,
+			pointer_events = "none",
+			draw = function(c, _, h)
+				for _, tx in (t.through :: () -> { number })() do
+					c:fill(tree_line.trunk(tx, h), "$zeron.tree")
+				end
+				local x = t.trunk()
+				c:fill(tree_line.branch {
+					x = x,
+					mid = SessionRow.SLOT / 2 + SessionRow.OPTICAL,
+					tip = SessionRow.gutter(t) + lead_at() - SessionRow.BREAK,
+					h = h,
+					bend = SessionRow.BEND,
+					on = not t.last(),
+				}, "$zeron.tree")
+			end,
+		},
+	}
+end
 type Place = { wide: boolean?, on_pick: (() -> ())?, list: string?, list_now: (() -> string)?, by_now: (() -> Organize)?, at: (() -> number)?, tree: Tree?, tree_of: (() -> Tree?)? }
 type Group = {
 	key: string,
@@ -1055,7 +1112,7 @@ return ui.component(function(props: Props): Node
 		return if details.harness:get() then (SLOT - 14) / 2 else words_inset()
 	end
 	local function on_tree(body: Node, now_tree: () -> Tree?): Node
-		return SessionRow.on_tree(body, now_tree, lead_at, list_gap())
+		return on_tree_line(body, now_tree, lead_at, list_gap())
 	end
 	local card: { hide: (boolean?) -> (), rest: (string, Ref) -> (), leave: (string) -> () }
 	do
@@ -3043,7 +3100,7 @@ return ui.component(function(props: Props): Node
 			}
 		end
 		if tree_of then
-			header = SessionRow.on_tree(header, tree_of, function(): number
+			header = on_tree_line(header, tree_of, function(): number
 				return if g.shows_tile == nil or g.shows_tile() then (SLOT - 18) / 2 else words_inset()
 			end, list_gap())
 		end

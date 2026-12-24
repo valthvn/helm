@@ -10,12 +10,12 @@ M.ID = "appshots"
 M.TITLE = "Appshots"
 
 search.index(M.ID, ui.t("settings.appshots.title"), ui.t("settings.appshots.terms"), {
-	{ key = "enabled", title = ui.t("settings.appshots.enabled.label"), terms = ui.t("settings.appshots.enabled.terms") },
-	{ key = "sound", title = ui.t("settings.appshots.sound.label"), terms = ui.t("settings.appshots.sound.terms") },
+	{ key = "enabled", title = ui.t("settings.appshots.enabled.label"), about = ui.t("settings.appshots.enabled.description"), terms = ui.t("settings.appshots.enabled.terms") },
+	{ key = "sound", title = ui.t("settings.appshots.sound.label"), about = ui.t("settings.appshots.sound.description"), terms = ui.t("settings.appshots.sound.terms") },
 	{ key = "shortcut", title = ui.t("settings.appshots.shortcut.label"), terms = ui.t("settings.appshots.shortcut.terms") },
 	{ key = "destination", title = ui.t("settings.appshots.destination.label"), terms = ui.t("settings.appshots.destination.terms") },
-	{ key = "capture", title = ui.t("settings.appshots.capture.label"), terms = ui.t("settings.appshots.capture.terms") },
-	{ key = "text", title = ui.t("settings.appshots.text.label"), terms = ui.t("settings.appshots.text.terms") },
+	{ key = "capture", title = ui.t("settings.appshots.capture.label"), about = ui.t("settings.appshots.capture.description"), terms = ui.t("settings.appshots.capture.terms") },
+	{ key = "text", title = ui.t("settings.appshots.text.label"), about = ui.t("settings.appshots.text.description"), terms = ui.t("settings.appshots.text.terms") },
 })
 
 local function row(key: string, props: any): Node

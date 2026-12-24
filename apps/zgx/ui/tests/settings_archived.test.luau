@@ -9,6 +9,8 @@ local function open(command: string?): any
 	app:command(command or "archived_days")
 	app:command("shell.settings")
 	app:frames(10)
+	app:click('#settings-nav >> "Projects"')
+	app:frames(20)
 	app:click('#settings-nav >> "Archived"')
 	app:frames(30)
 	return app

@@ -7,7 +7,6 @@ local status = require("@self/status")
 local FadeText = require("@self/fade_text")
 local Surface = require("@self/surface")
 local Tile = require("@self/tile")
-local tree_line = require("@self/tree_line")
 local icon_button = require("@self/icon_button")
 local motion = require("@self/motion")
 local ContextMenu = require("@self/context_menu")
@@ -155,6 +154,7 @@ function M.standing(cur: () -> Session): Node
 end
 
 -- What a task is up to, by shape as well as colour: turning while it works, full when it's the person's turn, crossed when it failed, hollow at rest.
+local YOURS: { [string]: boolean } = { input = true, approval = true, plan = true, limited = true, failed = true }
 local FULL: { [string]: boolean } = { input = true, approval = true, plan = true, limited = true, done = true, woke = true }
 function M.lead(cur: () -> Session): Node
 	return ui.presence(function(): string
@@ -168,7 +168,10 @@ function M.lead(cur: () -> Session): Node
 				w = 8,
 				h = 8,
 				rounded = "$radius.full",
-				bg = "$text.primary",
+				bg = function(): string
+					local kind = cur().status
+					return if kind and YOURS[kind] then "$warning" else "$text.primary"
+				end,
 				label = function(): string
 					local kind = cur().status
 					return if kind then status.KINDS[kind].long else ""
@@ -179,7 +182,6 @@ function M.lead(cur: () -> Session): Node
 	end)
 end
 
-local YOURS: { [string]: boolean } = { input = true, approval = true, plan = true, limited = true, failed = true }
 -- At the end of a task's line: that it waits for the person, else what it changed, else when it last moved.
 function M.tally(cur: () -> Session): Node
 	local function changed(): boolean
@@ -201,8 +203,10 @@ function M.tally(cur: () -> Session): Node
 				literal = true,
 				shrink = 0,
 				text_size = "$font.size.xs",
-				weight = "$font.weight.semibold",
-				color = "$text.primary",
+				font = "$font.mono",
+				color = function(): string
+					return if cur().status == "failed" then "$danger" else "$warning"
+				end,
 			}
 		elseif what == "changed" then
 			return ui.row {
@@ -355,62 +359,6 @@ M.BEND, M.REACH, M.BREAK = 6, 0, 4
 function M.gutter(t: Tree): number
 	return t.trunk() + M.BEND + M.REACH
 end
-function M.on_tree(body: Node, now_tree: () -> Tree?, lead_at: () -> number, gap: number?): Node
-	local none: Tree = { trunk = function(): number
-		return 0
-	end, last = function(): boolean
-		return true
-	end }
-	local function current(): Tree
-		return now_tree() or none
-	end
-	local t = {
-		trunk = function(): number
-			return current().trunk()
-		end,
-		last = function(): boolean
-			return current().last()
-		end,
-		through = function(): { number }
-			local th = current().through
-			return if th then th() else {}
-		end,
-	} :: Tree
-	return ui.div {
-		relative = true,
-		w_full = true,
-		shrink = 0,
-		body,
-		ui.canvas {
-			absolute = true,
-			left = 0,
-			hidden = function(): boolean
-				return now_tree() == nil
-			end,
-			top = 0,
-			bottom = -(gap or 0),
-			w = function(): number
-				return M.gutter(t) + lead_at()
-			end,
-			pointer_events = "none",
-			draw = function(c, _, h)
-				for _, tx in (t.through :: () -> { number })() do
-					c:fill(tree_line.trunk(tx, h), "$zeron.tree")
-				end
-				local x = t.trunk()
-				c:fill(tree_line.branch {
-					x = x,
-					mid = M.SLOT / 2 + M.OPTICAL,
-					tip = M.gutter(t) + lead_at() - M.BREAK,
-					h = h,
-					bend = M.BEND,
-					on = not t.last(),
-				}, "$zeron.tree")
-			end,
-		},
-	}
-end
-
 M.LEVELS = { project = true, device = true }
 function M.levels(v: any): { string }
 	local out: { string } = {}
@@ -787,9 +735,6 @@ function M.Row(props: RowProps): Node
 	local harness = props.harness or function(): boolean
 		return true
 	end
-	local function lead_at(): number
-		return (M.SLOT - 14) / 2
-	end
 	local tree = props.tree
 	local compact = props.compact or function(): boolean
 		return true
@@ -880,9 +825,6 @@ function M.Row(props: RowProps): Node
 			body,
 		}
 	end
-	if tree then
-		return M.on_tree(body, tree, lead_at, props.gap)
-	end
 	return body
 end
 
@@ -945,11 +887,6 @@ function M.Header(props: HeaderProps): Node
 		),
 		on_click = props.on_toggle,
 	}
-	if tree then
-		return M.on_tree(body, tree, function(): number
-			return if leads == nil or leads() then (M.SLOT - 18) / 2 else words_inset()
-		end, props.gap)
-	end
 	return body
 end
 
@@ -978,11 +915,6 @@ function M.Pager(props: PagerProps): Node
 		words = M.pager_words(says),
 		on_click = props.on_click,
 	}
-	if tree then
-		return M.on_tree(body, tree, function(): number
-			return (M.SLOT - 14) / 2
-		end)
-	end
 	return body
 end
 

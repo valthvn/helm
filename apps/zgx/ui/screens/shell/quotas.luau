@@ -1,9 +1,8 @@
--- What is left of each subscription, at the foot of the left column: one row an account, by the window that will run out first.
+-- What is left of each subscription, on one line at the foot of the left column, by the window that will run out first.
 
 local agents = require("@account/agents")
 local control = require("@ds/control")
 local locale = require("@ds/locale")
-local progress = require("@ds/progress")
 local PrivateText = require("@ds/private_text")
 local SessionRow = require("@ds/session_row")
 local Tooltip = require("@ds/tooltip")
@@ -74,7 +73,7 @@ local function row(id: string, list: () -> { Quota }): Node
 	local function open()
 		route.settings("providers")
 	end
-	return ui.column {
+	return ui.row {
 		class = "quota",
 		role = "button",
 		label = function(): string
@@ -82,11 +81,11 @@ local function row(id: string, list: () -> { Quota }): Node
 		end,
 		focusable = true,
 		focus = control.ring,
-		w_full = true,
 		shrink = 0,
-		px = "$space.2",
-		py = "$space.1",
+		h = 24,
+		px = "$space.1",
 		gap = "$space.1",
+		items = "center",
 		rounded = "$radius.lg",
 		cursor = "pointer",
 		hover = { bg = "$hover" },
@@ -108,30 +107,19 @@ local function row(id: string, list: () -> { Quota }): Node
 			end
 			return nil
 		end,
-		ui.row {
-			w_full = true,
-			gap = "$space.2",
-			items = "center",
-			ui.text { name, literal = true, grow = 1, min_w = 0, truncate = true, text_size = "$font.size.xs", color = "$text.secondary" },
-			ui.text {
-				function(): string
-					return locale.s("shell.quota.left", { percent = percent(left()) })
-				end,
-				literal = true,
-				shrink = 0,
-				tabular = true,
-				text_size = "$font.size.xs",
-				color = "$text.tertiary",
-			},
-		},
-		progress.ProgressBar {
-			value = left,
-			size = "thin",
-			w_full = true,
-			label = name :: any,
-			tone = function(): any
+		ui.text { name, literal = true, truncate = true, max_w = 96, text_size = "$font.size.xs", color = "$text.secondary" },
+		ui.text {
+			function(): string
+				return locale.s("shell.quota.left", { percent = percent(left()) })
+			end,
+			literal = true,
+			shrink = 0,
+			tabular = true,
+			font = "$font.mono",
+			text_size = "$font.size.xs",
+			color = function(): string
 				local v = left()
-				return if v <= 0.05 then "danger" elseif v <= 0.2 then "warning" else "neutral"
+				return if v <= 0.05 then "$danger" elseif v <= 0.2 then "$warning" else "$text.tertiary"
 			end,
 		},
 	}
@@ -153,13 +141,15 @@ function M.Quotas(): Node
 		function(): boolean
 			return #ids:get() > 0
 		end,
-		ui.column {
+		ui.scroll_x {
 			id = "quotas",
 			role = "group",
 			label = ui.t("shell.quota.title"),
 			w_full = true,
-			shrink = 0,
-			pb = "$space.1",
+			h = 24,
+			fade_x = { 12, 12 },
+			fade_overflow = true,
+			wheel_across = true,
 			ui.each(ids, function(id: string): Node
 				return row(id, function(): { Quota }
 					return list:get()
@@ -168,6 +158,8 @@ function M.Quotas(): Node
 				key = function(id: string): string
 					return id
 				end,
+				direction = "row",
+				gap = "$space.1",
 			}),
 		}
 	)

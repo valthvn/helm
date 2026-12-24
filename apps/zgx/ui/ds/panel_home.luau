@@ -664,11 +664,10 @@ function M.Lanes(props: LanesProps): Node
 					end,
 					lead = function(badge: () -> any): Node
 						if g.kind == "project" then
-							return SessionRow.tile(ui.text {
-								string.upper(string.sub(g.name, 1, 1)),
-								text_size = "$font.size.xs",
-								weight = "$font.weight.semibold",
-							}, badge, g.hue or "gray", g.src, g.emoji, g.project)
+							if (g.src or "") == "" and (g.emoji or "") == "" then
+								return SessionRow.tile(Icon { name = "folder", size = 14 }, badge, nil, nil, nil, g.project)
+							end
+							return SessionRow.tile(ui.div {}, badge, g.hue or "gray", g.src, g.emoji, g.project)
 						end
 						return SessionRow.tile(Icon { name = if g.here then "laptop" else "remote-server", size = 12 }, badge)
 					end,

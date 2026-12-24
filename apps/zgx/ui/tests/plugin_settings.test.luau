@@ -14,6 +14,8 @@ end
 local function greeter(app: any): any
 	app:command("plugin_on")
 	app:frames(20)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(20)
 	app:click(TAB)
 	app:frames(30)
 	return app
@@ -46,18 +48,19 @@ local function line(app: any, part: string): string
 	return ""
 end
 
-test("a plugin's page is listed under Plugins while it's on, and goes when it's off", function()
+test("a plugin's page is listed under Advanced while it's on, and goes when it's off", function()
 	local app = open()
 	expect(app:has(TAB)).to_be(false)
 	app:command("plugin_on")
 	app:frames(20)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(20)
 	expect(app:has(TAB)).to_be(true)
 	local nav = app:tree(NAV)
-	local heading = nav:find('text "Plugins"', 1, true)
+	local heading = nav:find('tab "Advanced"', 1, true)
 	local tab = nav:find('tab "Greeter"', 1, true) or 0
-	local zeron = nav:find('text "Helm"', 1, true) or 0
 	local about = nav:find('tab "About & updates"', 1, true) or 0
-	expect(heading ~= nil and heading < tab and tab < zeron and zeron < about).to_be(true)
+	expect(heading ~= nil and heading < tab and tab < about).to_be(true)
 	expect(app:tree(TAB)).to_contain('text "G"')
 	app:click(TAB)
 	app:frames(30)
@@ -153,6 +156,8 @@ end)
 
 test("the Plugins page links to a plugin's settings only while it has them", function()
 	local app = open()
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(10)
 	app:click(`{NAV} >> role:tab "Plugins"`)
 	app:frames(30)
 	expect(app:has(`{PAGE} >> role:button "Greeter settings"`)).to_be(false)
@@ -213,6 +218,8 @@ test("permission rows are Helm's own plugins' alone, every word Helm's", functio
 	app:frames(20)
 	app:scroll(NAV, 400)
 	app:frames(10)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(10)
 	app:click(`{NAV} >> role:tab "Snapper"`)
 	app:frames(30)
 	local rec = app:tree("#setting-screen-recording")
@@ -235,6 +242,8 @@ test("Check again asks the host afresh", function()
 	app:frames(20)
 	app:scroll(NAV, 400)
 	app:frames(10)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(10)
 	app:click(`{NAV} >> role:tab "Snapper"`)
 	app:frames(30)
 	expect(app:tree("#setting-screen-recording")).to_contain('"Required"')
@@ -256,6 +265,8 @@ test("a page says the plugin's own intro under its title, or Helm's line", funct
 	app:command("snapper_on")
 	app:frames(20)
 	app:scroll(NAV, 400)
+	app:frames(10)
+	app:click(`{NAV} >> role:tab "Advanced"`)
 	app:frames(10)
 	app:click(`{NAV} >> role:tab "Snapper"`)
 	app:frames(30)
@@ -280,6 +291,8 @@ local function appearance_page(app: any)
 	app:frames(20)
 end
 local function plugin_page(app: any, name: string)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(20)
 	app:click(`{NAV} >> role:tab "{name}"`)
 	app:frames(20)
 end
