@@ -10,10 +10,10 @@ M.ID = "activity"
 M.TITLE = "Activity"
 
 search.index(M.ID, ui.t("settings.activity.title"), ui.t("settings.activity.terms"), {
-	{ key = "view", title = ui.t("settings.activity.view.label"), terms = ui.t("settings.activity.view.terms") },
-	{ key = "working", title = ui.t("settings.activity.working.label"), section = ui.t("settings.activity.list_section"), terms = ui.t("settings.activity.working.terms") },
-	{ key = "sleep", title = ui.t("settings.activity.sleep.label"), section = ui.t("settings.activity.list_section"), terms = ui.t("settings.activity.sleep.terms") },
-	{ key = "archive_after", title = ui.t("settings.activity.archive_after.label"), section = ui.t("settings.activity.archive_section"), terms = ui.t("settings.activity.archive_after.terms") },
+	{ key = "view", title = ui.t("settings.activity.view.label"), about = ui.t("settings.activity.view.description"), terms = ui.t("settings.activity.view.terms") },
+	{ key = "working", title = ui.t("settings.activity.working.label"), about = ui.t("settings.activity.working.description"), section = ui.t("settings.activity.list_section"), terms = ui.t("settings.activity.working.terms") },
+	{ key = "sleep", title = ui.t("settings.activity.sleep.label"), about = ui.t("settings.activity.sleep.description"), section = ui.t("settings.activity.list_section"), terms = ui.t("settings.activity.sleep.terms") },
+	{ key = "archive_after", title = ui.t("settings.activity.archive_after.label"), about = ui.t("settings.activity.archive_after.description"), section = ui.t("settings.activity.archive_section"), terms = ui.t("settings.activity.archive_after.terms") },
 })
 
 local function row(key: string, props: any): Node

@@ -13,9 +13,9 @@ M.ID = "notifications"
 M.TITLE = "Notifications"
 
 search.index(M.ID, ui.t("settings.notifications.title"), ui.t("settings.notifications.terms"), {
-	{ key = "desktop", title = ui.t("settings.notifications.desktop.label"), section = ui.t("settings.notifications.desktop_section"), terms = ui.t("settings.notifications.desktop.terms") },
-	{ key = "agent_updates", title = ui.t("settings.notifications.agent_updates.label"), section = ui.t("settings.notifications.desktop_section"), terms = ui.t("settings.notifications.agent_updates.terms") },
-	{ key = "background_only", title = ui.t("settings.notifications.background_only.label"), section = ui.t("settings.notifications.desktop_section"), terms = ui.t("settings.notifications.background_only.terms") },
+	{ key = "desktop", title = ui.t("settings.notifications.desktop.label"), about = ui.t("settings.notifications.desktop.description"), section = ui.t("settings.notifications.desktop_section"), terms = ui.t("settings.notifications.desktop.terms") },
+	{ key = "agent_updates", title = ui.t("settings.notifications.agent_updates.label"), about = ui.t("settings.notifications.agent_updates.description"), section = ui.t("settings.notifications.desktop_section"), terms = ui.t("settings.notifications.agent_updates.terms") },
+	{ key = "background_only", title = ui.t("settings.notifications.background_only.label"), about = ui.t("settings.notifications.background_only.description"), section = ui.t("settings.notifications.desktop_section"), terms = ui.t("settings.notifications.background_only.terms") },
 	{ key = "sounds", title = ui.t("settings.notifications.sounds.label"), section = ui.t("settings.notifications.sounds_section"), terms = ui.t("settings.notifications.sounds.terms") },
 	{ key = "sound_done", title = ui.t("settings.notifications.sound_done.label"), section = ui.t("settings.notifications.sounds_section"), terms = ui.t("settings.notifications.sound_done.terms") },
 	{ key = "sound_request", title = ui.t("settings.notifications.sound_request.label"), section = ui.t("settings.notifications.sounds_section"), terms = ui.t("settings.notifications.sound_request.terms") },

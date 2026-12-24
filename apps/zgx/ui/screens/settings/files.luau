@@ -10,10 +10,10 @@ M.ID = "files"
 M.TITLE = "Files"
 
 search.index(M.ID, ui.t("settings.files.title"), ui.t("settings.files.terms"), {
-	{ key = "autosave", title = ui.t("settings.files.autosave.label"), terms = ui.t("settings.files.autosave.terms") },
-	{ key = "autosave_delay", title = ui.t("settings.files.autosave_delay.label"), terms = ui.t("settings.files.autosave_delay.terms") },
+	{ key = "autosave", title = ui.t("settings.files.autosave.label"), about = ui.t("settings.files.autosave.description"), terms = ui.t("settings.files.autosave.terms") },
+	{ key = "autosave_delay", title = ui.t("settings.files.autosave_delay.label"), about = ui.t("settings.files.autosave_delay.description"), terms = ui.t("settings.files.autosave_delay.terms") },
 	{ key = "word_wrap", title = ui.t("settings.files.word_wrap.label"), terms = ui.t("settings.files.word_wrap.terms") },
-	{ key = "show_all", title = ui.t("settings.files.show_all.label"), terms = ui.t("settings.files.show_all.terms") },
+	{ key = "show_all", title = ui.t("settings.files.show_all.label"), about = ui.t("settings.files.show_all.description"), terms = ui.t("settings.files.show_all.terms") },
 })
 
 local function row(key: string, props: any): Node

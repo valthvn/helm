@@ -21,6 +21,8 @@ local function settings(page: string?): any
 	app:frames(30)
 	app:command("shell.settings")
 	app:frames(20)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(20)
 	app:click(`{NAV} >> role:tab "{page or "Browsing"}"`)
 	app:frames(30)
 	return app
@@ -38,9 +40,8 @@ local function seed(app: any)
 	app:frames(20)
 end
 
-test("Browser settings: a heading of its own, Browsing and History, and General no longer has Open links in", function()
+test("Browser settings: Browsing and History under Advanced, and General no longer has Open links in", function()
 	local app = settings()
-	expect(app:has(`{NAV} >> "Browser"`)).to_be(true)
 	expect(app:has(`{NAV} >> role:tab "History"`)).to_be(true)
 	expect(app:state("shell_route_path")).to_be("/settings/browser")
 	for _, label in { "Links and search", "Open links in", "Search engine", "Zoom", "Page zoom", "Developer", "Allow inspecting pages" } do
@@ -48,6 +49,8 @@ test("Browser settings: a heading of its own, Browsing and History, and General 
 	end
 	expect(shows(app, PAGE, "Keep history")).to_be(false)
 	expect(shows(app, PAGE, "New tab opens")).to_be(false)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(10)
 	app:click(`{NAV} >> role:tab "History"`)
 	app:frames(30)
 	expect(app:state("shell_route_path")).to_be("/settings/browser_history")

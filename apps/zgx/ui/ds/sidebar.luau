@@ -1,4 +1,3 @@
-local tree_line = require("@self/tree_line")
 local Icon = require("@self/icon")
 local Mark = require("@self/mark")
 local status = require("@self/status")
@@ -104,6 +103,8 @@ export type Props = {
 	on_user: (() -> ())?,
 	user_open: (() -> boolean)?,
 	on_settings: (() -> ())?,
+	-- What stands beside the settings button at the foot.
+	foot: Node?,
 	settings_open: (() -> boolean)?,
 	offset: State<number>?,
 	folded: State<{ [string]: boolean }>?,
@@ -1086,12 +1087,6 @@ return ui.component(function(props: Props): Node
 		}
 	end
 
-	local function lead_at(): number
-		return (SLOT - 14) / 2
-	end
-	local function on_tree(body: Node, now_tree: () -> Tree?): Node
-		return SessionRow.on_tree(body, now_tree, lead_at, list_gap())
-	end
 	local card: { hide: (boolean?) -> (), rest: (string, Ref) -> (), leave: (string) -> () }
 	do
 		local shown: string? = nil
@@ -1440,17 +1435,6 @@ return ui.component(function(props: Props): Node
 				body,
 			}
 		end
-		local tree = if place then place.tree else nil
-		local tree_of: (() -> Tree?)? = if place then place.tree_of else nil
-		if tree_of == nil and tree then
-			local fixed = tree :: Tree
-			tree_of = function(): Tree?
-				return fixed
-			end
-		end
-		if tree_of then
-			body = on_tree(body, tree_of :: () -> Tree?)
-		end
 		local list = if place then place.list else nil
 		if not list then
 			return body
@@ -1722,22 +1706,15 @@ return ui.component(function(props: Props): Node
 							if p.icon then
 								return group_tile(QUIET, Icon { name = p.icon, size = 12 }, live or own, hidden)
 							end
-							local hue, src, emoji = look(p)
-							return group_tile(
-								function(): string?
-									return hue() or "gray"
-								end,
-								ui.text {
-									string.upper(string.sub(p.name, 1, 1)),
-									text_size = "$font.size.xs",
-									weight = "$font.weight.semibold",
-								},
-								live or own,
-								hidden,
-								src,
-								emoji,
-								p.id
-							)
+							local _, src, emoji = look(p)
+							return ui.presence(function(): string
+								return if src() or emoji() then "own" else "folder"
+							end, function(kind: string): Node
+								if kind == "folder" then
+									return group_tile(QUIET, Icon { name = "folder", size = 14 }, live or own, hidden, nil, nil, p.id)
+								end
+								return group_tile(QUIET, ui.div {}, live or own, hidden, src, emoji, p.id)
+							end)
 						end,
 					})
 				end
@@ -3116,11 +3093,6 @@ return ui.component(function(props: Props): Node
 				header,
 			}
 		end
-		if tree_of then
-			header = SessionRow.on_tree(header, tree_of, function(): number
-				return if g.shows_tile == nil or g.shows_tile() then (SLOT - 18) / 2 else words_inset()
-			end, list_gap())
-		end
 		return header
 	end
 
@@ -3704,22 +3676,19 @@ fn layer(input:LayerInput)->vec4<f32> {
 					return now().n or 0
 				end)
 				local tree_now = tree_at(true)
-				node = on_tree(
-					row {
-						class = "group-pager",
-						name = says,
-						indent = function(): number
-							local t = tree_now()
-							return if t then gutter(t) else 0
-						end,
-						lead = SessionRow.pager_lead(all_shown),
-						words = SessionRow.pager_words(says),
-						on_click = function()
-							fold.set(fold.more(gkey), not all_shown())
-						end,
-					},
-					tree_now
-				)
+				node = row {
+					class = "group-pager",
+					name = says,
+					indent = function(): number
+						local t = tree_now()
+						return if t then gutter(t) else 0
+					end,
+					lead = SessionRow.pager_lead(all_shown),
+					words = SessionRow.pager_words(says),
+					on_click = function()
+						fold.set(fold.more(gkey), not all_shown())
+					end,
+				}
 			elseif it.kind == "empties" then
 				node = empties_row(now)
 			elseif it.kind == "more" then
@@ -3886,67 +3855,37 @@ fn layer(input:LayerInput)->vec4<f32> {
 	end, REGROUP)
 
 	local foot: Node? = nil
-	if props.user then
-		local function who(): User
-			return follow(props.user, { name = "" } :: User)
+	if props.on_settings then
+		local on = ui.use_state(props.settings_open ~= nil and props.settings_open())
+		if props.settings_open then
+			local open = props.settings_open
+			ui.effect(function()
+				local v = open()
+				if on:peek() ~= v then
+					on:set(v)
+				end
+			end)
 		end
-		local function name(): string
-			return who().name
-		end
-		local you = row {
-			name = name,
-			on_click = props.on_user,
-			selected = props.user_open,
-			less = if props.on_settings then SLOT + ((ui.theme.get("zeron.list.gap") :: number?) or 2) else nil,
-			lead = ui.presence(function(): string
-				local u = who()
-				return u.id or u.name
-			end, function(seed: string): Node
-				return Avatar {
-					seed = seed,
-					size = 20,
-					label = who().name,
-					src = function(): string?
-						return who().avatar
-					end,
-				}
-			end),
-			words = line(label(name, nil, "$font.weight.medium")),
+		local on_settings = props.on_settings
+		foot = ui.row {
+			w_full = true,
+			gap = "$space.1",
+			items = "center",
+			ToggleButton {
+				on = on,
+				label = locale.s("ds.sidebar.settings"),
+				icon = "settings",
+				tone = "quiet",
+				w = SLOT,
+				h = SLOT,
+				rounded = "$radius.lg",
+				shrink = 0,
+				on_change = function()
+					on_settings()
+				end,
+			},
+			if props.foot then ui.div { grow = 1, min_w = 0, opacity = shown_wide, props.foot } else nil,
 		}
-		if props.on_settings then
-			local on = ui.use_state(props.settings_open ~= nil and props.settings_open())
-			if props.settings_open then
-				local open = props.settings_open
-				ui.effect(function()
-					local v = open()
-					if on:peek() ~= v then
-						on:set(v)
-					end
-				end)
-			end
-			local on_settings = props.on_settings
-			foot = ui.row {
-				gap = "$zeron.list.gap",
-				items = "center",
-				you,
-				ToggleButton {
-					on = on,
-					label = locale.s("ds.sidebar.settings"),
-					icon = "settings",
-					tone = "quiet",
-					w = SLOT,
-					h = SLOT,
-					rounded = "$radius.lg",
-					shrink = 0,
-					opacity = shown_wide,
-					on_change = function()
-						on_settings()
-					end,
-				},
-			}
-		else
-			foot = you
-		end
 	end
 
 	if is_island then

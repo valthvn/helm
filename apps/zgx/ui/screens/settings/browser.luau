@@ -13,9 +13,9 @@ M.TITLE = "Browsing"
 
 search.index(M.ID, ui.t("settings.browser.page_title"), ui.t("settings.browser.terms"), {
 	{ key = "open_links", title = ui.t("settings.general.open_links.label"), terms = ui.t("settings.general.open_links.terms") },
-	{ key = "search_engine", title = ui.t("settings.browser.search_engine.label"), terms = ui.t("settings.browser.search_engine.terms") },
+	{ key = "search_engine", title = ui.t("settings.browser.search_engine.label"), about = ui.t("settings.browser.search_engine.description"), terms = ui.t("settings.browser.search_engine.terms") },
 	{ key = "default_zoom", title = ui.t("settings.browser.default_zoom.label"), section = ui.t("settings.browser.zoom"), terms = ui.t("settings.browser.default_zoom.terms") },
-	{ key = "inspectable", title = ui.t("settings.browser.inspectable.label"), section = ui.t("settings.browser.developer"), terms = ui.t("settings.browser.inspectable.terms") },
+	{ key = "inspectable", title = ui.t("settings.browser.inspectable.label"), about = ui.t("settings.browser.inspectable.description"), section = ui.t("settings.browser.developer"), terms = ui.t("settings.browser.inspectable.terms") },
 })
 
 local function row(key: string, props: any): Node

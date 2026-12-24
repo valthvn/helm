@@ -26,6 +26,8 @@ local function open(): any
 	app:frames(30)
 	app:command("shell.settings")
 	app:frames(20)
+	app:click(`{NAV} >> role:tab "Advanced"`)
+	app:frames(10)
 	app:click(`{NAV} >> role:tab "MCP"`)
 	app:frames(30)
 	return app

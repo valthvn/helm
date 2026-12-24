@@ -577,82 +577,14 @@ local function filter_notice(): Node
 	)
 end
 
-local function user(): { name: string }
-	return { name = locale.s("shell.sidebar.local") }
-end
-
-local star: () -> Node
 local function foot_notes(): Node
-	local notice_h = ui.use_state(0)
-	return ui.column {
+	return ui.div {
 		w_full = true,
 		shrink = 0,
-		require("@app/screens/shell/quotas").Quotas(),
-		ui.div {
-			w_full = true,
-			on_resize = function(size)
-				if math.abs(notice_h:peek() - size.h) >= 0.5 then
-					notice_h:set(size.h)
-				end
-			end,
-			boundary.screen(boundary.named("shell.boundary.screen.update_notice"), "@app/screens/engine/update", function(update): Node
-				return update.Notice()
-			end, { pass = true }),
-		},
-		ui.div {
-			w_full = true,
-			mt = function(): any
-				return if notice_h:get() > 0 then "$zeron.list.gap" else 0
-			end,
-			star(),
-		},
+		boundary.screen(boundary.named("shell.boundary.screen.update_notice"), "@app/screens/engine/update", function(update): Node
+			return update.Notice()
+		end, { pass = true }),
 	}
-end
-
-local REPO = "https://github.com/valthvn/helm"
-local starred = ui.persist("shell_star_banner_dismissed", false)
-function star(): Node
-	local function away()
-		starred:set(true)
-	end
-	return ui.show(
-		function(): boolean
-			return not starred:get()
-		end,
-		ui.row {
-			id = "star-banner",
-			role = "link",
-			label = ui.t("shell.sidebar.star"),
-			w_full = true,
-			h = ui.raw(30, "a sidebar row's height (ds/sidebar's SLOT)"),
-			shrink = 0,
-			pl = "$space.2",
-			pr = "$space.1",
-			gap = "$zeron.space.tight",
-			items = "center",
-			rounded = "$radius.lg",
-			bg = "$zeron.tone.accent.wash",
-			hover = { bg = "$zeron.tone.accent.edge" },
-			color = "$zeron.tone.accent.ink",
-			cursor = "pointer",
-			on_click = function()
-				ui.invoke("open_url", REPO)
-				away()
-			end,
-			context_menu = require("@ds/links").outside_menu(function(): string
-				return REPO
-			end, function()
-				ui.invoke("open_url", REPO)
-				away()
-			end),
-			ui.div { shrink = 0, y = 0.5, ds.Icon { name = "star-bold", size = 12 } },
-			ui.text { ui.t("shell.sidebar.star"), grow = 1, min_w = 0, text_size = "$font.size.xs", weight = "$font.weight.medium" },
-			ui.div {
-				theme = { zeron = { icon_button = { radius = control.nest("$radius.lg", "$space.1") } } },
-				ds.IconButton { icon = "close", label = ui.t("common.dismiss"), tooltip = locale.s("common.dismiss"), size = "sm", tone = "quiet", on_click = away },
-			},
-		}
-	)
 end
 
 local renaming = ui.state("shell_renaming", nil :: string?)
@@ -727,14 +659,7 @@ end
 
 local M = {}
 
-M.user = user
 M.account = {
-	on_user = function()
-		route.settings("general")
-	end,
-	user_open = function(): boolean
-		return false
-	end,
 	on_settings = function()
 		if route.current:peek().name == "settings" then
 			route.leave_settings()
@@ -1433,7 +1358,6 @@ M.Sidebar = ui.component(function(props: Props): Node
 			local _, here = devices()
 			return here
 		end :: any,
-		user = user,
 		top = props.top,
 		card = card,
 		on_new = function(project: string?, device: string?)
@@ -1458,8 +1382,6 @@ M.Sidebar = ui.component(function(props: Props): Node
 		on_search = function()
 			view.palette:set(true)
 		end,
-		on_user = M.account.on_user,
-		user_open = M.account.user_open,
 		on_settings = M.account.on_settings,
 		settings_open = M.account.settings_open,
 		menu = menu,
@@ -1474,6 +1396,7 @@ M.Sidebar = ui.component(function(props: Props): Node
 			else ui.column { w_full = true, gap = "$zeron.list.gap", project_filter(), filter_notice() },
 		head = if props.island then nil else require("@app/screens/shell/nemo").Card(),
 		tip = if props.island then nil else foot_notes(),
+		foot = if props.island then nil else require("@app/screens/shell/quotas").Quotas(),
 		offset = if props.island then nil else shared.offset,
 		folded = if props.island then nil else shared.folded,
 		expanded = if props.island then nil else shared.expanded,
@@ -1501,7 +1424,7 @@ M.Sidebar = ui.component(function(props: Props): Node
 	local holder: { [any]: any } = {
 		id = "shell-sidebar",
 		on_resize = function(size: { w: number, h: number })
-			if math.abs(nemo.room:peek() - size.h) >= 0.5 then
+			if size.h > 0 and math.abs(nemo.room:peek() - size.h) >= 0.5 then
 				nemo.room:set(size.h)
 			end
 		end,

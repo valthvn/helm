@@ -1,3 +1,4 @@
+local Dots = require("@self/dots").Dots
 local locale = require("@self/locale")
 local Links = require("@ds/links")
 local Icon = require("@self/icon")
@@ -539,7 +540,7 @@ function M.Row(props: RowProps): Node
 	return ui.row(row)
 end
 
-export type NavItem = { value: any?, label: (string | Message)?, icon: Icon.Name?, tile: { label: string, hue: string?, svg: string? }?, heading: (string | Message)?, class: string? }
+export type NavItem = { value: any?, label: (string | Message)?, icon: Icon.Name?, tile: { label: string, hue: string?, svg: string? }?, heading: (string | Message)?, class: string?, open: boolean?, inner: boolean? }
 export type NavProps = {
 	value: State<any>,
 	items: { NavItem } | State<{ NavItem }> | () -> { NavItem },
@@ -550,7 +551,7 @@ export type NavProps = {
 	max_w: number?,
 	top: number?,
 	card: boolean?,
-	lead: { NavItem }?,
+	lead: { Node }?,
 	head: Node?,
 	hide_rows: (() -> boolean)?,
 	foot: Node?,
@@ -558,7 +559,7 @@ export type NavProps = {
 }
 
 function M.Nav(props: NavProps): Node
-	local function row(item: NavItem, lead_row: boolean): Node
+	local function row(item: NavItem): Node
 		if item.heading then
 			return ui.row {
 				h = "$zeron.menu.heading",
@@ -573,22 +574,23 @@ function M.Nav(props: NavProps): Node
 			end
 			return ui.row {
 				class = item.class,
-				role = if lead_row then "button" else "tab",
+				role = "tab",
 				label = item.label,
-				selected = if lead_row then nil else on,
+				selected = on,
 				focusable = true,
 				cursor = "pointer",
 				w_full = true,
 				h = "$zeron.menu.row",
-				px = "$space.2",
+				pl = if item.inner then "$space.5" else "$space.2",
 				gap = "$space.2",
 				items = "center",
 				rounded = "$radius.md",
+				overflow = "hidden",
 				bg = function()
 					return if on() then "$zeron.selected.flat.bg" else "#00000000"
 				end,
 				color = function()
-					return if on() then "$text.primary" else "$text.secondary"
+					return if on() or item.open then "$text.primary" else "$text.secondary"
 				end,
 				hover = { color = "$text.primary" },
 				focus = { outline = "$zeron.focus.width", outline_color = "$zeron.focus.ring", outline_offset = -2 },
@@ -610,19 +612,17 @@ function M.Nav(props: NavProps): Node
 					}
 					elseif item.icon then ui.div { shrink = 0, y = -0.5, Icon { name = item.icon, size = 16 } }
 					else nil,
-				ui.text { item.label or "", literal = true, text_size = "$font.size.md" },
+				ui.text { item.label or "", literal = true, shrink = 0, text_size = "$font.size.md" },
+				ui.show(on, Dots { from = { 1, 0.5 }, reach = { 1, 1.4 }, ink = "$text.tertiary", grow = 1, h = 24, min_w = 0 }),
 			}
 		end
 	end
-	local leads: { Node } = {}
-	for _, item in props.lead or {} do
-		table.insert(leads, row(item, true))
-	end
+	local leads = props.lead or {}
 	local rows: { Node } = {}
 	local items = props.items
 	if type(items) == "table" and getmetatable(items :: any) == nil then
 		for _, item in items :: { NavItem } do
-			table.insert(rows, row(item, false))
+			table.insert(rows, row(item))
 		end
 	else
 		local list = if type(items) == "function"
@@ -649,10 +649,10 @@ function M.Nav(props: NavProps): Node
 		table.insert(
 			rows,
 			ui.each(list :: any, function(item: NavItem): Node
-				return row(item, false)
+				return row(item)
 			end, {
 				key = function(item: NavItem): any
-					return item.value or `heading:{item.heading}`
+					return `{item.value or item.heading}:{item.open == true}`
 				end,
 				w_full = true,
 				gap = "$zeron.list.gap",

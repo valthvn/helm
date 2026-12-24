@@ -736,6 +736,8 @@ mod tests {
         app.frames(20);
         app.host.run_command("shell.settings");
         app.frames(20);
+        app.click("#settings-nav >> role:tab \"Advanced\"");
+        app.frames(20);
         app.click("#settings-nav >> role:tab \"MCP\"");
         app.frames(20);
         assert_eq!(app.error(), None);

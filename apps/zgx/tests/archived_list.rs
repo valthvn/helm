@@ -21,6 +21,8 @@ fn archived() -> TestApp {
     assert!(app.host.run_command("archive_thousands"));
     assert!(app.host.run_command("shell.settings"));
     app.frames(10);
+    app.click("#settings-nav >> \"Projects\"");
+    app.frames(10);
     app.click("#settings-nav >> \"Archived\"");
     app.frames(30);
     app.host

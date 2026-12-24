@@ -8,7 +8,7 @@ local function voice(stub: any?): any
 	app:set_state("settings_dictation", true)
 	app:command("shell.settings")
 	app:frames(20)
-	app:click('#settings-nav >> role:tab "Voice"')
+	app:click('#settings-nav >> role:tab "Nemo and their voice"')
 	app:frames(30)
 	return app
 end

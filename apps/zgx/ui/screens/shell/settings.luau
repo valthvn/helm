@@ -2,6 +2,7 @@
 
 local motion = require("@ds/motion")
 local ds = require("@ds")
+local locale = require("@ds/locale")
 local route = require("@app/screens/shell/route")
 
 local M = {}
@@ -73,7 +74,6 @@ function M.add(page: Page)
 end
 
 local TITLE_H = 38
-local EXTRAS_BEFORE = "Helm"
 
 M.add {
 	id = "archived",
@@ -85,7 +85,64 @@ M.add {
 	end,
 }
 
-local BACK = "::back"
+-- What the left column lists: a section opens its first page, and shows the others under it.
+type Section = { id: string, pages: { string } }
+local SECTIONS: { Section } = {
+	{ id = "general", pages = { "general", "notifications", "activity", "files" } },
+	{ id = "appearance", pages = { "appearance", "themes" } },
+	{ id = "nemo", pages = { "voice" } },
+	{ id = "subscriptions", pages = { "providers" } },
+	{ id = "projects", pages = { "projects", "archived" } },
+	{ id = "shortcuts", pages = { "shortcuts" } },
+	{ id = "advanced", pages = { "browser", "browser_history", "mcp", "appshots", "plugins", "templates", "about" } },
+}
+local LAST = SECTIONS[#SECTIONS]
+
+-- A section's pages that are there. One no section names, a plugin's own among them, is under the last, before About.
+local function pages_of(section: Section): { Page }
+	local out: { Page } = {}
+	if section ~= LAST then
+		for _, id in section.pages do
+			if pages[id] then
+				table.insert(out, pages[id])
+			end
+		end
+		return out
+	end
+	local placed: { [string]: boolean } = {}
+	for _, s in SECTIONS do
+		for _, id in s.pages do
+			placed[id] = true
+		end
+	end
+	local own: { Page } = {}
+	for _, id in order:get() do
+		if pages[id] and not placed[id] then
+			table.insert(own, pages[id])
+		end
+	end
+	for _, page in extra_pages() do
+		table.insert(own, page)
+	end
+	for _, id in section.pages do
+		if id == "about" then
+			table.move(own, 1, #own, #out + 1, out)
+		end
+		if pages[id] then
+			table.insert(out, pages[id])
+		end
+	end
+	return out
+end
+
+function M.section_of(id: string?): string
+	for _, s in SECTIONS do
+		if id and table.find(s.pages, id) then
+			return s.id
+		end
+	end
+	return if id == nil then SECTIONS[1].id else LAST.id
+end
 
 local TITLE_KEYS: { [string]: { string } } = {
 	general = { "General", "settings.general.title" },
@@ -107,24 +164,10 @@ local TITLE_KEYS: { [string]: { string } } = {
 	themes = { "Themes", "themes.page.title" },
 	templates = { "Templates", "templates.page.title" },
 }
-local GROUP_KEYS: { [string]: string } = {
-	Personal = "settings.shell.group.personal",
-	Browser = "settings.shell.group.browser",
-	Devices = "settings.shell.group.devices",
-	Organization = "settings.shell.group.organization",
-	Workspace = "settings.shell.group.workspace",
-	Customize = "settings.shell.group.customize",
-	Plugins = "settings.shell.group.plugins",
-}
 local function title_of(id: string, title: string): string
 	local known = TITLE_KEYS[id]
 	return if known and known[1] == title then ui.t(known[2]):get() else title
 end
-local function group_of(group: string): string
-	local key = GROUP_KEYS[group]
-	return if key then ui.t(key):get() else group
-end
-
 function M.title_of(id: string, fallback: string?): string
 	local page = M.page(id)
 	return title_of(id, if page then page.title else (fallback or id))
@@ -196,6 +239,11 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 			id = "settings-nav",
 			hook = "settings.nav",
 			h_full = true,
+			on_resize = function(size: Size)
+				if size.h > 0 then
+					require("@app/screens/shell/nemo").room:set(size.h)
+				end
+			end,
 			shrink = 0,
 			relative = true,
 			rounded = if inset then "$zeron.inset.radius" else nil,
@@ -224,82 +272,70 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 					return route.current:get().page
 				end) :: any,
 				on_choose = function(id: string)
-					if id == BACK then
-						route.leave_settings()
-					else
-						M.scroll:set(0)
-						route.settings(id)
-					end
+					M.scroll:set(0)
+					route.settings(if id == `section:{LAST.id}` then pages_of(LAST)[1].id else id)
 				end,
 				width = require("@app/screens/shell/sidebar").width,
 				min_w = require("@app/screens/shell/fit").SIDEBAR_MIN,
 				max_w = require("@app/screens/shell/fit").SIDEBAR_MAX,
 				top = if inset then nil else TITLE_H,
-				lead = { { value = BACK, label = ui.t("settings.shell.back") :: any, icon = "arrow-left" } },
+				lead = {
+					ui.row {
+						w_full = true,
+						shrink = 0,
+						pb = "$space.1",
+						gap = "$space.1",
+						items = "center",
+						ds.IconButton {
+							icon = "arrow-left",
+							label = ui.t("settings.shell.back"),
+							tooltip = locale.s("settings.shell.back"),
+							size = "sm",
+							tone = "quiet",
+							on_click = route.leave_settings,
+						},
+						ui.text { ui.t("settings.shell.heading"), text_size = "$font.size.lg", weight = "$font.weight.semibold", color = "$text.primary" },
+					},
+					require("@app/screens/shell/nemo").Card(),
+				},
 				items = function(): { any }
 					local out: { any } = {}
-					local grouped = false
-					for _, id in order:get() do
-						grouped = grouped or (pages[id] ~= nil and pages[id].group ~= nil)
-					end
-					if not grouped then
-						table.insert(out, { heading = ui.t("settings.shell.heading"):get() })
-					end
-					local last: string? = nil
-					local extras_in = false
-					local function add_extras()
-						if extras_in then
-							return
-						end
-						extras_in = true
-						for _, page in extra_pages() do
-							if page.group and page.group ~= last then
-								table.insert(out, { heading = group_of(page.group) })
+					local open = M.section_of(route.current:get().page)
+					for _, section in SECTIONS do
+						local list = pages_of(section)
+						local first = list[1]
+						if first then
+							local alone = section ~= LAST
+							table.insert(out, {
+								value = if alone then first.id else `section:{section.id}`,
+								label = ui.t(`settings.section.{section.id}`),
+								open = section.id == open,
+								class = "settings-nav-section",
+							})
+							if section.id == open then
+								for i = if alone then 2 else 1, #list do
+									local page = list[i]
+									table.insert(out, { value = page.id, label = title_of(page.id, page.title), tile = page.tile, inner = true, class = "settings-nav-row" })
+								end
 							end
-							last = page.group
-							table.insert(out, { value = page.id, label = title_of(page.id, page.title), icon = page.icon, tile = page.tile, class = "settings-nav-row" })
 						end
 					end
-					for _, id in order:get() do
-						local page = pages[id]
-						if page then
-							if page.group == EXTRAS_BEFORE then
-								add_extras()
-							end
-							if page.group and page.group ~= last then
-								table.insert(out, { heading = group_of(page.group) })
-							end
-							last = page.group
-							table.insert(out, { value = id, label = title_of(id, page.title), icon = page.icon, class = "settings-nav-row" })
-						end
-					end
-					add_extras()
 					return out
 				end,
 				head = if head then head() else nil,
 				hide_rows = replaces,
 				foot = ui.slot("settings.nav", { w_full = true, gap = "$zeron.list.gap" }),
-				account = (function(): Node?
-					local sidebar: any = require("@app/screens/shell/sidebar")
-					if not sidebar.account then
-						return nil
-					end
-					return ds.AccountRow {
-						name = function(): string
-							return sidebar.user().name
-						end,
-						id = function(): string?
-							return sidebar.user().id
-						end,
-						avatar = function(): string?
-							return (sidebar.user() :: any).avatar
-						end,
-						on_user = sidebar.account.on_user,
-						user_open = sidebar.account.user_open,
-						on_settings = sidebar.account.on_settings,
-						settings_open = sidebar.account.settings_open,
-					}
-				end)(),
+				account = ui.text {
+					function(): string
+						return `Helm {require("@app/screens/settings/about").now:get().app_version}`
+					end,
+					id = "settings-version",
+					literal = true,
+					px = "$space.2",
+					font = "$font.mono",
+					text_size = "$font.size.xs",
+					color = "$text.tertiary",
+				},
 			},
 			if inset then nil else ui.div { id = "settings-nav-drag", absolute = true, left = 0, right = 0, top = 0, h = TITLE_H, window_drag = true },
 		},

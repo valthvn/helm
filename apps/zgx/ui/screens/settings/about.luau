@@ -15,7 +15,7 @@ M.WEBSITE = "https://github.com/valthvn/helm"
 M.ZERON = "https://github.com/zeronsh/zeron"
 
 search.index(M.ID, ui.t("settings.about.title"), ui.t("settings.about.terms"), {
-	{ key = "version", title = ui.t("settings.about.version.label"), terms = ui.t("settings.about.version.terms") },
+	{ key = "version", title = ui.t("settings.about.version.label"), about = ui.t("settings.about.version.description"), terms = ui.t("settings.about.version.terms") },
 	{
 		key = "updates",
 		title = ui.t("settings.about.updates.label"),
@@ -35,7 +35,7 @@ search.index(M.ID, ui.t("settings.about.title"), ui.t("settings.about.terms"), {
 		terms = ui.t("settings.about.beta.terms"),
 	},
 	{ key = "website", title = ui.t("settings.about.website.label"), section = ui.t("settings.about.links_section"), terms = ui.t("settings.about.website.terms") },
-	{ key = "zeron", title = ui.t("settings.about.zeron.label"), section = ui.t("settings.about.links_section"), terms = ui.t("settings.about.zeron.terms") },
+	{ key = "zeron", title = ui.t("settings.about.zeron.label"), about = ui.t("settings.about.zeron.description"), section = ui.t("settings.about.links_section"), terms = ui.t("settings.about.zeron.terms") },
 	{ key = "copy_version", title = ui.t("settings.about.copy_version.label"), terms = ui.t("settings.about.copy_version.terms") },
 })
 

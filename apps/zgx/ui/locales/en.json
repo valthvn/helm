@@ -1885,20 +1885,11 @@
     },
     "shell": {
       "back": "Back to tasks",
-      "heading": "Settings",
-      "group": {
-        "personal": "Personal",
-        "devices": "This computer",
-        "organization": "Organization",
-        "workspace": "Workspace",
-        "customize": "Customize",
-        "plugins": "Plugins",
-        "browser": "Browser"
-      }
+      "heading": "Settings"
     },
     "browser": {
       "title": "Browser",
-      "description": "Sites you sign into stay signed in on this computer, separately for each account.",
+      "description": "Sites you sign into stay signed in on this computer.",
       "terms": "browser web page website links search engine home page zoom history cookies sign in inspector",
       "search_engine": {
         "label": "Search engine",
@@ -2266,6 +2257,15 @@
         "notice_enable": "An agent asks to turn on {name}",
         "notice_disable": "An agent asks to turn off {name}"
       }
+    },
+    "section": {
+      "general": "General",
+      "appearance": "Appearance",
+      "nemo": "Nemo and their voice",
+      "subscriptions": "Subscriptions",
+      "projects": "Projects",
+      "shortcuts": "Shortcuts",
+      "advanced": "Advanced"
     }
   },
   "common": {
@@ -2296,7 +2296,6 @@
     "sidebar": {
       "unknown_device": "Unknown device",
       "chats": "Tasks",
-      "local": "Local",
       "you": "You",
       "filter": {
         "a_plugin": "A plugin",
@@ -2319,7 +2318,6 @@
         "all_projects": "All projects"
       },
       "update_notice": "The update notice",
-      "star": "Star on GitHub",
       "copied": "{what} copied",
       "menu": {
         "sections": "Sections",
@@ -2685,7 +2683,7 @@
     "quota": {
       "title": "What is left of your subscriptions",
       "label": "{name}: {percent}% left",
-      "left": "{percent}% left",
+      "left": "{percent}%",
       "window": "{window}: {percent}% left"
     },
     "shown": {

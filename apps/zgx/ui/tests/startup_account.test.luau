@@ -13,12 +13,12 @@ local function shows(app: any, scope: string, text: string): boolean
 	return app:tree(scope):find(text, 1, true) ~= nil
 end
 
-test("the sidebar's foot says Local and opens the settings", function()
+test("the sidebar's foot opens the settings", function()
 	local app = mount("shell_fixture.luau")
 	app:resize(1200, 1000)
 	app:frames(30)
-	expect(shows(app, SIDE, "Local")).to_be(true)
-	app:click(`{SIDE} >> role:button "Local"`)
+	expect(shows(app, SIDE, "Local")).to_be(false)
+	app:click(`{SIDE} >> role:checkbox "Settings"`)
 	app:frames(20)
 	expect(app:state("shell_route_path")).to_be("/settings/general")
 end)

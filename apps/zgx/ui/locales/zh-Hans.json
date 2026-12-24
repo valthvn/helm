@@ -1885,20 +1885,11 @@
     },
     "shell": {
       "back": "返回任务",
-      "heading": "设置",
-      "group": {
-        "personal": "个人",
-        "devices": "此电脑",
-        "organization": "组织",
-        "workspace": "工作区",
-        "customize": "自定义",
-        "plugins": "插件",
-        "browser": "浏览器"
-      }
+      "heading": "设置"
     },
     "browser": {
       "title": "浏览器",
-      "description": "你登录的网站会在这台电脑上保持登录，每个账户分开保存。",
+      "description": "你登录的网站会在这台电脑上保持登录。",
       "terms": "浏览器 网页 网站 链接 搜索引擎 主页 缩放 历史记录 Cookie 登录 检查器 browser",
       "search_engine": {
         "label": "搜索引擎",
@@ -2266,6 +2257,15 @@
         "notice_enable": "一个智能体请求开启 {name}",
         "notice_disable": "一个智能体请求关闭 {name}"
       }
+    },
+    "section": {
+      "general": "通用",
+      "appearance": "外观",
+      "nemo": "Nemo 与语音",
+      "subscriptions": "订阅",
+      "projects": "项目",
+      "shortcuts": "快捷键",
+      "advanced": "高级"
     }
   },
   "common": {
@@ -2296,7 +2296,6 @@
     "sidebar": {
       "unknown_device": "未知设备",
       "chats": "任务",
-      "local": "本地",
       "you": "你",
       "filter": {
         "a_plugin": "某个插件",
@@ -2319,7 +2318,6 @@
         "all_projects": "所有项目"
       },
       "update_notice": "更新通知",
-      "star": "在 GitHub 上加星标",
       "copied": "已拷贝{what}",
       "menu": {
         "sections": "分区",
@@ -2685,7 +2683,7 @@
     "quota": {
       "title": "订阅剩余额度",
       "label": "{name}：剩余 {percent}%",
-      "left": "剩余 {percent}%",
+      "left": "{percent}%",
       "window": "{window}：剩余 {percent}%"
     },
     "shown": {

@@ -1885,20 +1885,11 @@
     },
     "shell": {
       "back": "Retour aux tâches",
-      "heading": "Réglages",
-      "group": {
-        "personal": "Personnel",
-        "devices": "Cet ordinateur",
-        "organization": "Organisation",
-        "workspace": "Espace de travail",
-        "customize": "Personnaliser",
-        "plugins": "Plugins",
-        "browser": "Navigateur"
-      }
+      "heading": "Réglages"
     },
     "browser": {
       "title": "Navigateur",
-      "description": "Les sites où tu te connectes restent connectés sur cet ordinateur, séparément pour chaque compte.",
+      "description": "Les sites où tu te connectes restent connectés sur cet ordinateur.",
       "terms": "navigateur page site liens recherche accueil zoom historique cookies browser web page website links search engine home page zoom history cookies sign in inspector",
       "search_engine": {
         "label": "Moteur de recherche",
@@ -2266,6 +2257,15 @@
         "notice_enable": "Un agent demande à activer {name}",
         "notice_disable": "Un agent demande à désactiver {name}"
       }
+    },
+    "section": {
+      "general": "Général",
+      "appearance": "Apparence",
+      "nemo": "Nemo et sa voix",
+      "subscriptions": "Abonnements",
+      "projects": "Projets",
+      "shortcuts": "Raccourcis",
+      "advanced": "Avancé"
     }
   },
   "common": {
@@ -2296,7 +2296,6 @@
     "sidebar": {
       "unknown_device": "Appareil inconnu",
       "chats": "Tâches",
-      "local": "Local",
       "you": "Toi",
       "filter": {
         "a_plugin": "Un plugin",
@@ -2319,7 +2318,6 @@
         "all_projects": "Tous les projets"
       },
       "update_notice": "L’avis de mise à jour",
-      "star": "Une étoile sur GitHub",
       "copied": "{what} : copié",
       "menu": {
         "sections": "Sections",
@@ -2685,7 +2683,7 @@
     "quota": {
       "title": "Ce qu’il reste de tes abonnements",
       "label": "{name} : il reste {percent} %",
-      "left": "Il reste {percent} %",
+      "left": "{percent} %",
       "window": "{window} : il reste {percent} %"
     },
     "shown": {

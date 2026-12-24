@@ -105,6 +105,8 @@ local function settings(state: any): any
 	app:command("shell.settings")
 	app:frames(20)
 	app:set_state("appshots.state", state)
+	app:click('#settings-nav >> role:tab "Advanced"')
+	app:frames(10)
 	app:click('#settings-nav >> role:tab "Appshots"')
 	app:frames(30)
 	expect(app:error()).to_be_nil()
