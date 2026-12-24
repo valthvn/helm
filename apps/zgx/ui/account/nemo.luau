@@ -1,4 +1,4 @@
--- Nemo's conversation, and the agent it runs on (the engine's OpenNemo, GetNemoBrain and SetNemoBrain).
+-- Nemo's conversation, and the agent it runs on and what they remember.
 
 local M = {}
 
@@ -25,6 +25,22 @@ end
 -- nil leaves the choice to Helm.
 function M.set_brain(brain: Brain?): any
 	return ui.call("nemo.set_brain", brain)
+end
+
+-- A file of what Nemo remembers: a project's, or the person's preferences (zeron_engine::memory::Remembered).
+export type Remembered = { project: string?, name: string, file: string, lines: number }
+
+function M.memory(): any
+	return ui.call("nemo.memory")
+end
+
+function M.open_memory(project: string?): any
+	return ui.call("nemo.open_memory", project)
+end
+
+-- Gives what is left.
+function M.delete_memory(project: string?): any
+	return ui.call("nemo.delete_memory", project)
 end
 
 return M

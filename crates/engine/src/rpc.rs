@@ -808,6 +808,7 @@ pub struct EngineRpc {
     mcp_servers: Option<std::sync::Arc<crate::mcp_servers::McpServers>>,
     nemo: Option<crate::nemo::Nemo>,
     quota: Option<crate::quota::Quota>,
+    memory: Option<crate::memory::Memory>,
     engine_info: EngineInfo,
 }
 
@@ -868,6 +869,7 @@ impl EngineRpc {
             mcp_servers: None,
             nemo: None,
             quota: None,
+            memory: None,
             engine_info,
         }
     }
@@ -892,6 +894,11 @@ impl EngineRpc {
 
     pub fn with_quota(mut self, quota: crate::quota::Quota) -> Self {
         self.quota = Some(quota);
+        self
+    }
+
+    pub fn with_memory(mut self, memory: crate::memory::Memory) -> Self {
+        self.memory = Some(memory);
         self
     }
 
@@ -3996,7 +4003,13 @@ impl RpcService for EngineRpc {
                 };
                 RpcReply::value(&work)
             }
-            methods::OPEN_NEMO | methods::GET_NEMO_BRAIN | methods::SET_NEMO_BRAIN => {
+            methods::OPEN_NEMO
+            | methods::GET_NEMO_BRAIN
+            | methods::SET_NEMO_BRAIN
+            | methods::NEMO_MEMORY
+            | methods::DELETE_NEMO_MEMORY
+            | methods::REMEMBER
+            | methods::FORGET => {
                 self.nemo(method, params).await
             }
             methods::WATCH_NEMO_APPROVALS => Ok(RpcReply::Stream(watch_stream(self.nemo_settings()?.watch_approvals()))),

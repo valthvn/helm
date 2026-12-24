@@ -118,6 +118,11 @@ pub mod methods {
     pub const OPEN_NEMO: &str = "OpenNemo";
     pub const GET_NEMO_BRAIN: &str = "GetNemoBrain";
     pub const SET_NEMO_BRAIN: &str = "SetNemoBrain";
+    /// The files of Nemo's memory. Remembering adds a line to one, forgetting takes a line out.
+    pub const NEMO_MEMORY: &str = "NemoMemory";
+    pub const DELETE_NEMO_MEMORY: &str = "DeleteNemoMemory";
+    pub const REMEMBER: &str = "Remember";
+    pub const FORGET: &str = "Forget";
     pub const WATCH_NEMO_APPROVALS: &str = "WatchNemoApprovals";
     pub const ANSWER_NEMO: &str = "AnswerNemo";
     pub const PUSH_PROJECT: &str = "PushProject";
@@ -283,6 +288,9 @@ pub fn agent_allowed(method: &str) -> bool {
             | methods::NOTE_HANDED
             | methods::LIST_DELEGATED_TASKS
             // Nemo's, and only to be put to the person.
+            | methods::NEMO_MEMORY
+            | methods::REMEMBER
+            | methods::FORGET
             | methods::CONTINUE_TASK
             | methods::KEEP_TASK
             | methods::DISCARD_TASK

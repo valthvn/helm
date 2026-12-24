@@ -6,6 +6,7 @@ local api = require("@account/nemo")
 local route = require("@app/screens/shell/route")
 local store = require("@app/screens/chat/store")
 local prefs = require("@app/screens/settings/prefs")
+local Memory = require("@app/screens/chat/memory")
 
 local M = {}
 
@@ -215,13 +216,25 @@ function M.Bar(shown: () -> boolean): Node
 				}
 			end,
 		},
-		ui.show(started, ds.Button {
-			ui.t("chat.nemo.fresh"),
-			id = "nemo-fresh",
-			tone = "ghost",
-			size = "sm",
-			on_click = M.start_over,
-		}),
+		ui.row {
+			shrink = 0,
+			gap = "$space.1",
+			ds.Button {
+				ui.t("chat.nemo.memory.button"),
+				id = "nemo-memory-open",
+				tone = "ghost",
+				size = "sm",
+				on_click = Memory.show,
+			},
+			ui.show(started, ds.Button {
+				ui.t("chat.nemo.fresh"),
+				id = "nemo-fresh",
+				tone = "ghost",
+				size = "sm",
+				on_click = M.start_over,
+			}),
+		},
+		Memory.Dialog(),
 	}
 end
 

@@ -26,11 +26,15 @@ const CONTINUE_TASK: &str = "continue_task";
 const KEEP_TASK: &str = "keep_task";
 const DISCARD_TASK: &str = "discard_task";
 const PUSH_PROJECT: &str = "push_project";
+const READ_MEMORY: &str = "read_memory";
+const REMEMBER: &str = "remember";
+const FORGET: &str = "forget";
 
 const ASKED: &str = "Helm asks the person: this isn't done yet. Tell them in one sentence what waits for them, then end your turn: you're told what they decided.";
 
 pub(super) fn catalog() -> Vec<ToolDef> {
     let task = json!({ "type": "string", "description": "The task's id, or its exact title." });
+    let about = json!({ "type": "string", "description": "The project it is about (id or name). Omit it for what holds everywhere: the person's preferences." });
     vec![
         ToolDef {
             name: LIST_PROJECTS,
@@ -122,6 +126,29 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "project": { "type": "string", "description": "The project's id or name (list_projects)." }
             }, "required": ["project"] }),
         },
+        ToolDef {
+            name: READ_MEMORY,
+            description: "All you remember, as it is now. You were given it when this conversation began: read it again only when the person says they changed it, or before you forget a line.",
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+        ToolDef {
+            name: REMEMBER,
+            description: "Note one short sentence for later conversations. Passwords and keys are refused.",
+            input_schema: json!({ "type": "object", "properties": {
+                "text": { "type": "string" },
+                "project": about,
+                "person_asked": { "type": "boolean", "default": false, "description": "True when the person told you to remember this." }
+            }, "required": ["text"] }),
+        },
+        ToolDef {
+            name: FORGET,
+            description: "Take one line out of what you remember, given word for word.",
+            input_schema: json!({ "type": "object", "properties": {
+                "text": { "type": "string" },
+                "project": about,
+                "person_asked": { "type": "boolean", "default": false, "description": "True when the person told you to forget this." }
+            }, "required": ["text"] }),
+        },
     ]
 }
 
@@ -182,6 +209,15 @@ struct OneTaskArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct MemoryArgs {
+    text: String,
+    project: Option<String>,
+    #[serde(default)]
+    person_asked: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PushArgs {
     project: String,
 }
@@ -215,6 +251,9 @@ impl Tools {
             KEEP_TASK => self.nemo_settle(methods::KEEP_TASK, parse(args)?).await,
             DISCARD_TASK => self.nemo_settle(methods::DISCARD_TASK, parse(args)?).await,
             PUSH_PROJECT => self.nemo_push(parse(args)?).await,
+            READ_MEMORY => self.nemo_memory().await,
+            REMEMBER => self.nemo_note(methods::REMEMBER, parse(args)?).await,
+            FORGET => self.nemo_note(methods::FORGET, parse(args)?).await,
             other => return Err(format!("unknown tool: {other}")),
         };
         result.map_err(|e| format!("{e:#}"))
@@ -413,6 +452,29 @@ impl Tools {
         let task = self.task(&args.task).await?;
         self.zeron.call(method, json!({ "chatId": task.id })).await?;
         Ok(json!({ "task": task.id, "title": task.title, "done": false, "note": ASKED }))
+    }
+
+    async fn nemo_memory(&self) -> anyhow::Result<Value> {
+        let files = self.zeron.call(methods::NEMO_MEMORY, json!({})).await?;
+        Ok(json!({
+            "memory": files.as_array().into_iter().flatten().map(|f| json!({
+                "about": f["name"], "project": f["project"], "text": f["text"],
+            })).collect::<Vec<_>>()
+        }))
+    }
+
+    async fn nemo_note(&self, method: &str, args: MemoryArgs) -> anyhow::Result<Value> {
+        let project = match args.project.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+            Some(key) => Some(self.zeron.resolve_space(key).await?),
+            None => None,
+        };
+        let params = json!({
+            "projectId": project.as_ref().map(|p| &p.id),
+            "text": args.text,
+            "personAsked": args.person_asked,
+        });
+        let done = self.zeron.call(method, params).await?;
+        Ok(json!({ "about": project.map_or("the person's preferences".into(), |p| p.display_name().to_owned()), "changed": done["changed"] }))
     }
 
     async fn nemo_push(&self, args: PushArgs) -> anyhow::Result<Value> {

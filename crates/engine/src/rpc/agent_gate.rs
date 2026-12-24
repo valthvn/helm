@@ -39,6 +39,9 @@ fn nemo_may(method: &str, params: &Value) -> bool {
         | methods::UPDATE_DELEGATED_TASK
         | methods::NOTE_HANDED
         | methods::LIST_DELEGATED_TASKS
+        | methods::NEMO_MEMORY
+        | methods::REMEMBER
+        | methods::FORGET
         | methods::CONTINUE_TASK
         | methods::KEEP_TASK
         | methods::DISCARD_TASK
@@ -80,6 +83,9 @@ impl EngineRpc {
         let nemo = chat.as_deref().is_some_and(zeron_proto::nemo::is_nemo_chat);
         if nemo && !nemo_may(method, &params) {
             return Err(refused("Nemo starts and follows tasks: it can't do this itself"));
+        }
+        if !nemo && matches!(method, methods::NEMO_MEMORY | methods::REMEMBER | methods::FORGET) {
+            return Err(refused("This memory is Nemo's and the person's"));
         }
         if !nemo && method == methods::CONTINUE_TASK {
             return Err(refused("Only the person or Nemo goes on with a paused task"));
