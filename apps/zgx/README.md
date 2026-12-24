@@ -148,7 +148,7 @@ ui/
   assets/            art, icons (paths resolve from ui/)
 plugins-builtin/     built-in plugins shipped with the app (git, github, parallax-scenes)
 plugins-dev/         example plugins and staging rig
-fonts/               Geist, Geist Mono and Instrument Serif
+fonts/               Schibsted Grotesk, Martian Mono, Geist, Geist Mono and Instrument Serif
 ```
 
 ## The design system's rules

@@ -20,6 +20,16 @@ fn fill(input:FillInput)->vec4<f32> {
 }
 ]])
 
+local LINE = ui.shader([[
+fn fill(input:FillInput)->vec4<f32> {
+ let ink=input.params[0];
+ let along=select(input.p.x,input.p.y,input.size.y>input.size.x);
+ let across=select(input.p.y,input.p.x,input.size.y>input.size.x);
+ let near=length(vec2((fract(along/4.)-.5)*4.,across-2.))-.8;
+ return vec4(ink.rgb,ink.a*clamp(.5-near*input.scale,0.,1.));
+}
+]])
+
 function M.Dots(props: Props): Node
 	local box: { [string]: any } = { pointer_events = "none", aria_hidden = true }
 	for k, v in props do
@@ -34,6 +44,19 @@ function M.Dots(props: Props): Node
 		{ props.pitch or 4, 0, 0, 0 },
 		{ 0, 0, 0, 0 },
 	}
+	return ui.div(box)
+end
+
+-- A line of dots, where one thing ends and the next begins.
+function M.Rule(props: { [string]: any }?): Node
+	local box: { [string]: any } = { w_full = true, h = 4, shrink = 0 }
+	for k, v in props or {} do
+		box[k] = v
+	end
+	box.pointer_events = "none"
+	box.aria_hidden = true
+	box.bg_shader = LINE
+	box.shader_params = { "$border.strong", { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }
 	return ui.div(box)
 end
 

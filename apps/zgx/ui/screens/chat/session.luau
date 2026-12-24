@@ -1,5 +1,6 @@
 -- A session's page: its conversation, virtualized (ds/transcript), a reply streaming into it in place, and room at its foot for the composer, which docks there (s
 
+local Dots = require("@ds/dots").Dots
 local ds = require("@ds")
 local T = require("@ds/transcript")
 local store = require("@app/screens/chat/store")
@@ -77,6 +78,43 @@ local function loading(): Node
 			ds.Skeleton { w = "80%" },
 			ds.Skeleton { w = "60%" },
 		},
+	}
+end
+
+-- The outer corners, shaded in dots: only in the margins beside the conversation, never under it, and gone when there is no room.
+local GAP, LEAST = 36, 64
+local function Corners(): Node
+	local width = ui.use_state(0)
+	local function margin(): number
+		return math.floor((width:get() - prefs.conversation_width:get()) / 2 - GAP)
+	end
+	local function shaded(): boolean
+		return margin() >= LEAST
+	end
+	local function size(): number
+		return math.min(margin(), 300)
+	end
+	return ui.div {
+		absolute = true,
+		left = 0,
+		right = 0,
+		top = 0,
+		bottom = 0,
+		pointer_events = "none",
+		on_resize = function(s: { w: number, h: number })
+			if math.abs(width:peek() - s.w) >= 0.5 then
+				width:set(s.w)
+			end
+		end,
+		ui.show(shaded, function(): Node
+			return ui.div {
+				w_full = true,
+				h_full = true,
+				relative = true,
+				Dots { class = "corner-shade", absolute = true, right = 0, top = 0, w = size, h = 260, pitch = 8, from = { 1, 0 }, reach = { 1, 1 }, ink = "$text.disabled" },
+				Dots { class = "corner-shade", absolute = true, left = 0, bottom = 0, w = size, h = 260, pitch = 8, from = { 0, 1 }, reach = { 1, 1 }, ink = "$text.disabled" },
+			}
+		end),
 	}
 end
 
@@ -172,6 +210,10 @@ local function Session(id: Id?): Node
 		w_full = true,
 		h_full = true,
 		min_h = 0,
+		relative = true,
+		ui.show(function(): boolean
+			return kind:get() == "ready"
+		end, Corners),
 		on_key = function(e): boolean
 			if e.key == "Escape" and not e.shift and not e.cmd and not e.alt then
 				return store.escape()

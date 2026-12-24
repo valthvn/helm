@@ -5,6 +5,7 @@ local ReplyPicture = require("@self/reply_picture")
 local Markdown = require("@self/markdown")
 local FadeText = require("@self/fade_text")
 local locale = require("@self/locale")
+local Dots = require("@self/dots").Dots
 
 export type Attachment = { kind: "image" | "file" | "chat", name: string, src: string?, meta: string?, icon: string?, chat: string?, mark: string?, appshot: { app: string, title: string?, bundle: string? }? }
 export type Now = { attachments: { Attachment }?, here: boolean? }
@@ -158,6 +159,8 @@ local function chip(a: Attachment, open: ((target: string) -> ())?): Node
 end
 
 local LINES = 5
+-- The shade at a message's end, beside its words.
+local SHADE = 56
 local FADE_LINES = 1.5
 
 return ui.component(function(props: Props): Node
@@ -263,10 +266,14 @@ return ui.component(function(props: Props): Node
 		if props.text == "" then nil else ui.column {
 			min_w = 0,
 			max_w = "80%",
-			px = "$space.4",
+			relative = true,
+			overflow = "hidden",
+			pl = "$space.4",
+			pr = ui.raw(SHADE + 8, "its shade, and a gap before it"),
 			py = "$zeron.space.snug",
 			rounded = "$zeron.prose.bubble.radius",
 			bg = "$zeron.prose.bubble.bg",
+			Dots { class = "message-shade", absolute = true, right = 0, top = 0, bottom = 0, w = SHADE, from = { 1, 0 }, reach = { 1, 1.6 }, ink = "$text.tertiary" },
 			ui.column {
 				w_full = true,
 				overflow = "hidden",

@@ -175,7 +175,7 @@ function M.setup()
 					edge = "{border.subtle}",
 				},
 				measure = 660,
-				bubble = { bg = "{zeron.secondary.bg}", radius = 16 },
+				bubble = { bg = "{zeron.secondary.bg}", radius = 10 },
 				thumb = { w = 120, h = 84, radius = 10 },
 				picture = {
 					w = 660,
