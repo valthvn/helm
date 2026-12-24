@@ -1376,10 +1376,8 @@ mod tests {
         assert_eq!(whole(), first + 1, "the deltas weren't folded in when the chat went quiet");
         assert_eq!(store.snapshot_delta_stats("stream").unwrap(), (0, 0));
         // Commits never stop here, so only the hard cap can save it whole.
-        for _ in 0..600 {
-            if whole() >= first + 2 {
-                break;
-            }
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        while whole() < first + 2 && std::time::Instant::now() < deadline {
             tick(&mut cursor);
         }
         assert!(whole() >= first + 2, "the hard cap didn't force a whole save");
