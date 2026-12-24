@@ -161,6 +161,11 @@ fi
 tmp="$(mktemp -d)"
 echo "downloading helm-ade $ver ($plat-$arch)…"
 curl -fSL --progress-bar "$RELEASES/$file" -o "$tmp/$file"
+curl -fsSL "$RELEASES/SHA256SUMS" -o "$tmp/SHA256SUMS"
+if ! (cd "$tmp" && grep -F "  $file" SHA256SUMS | sha256sum -c - >/dev/null 2>&1); then
+  echo "helm-ade install: $file doesn't match its published checksum; nothing was installed." >&2
+  exit 1
+fi
 
 mkdir -p "$app_root" "$releases_root"
 exec 9>"$data_root/.install.lock"

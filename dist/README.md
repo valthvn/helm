@@ -1,11 +1,27 @@
 # Packaging
 
 Releases ship the **zgx** desktop app (`apps/zgx`, built with `--features beta`)
-alongside `helm-ade-engine` built from the same commit (`.github/workflows/release.yml`
-→ `.github/workflows/zgx-build.yml`). Each platform packages `ui/` and
+alongside `helm-ade-engine` built from the same commit.
+[`package.yml`](../.github/workflows/package.yml) builds the Linux archive and the
+Windows installer, installs each on a machine that never had Helm, and has the fake
+agent finish a task there (`crates/rpc/examples/package_smoke.rs`). It runs by hand
+and on pull requests that touch packaging. Each platform packages `ui/` and
 `plugins-builtin/` beside the binary so templates inherit from Helm's scripts.
 The engine must be built with `LUAU_CXXFLAGS=-DNDEBUG` (release scripts refuse
 an engine compiled with Luau asserts).
+
+## Publishing a release
+
+Set the workspace version in `Cargo.toml`, merge it, then push the tag `v<version>`.
+[`release.yml`](../.github/workflows/release.yml) builds and checks both packages and
+publishes them on GitHub with:
+
+- `manifest.json`: the version and every file's SHA-256, which the app reads. An
+  update whose file has no checksum there, or another one, is refused.
+- `latest.txt` and `SHA256SUMS`: the same for `scripts/install.sh`.
+
+Installed apps look for updates in `releases/latest/download` of this repository only
+(`release_base` in `crates/update/src/lib.rs`). macOS isn't published yet.
 
 ## Linux
 
@@ -88,5 +104,5 @@ Produces, under `target/package/`:
   version folder; omitted on beta builds)
 
 Omitting `-ZgxVersion` / `-ZgxEngine` packages the standalone `apps/zeron`
-CLI/engine binary (exercised by Windows CI installer/CLI smoke tests via
-`scripts/test-windows-installer.ps1`).
+CLI/engine binary. `scripts/test-windows-installer.ps1` installs, inspects and
+uninstalls the setup.

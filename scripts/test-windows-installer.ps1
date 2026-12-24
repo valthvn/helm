@@ -12,11 +12,12 @@ if (-not $Setup) {
 }
 if (-not $Setup) { throw 'No helm-ade-*-setup.exe under target/package' }
 $Setup = (Resolve-Path -LiteralPath $Setup).Path
-$match = [regex]::Match((Split-Path $Setup -Leaf), '\Azeron-(\d+\.\d+\.\d+)-windows-[a-z0-9_]+-setup\.exe\z')
+$match = [regex]::Match((Split-Path $Setup -Leaf), '\Ahelm-ade-(\d+\.\d+\.\d+)-windows-[a-z0-9_]+-setup\.exe\z')
 if (-not $match.Success) { throw "Unexpected installer name: $Setup" }
 $version = $match.Groups[1].Value
-$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{AD5DEC34-E254-467B-8F24-8127EBAF4DA6}_is1'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{63A23AEC-6CE9-4640-93D1-7D572B556E85}_is1'
 $protocolKey = 'HKCU:\Software\Classes\helm-ade'
+$bannerKey = 'HKCU:\Software\Classes\AppUserModelId\io.github.valthvn.helm-ade'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Helm.lnk'
 $root = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $dir = Join-Path $root "helm-ade installer test $([guid]::NewGuid().ToString('N'))"
@@ -37,7 +38,7 @@ function Wait-Until([scriptblock]$Condition, [string]$What) {
 $log = Join-Path $root 'helm-ade-setup.log'
 Invoke-Checked $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`"", "/LOG=`"$log`"") 'Setup'
 $exe = Join-Path $dir 'helm-ade.exe'
-foreach ($file in @('helm-ade.exe', 'zeron-update.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'licenses/fonts', 'unins000.exe')) {
+foreach ($file in @('helm-ade.exe', 'zeron-update.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'licenses/fonts', 'licenses/speech-models.txt', 'helm-ade.png', 'unins000.exe')) {
     if (-not (Test-Path -LiteralPath (Join-Path $dir $file))) { throw "Installed file missing: $file" }
 }
 Write-Output 'PASS: installed files'
@@ -72,7 +73,10 @@ if ($installed -ne [IO.Path]::GetFullPath($dir).TrimEnd('\')) { throw "InstallLo
 $command = (Get-ItemProperty -LiteralPath "$protocolKey\shell\open\command").'(default)'
 if ($command -ne "`"$exe`" `"%1`"") { throw "helm-ade:// handler is '$command'" }
 if (-not (Test-Path -LiteralPath $shortcut)) { throw "Start menu shortcut missing: $shortcut" }
-Write-Output 'PASS: uninstall entry, helm-ade:// handler, Start menu shortcut'
+$banners = Get-ItemProperty -LiteralPath $bannerKey
+if ($banners.DisplayName -ne 'Helm') { throw "Notifications are signed '$($banners.DisplayName)'" }
+if (-not (Test-Path -LiteralPath $banners.IconUri)) { throw "Notification icon missing: $($banners.IconUri)" }
+Write-Output 'PASS: uninstall entry, helm-ade:// handler, notifications, Start menu shortcut'
 
 Set-Content -LiteralPath (Join-Path $dir 'helm-ade.exe.old') -Value 'previous image'
 New-Item -ItemType Directory -Path (Join-Path $dir '.zeron-update-test') | Out-Null
@@ -85,5 +89,6 @@ foreach ($leftover in @('helm-ade.exe.old', '.zeron-update-test', 'zeron-update.
     Wait-Until { -not (Test-Path -LiteralPath (Join-Path $dir $leftover)) } "$leftover to be removed"
 }
 if (Test-Path -LiteralPath $protocolKey) { throw 'helm-ade:// handler survived uninstall' }
+if (Test-Path -LiteralPath $bannerKey) { throw 'Notification identity survived uninstall' }
 if (Test-Path -LiteralPath $shortcut) { throw 'Start menu shortcut survived uninstall' }
 Write-Output 'PASS: uninstall removes the install, update leftovers, and registrations'

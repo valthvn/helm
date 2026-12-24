@@ -21,7 +21,8 @@ const INCOMING_PREFIX: &str = ".zeron-incoming-";
 /// engine (`zeron.exe engine`) compares it with its own to restart into the
 /// new image once idle.
 const VERSION_FILE: &str = "zeron-version";
-const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{AD5DEC34-E254-467B-8F24-8127EBAF4DA6}_is1";
+/// Must hold the `AppId` of `dist/windows/helm-ade.iss`.
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{63A23AEC-6CE9-4640-93D1-7D572B556E85}_is1";
 const BETA: &str = "beta";
 const PACKAGE: &str = "package";
 /// Sidecar recording that `package\beta\<version>` was moved into
@@ -141,7 +142,7 @@ pub fn artifact(version: &str) -> String {
     format!("helm-ade-{version}-windows-{}.exe", std::env::consts::ARCH)
 }
 
-fn package(version: &str) -> String {
+pub(super) fn package(version: &str) -> String {
     format!("helm-ade-{version}-windows-{}.zip", std::env::consts::ARCH)
 }
 

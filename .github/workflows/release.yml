@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The tag is the workspace's version
+        run: |
+          version="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "$GITHUB_REF_NAME isn't v$version"; exit 1; }
+
+  packages:
+    needs: version
+    uses: ./.github/workflows/package.yml
+
+  publish:
+    name: Publish
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: helm-*
+          path: dist
+          merge-multiple: true
+      # The app reads manifest.json, scripts/install.sh the other two.
+      - name: Checksums
+        working-directory: dist
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for file in linux-x86_64.tar.gz windows-x86_64.zip windows-x86_64-setup.exe; do
+            test -f "helm-ade-$version-$file"
+          done
+          sha256sum helm-ade-* >SHA256SUMS
+          jq -Rn --arg version "$version" \
+            '{version: $version, files: [inputs | split("  ") | {(.[1]): {sha256: .[0]}}] | add}' \
+            <SHA256SUMS >manifest.json
+          printf '%s\n' "$version" >latest.txt
+          cat manifest.json
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

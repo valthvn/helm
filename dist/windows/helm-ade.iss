@@ -61,6 +61,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#PackageDir}\helm-ade.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\zeron-update.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\helm-ade.png"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -77,6 +78,9 @@ Root: HKCU; Subkey: "Software\Classes\helm-ade"; ValueType: string; ValueName: "
 Root: HKCU; Subkey: "Software\Classes\helm-ade"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\helm-ade\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\helm-ade.exe"",0"
 Root: HKCU; Subkey: "Software\Classes\helm-ade\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\helm-ade.exe"" ""%1"""
+; Whom the engine's notifications come from (crates/notify): Windows shows none from an unknown sender.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\io.github.valthvn.helm-ade"; ValueType: string; ValueName: "DisplayName"; ValueData: "Helm"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\io.github.valthvn.helm-ade"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\helm-ade.png"
 
 [Run]
 Filename: "{app}\helm-ade.exe"; Description: "{cm:LaunchProgram,Helm}"; Flags: nowait postinstall skipifsilent

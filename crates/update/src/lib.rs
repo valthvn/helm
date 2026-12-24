@@ -29,12 +29,6 @@ pub const fn current_version() -> &'static str {
 
 static APP_VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-static APP_FOLLOWS_CHANNELS: AtomicBool = AtomicBool::new(false);
-
-pub fn set_app_follows_channels() {
-    APP_FOLLOWS_CHANNELS.store(true, Ordering::SeqCst);
-}
-
 pub fn set_app_version(version: &str) {
     let _ = APP_VERSION.set(version.trim().to_owned());
 }
@@ -276,40 +270,19 @@ pub async fn fetch_latest_on(edge_url: &str, channel: Channel) -> anyhow::Result
 async fn fetch_latest_from(base: &str) -> anyhow::Result<Manifest> {
     let client = http_client()?;
     let manifest_url = format!("{base}/manifest.json");
-    match fetch_release_metadata(&client, &manifest_url).await {
-        Ok(response) if response.status.is_success() => {
-            let manifest: Manifest =
-                serde_json::from_slice(&response.body).context("parsing manifest.json")?;
-            if manifest.version.trim().is_empty() {
-                bail!("manifest.json has an empty version");
-            }
-            return Ok(manifest);
-        }
-        Ok(response) => {
-            tracing::debug!(status = %response.status, "manifest.json unavailable; trying latest.txt")
-        }
-        Err(err) => tracing::debug!(error = %err, "manifest.json fetch failed; trying latest.txt"),
-    }
-    let latest_url = format!("{base}/latest.txt");
-    let response = fetch_release_metadata(&client, &latest_url)
+    let response = fetch_release_metadata(&client, &manifest_url)
         .await
-        .context("fetching latest.txt")?;
+        .context("fetching manifest.json")?;
     anyhow::ensure!(
         response.status.is_success(),
-        "fetching latest.txt: HTTP {}",
+        "fetching manifest.json: HTTP {}",
         response.status
     );
-    let version = std::str::from_utf8(&response.body)
-        .context("reading latest.txt as UTF-8")?
-        .trim()
-        .to_string();
-    if version.is_empty() {
-        bail!("latest.txt is empty");
+    let manifest: Manifest = serde_json::from_slice(&response.body).context("parsing manifest.json")?;
+    if manifest.version.trim().is_empty() {
+        bail!("manifest.json has an empty version");
     }
-    Ok(Manifest {
-        version,
-        ..Manifest::default()
-    })
+    Ok(manifest)
 }
 
 #[derive(Debug)]
@@ -503,9 +476,8 @@ impl InstallKind {
             Self::MacApp { .. } => true,
             Self::Unmanaged => false,
             _ => {
-                self.supports_desktop_update()
-                    && (APP_FOLLOWS_CHANNELS.load(Ordering::SeqCst)
-                        || Channel::of_version(app_version()) == Channel::Beta)
+                // Helm publishes no beta feed: only a beta build itself has a channel to leave.
+                self.supports_desktop_update() && Channel::of_version(app_version()) == Channel::Beta
             }
         }
     }
@@ -2029,13 +2001,9 @@ pub(crate) async fn download_release_file_from(
     dest: &Path,
 ) -> anyhow::Result<()> {
     let url = format!("{base}/{file}");
-    let expected = manifest.files.get(file).and_then(|m| m.sha256.as_deref());
-    if expected.is_none() {
-        tracing::warn!(
-            file,
-            "no checksum in release metadata; skipping verification"
-        );
-    }
+    let Some(expected) = manifest.files.get(file).and_then(|m| m.sha256.as_deref()) else {
+        bail!("the release has no checksum for {file}, so it can't be verified");
+    };
     let partial = dest.with_extension("partial");
     let resp = http_client()?
         .get(&url)
@@ -2056,12 +2024,10 @@ pub(crate) async fn download_release_file_from(
     }
     out.flush().await.context("flushing download")?;
     drop(out);
-    if let Some(expected) = expected {
-        let actual = format!("{:x}", hasher.finalize());
-        if !actual.eq_ignore_ascii_case(expected.trim()) {
-            tokio::fs::remove_file(&partial).await.ok();
-            bail!("checksum mismatch for {file}: expected {expected}, got {actual}");
-        }
+    let actual = format!("{:x}", hasher.finalize());
+    if !actual.eq_ignore_ascii_case(expected.trim()) {
+        tokio::fs::remove_file(&partial).await.ok();
+        bail!("checksum mismatch for {file}: expected {expected}, got {actual}");
     }
     tokio::fs::rename(&partial, dest)
         .await
@@ -3408,7 +3374,7 @@ async fn prepare_this_install(
             if !version_newer(&manifest.version, &from) {
                 return Ok(None);
             }
-            let download = artifact_size(edge_url, manifest, &windows::artifact(&manifest.version))
+            let download = artifact_size(edge_url, manifest, &windows::package(&manifest.version))
                 .await
                 .unwrap_or(transaction::UNKNOWN_ARTIFACT_BYTES);
             if let Err(why) = transaction::ensure_room(data_dir, &directory, download) {
@@ -3823,7 +3789,11 @@ mod tests {
         std::fs::create_dir_all(&app_root).unwrap();
         std::fs::create_dir_all(&data).unwrap();
         let (base, server) = serve_nothing().await;
-        let manifest = Manifest { version: "9.9.9".into(), ..Manifest::default() };
+        let manifest = Manifest {
+            version: "9.9.9".into(),
+            files: [(headless_artifact("9.9.9"), FileMeta { sha256: Some("0".repeat(64)) })].into(),
+            ..Manifest::default()
+        };
         let started = std::time::Instant::now();
         let error = install_release_within(&base, &manifest, &app_root, &data, Duration::from_millis(300))
             .await
@@ -3838,6 +3808,28 @@ mod tests {
         }
         assert_eq!(std::fs::read_dir(&app_root).unwrap().count(), 0);
         server.abort();
+    }
+
+    #[tokio::test]
+    async fn a_file_without_a_checksum_is_refused_before_it_is_fetched() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join("helm.tar.gz");
+        let (base, server) = serve_forever(b"anything".to_vec()).await;
+        let file = headless_artifact("9.9.9");
+        for files in [BTreeMap::new(), [(file.clone(), FileMeta::default())].into()] {
+            let manifest = Manifest { version: "9.9.9".into(), files, ..Manifest::default() };
+            let error = download_release_file_from(&base, &manifest, &file, &dest).await.unwrap_err();
+            assert!(format!("{error:#}").contains("no checksum"), "{error:#}");
+        }
+        let manifest = Manifest {
+            version: "9.9.9".into(),
+            files: [(file.clone(), FileMeta { sha256: Some("0".repeat(64)) })].into(),
+            ..Manifest::default()
+        };
+        let error = download_release_file_from(&base, &manifest, &file, &dest).await.unwrap_err();
+        server.abort();
+        assert!(format!("{error:#}").contains("checksum mismatch"), "{error:#}");
+        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 0);
     }
 
     #[cfg(unix)]

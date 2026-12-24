@@ -215,6 +215,7 @@ PY
     fi
   fi
   cp "$ROOT/apps/zgx/fonts/"*-OFL.txt "$STAGE/licenses/fonts/"
+  python3 "$ROOT/scripts/crate-licenses.py" "$STAGE/licenses/rust-crates.txt"
   rm -rf "$OUT_DIR/.stable"
 fi
 
