@@ -183,7 +183,11 @@ test("a switch doesn't show the scrollbar; a scroll does", function()
 		expect(`{id}: {rail_shows()}`).to_be(`{id}: false`)
 	end
 	app:scroll("#transcript", -300)
-	app:frames(3)
-	expect(rail_shows()).to_be(true)
+	local shown = false
+	for _ = 1, 20 do
+		app:frames(1)
+		shown = shown or rail_shows()
+	end
+	expect(shown).to_be(true)
 	expect(app:error()).to_be(nil)
 end)

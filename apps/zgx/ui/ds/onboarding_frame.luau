@@ -208,6 +208,14 @@ local TOP_FADE, FOOT_FADE = 32, 40
 local TITLE_OUT, DRIFT = 32, 6
 local SMALL_FROM, SMALL_IN = 28, 16
 
+-- Draws an animation's start: only a move draws, and 0.01 alone would leave the small title a hair from transparent.
+local function rewind(runs: { any })
+	for _, a in runs do
+		a:seek(0.01)
+		a:seek(0)
+	end
+end
+
 local ScrollStep = ui.component(function(props: ScrollStepProps): Node
 	local kids: { any } = {}
 	for _, c in ipairs(props :: any) do
@@ -242,9 +250,7 @@ local ScrollStep = ui.component(function(props: ScrollStepProps): Node
 			return
 		end
 		placed = true
-		for _, a in runs :: { any } do
-			a:seek(0.01)
-		end
+		rewind(runs :: { any })
 		settled:set(was.settled == true)
 	end
 	local function mounted(key: string): (el: Element) -> ()
@@ -274,9 +280,7 @@ local ScrollStep = ui.component(function(props: ScrollStepProps): Node
 			})
 			runs = { big, small }
 			ui.after(60, function()
-				for _, a in { big, small } do
-					a:seek(0.01)
-				end
+				rewind { big, small }
 				ui.after(0, function()
 					settled:set(true)
 				end)

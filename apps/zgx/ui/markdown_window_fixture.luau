@@ -1,7 +1,8 @@
 local Markdown = require("@ds/markdown")
 
 local PARAGRAPH = "The layout pass runs first and measures every row it shows, then paint fills the scene, then present hands the frame to the display; a width change asks layout again for every line that wraps, so a long paragraph like this one takes a different number of lines at each width."
-local paragraphs = table.create(10, PARAGRAPH)
+-- One run: a longer text lays out only its last until the others are near.
+local paragraphs = table.create(3, PARAGRAPH)
 local text = table.concat(paragraphs, "\n\n")
 
 local view = ui.ref()

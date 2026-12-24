@@ -455,8 +455,9 @@ test("long messages open folded, never at their whole height first; a click ease
 	local n = app:count('role:button "Expand message"')
 	app:click(`role:button "Expand message"[{n}]`)
 	local seen: { number } = {}
-	for _ = 1, 30 do
-		app:wait("#never-shown", { timeout_ms = 16 })
+	for _ = 1, 40 do
+		-- One frame each: a wait runs as many as the machine can, and may skip the whole ease.
+		app:frames(1)
 		local hs = bubbles(app)
 		table.insert(seen, hs[#hs])
 	end
