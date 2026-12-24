@@ -48,6 +48,8 @@ pub(crate) async fn file(
     let (mut tries, mut had) = (0, 0);
     loop {
         let got = tokio::select! {
+            // Cancelled already: nothing is begun.
+            biased;
             _ = cancelled(cancel) => bail!("Download cancelled"),
             got = attempt(client, url, file, &part, &mut progress) => got,
         };
@@ -62,6 +64,7 @@ pub(crate) async fn file(
                     return Err(error);
                 }
                 tokio::select! {
+                    biased;
                     _ = cancelled(cancel) => bail!("Download cancelled"),
                     _ = tokio::time::sleep(FIRST_WAIT * 2u32.pow(tries - 1)) => {}
                 }
