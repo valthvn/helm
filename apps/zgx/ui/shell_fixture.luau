@@ -475,6 +475,23 @@ nemo.open = function(fresh: boolean?): any
 	nemo_chat = if fresh then "nemo-2" else nemo_chat
 	return settle({ chatId = nemo_chat, brain = brains.next })
 end
+for _, mood in { "listening", "thinking", "speaking" } do
+	ui.command {
+		id = `fixture.nemo_{mood}`,
+		title = `Fixture: Nemo is {mood}`,
+		run = function()
+			nemo.call_mood:set(mood)
+		end,
+	}
+end
+ui.command {
+	id = "fixture.nemo_busy",
+	title = "Fixture: Nemo works on an answer, outside a call",
+	run = function()
+		nemo.call_mood:set(nil)
+		nemo.busy:set(true)
+	end,
+}
 local shown_n = 0
 local function put(it: any)
 	shown_n += 1

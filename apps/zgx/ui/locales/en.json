@@ -2596,9 +2596,17 @@
     },
     "nemo": {
       "open": "Go to Nemo",
-      "portrait": "Nemo, the captain",
+      "portrait": {
+        "idle": "Nemo, the captain",
+        "listening": "Nemo, the captain, listening",
+        "thinking": "Nemo, the captain, thinking",
+        "speaking": "Nemo, the captain, speaking"
+      },
       "off_call": "Not in a call",
-      "waits": "Waiting for your OK"
+      "waits": "Waiting for your OK",
+      "listening": "Listening",
+      "thinking": "Thinking",
+      "speaking": "Speaking"
     },
     "quota": {
       "title": "What is left of your subscriptions",

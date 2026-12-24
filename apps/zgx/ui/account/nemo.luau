@@ -21,6 +21,15 @@ export type Shown = {
 	finished: boolean,
 }
 
+-- What Nemo is doing: what a call says it is, else whether they are working on an answer.
+export type Mood = "idle" | "listening" | "thinking" | "speaking"
+M.busy = ui.shared("nemo.busy", false)
+M.call_mood = ui.state("nemo_call_mood", nil :: Mood?)
+
+function M.mood(): Mood
+	return M.call_mood:get() or (if M.busy:get() then "thinking" else "idle")
+end
+
 M.shown = ui.shared("nemo.shown", {} :: { Shown })
 M.asks = ui.shared("nemo.asks", {} :: { Ask })
 

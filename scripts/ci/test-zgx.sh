@@ -10,7 +10,19 @@ case "${1:-}" in
     skips=()
     while IFS= read -r name; do skips+=(--skip "$name"); done < <(listed rust)
     cd "$root/apps/zgx"
-    exec cargo test --locked --bin zeron-zgx -- --exact ${skips[@]+"${skips[@]}"}
+    # Each of these draws with the processor for minutes and keeps gigabytes until its process ends: one process each.
+    heavy=()
+    names="$(cargo test --locked --bin zeron-zgx -- --list | sed -n 's/^\(transcript_paint_tests::.*\): test$/\1/p')"
+    while IFS= read -r name; do heavy+=("$name"); done <<<"$names"
+    [ -n "$names" ] || { echo "::error::no transcript_paint_tests found"; exit 1; }
+    guarded=("$root/scripts/ci/guarded.sh" 25 zeron_zgx- cargo test --locked --bin zeron-zgx -- --exact)
+    status=0
+    "${guarded[@]}" ${skips[@]+"${skips[@]}"} $(printf -- '--skip %s ' "${heavy[@]}") || status=$?
+    for name in "${heavy[@]}"; do
+      if listed rust | grep -qxF "$name"; then continue; fi
+      "${guarded[@]}" "$name" || status=$?
+    done
+    exit "$status"
     ;;
   tests)
     skips=()
