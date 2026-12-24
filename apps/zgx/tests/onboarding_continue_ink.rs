@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use zgx::scene::{Color, NodeId, NodeKind};
 use zgx::theme::tok;
-use zgx_script::{ScriptHost, testing::TestApp};
+use zgx_script::{ScriptHost, Value, testing::TestApp};
 
 fn ui_dir() -> PathBuf {
     std::env::var_os("HELM_ADE_ZGX_TEST_UI")
@@ -31,29 +31,30 @@ fn words(app: &mut TestApp, name: &str) -> Option<Color> {
 
 #[test]
 fn the_footer_wears_each_schemes_ink() {
-    let mut app = TestApp::new(|runtime| {
-        let host = ScriptHost::new(runtime, ui_dir().join("app.luau"));
-        host.shared("onboarding.start", "appearance");
-        host.shared("onboarding.arrived", true);
-        host.action("appearance", |_| {});
-        host
-    });
-    app.ui.scene.borrow_mut().resize(1205., 705.);
-    app.frames(30);
-    assert_eq!(app.error(), None, "setup failed to load");
-    for scheme in ["Light", "Dark", "Light", "System", "Dark", "Light"] {
-        app.click(&format!("role:radio \"{scheme}\""));
+    let looks: [(&'static str, &str, _); 3] = [
+        ("welcome", "Get started", tok::TEXT_PRIMARY),
+        ("project", "Skip for now", tok::TEXT_SECONDARY),
+        ("project", "Back", tok::TEXT_SECONDARY),
+    ];
+    for (step, word, wanted) in looks {
+        let mut app = TestApp::new(|runtime| {
+            let host = ScriptHost::new(runtime, ui_dir().join("app.luau"));
+            host.shared("onboarding.start", step);
+            host.action("appearance", |_| {});
+            host
+        });
+        app.ui.scene.borrow_mut().resize(1205., 705.);
         app.frames(30);
-        let theme = app.ui.theme().root().clone();
-        assert_eq!(
-            words(&mut app, "Continue"),
-            Some(theme.color_untracked(tok::TEXT_PRIMARY)),
-            "after {scheme}: Continue's words in the scheme's text.primary"
-        );
-        assert_eq!(
-            words(&mut app, "Back"),
-            Some(theme.color_untracked(tok::TEXT_SECONDARY)),
-            "after {scheme}: Back's words at rest in the scheme's text.secondary"
-        );
+        assert_eq!(app.error(), None, "setup failed to load");
+        for scheme in ["light", "dark", "light", "system", "dark", "light"] {
+            app.host.set_state("appearance", Value::from(scheme)).expect("the look kept for this computer");
+            app.frames(30);
+            let theme = app.ui.theme().root().clone();
+            assert_eq!(
+                words(&mut app, word),
+                Some(theme.color_untracked(wanted)),
+                "after {scheme}: the words of {word} in the scheme's own ink"
+            );
+        }
     }
 }

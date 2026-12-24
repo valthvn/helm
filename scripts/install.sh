@@ -108,7 +108,7 @@ verify_staged_release() {
       return 1
     fi
   elif [ -d "$v_target/ui" ] || [ -d "$v_target/plugins-builtin" ]; then
-    if [ ! -d "$v_target/ui" ] || [ ! -f "$v_target/ui/intro.luau" ] \
+    if [ ! -d "$v_target/ui" ] || [ ! -f "$v_target/ui/app.luau" ] \
       || [ ! -d "$v_target/plugins-builtin" ] \
       || [ ! -f "$v_target/helm-ade-engine" ] || [ -L "$v_target/helm-ade-engine" ] \
       || [ ! -x "$v_target/helm-ade-engine" ] || [ ! -s "$v_target/helm-ade-engine" ]; then

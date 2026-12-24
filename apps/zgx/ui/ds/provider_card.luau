@@ -22,7 +22,7 @@ local locale = require("@self/locale")
 
 local M = {}
 
-export type Provider = { id: string, name: string, mark: string?, icon: string?, version: string?, latest: string? }
+export type Provider = { id: string, name: string, mark: string?, icon: string?, version: string?, latest: string?, experimental: boolean? }
 export type Reset = { id: string, title: string, scope: string?, expires: (string | number)? }
 export type ResetWord = { state: string, why: string? }
 export type Account = {
@@ -1246,6 +1246,11 @@ local function grouped(c: CardProps, kind: () -> string): Node
 	end)()
 end
 
+-- An agent Helm runs without vouching for it yet.
+local function experimental(): Node
+	return Badge { locale.t("ds.provider_card.experimental"), size = "sm" }
+end
+
 function M.Card(c: CardProps): Node
 	local provider = c.provider
 	local function accounts(): { Account }
@@ -1260,6 +1265,7 @@ function M.Card(c: CardProps): Node
 	end
 	local head = Settings.Row {
 		label = provider.name,
+		badge = if provider.experimental then experimental() else nil,
 		description = function()
 			local v, l = version(), latest()
 			if not v then
@@ -1335,7 +1341,7 @@ function M.Card(c: CardProps): Node
 	}
 end
 
-function M.InstallRow(p: { id: string?, name: string, mark: string?, icon: string?, manual: boolean? }, installing: (() -> boolean)?, on_install: (() -> ())?): Node
+function M.InstallRow(p: { id: string?, name: string, mark: string?, icon: string?, manual: boolean?, experimental: boolean? }, installing: (() -> boolean)?, on_install: (() -> ())?): Node
 	local function busy(): boolean
 		return installing ~= nil and installing()
 	end
@@ -1359,6 +1365,7 @@ function M.InstallRow(p: { id: string?, name: string, mark: string?, icon: strin
 		label = p.name,
 		description = if p.manual then locale.t("ds.provider_card.manual", { name = p.name }) else nil,
 		lead = AgentMark { label = p.name, seed = p.id, mark = p.mark, icon = p.icon, size = 32 },
+		badge = if p.experimental then experimental() else nil,
 		control = control,
 	}
 end

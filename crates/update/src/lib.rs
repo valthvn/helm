@@ -751,11 +751,10 @@ pub const INSTALLED_AT_ENV: &str = "HELM_ADE_INSTALLED_AT";
 /// `scripts/package-zgx-macos.sh`) into the package resource root.
 pub const PACKAGE_MANIFEST_FILE: &str = "package-manifest.json";
 
-/// Required entry scripts of a packaged `ui/` folder: main/onboarding,
-/// first-run intro, and consent windows.
+/// Required entry scripts of a packaged `ui/` folder: main/onboarding
+/// and consent windows.
 pub const REQUIRED_UI_FILES: &[&str] = &[
     "app.luau",
-    "intro.luau",
     "consent.luau",
     "template_consent.luau",
 ];
@@ -1182,7 +1181,7 @@ fn bundled_ui_complete_typed(ui: &Path) -> Result<(), PackageVerifyError> {
 }
 
 /// Whether `ui` is a real directory containing every required packaged entry
-/// script (`app.luau`, `intro.luau`, `consent.luau`, `template_consent.luau`).
+/// script (`app.luau`, `consent.luau`, `template_consent.luau`).
 pub fn bundled_ui_complete(ui: &Path) -> bool {
     bundled_ui_complete_typed(ui).is_ok()
 }
@@ -5069,14 +5068,14 @@ mod tests {
     }
 
     #[test]
-    fn windows_package_completeness_requires_intro_and_full_builtin_inventory() {
+    fn windows_package_completeness_requires_ui_and_full_builtin_inventory() {
         let dir = tempfile::tempdir().unwrap();
         let pkg = dir.path().join("beta/0.3.23");
         std::fs::create_dir_all(pkg.join("engine")).unwrap();
         std::fs::create_dir_all(pkg.join("ui")).unwrap();
         std::fs::create_dir_all(pkg.join("plugins-builtin/git")).unwrap();
         std::fs::write(pkg.join("engine/helm-ade.exe"), "engine").unwrap();
-        // Only app.luau present (partial extraction missing intro.luau and consent scripts)
+        // Only app.luau present (partial extraction missing the consent scripts)
         std::fs::write(pkg.join("ui/app.luau"), "return {}").unwrap();
         std::fs::write(pkg.join("plugins-builtin/git/zeron-plugin.json"), r#"{"id":"git","entry":"init.luau"}"#).unwrap();
         std::fs::write(pkg.join("plugins-builtin/git/init.luau"), "return {}").unwrap();
@@ -5131,7 +5130,7 @@ mod tests {
         let sha = |rel: &str| sha256_real_file_hex(&pkg.join("plugins-builtin").join(rel)).unwrap();
         let valid_manifest = serde_json::json!({
             "engine_version": "0.3.24",
-            "ui": ["app.luau", "intro.luau", "consent.luau", "template_consent.luau", "ds/init.luau"],
+            "ui": ["app.luau", "consent.luau", "template_consent.luau", "ds/init.luau"],
             "builtins": {
                 "git": ["zeron-plugin.json", "init.luau", "repo.luau"],
                 "github": ["zeron-plugin.json", "init.luau"],
@@ -5163,7 +5162,7 @@ mod tests {
         std::fs::write(pkg.join("engine/helm-ade.exe"), "engine").unwrap();
         assert!(windows_version_files_complete(&pkg));
 
-        // Zero-byte required UI entry scripts (`app.luau`, `intro.luau`, etc.)
+        // Zero-byte required UI entry scripts (`app.luau`, `consent.luau`, etc.)
         // are REJECTED even when `package-manifest.json` omits `ui_sha256` or
         // under `AllowLegacy`.
         std::fs::write(pkg.join("ui/app.luau"), "").unwrap();
@@ -5180,7 +5179,6 @@ mod tests {
         let ui_sha = |rel: &str| sha256_real_file_hex(&pkg.join("ui").join(rel)).unwrap();
         with_ui_sha["ui_sha256"] = serde_json::json!({
             "app.luau": ui_sha("app.luau"),
-            "intro.luau": ui_sha("intro.luau"),
             "consent.luau": ui_sha("consent.luau"),
             "template_consent.luau": ui_sha("template_consent.luau"),
             "ds/init.luau": ui_sha("ds/init.luau"),

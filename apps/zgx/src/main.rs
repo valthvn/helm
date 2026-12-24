@@ -24,7 +24,7 @@ mod haptics;
 mod heap;
 mod heavier_text;
 mod images;
-mod intro_handoff;
+mod fetching;
 mod links;
 mod pasted;
 mod math;
@@ -124,11 +124,10 @@ mod visuals_tests;
 
 use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
-use intro_handoff::Handoff;
 use zgx::{compose::component, platform::PlatformService, reactive::Signal, scene::Rect, widgets::Ui};
 use zgx_desktop::{
     Application, FontData, Glass, GlassMaterial, Titlebar, WindowBounds, WindowContext,
-    WindowHandle, WindowLevel, WindowOptions,
+    WindowHandle, WindowOptions,
 };
 use zgx_script::{ScriptHost, Shared, Value};
 
@@ -138,7 +137,6 @@ const ONBOARDING_SIZE: (f64, f64) = (680., 500.);
 
 #[derive(Clone)]
 enum Screen {
-    Intro,
     Onboarding,
     Main,
     Gallery,
@@ -225,26 +223,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         windows_install::show_missing_files(&message);
         return Err(message.into());
     }
-    let mut screen = Screen::Intro;
-    let mut asked_for_intro = false;
+    let mut asked = None;
     let mut inspect = false;
     for arg in std::env::args().skip(1).filter(|_| !cfg!(feature = "beta") && open_url.is_none()) {
         match arg.as_str() {
-            "intro" => {
-                screen = Screen::Intro;
-                asked_for_intro = true;
-            }
-            "onboarding" => screen = Screen::Onboarding,
-            "main" => screen = Screen::Main,
-            "gallery" => screen = Screen::Gallery,
+            "onboarding" => asked = Some(Screen::Onboarding),
+            "main" => asked = Some(Screen::Main),
+            "gallery" => asked = Some(Screen::Gallery),
             "--inspect" => inspect = true,
             "--zeron-template" | "--safe-mode" => plugins::ask_zeron_template(),
             other if other.starts_with("fixture=") && other.ends_with(".luau") => {
-                screen = Screen::Fixture(other["fixture=".len()..].to_string());
+                asked = Some(Screen::Fixture(other["fixture=".len()..].to_string()));
             }
             other => {
                 return Err(format!(
-                    "unknown argument `{other}`: expected intro, onboarding, main, gallery, --inspect, --safe-mode or --zeron-template"
+                    "unknown argument `{other}`: expected onboarding, main, gallery, --inspect, --safe-mode or --zeron-template"
                 )
                 .into());
             }
@@ -256,12 +249,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             unsafe { std::env::set_var("ZGX_LAYOUT_WARNINGS", "1") };
         }
     }
-    if matches!(screen, Screen::Intro) && !asked_for_intro {
-        screen = first_screen(onboarded());
-    }
+    let screen = asked.unwrap_or_else(|| first_screen(onboarded()));
 
     compile_ahead(&screen);
-    if matches!(screen, Screen::Intro | Screen::Onboarding | Screen::Main) {
+    if matches!(screen, Screen::Onboarding | Screen::Main) {
         engine::start_ahead();
     }
 
@@ -283,16 +274,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     links::take_banner_clicks();
     let options = match screen {
-        Screen::Intro => intro_window(),
         Screen::Onboarding => onboarding_window(),
         Screen::Main => main_window(),
         Screen::Gallery | Screen::Fixture(_) => gallery_window(),
     };
     application.window(options).run(move |cx| {
         match &screen {
-            Screen::Intro => intro(cx, inspect),
             Screen::Onboarding => open(cx, "app.luau", inspect),
-            Screen::Main => open_main(cx, inspect),
+            Screen::Main => open_main(cx, inspect, None),
             Screen::Gallery => open(cx, "gallery.luau", inspect),
             Screen::Fixture(entry) => open(cx, entry, inspect),
         }
@@ -337,7 +326,7 @@ const fn should_watch_script_files() -> bool {
 
 fn dev_launch(args: &[String]) -> bool {
     args.iter().all(|arg| {
-        matches!(arg.as_str(), "intro" | "onboarding" | "main" | "gallery" | "--inspect" | "--zeron-template" | "--safe-mode")
+        matches!(arg.as_str(), "onboarding" | "main" | "gallery" | "--inspect" | "--zeron-template" | "--safe-mode")
             || (arg.starts_with("fixture=") && arg.ends_with(".luau"))
     })
 }
@@ -349,10 +338,6 @@ fn compile_ahead(screen: &Screen) {
         zgx_script::compile_ahead(&dir.join(entry), &[("ds", ds.as_path())]);
     };
     match screen {
-        Screen::Intro => {
-            ahead(&ui, "intro.luau");
-            ahead(&ui, "app.luau");
-        }
         Screen::Onboarding => ahead(&ui, "app.luau"),
         Screen::Main => {
             let live = plugins::templates_root()
@@ -363,85 +348,6 @@ fn compile_ahead(screen: &Screen) {
         Screen::Gallery => ahead(&ui, "gallery.luau"),
         Screen::Fixture(entry) => ahead(&ui, entry),
     }
-}
-
-fn intro(cx: &mut WindowContext, inspect: bool) {
-    cx.window.set_pointer_passthrough(true);
-    let host = script_host(cx, "intro.luau");
-    host.shared("onboarding.width", ONBOARDING_SIZE.0);
-    host.shared("onboarding.height", ONBOARDING_SIZE.1);
-    let radius = host.shared("onboarding.radius", 0.);
-    host.shared("onboarding.arrived", false);
-    host.shared("onboarding.prepare_hidden", true);
-    let setup: Rc<RefCell<Option<WindowHandle>>> = Rc::default();
-    let arrival: Rc<RefCell<Option<Shared>>> = Rc::default();
-    let epoch: Rc<RefCell<Option<Shared>>> = Rc::default();
-    let setup_active: Rc<RefCell<Option<Signal<bool>>>> = Rc::default();
-    let handoff = Rc::new(Handoff::new(intro_handoff::HostWindows {
-        intro: cx.window.clone(),
-        intro_active: cx.ui.observe_window_active(),
-        setup: setup.clone(),
-        setup_active: setup_active.clone(),
-        windows: cx.windows.clone(),
-        open_setup: Box::new(|windows| {
-            windows.open(onboarding_window(), move |cx| open(cx, "app.luau", false));
-        }),
-    }));
-    let closing = handoff.clone();
-    cx.on_closed(move || closing.intro_closed());
-
-    let (window, interactive) = (cx.window.clone(), handoff.clone());
-    host.action("interactive", move |_| {
-        window.set_pointer_passthrough(false);
-        interactive.interactive();
-    });
-    let (prepared, windows, opened) = (handoff.clone(), cx.windows.clone(), setup.clone());
-    let (bounds, viewport) = (cx.window_info.bounds.clone(), cx.viewport.clone());
-    let (arriving, epoch_slot) = (arrival.clone(), epoch.clone());
-    host.action("prepare", move |rect| {
-        if opened.borrow().is_some() {
-            return;
-        }
-        let at = |key| rect.field(key).and_then(Value::as_f64).unwrap_or(0.);
-        let (origin, physical_width) =
-            bounds.with_untracked(|b| (b.position.unwrap_or((0, 0)), f64::from(b.size.0)));
-        let scale = physical_width / viewport.with_untracked(|v| f64::from(v.0)).max(1.);
-        let px = |points: f64| (points * scale).round();
-        let options = WindowOptions {
-            bounds: Some(WindowBounds {
-                position: Some((origin.0 + px(at("x")) as i32, origin.1 + px(at("y")) as i32)),
-                size: (px(at("w")) as u32, px(at("h")) as u32),
-            }),
-            visible: false,
-            ..onboarding_window()
-        };
-        let (prepared, radius, arriving, epoch_slot, setup_active) =
-            (prepared.clone(), radius.clone(), arriving.clone(), epoch_slot.clone(), setup_active.clone());
-        let handle = windows.open(options, move |cx| {
-            *setup_active.borrow_mut() = Some(cx.ui.observe_window_active());
-            radius.set(cx.window_info.corner_radius.with_untracked(|r| *r).into());
-            let host = script_host(cx, "app.luau");
-            *arriving.borrow_mut() = Some(host.shared("onboarding.arrived", false));
-            *epoch_slot.borrow_mut() = Some(host.shared("onboarding.epoch", 0.));
-            serve(cx, host, "app.luau", false);
-            prepared.prepared();
-        });
-        *opened.borrow_mut() = Some(handle);
-    });
-    let shown = handoff.clone();
-    host.action("reveal", move |at| {
-        if let (Some(epoch), Some(at)) = (&*epoch.borrow(), at.as_f64()) {
-            epoch.set(Value::Num(at));
-        }
-        shown.reveal();
-    });
-    host.action("done", move |_| {
-        if let Some(arrived) = &*arrival.borrow() {
-            arrived.set(Value::Bool(true));
-        }
-        handoff.done();
-    });
-    serve(cx, host, "intro.luau", inspect);
 }
 
 fn open(cx: &mut WindowContext, entry: &str, inspect: bool) {
@@ -455,7 +361,8 @@ fn open(cx: &mut WindowContext, entry: &str, inspect: bool) {
     }
 }
 
-fn open_main(cx: &mut WindowContext, inspect: bool) {
+/// `first_call`: how Nemo greets someone who has just set Helm up, "voice" or "text".
+fn open_main(cx: &mut WindowContext, inspect: bool, first_call: Option<String>) {
     if cfg!(feature = "beta") {
         let from = engine::data_dir().map(|dir| dir.join("ui-settings.json"));
         let state = zgx_script::app_data_dir(APP_ID).map(|dir| dir.join("script-state").join("app.luau"));
@@ -466,6 +373,7 @@ fn open_main(cx: &mut WindowContext, inspect: bool) {
     zgx::profile::mark("templates laid");
     let host = script_host_at(cx, prepared.entry, "app.luau");
     host.shared("window", "main");
+    host.shared("nemo.first_call", first_call.as_deref().map_or(Value::Nil, Value::from));
     plugins::install(cx, &host, prepared.uses_live);
     let chrome = plugins::host_bar::view(cx, host.shared("zeron.locale", "en").signal());
     let floor = host.shared("toast_floor", 16.);
@@ -484,7 +392,7 @@ fn onboarded() -> bool {
 }
 
 fn first_screen(onboarded: bool) -> Screen {
-    if onboarded { Screen::Main } else { Screen::Intro }
+    if onboarded { Screen::Main } else { Screen::Onboarding }
 }
 
 const LOAD_BUDGET: Duration = Duration::from_secs(30);
@@ -548,7 +456,7 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
     host.action("app.relaunch", move |_| relaunch::ask(|| windows.quit()));
     let (window, windows) = (cx.window.clone(), cx.windows.clone());
     let left = std::cell::Cell::new(false);
-    host.action("app.open_main", move |_| {
+    host.action("app.open_main", move |first_call| {
         if left.replace(true) {
             return;
         }
@@ -558,7 +466,11 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
                 eprintln!("zeron-zgx: setup's end wasn't remembered: {error}");
             }
         }
-        windows.open(main_window(), move |cx| open_main(cx, false));
+        let first_call = match first_call {
+            Value::Str(how) => Some(how.to_string()),
+            _ => None,
+        };
+        windows.open(main_window(), move |cx| open_main(cx, false, first_call));
         window.close();
     });
     let (window, windows) = (cx.window.clone(), cx.windows.clone());
@@ -611,32 +523,31 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
     mermaid::install(&host);
     haptics::install(&host);
     heavier_text::install(cx, &host);
-    if entry != "intro.luau" {
-        agents::install(&host);
-        mcp::install(&host);
-        acp_registry::install(cx, &host);
-        sessions::install(cx, &host);
-        updates::install(&host);
-        projects::install(&host);
-        files::install(cx, &host);
-        completion::install(&host);
-        tool_details::install(&host);
-        appshots::install(cx, &host);
-        terminal::install(cx, &host);
-        session_home::install(&host);
-        engine_update::install(cx, &host);
-        chat::install(cx, &host);
-        dictation::install(cx, &host);
-        let speech = speech::install(cx, &host);
-        call::install(cx, &host, speech);
-        nemo_reply::install(cx, &host);
-        visuals::install(cx, &host);
-        settings::install(cx, &host);
-        fonts::install(&host);
-        about::install(cx, &host);
-        links::install(&host);
-        themes::install(cx, &host);
-    }
+    agents::install(&host);
+    mcp::install(&host);
+    acp_registry::install(cx, &host);
+    sessions::install(cx, &host);
+    updates::install(&host);
+    projects::install(&host);
+    projects::install_dialogs(cx, &host);
+    files::install(cx, &host);
+    completion::install(&host);
+    tool_details::install(&host);
+    appshots::install(cx, &host);
+    terminal::install(cx, &host);
+    session_home::install(&host);
+    engine_update::install(cx, &host);
+    chat::install(cx, &host);
+    dictation::install(cx, &host);
+    let speech = speech::install(cx, &host);
+    call::install(cx, &host, speech);
+    nemo_reply::install(cx, &host);
+    visuals::install(cx, &host);
+    settings::install(cx, &host);
+    fonts::install(&host);
+    about::install(cx, &host);
+    links::install(&host);
+    themes::install(cx, &host);
     host
 }
 
@@ -938,19 +849,6 @@ fn run_menu_command(host: &ScriptHost, id: &str) {
         return;
     }
     host.run_command(id);
-}
-
-fn intro_window() -> WindowOptions {
-    WindowOptions {
-        title: "Helm".into(),
-        transparent: true,
-        decorations: false,
-        resizable: false,
-        covers_display: true,
-        level: WindowLevel::AlwaysOnTop,
-        shadow: false,
-        ..Default::default()
-    }
 }
 
 fn zeron_glass() -> Glass {
@@ -1578,7 +1476,7 @@ mod first_screen_tests {
 
     #[test]
     fn setup_shows_once_and_never_waits_for_an_account() {
-        assert!(matches!(first_screen(false), Screen::Intro));
+        assert!(matches!(first_screen(false), Screen::Onboarding));
         assert!(matches!(first_screen(true), Screen::Main));
     }
 }
@@ -2362,8 +2260,8 @@ mod bundled_ui_tests {
             None
         );
 
-        // Partial Windows package missing `intro.luau` is rejected!
-        std::fs::remove_file(installed_pkg.join("ui/intro.luau")).unwrap();
+        // Partial Windows package missing `consent.luau` is rejected!
+        std::fs::remove_file(installed_pkg.join("ui/consent.luau")).unwrap();
         assert_eq!(
             resolve_bundled_ui_for(Platform::Windows, &installed_exe, Some(&installed_exe), None, "0.3.23"),
             None
@@ -2371,7 +2269,7 @@ mod bundled_ui_tests {
 
         // Canonicalized symlink/alias target resolves BOTH UI and engine from
         // the canonical install (even if a separate package exists beside the alias).
-        std::fs::write(installed_pkg.join("ui/intro.luau"), "return {}").unwrap();
+        std::fs::write(installed_pkg.join("ui/consent.luau"), "return {}").unwrap();
         let alias_pkg = standalone_dir.join("beta/0.3.23");
         write_complete_windows_pkg(&alias_pkg);
         assert_eq!(
@@ -2481,12 +2379,12 @@ mod bundled_ui_tests {
             None
         );
         std::fs::remove_file(mac_ui.join("unlisted.luau")).unwrap();
-        // Partial macOS UI missing intro.luau is rejected — and MUST NOT fall
+        // Partial macOS UI missing consent.luau is rejected — and MUST NOT fall
         // back to an intact bundle beside a launcher symlink/alias!
         let mac_alias_res = root.join("Alias.app/Contents/Resources");
         write_packaged(&mac_alias_res);
         let mac_alias_exe = root.join("Alias.app/Contents/MacOS/helm-ade");
-        std::fs::remove_file(mac_ui.join("intro.luau")).unwrap();
+        std::fs::remove_file(mac_ui.join("consent.luau")).unwrap();
         assert_eq!(
             resolve_bundled_ui_for(Platform::MacOs, &mac_exe, None, None, "0.3.23"),
             None

@@ -22,6 +22,7 @@ const CALLS: &[&str] = &[
     "chat.respond",
     "chat.retry",
     "chat.send",
+    "dictation.call",
     "files.create",
     "files.delete",
     "files.list",
@@ -53,6 +54,9 @@ const CALLS: &[&str] = &[
     "nemo.set_brain",
     "notifications.get",
     "notifications.set",
+    "projects.create",
+    "projects.fresh",
+    "projects.pick_folder",
     "settings.engine",
     "sessions.archive",
     "sessions.create",
@@ -62,6 +66,7 @@ const CALLS: &[&str] = &[
     "sessions.unarchive",
     "tasks.paused",
     "tasks.work",
+    "speech.call",
     "templates.make_editable",
     "templates.reset",
     "wallpaper.keep",
@@ -77,7 +82,6 @@ const INVOKES: &[&str] = &[
     "chat.catalog",
     "chat.catalog_on",
     "chat.open",
-    "done",
     "files.unwatch",
     "github.cancel",
     "github.choose",
@@ -85,15 +89,12 @@ const INVOKES: &[&str] = &[
     "github.disconnect",
     "github.load",
     "github.open",
-    "interactive",
     "open_url",
     "plugins.decide",
     "plugins.menu",
     "plugins.open_folder",
     "plugins.review",
     "plugins.sign",
-    "prepare",
-    "reveal",
     "sessions.collapse",
     "sessions.places",
     "sessions.seen",
@@ -170,7 +171,6 @@ fn mount_with(window: &'static str, step: &'static str, log: &Log, inspector: Op
         let host = ScriptHost::new(runtime, ui_dir().join("app.luau"));
         host.shared("window", window);
         host.shared("onboarding.start", step);
-        host.shared("onboarding.arrived", true);
         let catalog = host.shared(
             "chat.catalog",
             Value::from_json(r#"{"state":"looking","harnesses":[],"models":[]}"#).unwrap(),
@@ -346,7 +346,7 @@ fn a_reload_keeps_the_project_editor_open() {
 #[test]
 fn a_reload_of_setup_moves_and_fetches_nothing() {
     let mut failed = Vec::new();
-    for step in ["welcome", "appearance", "providers", "done"] {
+    for step in ["welcome", "providers", "voice", "project"] {
         if let Err(e) = std::panic::catch_unwind(|| reload_changes_nothing("onboarding", step)) {
             failed.push(e.downcast_ref::<String>().cloned().unwrap_or_default());
         }

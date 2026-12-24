@@ -11,6 +11,7 @@ local visits = require("@app/screens/settings/visits")
 local keys = require("@app/screens/shell/keys")
 local dictation = require("@app/screens/chat/dictation")
 local nemo = require("@account/nemo")
+local setup = require("@app/screens/voice_setup")
 
 local M = {}
 
@@ -46,7 +47,6 @@ local size = ui.computed(function(): number
 	local m = chosen()
 	return if m then m.size else 0
 end)
-local inputs = ui.state("settings_voice_inputs", {} :: { any })
 local on = ui.state("settings_voice_on", false)
 
 -- Nemo's voice as src/speech.rs has it: what they speak with, fetched apart from the models that listen.
@@ -64,9 +64,7 @@ local function refresh()
 			supported:set(s.supported ~= false)
 		end)
 	end, function() end)
-	host.call("dictation.call", { op = "inputs" }):after(function(list: any)
-		inputs:set(list)
-	end, function() end)
+	setup.find_microphones()
 end
 local function refused(err: any)
 	toast.show {
@@ -187,20 +185,6 @@ end
 local function row(key: string, props: any): Node
 	return search.anchor(key, ds.Settings.Row(props))
 end
-local function microphones(): { any }
-	local saved = prefs.dictation_input:get()
-	local options = { { value = "system", label = ui.t("settings.voice.system_default"):get() } }
-	local listed = saved == "system"
-	for _, d in inputs:get() do
-		table.insert(options, { value = d.id, label = d.name })
-		listed = listed or d.id == saved
-	end
-	if not listed then
-		table.insert(options, { value = saved, label = ui.t("settings.voice.disconnected"):get() })
-	end
-	return options
-end
-
 local function about(m: any): string
 	if not supported:get() then
 		return ui.t("settings.voice.model.unsupported"):get()
@@ -499,7 +483,7 @@ function M.view(): Node
 						end,
 						ds.Settings.Row {
 							label = ui.t("settings.voice.microphone"),
-							control = ds.Select { value = prefs.dictation_input, options = microphones, name = ui.t("settings.voice.microphone"), w = 200 },
+							control = ds.Select { value = prefs.dictation_input, options = setup.microphones, name = ui.t("settings.voice.microphone"), w = 200 },
 						},
 					}
 				),

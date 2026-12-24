@@ -34,7 +34,7 @@ fn actions() -> BTreeSet<String> {
             }
         }
     }
-    for name in ["appearance", "close", "interactive", "prepare", "reveal", "done"] {
+    for name in ["appearance", "close"] {
         names.insert(name.to_owned());
     }
     names
@@ -50,7 +50,6 @@ fn mount(entry: &str, shared: &[(&'static str, &'static str)]) -> TestApp {
         for (key, value) in &shared {
             host.shared(key, *value);
         }
-        host.shared("onboarding.arrived", true);
         for name in actions() {
             host.action(name.clone(), |_| {});
             let answer = ANSWERS
@@ -154,7 +153,7 @@ fn nothing_hard_codes_a_style() {
     main.frames(60);
     assert_eq!(main.error(), None, "the main window failed to build, so the lint saw only part of it");
     all.extend(findings(&main));
-    for step in ["welcome", "appearance", "providers", "done"] {
+    for step in ["welcome", "providers", "voice", "project"] {
         let setup = mount("app.luau", &[("window", "onboarding"), ("onboarding.start", step)]);
         resize(&setup, 680., 500.);
         setup.frames(60);

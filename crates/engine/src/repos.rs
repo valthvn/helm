@@ -593,11 +593,34 @@ impl Repos {
     }
 
     pub async fn create(&self, name: &str) -> Result<Repo, EngineError> {
+        let repos_dir = self.inner.data_dir.join("repos");
+        self.create_in(name, &repos_dir).await
+    }
+
+    /// An empty project of the person's, in a folder made for it when it isn't there. Its first commit is there from
+    /// the start: a task's worktree needs one to grow from.
+    pub async fn create_project(&self, name: &str, parent: &str) -> Result<Repo, EngineError> {
+        let parent = expand_home(parent).map_err(|e| EngineError::Other(e.into()))?;
+        let repo = self
+            .create_in(name, &absolutize(Path::new(&parent)))
+            .await?;
+        let path = Path::new(&repo.path);
+        let mut commit = Vec::new();
+        // Git knows no one yet on a computer where it was never used.
+        if self.git(&["var", "GIT_COMMITTER_IDENT"], Some(path)).await.is_err() {
+            commit.extend(["-c", "user.name=Helm", "-c", "user.email=helm@localhost"]);
+        }
+        commit.extend(["-c", "commit.gpgsign=false", "commit", "--no-verify", "--allow-empty", "-m", "Start"]);
+        self.git(&commit, Some(path)).await?;
+        self.to_repo(path).await
+    }
+
+    async fn create_in(&self, name: &str, parent: &Path) -> Result<Repo, EngineError> {
         let clean: String = name
             .trim()
             .chars()
             .map(|c| {
-                if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                if c.is_alphanumeric() || matches!(c, '.' | '_' | '-') {
                     c
                 } else {
                     '-'
@@ -607,7 +630,7 @@ impl Repos {
         if clean.is_empty() || clean.chars().all(|c| c == '-' || c == '.') {
             return Err(EngineError::Other("Invalid repository name".into()));
         }
-        let target = self.inner.data_dir.join("repos").join(&clean);
+        let target = parent.join(&clean);
         if target.exists() {
             return Err(EngineError::Other(format!(
                 "Already exists: {}",

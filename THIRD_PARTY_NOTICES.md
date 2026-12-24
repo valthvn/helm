@@ -646,7 +646,7 @@ fetched from the ACP registry are trademarks of their respective owners. They
 are used only to identify the corresponding products, and their use does not
 imply affiliation with or endorsement by those owners.
 
-**Original artwork.** The intro's cloud layers and plates
-(`apps/zgx/ui/assets/art/clouds-*.png`, `plate-*.jpg`) and
+**Original artwork.** The gallery's plates
+(`apps/zgx/ui/assets/art/plate-*.jpg`) and
 `apps/zgx/ui/assets/favicons/ios.png` are original Zeron artwork, not
 third-party material.

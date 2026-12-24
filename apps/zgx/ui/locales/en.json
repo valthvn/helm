@@ -1018,7 +1018,8 @@
       "rename": "Rename",
       "rename_title": "Rename API key",
       "rename_hint": "Leave it blank for its default name.",
-      "key_name_optional": "Name (optional)"
+      "key_name_optional": "Name (optional)",
+      "experimental": "Experimental"
     },
     "command_palette": {
       "scope": {
@@ -2663,6 +2664,14 @@
         "busy": "The microphone is taken",
         "busy_body": "A dictation or another window is using it. Try again once it's done.",
         "offer": "Talk it over with Nemo?"
+      },
+      "first_call": {
+        "rings": "Nemo is calling you",
+        "rings_body": "Talk to them as you would to anyone.",
+        "answer": "Answer",
+        "stopped": "Nemo’s voice isn’t here yet",
+        "stopped_body": "The download stopped. It picks up where it left off.",
+        "coming": "Nemo’s voice is on its way ({percent}%). They will call you when it’s here."
       }
     },
     "quota": {
@@ -2681,18 +2690,15 @@
   },
   "onboarding": {
     "skip_for_now": "Skip for now",
-    "appearance": {
-      "title": "Make it yours",
-      "body": "Pick a look. You can change it any time in Settings."
-    },
-    "done": {
-      "local": {
-        "label": "Tasks stay on this computer",
-        "description": "Nothing is sent to a Helm server: there isn't one."
+    "welcome": {
+      "title": "Welcome\naboard",
+      "language": "Language",
+      "lines": {
+        "nemo": "Nemo is your captain: tell them what you want built, and they put coding agents to work.",
+        "agents": "Every agent and every line of code stays within reach.",
+        "account": "No account to create: use the subscriptions you have."
       },
-      "open_zeron": "Open Helm",
-      "title": "You're all set",
-      "body": "Here's what was set up."
+      "start": "Get started"
     },
     "providers": {
       "title_install": "Install an agent",
@@ -2703,23 +2709,50 @@
       "found": "{n, plural, one {Found # agent on this computer. Sign in to any you'd like to use.} other {Found # agents on this computer. Sign in to any you'd like to use.}}",
       "this_mac": "this computer"
     },
-    "welcome": {
-      "title": "Welcome\nto Helm",
-      "lines": {
-        "agents": "Run several coding agents side by side.",
-        "local": "Your tasks and code stay on this computer.",
-        "account": "No account to create: use the subscriptions you have."
+    "voice": {
+      "title": "Talk to Nemo",
+      "body": "Hold a key or start a call: Nemo listens, and answers aloud. Your voice is understood right here, it never leaves this computer.",
+      "skip": "Continue without the voice",
+      "download": {
+        "label": "Nemo’s voice",
+        "looking": "Looking at what this computer has…",
+        "unsupported": "This computer’s processor can’t run the voice. You can still write to Nemo.",
+        "ready": "Ready.",
+        "failed": "The download stopped. It picks up where it left off.",
+        "downloading": "{done} of {total}. You can continue meanwhile.",
+        "off": "To download once, {total}: what listens to you, and what speaks.",
+        "again": "Try again"
       },
-      "start": "Get started"
-    }
-  },
-  "intro": {
-    "headline": {
-      "your": "Your",
-      "agents": "agents,",
-      "anywhere": "anywhere."
+      "try": {
+        "label": "Try your microphone",
+        "hint": "Say a few words and watch the waves move.",
+        "speak": "Say something…",
+        "heard": "I hear you loud and clear.",
+        "lost": "The microphone was unplugged.",
+        "none": "No microphone found. Plug one in, then try again.",
+        "asked": "Allow the microphone, then try again.",
+        "start": "Try",
+        "stop": "Stop"
+      }
     },
-    "get_started": "Get started"
+    "project": {
+      "title": "Your first project",
+      "body": "A project is a folder your agents work in. You can add others at any time.",
+      "finish": "Meet Nemo",
+      "folder": {
+        "label": "Open a folder",
+        "description": "Code you already have on this computer.",
+        "choose": "Choose…",
+        "dialog": "Choose your project’s folder"
+      },
+      "fresh": {
+        "label": "Start from nothing",
+        "description": "An empty folder, made in Helm in your home folder.",
+        "name": "Project name",
+        "make": "Create",
+        "taken": "This name is taken"
+      }
+    }
   },
   "chat": {
     "init": {

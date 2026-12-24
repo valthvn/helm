@@ -49,6 +49,26 @@ local function quietly(): (any) -> ()
 	return function() end
 end
 
+-- The agents Helm vouches for, in the order they are shown; the others are there to be tried.
+local VOUCHED = { ["claude-code"] = 1, codex = 2 }
+function M.experimental(id: string): boolean
+	return VOUCHED[id] == nil
+end
+function M.vouched_first(list: { Agent }): { Agent }
+	local first, rest = {}, {}
+	for _, a in list do
+		if VOUCHED[a.id] then
+			table.insert(first, a)
+		else
+			table.insert(rest, a)
+		end
+	end
+	table.sort(first, function(a, b)
+		return VOUCHED[a.id] < VOUCHED[b.id]
+	end)
+	return table.move(rest, 1, #rest, #first + 1, first)
+end
+
 function M.load()
 	ui.invoke("agents.load")
 end

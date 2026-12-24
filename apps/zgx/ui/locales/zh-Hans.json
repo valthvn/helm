@@ -1018,7 +1018,8 @@
       "rename_title": "重命名 API 密钥",
       "rename_hint": "留空则使用默认名称。",
       "key_name_optional": "名称（可选）",
-      "key_base_url": "Base URL（可选）"
+      "key_base_url": "Base URL（可选）",
+      "experimental": "实验性"
     },
     "command_palette": {
       "scope": {
@@ -2663,6 +2664,14 @@
         "busy": "麦克风正在使用",
         "busy_body": "听写或另一个窗口正在使用它，请稍后再试。",
         "offer": "要和 Nemo 聊聊吗？"
+      },
+      "first_call": {
+        "rings": "Nemo 来电",
+        "rings_body": "像和任何人聊天一样跟 TA 说话就好。",
+        "answer": "接听",
+        "stopped": "Nemo 的语音还没准备好",
+        "stopped_body": "下载已中断，会从中断处继续。",
+        "coming": "Nemo 的语音正在下载（{percent}%）。完成后 TA 会打给你。"
       }
     },
     "quota": {
@@ -2681,18 +2690,15 @@
   },
   "onboarding": {
     "skip_for_now": "暂时跳过",
-    "appearance": {
-      "title": "打造你的专属外观",
-      "body": "选择一种外观。你可以随时在设置中更改。"
-    },
-    "done": {
-      "local": {
-        "label": "任务保留在此电脑上",
-        "description": "不会向任何 Helm 服务器发送数据：根本没有这样的服务器。"
+    "welcome": {
+      "title": "欢迎\n登船",
+      "language": "语言",
+      "lines": {
+        "nemo": "Nemo 是你的船长：告诉 TA 你想做什么，TA 会安排编码智能体干活。",
+        "agents": "每个智能体、每一行代码都触手可及。",
+        "account": "无需创建账户：直接使用你已有的订阅。"
       },
-      "open_zeron": "打开 Helm",
-      "title": "一切就绪",
-      "body": "以下是已完成的设置。"
+      "start": "开始使用"
     },
     "providers": {
       "title_install": "安装智能体",
@@ -2703,23 +2709,50 @@
       "found": "{n, plural, other {在此电脑上找到 # 个智能体。请登录你想使用的智能体。}}",
       "this_mac": "此电脑"
     },
-    "welcome": {
-      "title": "欢迎使用\nHelm",
-      "lines": {
-        "agents": "并行运行多个编程智能体。",
-        "local": "你的任务和代码都留在这台电脑上。",
-        "account": "无需注册账号：直接使用你已有的订阅。"
+    "voice": {
+      "title": "和 Nemo 说话",
+      "body": "按住一个键或发起通话：Nemo 会倾听并出声回答。你的语音只在这台电脑上识别。",
+      "skip": "不使用语音，继续",
+      "download": {
+        "label": "Nemo 的语音",
+        "looking": "正在查看这台电脑上已有的内容…",
+        "unsupported": "这台电脑的处理器无法运行语音。你仍可以给 Nemo 写消息。",
+        "ready": "已就绪。",
+        "failed": "下载已中断，会从中断处继续。",
+        "downloading": "{done} / {total}。你可以先继续。",
+        "off": "只需下载一次，共 {total}：用于听你说话和出声回答。",
+        "again": "重试"
       },
-      "start": "开始使用"
-    }
-  },
-  "intro": {
-    "headline": {
-      "your": "你的",
-      "agents": "智能体，",
-      "anywhere": "随处可用。"
+      "try": {
+        "label": "试试你的麦克风",
+        "hint": "说几句话，看看波浪是否在动。",
+        "speak": "说点什么…",
+        "heard": "听得很清楚。",
+        "lost": "麦克风已被拔出。",
+        "none": "未找到麦克风。请接上一个，然后重试。",
+        "asked": "请允许使用麦克风，然后重试。",
+        "start": "试一试",
+        "stop": "停止"
+      }
     },
-    "get_started": "开始使用"
+    "project": {
+      "title": "你的第一个项目",
+      "body": "项目就是智能体工作的文件夹。你可以随时添加更多。",
+      "finish": "认识 Nemo",
+      "folder": {
+        "label": "打开文件夹",
+        "description": "这台电脑上已有的代码。",
+        "choose": "选择…",
+        "dialog": "选择项目文件夹"
+      },
+      "fresh": {
+        "label": "从零开始",
+        "description": "在你的主文件夹下的 Helm 中新建一个空文件夹。",
+        "name": "项目名称",
+        "make": "创建",
+        "taken": "这个名称已被使用"
+      }
+    }
   },
   "chat": {
     "init": {

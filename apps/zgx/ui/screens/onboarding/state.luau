@@ -1,9 +1,9 @@
-export type Step = "welcome" | "appearance" | "providers" | "done"
+export type Step = "welcome" | "providers" | "voice" | "project"
 export type Appearance = "system" | "dark" | "light"
 
 local M = {}
 
-M.STEPS = { "welcome", "appearance", "providers", "done" } :: { Step }
+M.STEPS = { "welcome", "providers", "voice", "project" } :: { Step }
 
 local start = ui.shared("onboarding.start", "welcome"):peek() :: Step
 M.step = ui.state("step", start)

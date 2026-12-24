@@ -559,7 +559,8 @@ mod tests {
                 let path = entry.path();
                 if path.is_dir() {
                     collect(&path, base, out);
-                } else {
+                // Git's own upkeep, still running after the fixture's commit, holds it for a moment.
+                } else if entry.file_name() != "maintenance.lock" {
                     out.insert(path.strip_prefix(base).expect("under base").to_path_buf());
                 }
             }

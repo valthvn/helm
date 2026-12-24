@@ -2142,6 +2142,28 @@ async fn rpc_dispatch_for_m5_methods() {
         .expect("AddRepo");
     assert_eq!(added["name"], "demo");
 
+    let mine = client
+        .call(
+            methods::CREATE_REPO,
+            serde_json::json!({ "name": "Mon été", "parent": tmp.path().join("Helm") }),
+        )
+        .await
+        .expect("CreateRepo in a folder that isn't there yet");
+    assert_eq!(mine["name"], "Mon-été");
+    let mine = PathBuf::from(mine["path"].as_str().expect("project path"));
+    assert!(mine.ends_with("Helm/Mon-été"));
+    git(&mine, &["worktree", "add", "-b", "task", "../task"]).await;
+    assert!(
+        client
+            .call(
+                methods::CREATE_REPO,
+                serde_json::json!({ "name": "Mon été", "parent": tmp.path().join("Helm") }),
+            )
+            .await
+            .is_err(),
+        "a project in place is left alone"
+    );
+
     let repo_dir = PathBuf::from(&repo_path);
     std::fs::write(repo_dir.join("file.txt"), "hello\n").expect("seed file");
     git(&repo_dir, &["add", "."]).await;

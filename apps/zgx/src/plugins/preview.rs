@@ -63,6 +63,8 @@ pub const BLOCKED: &[&str] = &[
     "nemo.set_brain",
     "projects.clone",
     "projects.delete",
+    "projects.fresh",
+    "projects.pick_folder",
     "projects.image_size",
     "projects.save_image",
     "projects.forget_image",
