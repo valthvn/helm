@@ -392,7 +392,7 @@ function M.Welcome(): Node
 		end,
 		ui.show(function(): boolean
 			return side() > 0
-		end, Portrait { id = "nemo-portrait", size = side, large = true }),
+		end, Portrait { id = "nemo-portrait", size = side }),
 		ui.column {
 			items = "center",
 			gap = "$space.2",

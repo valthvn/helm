@@ -37,9 +37,9 @@
 		"border": "#00000024",
 		"border.subtle": "#00000017",
 		"border.strong": "#0000002e",
-		// The accent: the intro's dusk violet, deepened for white text on light.
-		"accent": "#7a55c4",
-		"accent.hover": "#6d48b8",
+		// The accent: near-black, as dark's is white.
+		"accent": "#1b1b1d",
+		"accent.hover": "#2d2d31",
 		"accent.text": "#ffffff",
 		"hover": "#0000000a",
 		"pressed": "#00000012",
@@ -161,7 +161,7 @@
 			"secondary": { "bg": "#0000000d", "hover": "#00000014", "active": "#0000001c" },
 			// Destructive: red filled, deepening as it is touched.
 			"destructive": { "bg": "{palette.red.600}", "hover": "{palette.red.700}", "active": "{palette.red.800}" },
-			"accent.active": "#603da8",
+			"accent.active": "#000000",
 			// Menus and dropdowns: a faint cool grey over macOS's popover
 			// material (near-opaque white in light), so it reads as frost, not
 			// a white sheet.
@@ -248,7 +248,7 @@
 			"diff": { "added": "{palette.emerald.700}", "removed": "{palette.red.700}" },
 			// The accent presets a person can choose (crates/theme AccentPreset),
 			// each at this theme's step: deeper on light.
-			"accents": { "default": "#7a55c4", "zeron": "{palette.violet.600}", "orange": "{palette.orange.600}", "amber": "{palette.amber.600}", "green": "{palette.green.600}", "cyan": "{palette.cyan.600}", "blue": "{palette.blue.600}", "pink": "{palette.pink.600}" },
+			"accents": { "default": "#1b1b1d", "zeron": "{palette.violet.600}", "orange": "{palette.orange.600}", "amber": "{palette.amber.600}", "green": "{palette.green.600}", "cyan": "{palette.cyan.600}", "blue": "{palette.blue.600}", "pink": "{palette.pink.600}" },
 			// A dialog: the menu's frost over a light dim (a dark one turns a
 			// pale window muddy).
 			"dialog": { "tint": "{zeron.menu.tint}", "shadow": "0 24 64 0 #00000029" }

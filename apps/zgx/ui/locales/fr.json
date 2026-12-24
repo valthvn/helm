@@ -317,7 +317,8 @@
         "green": "Vert",
         "cyan": "Cyan",
         "blue": "Bleu",
-        "pink": "Rose"
+        "pink": "Rose",
+        "violet": "Violet"
       }
     },
     "shortcut_recorder": {

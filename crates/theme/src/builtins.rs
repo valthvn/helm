@@ -13,6 +13,8 @@ pub fn builtin_registry() -> &'static ThemeRegistry {
     REGISTRY.get_or_init(|| ThemeRegistry {
         families: vec![
             family("zeron", "Helm", vec![zeron_light(), zeron_dark()]),
+            family("midnight", "Midnight", vec![midnight()]),
+            family("coral", "Coral", vec![coral()]),
             family(
                 "vscode-default",
                 "VS Code Default",
@@ -247,7 +249,7 @@ fn zeron_dark() -> ThemeVariant {
         text: "#e8e8ea",
         muted: "#a9a9ae",
         faint: "#85858a",
-        accent: "#8b7cf6",
+        accent: "#ffffff",
         danger: "#f87171",
         warning: "#facc15",
         success: "#34d399",
@@ -281,7 +283,7 @@ fn zeron_light() -> ThemeVariant {
         text: "#303035",
         muted: "#62626a",
         faint: "#797981",
-        accent: "#5b43e8",
+        accent: "#1b1b1d",
         danger: "#dc2626",
         warning: "#a16207",
         success: "#15803d",
@@ -296,6 +298,80 @@ fn zeron_light() -> ThemeVariant {
             "native",
             "https://github.com/valthvn/helm",
             "d138049",
+            "MIT",
+        ),
+    })
+}
+
+fn midnight() -> ThemeVariant {
+    variant(Seeds {
+        id: "midnight",
+        family_id: "midnight",
+        name: "Midnight",
+        appearance: Appearance::Dark,
+        treatment: SurfaceTreatment::Frosted,
+        background: "#0a1a3d",
+        shell: "#081532",
+        raised: "#24386a",
+        card: "#0e2047",
+        text: "#f2f6ff",
+        muted: "#b9c9e6",
+        faint: "#8ba0c8",
+        accent: "#ffd34f",
+        danger: "#ff8a80",
+        warning: "#ffb454",
+        success: "#6ee7a8",
+        terminal_background: "#0a1a3d",
+        ansi: [
+            "#6b7fa8", "#ff8a80", "#6ee7a8", "#ffd34f", "#86b6ff", "#d3a8ff", "#6fdcf0", "#dbe6fb",
+            "#8294bb", "#ffaaa3", "#97f0c0", "#ffe07f", "#a9cbff", "#e2c5ff", "#9be8f6", "#ffffff",
+        ],
+        syntax: [
+            "#8ba0c8", "#ffd34f", "#8fe3b0", "#ffb48a", "#a9cbff", "#7fc4ff", "#e6c1f5", "#f2f6ff",
+            "#b9c9e6", "#ff9f97", "#9be8f6", "#ff8a80",
+        ],
+        source: source(
+            "midnight",
+            "native",
+            "https://github.com/valthvn/helm",
+            "1d1efb2",
+            "MIT",
+        ),
+    })
+}
+
+fn coral() -> ThemeVariant {
+    variant(Seeds {
+        id: "coral",
+        family_id: "coral",
+        name: "Coral",
+        appearance: Appearance::Dark,
+        treatment: SurfaceTreatment::Frosted,
+        background: "#06282c",
+        shell: "#042024",
+        raised: "#17474c",
+        card: "#0a3035",
+        text: "#f0fafa",
+        muted: "#b6d2d3",
+        faint: "#86a9ab",
+        accent: "#ff9d78",
+        danger: "#ff8f8f",
+        warning: "#f7c95c",
+        success: "#7be0a3",
+        terminal_background: "#06282c",
+        ansi: [
+            "#668c8f", "#ff8f8f", "#7be0a3", "#f7c95c", "#83bdf5", "#dcaaf0", "#63d9d9", "#d6eaea",
+            "#7c9fa1", "#ffb0b0", "#a3ecc0", "#fbdb8c", "#a8d2fa", "#e9c8f6", "#93e8e8", "#ffffff",
+        ],
+        syntax: [
+            "#86a9ab", "#ff9d78", "#9be3a8", "#f7c95c", "#8fd6ff", "#7fe0e0", "#f5bfd2", "#f0fafa",
+            "#b6d2d3", "#ffa3a3", "#c9e59a", "#ff8f8f",
+        ],
+        source: source(
+            "coral",
+            "native",
+            "https://github.com/valthvn/helm",
+            "1d1efb2",
             "MIT",
         ),
     })

@@ -1,4 +1,4 @@
--- Nemo, the captain: a grey drawing of each face (tools/nemo_portrait.py), and the sea over it as rows of white waves, each as thick as the drawing is light there. Waves are drawn at the size shown, so they are sharp at any; they stand still, and cost nothing, unless Nemo is doing something.
+-- Nemo, the captain: a grey drawing of each face (tools/nemo_portrait.py), shown as dots straight on the window. The dots are placed at the size shown, so they are sharp at any; they stand still, and cost nothing, unless Nemo is doing something.
 
 local motion = require("@self/motion")
 local locale = require("@self/locale")
@@ -6,7 +6,7 @@ local locale = require("@self/locale")
 local M = {}
 
 export type Mood = "idle" | "listening" | "thinking" | "speaking"
-export type Props = { size: number | () -> number, large: boolean?, id: string?, mood: (() -> Mood)?, decorative: boolean? }
+export type Props = { size: number | () -> number, id: string?, mood: (() -> Mood)?, decorative: boolean? }
 
 local FACES = 5
 local FACE: { [Mood]: number } = { idle = 0, listening = 1, thinking = 2, speaking = 4 }
@@ -14,42 +14,41 @@ local FACE: { [Mood]: number } = { idle = 0, listening = 1, thinking = 2, speaki
 local SAYS = { 3, 4, 3, 0, 4, 3, 4, 0, 3, 0 }
 local SAY_MS = 130
 
--- Waves from top to bottom, their height and length on a drawing 96 wide.
-local SMALL, LARGE = { 26, 0.6, 12 }, { 38, 0.55, 11 }
--- How fast the waves run, how much higher they get, and how often they swell.
-local SEA: { [Mood]: { number } } = {
-	idle = { 0, 0, 0 },
-	listening = { 1.2, 0.9, 2.2 },
-	thinking = { 3.4, 0.35, 0 },
-	speaking = { 5, 1.1, 7 },
+-- How the dots move: how much they swell and how fast, then how strong a light crosses the face and how fast.
+local STIR: { [Mood]: { number } } = {
+	idle = { 0, 0, 0, 0 },
+	listening = { 0.45, 2.4, 0, 0 },
+	thinking = { 0, 0, 0.9, 0.55 },
+	speaking = { 0.2, 7, 0, 0 },
 }
 
-local WAVES = ui.layer_shader([[
-fn nemo_light(at:vec2<f32>,pitch:f32,unit:f32)->f32 {
- var sum=0.;
- for(var i=0;i<6;i++) {
-  let d=vec2(select(-.4,.4,i>2),(f32(i%3)-1.)*.35*pitch);
-  sum+=zgx_sample(clamp(at+d,vec2(.2),vec2(95.8))*unit).r;
- }
- return sum/6.;
+-- One dot a cell, lit where the drawing is lighter than the cell's step of a 4x4 pattern. On a light window the dots are the shadows instead, inside an outline, so the beard stays light.
+local DOTS = ui.layer_shader([[
+fn nemo_step(c:vec2<f32>)->f32 {
+ var steps=array<f32,16>(0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+ return (steps[u32(c.y)%4u*4u+u32(c.x)%4u]+.8)/16.;
 }
 fn layer(input:LayerInput)->vec4<f32> {
- let count=input.params[0].x; let sea=input.params[1];
- let unit=max(input.size.x,1.)/96.;
- let q=input.p/unit;
- let pitch=96./count;
- let swell=1.+sea.y*(.5-.5*cos(input.time*sea.z))+select(0.,sea.y,sea.z==0.);
- let height=input.params[0].y*swell;
- let near=floor(q.y/pitch);
- var ink=0.;
- for(var i=-1;i<2;i++) {
-  let row=near+f32(i);
-  let y=(row+.5)*pitch+height*sin(6.2831853*q.x/input.params[0].z+row*.9-input.time*sea.x);
-  let v=nemo_light(vec2(q.x,y),pitch,unit);
-  let half=select(0.,pitch*(.04+.92*pow(v,1.05))*.5,v>.03);
-  ink=max(ink,clamp((half-abs(q.y-y))*unit*input.scale+.5,0.,1.)*select(0.,1.,v>.03));
+ let pitch=max(round(input.size.x*input.scale/110.),1.);
+ let at=input.p*input.scale;
+ let cell=floor(at/pitch);
+ var light=0.; var there=0.;
+ for(var i=0;i<9;i++) {
+  let s=zgx_sample((cell+(vec2(f32(i%3),f32(i/3))+.5)/3.)*pitch/input.scale);
+  light+=s.r*s.a/9.; there+=s.a/9.;
  }
- return vec4(mix(vec3(.039,.051,.059),vec3(.949,.957,.953),ink),input.color.a);
+ let stir=input.params[1];
+ let across=(cell.x+cell.y*.6)*pitch/(input.size.x*input.scale)/1.6;
+ let band=fract(input.time*stir.w)*1.6-.3;
+ let more=1.+stir.x*(.5-.5*cos(input.time*stir.y))+stir.z*exp(-pow((across-band)/.13,2.));
+ let step=nemo_step(cell);
+ let lit=light*more>step;
+ let shade=((1.-light)*.92+.02)*more>step && there>.5;
+ let edge=there>.08 && there<.92;
+ let on=select(lit,shade||edge,input.params[2].x>.5);
+ let within=at-cell*pitch;
+ let dot=select(1.,clamp(pitch*.82-max(within.x,within.y)+.5,0.,1.),pitch>1.);
+ return vec4(input.params[0].rgb,input.params[0].a*select(0.,dot,on));
 }
 ]], { fps = 24 })
 
@@ -77,9 +76,8 @@ M.Captain = ui.component(function(props: Props): Node
 	local function face(): number
 		return SAYS[said:get()] or FACE[mood()]
 	end
-	local waves = if props.large then LARGE else SMALL
 	-- The clock is fixed when a node is made: running or not are two nodes.
-	local function water(running: boolean): Node
+	local function drawing(running: boolean): Node
 		return ui.div {
 			absolute = true,
 			left = 0,
@@ -87,11 +85,17 @@ M.Captain = ui.component(function(props: Props): Node
 			w = props.size,
 			h = props.size,
 			overflow = "hidden",
-			layer_shader = WAVES,
+			layer_shader = DOTS,
 			layer_clock = running,
 			layer_params = function(): any
-				local sea = SEA[if motion.reduced() then "idle" else mood()]
-				return { { waves[1], waves[2], waves[3], 0 }, { sea[1], sea[2], sea[3], 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }
+				local kind = ui.theme.kind()
+				local light = kind == "light" or kind == "high-contrast-light"
+				return {
+					ui.theme.get("text.primary"),
+					STIR[if motion.reduced() then "idle" else mood()],
+					{ if light then 1 else 0, 0, 0, 0 },
+					{ 0, 0, 0, 0 },
+				}
 			end,
 			ui.image {
 				src = "assets/nemo/faces.png",
@@ -122,20 +126,13 @@ M.Captain = ui.component(function(props: Props): Node
 		h = props.size,
 		shrink = 0,
 		relative = true,
-		overflow = "hidden",
-		rounded = "$radius.full",
-		border = 2,
-		-- A bright ring says "go on, I hear you", told from the other moods at any size.
-		border_color = function(): string
-			return if mood() == "listening" then "$text.primary" else "$border"
-		end,
 		on_visible = function(visible: boolean)
 			seen:set(visible)
 		end,
 		ui.show(moves, function(): Node
-			return water(true)
+			return drawing(true)
 		end, function(): Node
-			return water(false)
+			return drawing(false)
 		end),
 	}
 end)
