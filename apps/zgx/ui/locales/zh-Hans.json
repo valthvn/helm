@@ -2,6 +2,7 @@
   "language": {
     "system": "跟随系统",
     "en": "English",
+    "fr": "Français",
     "zh_hans": "简体中文"
   },
   "time": {
@@ -1440,7 +1441,8 @@
         "limited": "已暂停：额度已用完",
         "untitled": "一个任务",
         "several": "{n} 个任务有新进展",
-        "asks": "Nemo 需要你确认"
+        "asks": "Nemo 需要你确认",
+        "updates": "智能体有可用更新"
       }
     },
     "files": {

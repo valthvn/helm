@@ -4,6 +4,7 @@
 return {
 	["language.system"] = "System",
 	["language.en"] = "English",
+	["language.fr"] = "Français",
 	["language.zh_hans"] = "简体中文",
 	["time.now"] = "now",
 	["time.just_now"] = "just now",

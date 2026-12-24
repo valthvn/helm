@@ -35,7 +35,8 @@ case "${1:-}" in
     log="$(mktemp)"
     cd "$root/apps/zgx"
     status=0
-    "$zgx" test ui 2>&1 | tee "$log" | grep -vE '^warning: Luau was built with its asserts' || status=$?
+    # The tests read English words, and the interface follows the computer's language.
+    LC_ALL=en_US.UTF-8 LANGUAGE=en "$zgx" test ui 2>&1 | tee "$log" | grep -vE '^warning: Luau was built with its asserts' || status=$?
     failed="$(sed -n 's/^FAIL \(.*\) ([^()]*)$/\1/p' "$log" | sort -u)"
     expected="$(listed luau | sort -u)"
     new="$(comm -23 <(printf '%s\n' "$failed") <(printf '%s\n' "$expected") | sed '/^$/d')"

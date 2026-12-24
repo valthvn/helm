@@ -131,6 +131,31 @@ impl Prefs {
     }
 }
 
+/// The notifications' words in the language the app shows, which it keeps in its settings;
+/// English until it has.
+struct Words(serde_json::Value);
+
+impl Words {
+    fn read(data_dir: &Path) -> Self {
+        let kept = std::fs::read(data_dir.join("ui-settings.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+        Self(
+            kept.and_then(|mut value| value.get_mut("notificationWords").map(|words| words.take()))
+                .unwrap_or_default(),
+        )
+    }
+
+    fn say(&self, kind: &str, english: &str) -> String {
+        self.0
+            .get(kind)
+            .and_then(|word| word.as_str())
+            .filter(|word| !word.is_empty())
+            .unwrap_or(english)
+            .to_owned()
+    }
+}
+
 pub(crate) fn asked_outcome(
     prefs_enabled: bool,
     background_only: bool,
@@ -286,7 +311,7 @@ impl Notifier {
             {
                 let title = chat
                     .and_then(|chat| chat.title.clone())
-                    .unwrap_or_else(|| "New session".into());
+                    .unwrap_or_else(|| Words::read(&self.data_dir).say("untitled", "New session"));
                 match ping {
                     Ping::Done if status.indicator == Indicator::Working => {}
                     Ping::Done => {
@@ -294,7 +319,8 @@ impl Notifier {
                             .insert(session.chat_id.clone(), (title, now + DONE_SETTLE));
                     }
                     _ if session.paused_for_quota() => {
-                        self.tell(&title, "Paused: no quota left", &session.chat_id);
+                        let body = Words::read(&self.data_dir).say("limited", "Paused: no quota left");
+                        self.tell(&title, &body, &session.chat_id);
                     }
                     _ => due.push((title, ping, session.chat_id.clone())),
                 }
@@ -325,13 +351,17 @@ impl Notifier {
     }
 
     fn post_due(&mut self, due: Vec<(String, Ping, String)>) {
+        if due.is_empty() {
+            return;
+        }
+        let words = Words::read(&self.data_dir);
         for (title, ping, chat_id) in due {
             let body = match ping {
-                Ping::Done => "Finished",
-                Ping::Request => "Waiting for you",
-                Ping::Attention => "Stopped by an error",
+                Ping::Done => words.say("done", "Finished"),
+                Ping::Request => words.say("input", "Waiting for you"),
+                Ping::Attention => words.say("failed", "Stopped by an error"),
             };
-            self.tell(&title, body, &chat_id);
+            self.tell(&title, &body, &chat_id);
         }
     }
 
@@ -349,7 +379,8 @@ impl Notifier {
             if self.asked.insert(ask.id.clone())
                 && let Some(chat) = chat
             {
-                self.tell("Nemo needs your word", &ask.title, chat);
+                let title = Words::read(&self.data_dir).say("asks", "Nemo needs your word");
+                self.tell(&title, &ask.title, chat);
             }
         }
         self.asked.retain(|id| asks.iter().any(|ask| ask.id == *id));
@@ -387,12 +418,14 @@ impl Notifier {
         } else {
             "Coding agent updates are ready"
         };
+        let title = format!(
+            "{count} agent update{} available",
+            if count == 1 { "" } else { "s" }
+        );
+        let words = Words::read(&self.data_dir);
         (self.post)(
-            &format!(
-                "{count} agent update{} available",
-                if count == 1 { "" } else { "s" }
-            ),
-            body,
+            &words.say("updates_title", &title),
+            &words.say("updates", body),
             Some(zeron_notify::AGENT_UPDATES_TARGET),
         );
     }
@@ -791,6 +824,26 @@ mod tests {
             *posted.lock().unwrap(),
             vec![("Nemo needs your word".into(), "Fix the build".into(), Some("nemo-1".into()))]
         );
+    }
+
+    #[test]
+    fn banners_speak_the_language_the_app_shows() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut notifier, posted, _) = notifier(dir.path());
+        std::fs::write(
+            dir.path().join("ui-settings.json"),
+            r#"{"notificationWords": {"done": "Finie", "asks": ""}}"#,
+        )
+        .unwrap();
+        let chats = [chat("a", "Fix the build", None)];
+        let now = chrono::Utc::now();
+        notifier.sessions(&[session("a", Some("t1"), now)], &chats, now);
+        notifier.sessions(&[session("a", Some("t2"), now)], &chats, now);
+        notifier.flush(now + DONE_SETTLE);
+        let words = Words::read(dir.path());
+        assert_eq!(posted.lock().unwrap()[0].1, "Finie");
+        assert_eq!(words.say("asks", "Nemo needs your word"), "Nemo needs your word");
+        assert_eq!(words.say("input", "Waiting for you"), "Waiting for you");
     }
 
     #[test]

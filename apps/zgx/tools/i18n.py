@@ -44,9 +44,14 @@ PSEUDO = "en-XA"
 
 SAME_OK = re.compile(
     r"^(Helm|Appshots|GitHub|Cloud|Claude|Codex|Claude Code|Gemini|Grok|Cursor|OpenCode|Amp|"
-    r"Git|Slack|Linear|macOS|Mac|iOS|Android|Linux|Windows|Geist|English|简体中文|"
+    r"Git|Slack|Linear|macOS|Mac|iOS|Android|Linux|Windows|Geist|English|Français|简体中文|"
     r"OK|URL|API|PR|SSH|MCP|JSON|PNG|PDF)$"
 )
+
+
+# Languages written in another script than English: any Latin word left stands out.
+# In the others, only a sentence identical to the English counts.
+OWN_SCRIPT = ("zh", "ja", "ko", "ru", "uk", "bg", "el", "ar", "he", "hi", "th")
 
 
 def load(path):
@@ -323,6 +328,7 @@ def cmd_check(strict):
     english_left = 0
     for other in others():
         name = os.path.basename(other)
+        own_script = name.startswith(OWN_SCRIPT)
         data = flat(load(other))
         for k in en:
             if k not in data:
@@ -344,7 +350,12 @@ def cmd_check(strict):
             if a != b:
                 print(f"{name}: {k}: arguments {sorted(b)}, English has {sorted(a)}")
                 bad += 1
-            if v == en[k] and looks_english(v) or (v != en[k] and looks_english(v) and not k.endswith(".terms")):
+            left = looks_english(v)
+            if own_script:
+                english = left and (v == en[k] or not k.endswith(".terms"))
+            else:
+                english = v == en[k] and left and len(left) > 2
+            if english:
                 english_left += 1
                 if strict or os.environ.get("I18N_VERBOSE"):
                     print(f"{name}: still English: {k} = {v!r}")

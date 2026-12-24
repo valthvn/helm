@@ -2,6 +2,7 @@
   "language": {
     "system": "System",
     "en": "English",
+    "fr": "Français",
     "zh_hans": "简体中文"
   },
   "time": {
@@ -1440,7 +1441,8 @@
         "limited": "Paused: no quota left",
         "untitled": "A task",
         "several": "News of {n} tasks",
-        "asks": "Nemo needs your word"
+        "asks": "Nemo needs your word",
+        "updates": "Agent updates are ready"
       }
     },
     "files": {
