@@ -29,7 +29,7 @@ local recipe = ui.variants {
 	defaults = { chosen = false },
 }
 
-return function(props: Props): Node
+return ui.component(function(props: Props): Node
 	local value = props.value
 	local fixed = props.segment
 	local PAD = ui.theme.get("zeron.space.hair") :: number
@@ -97,7 +97,34 @@ return function(props: Props): Node
 		end
 		return true
 	end
-	local SPRING: SpringOptions = { stiffness = 380, damping = 30 }
+	-- What springs is which segment the thumb is on, not its size: it follows a track resized under it at once.
+	local bound = index:peek()
+	local at = ui.use_state(bound)
+	ui.effect(function()
+		local to = index:get()
+		if to == bound then
+			return
+		end
+		bound = to
+		if motion.reduced_now() then
+			at:set(to)
+		else
+			ui.spring_to(at, to, { stiffness = 380, damping = 30 })
+		end
+	end)
+	local function between(of: (number) -> number): number
+		local place = at:get()
+		local from = math.clamp(math.floor(place), 0, math.max(#refs - 2, 0))
+		local a = of(from + 1)
+		return if refs[from + 2] then a + (of(from + 2) - a) * (place - from) else a
+	end
+	local function left(i: number): number
+		local x = 0
+		for j = 1, i - 1 do
+			x += width(j)
+		end
+		return x
+	end
 	local track: ContainerProps = {
 		role = "radiogroup",
 		id = props.id,
@@ -130,20 +157,16 @@ return function(props: Props): Node
 				h = H - PAD * 2,
 				rounded = ui.raw(control.nest(TRACK_RADIUS, PAD), "the track's corner less the thumb's inset: concentric"),
 				bg = "$zeron.segmented.thumb",
-				w = motion.spring(ui.computed(function(): number
-					return width(index:get() + 1)
-				end), SPRING),
-				x = motion.spring(ui.computed(function(): number
-					local x = 0
-					for i = 1, index:get() do
-						x += width(i)
-					end
-					return x
-				end), SPRING),
+				w = function(): number
+					return between(width)
+				end,
+				x = function(): number
+					return between(left)
+				end,
 			}
 		),
 		table.unpack(segments),
 	}
 	control.contain(track, { radius = TRACK_RADIUS, inset = "$zeron.space.hair" })
 	return ui.row(track)
-end
+end)
