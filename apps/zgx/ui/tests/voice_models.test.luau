@@ -113,3 +113,15 @@ test("a replacement that failed leaves dictation on with the model still there",
 	expect(app:state("settings_voice_fetching")).to_be("")
 	expect(app:error()).to_be(nil)
 end)
+
+test("the person's own words are kept, one on each line", function()
+	local app = voice()
+	local BOX = `{PAGE} >> role:textbox "Words, one per line"`
+	app:scroll(PAGE, 1200)
+	app:frames(20)
+	app:click(BOX)
+	app:type(BOX, "Zeron = zero rond")
+	app:frames(5)
+	expect(app:state("settings_voice_words")).to_be("Zeron = zero rond")
+	expect(app:error()).to_be(nil)
+end)

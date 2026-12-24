@@ -2061,6 +2061,13 @@
         "uk": "Ukrainian",
         "vi": "Vietnamese",
         "zh": "Chinese"
+      },
+      "words": {
+        "title": "Your words",
+        "description": "Names Nemo and dictation should write your way: a project, a tool, a person. The usual technical words, such as GitHub, are known already.",
+        "label": "Words, one per line",
+        "placeholder": "Helm\nZeron = zero rond",
+        "hint": "After an equals sign, what is written instead when it’s misheard."
       }
     },
     "mcp": {

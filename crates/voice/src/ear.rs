@@ -198,6 +198,8 @@ const STARTS_OVER: (usize, usize) = (15, 19);
 const BEFORE: usize = ms(500);
 /// This long without a voice, the person has finished.
 const ENDS: usize = ms(700);
+/// This long, they may have finished: what they said so far can be recognised already.
+const PAUSES: usize = ms(200);
 /// A turn is cut here: the models take a minute at most.
 const LONGEST: usize = ms(50_000);
 
@@ -205,6 +207,8 @@ const LONGEST: usize = ms(50_000);
 pub(crate) enum Heard {
     /// Someone began to speak.
     Voice,
+    /// They paused: they may have finished.
+    Pause,
     /// All they said, now that they have finished.
     Turn(Vec<f32>),
 }
@@ -216,6 +220,7 @@ pub(crate) struct Ear {
     looked: usize,
     voiced: VecDeque<bool>,
     quiet: usize,
+    paused: bool,
     speaking: bool,
 }
 
@@ -229,11 +234,19 @@ impl Ear {
             looked: 0,
             voiced: VecDeque::new(),
             quiet: 0,
+            paused: false,
             speaking: false,
         }
     }
     pub(crate) fn echo(&self) -> Echo {
         self.canceller.echo
+    }
+    /// The turn so far, while someone is speaking.
+    pub(crate) fn so_far(&self) -> &[f32] {
+        &self.sound
+    }
+    pub(crate) fn paused(&self) -> bool {
+        self.paused
     }
     pub(crate) fn speaking(&self) -> bool {
         self.speaking
@@ -261,12 +274,17 @@ impl Ear {
                 let still = voice > UNLIKELY;
                 self.quiet = if still { 0 } else { self.quiet + LOOK };
                 if self.quiet >= ENDS || self.sound.len() >= LONGEST {
-                    self.speaking = false;
+                    (self.speaking, self.paused) = (false, false);
                     self.voiced.clear();
                     self.looked = 0;
                     event = Some(Heard::Turn(std::mem::take(&mut self.sound)));
                     break;
                 }
+                let paused = self.quiet >= PAUSES;
+                if paused && !self.paused {
+                    event = Some(Heard::Pause);
+                }
+                self.paused = paused;
                 continue;
             }
             let (enough, among) = if over { STARTS_OVER } else { STARTS };

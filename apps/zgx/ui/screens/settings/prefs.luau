@@ -18,6 +18,8 @@ if M.dictation_model:peek() == "cohere-transcribe-q5" then
 end
 M.dictation_keep = ui.persist("settings_dictation_keep", 300)
 M.dictation_clean = ui.persist("settings_dictation_clean", false)
+-- One on each line (zeron_voice::words).
+M.voice_words = ui.persist("settings_voice_words", "")
 M.escape_stops = ui.persist("settings_escape_stops", false)
 M.open_panel_with_task = ui.persist("settings_open_panel_with_task", true)
 M.close_panel_with_last_tab = ui.persist("settings_close_panel_with_last_tab", true)

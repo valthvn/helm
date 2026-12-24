@@ -297,6 +297,9 @@ local function note(what: string)
 	table.insert(said, what)
 	calls:set(table.concat(said, ","))
 end
+chat_store.interrupt = function(id: string)
+	note(`interrupt:{id}`)
+end
 
 local holding = false
 local held: any = nil
@@ -461,6 +464,7 @@ end
 fixture_chats:set_key("nemo-1", { messages = {}, session = { id = "nemo-1", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/sonnet", model_label = "Sonnet" } })
 fixture_chats:set_key("nemo-2", { messages = {}, session = { id = "nemo-2", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/opus", model_label = "Opus" } })
 local nemo = require("@account/nemo") :: any
+local woken = ui.state("fixture_woken", 0)
 local nemo_chat, nemo_missing = "nemo-1", false
 local brains: any = { next = { harness = "claude-code", model = "sonnet", reasoning = "low" } }
 nemo.open = function(fresh: boolean?): any
@@ -474,6 +478,9 @@ nemo.open = function(fresh: boolean?): any
 	end
 	nemo_chat = if fresh then "nemo-2" else nemo_chat
 	return settle({ chatId = nemo_chat, brain = brains.next })
+end
+nemo.wake = function()
+	woken:set(woken:peek() + 1)
 end
 for _, mood in { "listening", "thinking", "speaking" } do
 	ui.command {
@@ -634,6 +641,10 @@ nemo.speech = function(op: string, args: any?): any
 	elseif op == "ask" then
 		spoke:push(`ask {args.what} {args.title}`)
 		nemo.speaking:set({ phase = "speaking" })
+	elseif op == "wait" then
+		spoke:push(`wait {args.heard}`)
+	elseif op == "warm" then
+		return settle(nil)
 	elseif op == "say" then
 		spoke:push(`{args.heard}|{args.text}|{tostring(args.done)}`)
 		nemo.speaking:set({ phase = "speaking" })
@@ -678,6 +689,10 @@ for id, run in
 	{
 		voice = function() on_line({ phase = "hearing" }) end,
 		words = function() line_hears("Range le port.") end,
+		words_and_voice = function()
+			line_hears("Range le port.")
+			on_line({ phase = "hearing" })
+		end,
 		more = function() line_hears("Et lance les tests.") end,
 		yes = function() line_hears("Oui.", true) end,
 		cut = function() nemo.line:set({ phase = "off", muted = false, error = "No microphone available" }) end,

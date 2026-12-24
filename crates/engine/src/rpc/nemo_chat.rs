@@ -9,6 +9,8 @@ use zeron_proto::{Chat, SandboxLevel};
 struct OpenParams {
     /// Leave the current conversation and start another, on the brain chosen by then.
     fresh: bool,
+    /// The person is about to speak: the brain is started, so that their first words don't wait for it.
+    speaking: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -68,7 +70,11 @@ impl EngineRpc {
         match method {
             methods::OPEN_NEMO => {
                 let p: OpenParams = parse_params(params)?;
-                RpcReply::value(&self.open_nemo(p.fresh).await?)
+                let opened = self.open_nemo(p.fresh).await?;
+                if p.speaking {
+                    self.wake_nemo(&opened.chat_id);
+                }
+                RpcReply::value(&opened)
             }
             methods::GET_NEMO_BRAIN => RpcReply::value(&self.brain_settings().await?),
             methods::SET_NEMO_BRAIN => {
@@ -183,6 +189,18 @@ impl EngineRpc {
 
     pub(super) fn current_nemo(&self) -> Result<Option<Chat>, RpcError> {
         crate::nemo::conversation(&self.workspace, &self.engine_info.device_id).map_err(failed)
+    }
+
+    fn wake_nemo(&self, chat_id: &str) {
+        let Some(request) = self.doc_host.request_from_chat_row(chat_id, "") else { return };
+        let Some(harness) = request.harness.filter(|h| !self.signed_out(*h)) else { return };
+        let (sessions, chat_id) = (self.sessions.clone(), chat_id.to_owned());
+        tokio::spawn(async move {
+            // Not started, the brain starts with the first message, as it does for one that is written.
+            if let Err(error) = sessions.warm_start(&chat_id, harness, request, true).await {
+                tracing::info!(%error, "Nemo's brain wasn't started ahead");
+            }
+        });
     }
 
     async fn open_nemo(&self, fresh: bool) -> Result<NemoChat, RpcError> {

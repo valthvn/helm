@@ -67,6 +67,7 @@ impl Scene {
                     .unwrap()?;
                 Some((i as f32 / 100., event))
             })
+            .filter(|(_, event)| !matches!(event, Heard::Pause))
             .collect()
     }
 }

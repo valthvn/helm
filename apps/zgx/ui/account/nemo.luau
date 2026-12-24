@@ -83,6 +83,11 @@ function M.open(fresh: boolean?): any
 	return ui.call("nemo.open", fresh == true)
 end
 
+-- The person is about to speak: the agent Nemo runs on is started, for the answer not to wait for it.
+function M.wake()
+	ui.call("nemo.wake"):after(function() end, function() end)
+end
+
 function M.brain(): any
 	return ui.call("nemo.brain")
 end

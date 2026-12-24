@@ -25,6 +25,7 @@ search.index(M.ID, ui.t("settings.voice.title"), ui.t("settings.voice.terms"), {
 	{ key = "shortcut", title = ui.t("settings.voice.shortcut.label") },
 	{ key = "nemo_shortcut", title = ui.t("settings.voice.nemo.shortcut") },
 	{ key = "model", title = ui.t("settings.voice.model.title") },
+	{ key = "words", title = ui.t("settings.voice.words.title") },
 	{ key = "nemo_voice", title = ui.t("settings.voice.nemo.title") },
 })
 
@@ -392,6 +393,22 @@ local function shortcut_row(key: string, id: string, label: string, description:
 	})
 end
 
+local function words(): Node
+	return search.anchor("words", ds.Settings.Section {
+		title = ui.t("settings.voice.words.title"),
+		description = ui.t("settings.voice.words.description"),
+		ds.TextArea {
+			value = prefs.voice_words,
+			label = ui.t("settings.voice.words.label"),
+			placeholder = ui.t("settings.voice.words.placeholder"),
+			hint = ui.t("settings.voice.words.hint"),
+			rows = 3,
+			max_rows = 8,
+			w_full = true,
+		},
+	})
+end
+
 local function getting_nemo(): boolean
 	return nemo.voice_download:get().phase == "downloading"
 end
@@ -491,6 +508,7 @@ function M.view(): Node
 			},
 		},
 		model_rows(),
+		words(),
 		nemo_voice(),
 	}
 end

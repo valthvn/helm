@@ -835,3 +835,42 @@ async fn a_switch_of_code_mode_is_never_run_on_the_old_setting() {
     assert_eq!(seen.runs[0].0, "", "a runtime of its own");
     assert!(seen.runs[0].1.code_mode, "run receives code_mode=true");
 }
+
+#[tokio::test]
+async fn nemo_s_brain_is_started_when_the_person_is_about_to_speak_and_goes_on_from_where_it_was() {
+    let rig = rig(true);
+    rig.rpc("SetNemoBrain", serde_json::json!({ "brain": { "harness": HarnessId::ClaudeCode } }))
+        .await;
+    let speak = serde_json::json!({ "speaking": true });
+    let nemo = rig.rpc("OpenNemo", speak.clone()).await["chatId"].as_str().unwrap().to_owned();
+    let started = |n: usize| rig.seen.lock().unwrap().prewarms.len() == n;
+    wait_for("a warm brain", || started(1)).await;
+    wait_for("it to be ready", || !rig.core.sessions.warm_chats().is_empty()).await;
+    // Speaking again renews it.
+    rig.rpc("OpenNemo", speak.clone()).await;
+
+    let request = |prompt: &str| {
+        let chat = rig.core.workspace.chat(&nemo).unwrap().unwrap();
+        let config = chat.config.unwrap();
+        let mut request = ask("mock-1", &chat.cwd.unwrap());
+        request.model = config.model;
+        request.reasoning = config.reasoning;
+        request.sandbox = config.sandbox;
+        request.harness = Some(config.harness);
+        request.prompt = prompt.into();
+        request
+    };
+    rig.queue(&nemo, request("ahoy")).await;
+    let key = rig.warm_key(0);
+    assert_eq!(rig.seen.lock().unwrap().runs[0].0, key);
+    wait_for("its turn ended", || !rig.core.sessions.turn_in_flight(&nemo)).await;
+    rig.core.sessions.interrupt(&nemo).await.ok();
+
+    rig.rpc("OpenNemo", speak).await;
+    wait_for("a second warm brain", || started(2)).await;
+    assert_eq!(rig.seen.lock().unwrap().prewarms[1].1.resume.as_deref(), Some("sess-warm"));
+    rig.queue(&nemo, request("ahoy again")).await;
+    let key = rig.warm_key(1);
+    assert_eq!(rig.seen.lock().unwrap().runs[1].0, key);
+    rig.core.sessions.shutdown().await;
+}

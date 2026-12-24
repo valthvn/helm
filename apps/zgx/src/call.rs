@@ -107,6 +107,7 @@ impl Service {
                 }
                 Event::Words(words) => {
                     self.waiting = self.waiting.saturating_sub(1);
+                    let words = zeron_voice::words::put_right(&words);
                     if !words.is_empty() {
                         said = true;
                         self.n += 1;

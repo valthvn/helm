@@ -1198,6 +1198,14 @@ impl EngineRpc {
         }
     }
 
+    fn signed_out(&self, harness: HarnessId) -> bool {
+        warm_signed_out(
+            self.agent_accounts.watch_snapshots().borrow().as_ref(),
+            harness,
+            |name| std::env::var_os(name).is_some_and(|v| !v.is_empty()),
+        )
+    }
+
     async fn prepare_voice_bridge(
         &self,
         chat: &str,
@@ -2340,11 +2348,7 @@ impl RpcService for EngineRpc {
                 let Some(harness) = p.request.harness else {
                     return Err(RpcError::BadParams("a warm start names its harness".into()));
                 };
-                if warm_signed_out(
-                    self.agent_accounts.watch_snapshots().borrow().as_ref(),
-                    harness,
-                    |name| std::env::var_os(name).is_some_and(|v| !v.is_empty()),
-                ) {
+                if self.signed_out(harness) {
                     self.sessions.warm_stop(&p.chat_id).await;
                     return RpcReply::value(
                         &serde_json::json!({ "outcome": crate::sessions::WarmOutcome::Unsupported }),

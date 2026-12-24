@@ -1355,6 +1355,21 @@ impl SessionsEngine {
         ))
     }
 
+    /// The provider's session a new run of this chat goes on from.
+    fn session_to_resume(
+        &self,
+        chat_id: &str,
+        harness_id: HarnessId,
+        cwd: &str,
+        doc: &SessionDoc,
+    ) -> Option<String> {
+        let live = |id: &String| !self.inner.resume_was_rejected(chat_id, id);
+        self.inner
+            .resume_for(chat_id, cwd, harness_id)
+            .filter(live)
+            .or_else(|| Inner::own_provider_session(doc, harness_id, cwd).filter(live))
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn dispatch_inner(
         &self,
@@ -1597,14 +1612,7 @@ impl SessionsEngine {
 
         let mut resume_injected = false;
         if request.resume.is_none() {
-            let live = |id: &String| !self.inner.resume_was_rejected(chat_id, id);
-            request.resume = self
-                .inner
-                .resume_for(chat_id, &request.cwd, harness_id)
-                .filter(live)
-                .or_else(|| {
-                    Inner::own_provider_session(handle.doc(), harness_id, &request.cwd).filter(live)
-                });
+            request.resume = self.session_to_resume(chat_id, harness_id, &request.cwd, handle.doc());
             resume_injected = request.resume.is_some();
         }
         let revival = revival.map(|mut revival| {
@@ -6516,7 +6524,7 @@ async fn drive_run(
         .and_then(|v| v.parse::<u64>().ok())
         .map(std::time::Duration::from_millis);
     let session_idle = idle_override.unwrap_or(
-        if zeron_proto::voice::is_orchestrator_chat(&chat_id) {
+        if zeron_proto::nemo::is_lead_chat(&chat_id) {
             std::time::Duration::from_secs(5 * 60)
         } else if stops_when_idle {
             AGENT_IDLE_STOP
@@ -6526,7 +6534,7 @@ async fn drive_run(
     );
     let short_window = idle_override.is_none()
         && stops_when_idle
-        && !zeron_proto::voice::is_orchestrator_chat(&chat_id);
+        && !zeron_proto::nemo::is_lead_chat(&chat_id);
     let unwatched_idle = if short_window { UNWATCHED_IDLE_STOP } else { session_idle };
     let mut viewers_changed = inner.viewers.sender().subscribe();
     let subagent_silence = idle_override.map_or(SUBAGENT_SILENCE, |idle| idle * 8);
