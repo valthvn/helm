@@ -38,7 +38,7 @@ fi
 [[ -x "$ENGINE_BIN" ]] || die "no engine at $ENGINE_BIN"
 ENGINE_VERSION="$("$ENGINE_BIN" --version | sed -n 's/^helm-ade-engine //p')"
 [[ "$ENGINE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || die "$ENGINE_BIN didn't say its version"
-LC_ALL=C grep -aq "Multi-device controller for coding agents" "$ENGINE_BIN" ||
+LC_ALL=C grep -aq "Run your coding agents from one place" "$ENGINE_BIN" ||
   die "the $ENGINE_VERSION engine predates the shared command line"
 ENGINE_BUILTINS_DIGEST=""
 if LC_ALL=C grep -aq -- "--builtin-plugins-digest" "$ENGINE_BIN" ||

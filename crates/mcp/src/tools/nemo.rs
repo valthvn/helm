@@ -8,7 +8,7 @@ use zeron_proto::{AgentAccountsSnapshot, Chat, SessionStatus};
 use zeron_rpc::methods;
 
 use super::{
-    ActArgs, AnswerArg, ChatKind, CreateChatArgs, DeviceArgs, ReadChatArgs, RespondArgs, SendArgs, ToolDef, Tools, parse,
+    ActArgs, AnswerArg, ChatKind, CreateChatArgs, ReadChatArgs, RespondArgs, SendArgs, ToolDef, Tools, parse,
 };
 use crate::zeron::{resolve_chat_in, session_for, short};
 
@@ -294,7 +294,7 @@ impl Tools {
     }
 
     async fn nemo_projects(&self) -> anyhow::Result<Value> {
-        let listed = self.list_projects(DeviceArgs { device: None }).await?;
+        let listed = self.list_projects().await?;
         Ok(json!({
             "projects": listed["projects"].as_array().into_iter().flatten().map(|p| json!({
                 "id": p["id"], "name": p["name"], "path": p["path"],
@@ -346,7 +346,7 @@ impl Tools {
     }
 
     async fn nemo_agents(&self) -> anyhow::Result<Value> {
-        let harnesses = self.zeron.harnesses_on(None).await?;
+        let harnesses = self.zeron.harnesses().await?;
         let accounts: AgentAccountsSnapshot = match self.zeron.call(methods::LIST_AGENT_ACCOUNTS, json!({})).await {
             Ok(value) => serde_json::from_value(value).unwrap_or_default(),
             Err(_) => AgentAccountsSnapshot::default(),

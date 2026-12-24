@@ -987,7 +987,7 @@ mod tests {
         }
         for command in [
             "cargo test",
-            "helm-ade tool call list_devices",
+            "helm-ade tool call list_projects",
             "helm-ade mcp call linear list_issues",
             "env RUST_LOG=debug cargo test",
             "/usr/bin/env python3 x.py",

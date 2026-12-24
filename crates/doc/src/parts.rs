@@ -675,28 +675,6 @@ pub fn fold_event_into_parts(out: &mut Vec<MessagePart>, event: &AgentEvent) {
     }
 }
 
-pub fn apply_sidecar_refs(chat_id: &str, parts: &mut [MessagePart]) {
-    for part in parts.iter_mut() {
-        if let MessagePart::Tool {
-            id,
-            resolved: true,
-            output_ref,
-            output_bytes,
-            diff_ref,
-            diff_stats,
-            ..
-        } = part
-        {
-            if output_ref.is_none() && output_bytes.is_some() {
-                *output_ref = Some(format!("{chat_id}/{id}"));
-            }
-            if diff_ref.is_none() && diff_stats.is_some() {
-                *diff_ref = Some(format!("{chat_id}/{id}.diff"));
-            }
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct SidecarPayload {
     pub part_id: String,
@@ -1845,63 +1823,6 @@ mod tests {
                 let stats = diff_stats.as_ref().unwrap();
                 assert_eq!(stats.len(), 1);
                 assert_eq!((stats[0].additions, stats[0].deletions), (1, 1));
-            }
-            other => panic!("unexpected {other:?}"),
-        }
-    }
-
-    #[test]
-    fn sidecar_refs_stamp_once_and_only_where_content_exists() {
-        let mut parts = Vec::new();
-        fold_event_into_parts(
-            &mut parts,
-            &AgentEvent::ToolCall {
-                id: "t1".into(),
-                call: ToolCall::WriteFile {
-                    path: "/w/a".into(),
-                    content: None,
-                },
-            },
-        );
-        apply_sidecar_refs("chat-9", &mut parts);
-        assert!(matches!(
-            &parts[0],
-            MessagePart::Tool {
-                output_ref: None,
-                diff_ref: None,
-                ..
-            }
-        ));
-        fold_event_into_parts(
-            &mut parts,
-            &AgentEvent::ToolResult {
-                id: "t1".into(),
-                is_error: false,
-                output: Some("hello".into()),
-                diff: Some(ToolDiff {
-                    path: "/w/a".into(),
-                    old_text: None,
-                    new_text: "x\n".into(),
-                    start_line: None,
-                    truncated: false,
-                    total_additions: None,
-                    total_deletions: None,
-                }),
-                preview_paths: Vec::new(),
-                image_payloads: Vec::new(),
-                exit_code: None,
-            },
-        );
-        apply_sidecar_refs("chat-9", &mut parts);
-        apply_sidecar_refs("chat-9", &mut parts);
-        match &parts[0] {
-            MessagePart::Tool {
-                output_ref,
-                diff_ref,
-                ..
-            } => {
-                assert_eq!(output_ref.as_deref(), None);
-                assert_eq!(diff_ref.as_deref(), Some("chat-9/t1.diff"));
             }
             other => panic!("unexpected {other:?}"),
         }

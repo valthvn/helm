@@ -1771,7 +1771,7 @@ mod tests {
             exec_tool(&ep_for_mcp, &["list".into()], Some(""), &mut out, &mut err).unwrap();
             let text = String::from_utf8(out).unwrap();
             assert!(text.contains("whoami"), "{text}");
-            assert!(text.contains("list_devices"), "{text}");
+            assert!(text.contains("computer_stats"), "{text}");
             assert!(!text.contains("zeron_discover"), "{text}");
 
             let mut out = Vec::new();

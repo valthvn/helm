@@ -598,7 +598,7 @@ mod tests {
                     MessagePart::Tool {
                         id: "t-cli".into(),
                         call: ToolCall::Exec {
-                            command: "helm-ade tool call list_devices".into(),
+                            command: "helm-ade tool call list_projects".into(),
                         },
                         is_error: false,
                         resolved: true,

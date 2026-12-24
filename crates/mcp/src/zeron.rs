@@ -10,12 +10,11 @@ use zeron_doc::{
     TranscriptWindowInfo, apply_transcript_frame,
 };
 use zeron_proto::{
-    Chat, Device, HarnessId, Model, ReasoningLevel, Session, SessionStatus, Space, SteeringMode,
+    Chat, HarnessId, Model, ReasoningLevel, Session, SessionStatus, Space, SteeringMode,
 };
 use zeron_rpc::{RpcClient, RpcError, RpcSubscription, connect_ipc_as_agent, methods};
 
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(15);
-const HOST_READ_TIMEOUT: Duration = Duration::from_secs(5);
 const RESUBSCRIBE_DELAY: Duration = Duration::from_millis(300);
 
 const TRANSCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
@@ -316,10 +315,6 @@ impl Zeron {
         self.call(methods::ENGINE_INFO, json!({})).await
     }
 
-    pub async fn devices(&self) -> anyhow::Result<Vec<Device>> {
-        self.snapshot_as(methods::WATCH_DEVICES, json!({})).await
-    }
-
     pub async fn spaces(&self) -> anyhow::Result<Vec<Space>> {
         self.snapshot_as(methods::WATCH_SPACES, json!({})).await
     }
@@ -333,26 +328,14 @@ impl Zeron {
     }
 
     pub async fn harnesses(&self) -> anyhow::Result<Vec<HarnessInfo>> {
-        self.harnesses_on(None).await
-    }
-
-    pub async fn harnesses_on(&self, device: Option<&str>) -> anyhow::Result<Vec<HarnessInfo>> {
-        let mut params = json!({});
-        if let Some(device) = device {
-            params["targetDeviceId"] = json!(device);
-        }
         let value = self
-            .call(methods::LIST_HARNESSES, params.clone())
+            .call(methods::LIST_HARNESSES, json!({}))
             .await
-            .with_context(|| format!("harness catalog on device {}", device.unwrap_or("local")))?;
-        let mut harnesses: Vec<HarnessInfo> = serde_json::from_value(value).with_context(|| {
-            format!(
-                "ListHarnesses: unexpected catalog on device {}",
-                device.unwrap_or("local")
-            )
-        })?;
+            .context("harness catalog")?;
+        let mut harnesses: Vec<HarnessInfo> = serde_json::from_value(value)
+            .context("ListHarnesses: unexpected catalog")?;
         let accounts = self
-            .call(methods::LIST_AGENT_ACCOUNTS, params)
+            .call(methods::LIST_AGENT_ACCOUNTS, json!({}))
             .await
             .ok()
             .and_then(|v| serde_json::from_value::<zeron_proto::AgentAccountsSnapshot>(v).ok());
@@ -370,62 +353,15 @@ impl Zeron {
     }
 
     pub async fn models(&self, harness: HarnessId) -> anyhow::Result<Vec<Model>> {
-        self.models_on(harness, None).await
-    }
-
-    pub async fn models_on(
-        &self,
-        harness: HarnessId,
-        device: Option<&str>,
-    ) -> anyhow::Result<Vec<Model>> {
-        let mut params = json!({ "harness": harness });
-        if let Some(device) = device {
-            params["targetDeviceId"] = json!(device);
-        }
         let value = self
-            .call(methods::LIST_MODELS, params)
+            .call(methods::LIST_MODELS, json!({ "harness": harness }))
             .await
-            .with_context(|| format!("model catalog on device {}", device.unwrap_or("local")))?;
-        serde_json::from_value(value).with_context(|| {
-            format!(
-                "ListModels: unexpected catalog on device {}",
-                device.unwrap_or("local")
-            )
-        })
+            .context("model catalog")?;
+        serde_json::from_value(value).context("ListModels: unexpected catalog")
     }
 
     pub async fn transcript(&self, chat_id: &str) -> anyhow::Result<Vec<SessionMessageEntry>> {
-        self.transcript_on(chat_id, None).await
-    }
-
-    pub async fn window_of(&self, chat: &Chat, window: TranscriptWindow) -> anyhow::Result<TranscriptView> {
-        if self.local_device_id().await.ok().as_deref() == Some(chat.device_id.as_str()) {
-            return self.transcript_window(&chat.id, None, window).await;
-        }
-        match tokio::time::timeout(
-            HOST_READ_TIMEOUT,
-            self.transcript_window(&chat.id, Some(&chat.device_id), window.clone()),
-        )
-        .await
-        {
-            Ok(Ok(view)) => Ok(view),
-            Ok(Err(err)) => {
-                tracing::debug!(chat = %chat.id, error = %err, "host transcript unavailable; reading the local replica");
-                self.transcript_window(&chat.id, None, window).await
-            }
-            Err(_) => {
-                tracing::debug!(chat = %chat.id, "host transcript slow; reading the local replica");
-                self.transcript_window(&chat.id, None, window).await
-            }
-        }
-    }
-
-    pub async fn transcript_on(
-        &self,
-        chat_id: &str,
-        device: Option<&str>,
-    ) -> anyhow::Result<Vec<SessionMessageEntry>> {
-        let mut follow = self.open_transcript(chat_id, device, None).await?;
+        let mut follow = self.open_transcript(chat_id, None).await?;
         tokio::time::timeout(TRANSCRIPT_TIMEOUT, follow.next())
             .await
             .map_err(|_| no_transcript())??;
@@ -435,10 +371,9 @@ impl Zeron {
     pub async fn transcript_window(
         &self,
         chat_id: &str,
-        device: Option<&str>,
         window: TranscriptWindow,
     ) -> anyhow::Result<TranscriptView> {
-        let mut follow = self.open_transcript(chat_id, device, Some(window)).await?;
+        let mut follow = self.open_transcript(chat_id, Some(window)).await?;
         tokio::time::timeout(TRANSCRIPT_TIMEOUT, follow.next())
             .await
             .map_err(|_| no_transcript())??;
@@ -448,22 +383,17 @@ impl Zeron {
     pub async fn follow_transcript(
         &self,
         chat_id: &str,
-        device: Option<&str>,
         window: TranscriptWindow,
     ) -> anyhow::Result<TranscriptFollow> {
-        self.open_transcript(chat_id, device, Some(window)).await
+        self.open_transcript(chat_id, Some(window)).await
     }
 
     async fn open_transcript(
         &self,
         chat_id: &str,
-        device: Option<&str>,
         window: Option<TranscriptWindow>,
     ) -> anyhow::Result<TranscriptFollow> {
         let mut params = json!({ "chatId": chat_id });
-        if let Some(device) = device {
-            params["targetDeviceId"] = json!(device);
-        }
         if let Some(window) = &window {
             params["window"] = json!(window);
         }
@@ -528,72 +458,8 @@ impl Zeron {
         resolve_space_in(&spaces, key.trim())
     }
 
-    pub async fn resolve_target(
-        &self,
-        project: Option<&str>,
-        device: Option<&str>,
-    ) -> anyhow::Result<(Option<Space>, String)> {
-        let device = device.map(str::trim).filter(|d| !d.is_empty());
-        let host = match device {
-            Some(key) => Some(self.resolve_device_id(Some(key)).await?),
-            None => None,
-        };
-        if let Some(project) = project {
-            let mut spaces = self.spaces().await?;
-            if let Some(host) = &host {
-                if let Some(space) = spaces.iter().find(|s| s.id == project.trim()) {
-                    anyhow::ensure!(
-                        space.device_id == *host,
-                        "project {} belongs to device {}, not device {host}",
-                        space.id,
-                        space.device_id
-                    );
-                }
-                spaces.retain(|s| s.device_id == *host);
-            }
-            let space = resolve_space_in(&spaces, project.trim())?;
-            return Ok((Some(space.clone()), space.device_id));
-        }
-        Ok((
-            None,
-            match host {
-                Some(host) => host,
-                None => self.local_device_id().await?,
-            },
-        ))
-    }
-
-    pub async fn resolve_device_id(&self, key: Option<&str>) -> anyhow::Result<String> {
-        let Some(key) = key.map(str::trim).filter(|k| !k.is_empty()) else {
-            return self.local_device_id().await;
-        };
-        let devices = self.devices().await?;
-        if let Some(device) = devices.iter().find(|d| d.id == key) {
-            return Ok(device.id.clone());
-        }
-        let by_name: Vec<&Device> = devices
-            .iter()
-            .filter(|d| d.name.eq_ignore_ascii_case(key))
-            .collect();
-        match by_name.as_slice() {
-            [one] => Ok(one.id.clone()),
-            [] => bail!(
-                "no device matches {key:?}; known: {}",
-                devices
-                    .iter()
-                    .map(|d| format!("{} ({})", d.name, d.id))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            many => bail!(
-                "{} devices are named {key:?}; use an id: {}",
-                many.len(),
-                many.iter()
-                    .map(|d| d.id.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        }
+    pub async fn resolve_project(&self, project: &str) -> anyhow::Result<Space> {
+        resolve_space_in(&self.spaces().await?, project.trim())
     }
 
     pub async fn wait_for_turn(
@@ -858,7 +724,7 @@ pub fn resolve_space_in(spaces: &[Space], key: &str) -> anyhow::Result<Space> {
             candidates.len(),
             candidates
                 .iter()
-                .map(|s| format!("{} (id {}, device {})", s.path, s.id, s.device_id))
+                .map(|s| format!("{} (id {})", s.path, s.id))
                 .collect::<Vec<_>>()
                 .join(", ")
         );
@@ -1090,13 +956,14 @@ mod tests {
 
     #[test]
     fn repeated_exact_paths_and_names_do_not_select_the_first_project() {
-        let mut remote = space("s2", "/repo/comet", Some("remote"));
-        remote.device_id = "other-device".into();
-        let spaces = [space("s1", "/repo/comet", None), remote];
+        let spaces = [
+            space("s1", "/repo/comet", None),
+            space("s2", "/repo/comet", Some("again")),
+        ];
         let err = resolve_space_in(&spaces, "/repo/comet/")
             .unwrap_err()
             .to_string();
-        for candidate in ["s1", "s2", "dev", "other-device"] {
+        for candidate in ["s1", "s2"] {
             assert!(err.contains(candidate), "{err}");
         }
         let spaces = [

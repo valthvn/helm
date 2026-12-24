@@ -25,7 +25,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         ToolDef {
             name: REQUEST_MCP_CHANGE,
             description: concat!(
-                "Ask to change the person's MCP servers: add one (a preset by id, a remote server by https URL that signs in with OAuth or needs nothing, or a command run on this device), remove one, or turn one on or off (by id or agentName, from list_mcp_servers). ",
+                "Ask to change the person's MCP servers: add one (a preset by id, a remote server by https URL that signs in with OAuth or needs nothing, or a command run on this computer), remove one, or turn one on or off (by id or agentName, from list_mcp_servers). ",
                 "Nothing changes until the person allows it in Helm's window, which shows them what you asked and why: you can't allow it for them. ",
                 "Once allowed, a server that signs in opens its sign-in in their browser. ",
                 "A server that takes an API key can't be asked for (it would carry the key): ask the person to add it in Settings → MCP. ",
@@ -38,7 +38,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                     "preset": { "type": "string", "description": "add: a preset's id (list_mcp_servers' presets), e.g. linear." },
                     "url": { "type": "string", "description": "add: a remote MCP server's https URL." },
                     "auth": { "type": "string", "enum": ["oauth", "none"], "description": "add with url: how it signs in (default oauth)." },
-                    "command": { "type": "string", "description": "add: a command that runs a stdio MCP server on this device, e.g. npx." },
+                    "command": { "type": "string", "description": "add: a command that runs a stdio MCP server on this computer, e.g. npx." },
                     "args": { "type": "array", "items": { "type": "string" }, "description": "add with command: its arguments." },
                     "name": { "type": "string", "description": "add: its name (a preset's own when omitted)." },
                     "account": { "type": "string", "description": "add: a name for the account (Work, Personal), for a service connected more than once." },

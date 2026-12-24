@@ -79,7 +79,7 @@ impl PluginTools {
 
     fn listed(&self) -> Vec<ListedTool> {
         let device = match self.device.name.trim() {
-            "" => "this device",
+            "" => "this computer",
             name => name,
         };
         self.tools
@@ -143,7 +143,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
     vec![
         ToolDef {
             name: CREATE_PLUGIN,
-            description: "Create a Helm plugin on this device: a folder with a manifest (zeron-plugin.json), init.luau to edit, and zeron.luau, the SDK. Helm signs it as yours and loads it, and re-signs and reloads it as you save; the person allows once, in Helm, any permissions it asks for. `id` is lowercase letters, digits and dashes (2-40). `permissions` are what the plugin may do (ui.add, ui.change, ui.replace, profile.read, sessions.read, messages.read, account.email, files.read, panel.tabs, pages.add, github, github.write, navigate, compose, draft, network, clipboard, files, web, windows, tools, devices, native, commands: with a manifest `commands` list of programs it runs, as you). The reply links the authoring guide (`guide`): read it before writing.",
+            description: "Create a Helm plugin on this computer: a folder with a manifest (zeron-plugin.json), init.luau to edit, and zeron.luau, the SDK. Helm signs it as yours and loads it, and re-signs and reloads it as you save; the person allows once, in Helm, any permissions it asks for. `id` is lowercase letters, digits and dashes (2-40). `permissions` are what the plugin may do (ui.add, ui.change, ui.replace, profile.read, sessions.read, messages.read, account.email, files.read, panel.tabs, pages.add, github, github.write, navigate, compose, draft, network, clipboard, files, web, windows, tools, devices, native, commands: with a manifest `commands` list of programs it runs, as you). The reply links the authoring guide (`guide`): read it before writing.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -157,12 +157,12 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: LIST_PLUGINS,
-            description: "Helm plugins on this device: id, name, status (on, off, pending review, tampered, broken), who made it, and its folder.",
+            description: "Helm plugins on this computer: id, name, status (on, off, pending review, tampered, broken), who made it, and its folder.",
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDef {
             name: PLUGIN_STATUS,
-            description: "Where a Helm plugin's UI landed, to check your work without a person: its status (on, off, pending review, tampered, broken, and why), what it was allowed, and, from Helm's window on this device, each zeron.place it made (its selector, how, how many elements it matched and their boxes in the window), what its row in Settings says (a node that needs what its place doesn't give, places this template doesn't have, an error that stopped it) and its pages. With snapshot: true, also a PNG of the window cut to around its nodes (the whole window when none shows): read the file at `snapshot` to look. Edit the plugin, save, and ask again.",
+            description: "Where a Helm plugin's UI landed, to check your work without a person: its status (on, off, pending review, tampered, broken, and why), what it was allowed, and, from Helm's window on this computer, each zeron.place it made (its selector, how, how many elements it matched and their boxes in the window), what its row in Settings says (a node that needs what its place doesn't give, places this template doesn't have, an error that stopped it) and its pages. With snapshot: true, also a PNG of the window cut to around its nodes (the whole window when none shows): read the file at `snapshot` to look. Edit the plugin, save, and ask again.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -214,12 +214,12 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: LIST_TEMPLATES,
-            description: "Helm's templates on this device. A template is a whole copy of Helm's interface (its Luau app: app.luau, screens/, ds/, assets/) that you can rewrite; it inherits Helm's own for any file it lacks. Each one's id, name, folder, whether it's the one in use, and its status: ok, errors (some files fall back to Helm's own; template_status says why), out_of_date (made for another version of Helm: Helm has updated since; template_status names the files whose Helm original changed) or broken. Helm's own comes first. One installed from someone's package (import_template) has `imported` (who signed it); packages waiting for the person to allow them are under `pending`.",
+            description: "Helm's templates on this computer. A template is a whole copy of Helm's interface (its Luau app: app.luau, screens/, ds/, assets/) that you can rewrite; it inherits Helm's own for any file it lacks. Each one's id, name, folder, whether it's the one in use, and its status: ok, errors (some files fall back to Helm's own; template_status says why), out_of_date (made for another version of Helm: Helm has updated since; template_status names the files whose Helm original changed) or broken. Helm's own comes first. One installed from someone's package (import_template) has `imported` (who signed it); packages waiting for the person to allow them are under `pending`.",
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDef {
             name: CREATE_TEMPLATE,
-            description: "Make a new template on this device: a whole copy of Helm's interface (or of another template, with `from`) in its own folder, to rewrite. Returns its folder, its files and a short map of the app. Delete any file to inherit Helm's own. While Helm is open and the template is in use (use_template), each edit shows live as you save it. A file with an error falls back to Helm's own for that file, and template_status says why. `id` is lowercase letters, digits and dashes (2-40). The reply links the authoring guide (`guide`): read it before writing.",
+            description: "Make a new template on this computer: a whole copy of Helm's interface (or of another template, with `from`) in its own folder, to rewrite. Returns its folder, its files and a short map of the app. Delete any file to inherit Helm's own. While Helm is open and the template is in use (use_template), each edit shows live as you save it. A file with an error falls back to Helm's own for that file, and template_status says why. `id` is lowercase letters, digits and dashes (2-40). The reply links the authoring guide (`guide`): read it before writing.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -232,7 +232,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: USE_TEMPLATE,
-            description: "Run Helm's window with a template: it switches live while Helm is open. `zeron` is Helm's own interface. Only templates installed on this device can be used. Unless the person has kept this template in Helm, it runs as a preview (`preview`): Helm shows them a bar to Keep or Revert it, and holds back what only a kept template may do until they keep it. You can't keep it for them; ask them to look.",
+            description: "Run Helm's window with a template: it switches live while Helm is open. `zeron` is Helm's own interface. Only templates installed on this computer can be used. Unless the person has kept this template in Helm, it runs as a preview (`preview`): Helm shows them a bar to Keep or Revert it, and holds back what only a kept template may do until they keep it. You can't keep it for them; ask them to look.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -270,7 +270,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: EXPORT_TEMPLATE,
-            description: "Share a template: save it as one signed .zeron-template file, signed with this device's key (the person's Helm account vouches for it, as for their plugins). It holds the template's own files and its preview; the files no template may replace (screens/plugins, screens/templates, account/, .luaurc) are left out. Helm's own can't be exported. It's saved in Helm's exports folder (an earlier export of it there is replaced). Returns the file's path, how many files it holds and the key that signed it.",
+            description: "Share a template: save it as one signed .zeron-template file, signed with this computer's key (the person's Helm account vouches for it, as for their plugins). It holds the template's own files and its preview; the files no template may replace (screens/plugins, screens/templates, account/, .luaurc) are left out. Helm's own can't be exported. It's saved in Helm's exports folder (an earlier export of it there is replaced). Returns the file's path, how many files it holds and the key that signed it.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -281,7 +281,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: IMPORT_TEMPLATE,
-            description: "Install a template from a .zeron-template file (`path`) or a link (`url`: to a .zeron-template file, or a GitHub repository or release with one; a template from a link is checked there for updates). Helm checks its signature over every file first: an unsigned or changed package is refused. One signed on this device installs at once (using it still runs as a preview until the person keeps it). Anyone else's waits for the person: a template runs as Helm's own code with all its powers, so they must allow it in Helm's window (Templates shows it waiting, with who signed it); you can't allow it for them. The reply says which: `installed` (its id), or `pending` with `needs_consent`. Files no template may replace are never installed (`ignored` names them). list_templates shows it once installed.",
+            description: "Install a template from a .zeron-template file (`path`) or a link (`url`: to a .zeron-template file, or a GitHub repository or release with one; a template from a link is checked there for updates). Helm checks its signature over every file first: an unsigned or changed package is refused. One signed on this computer installs at once (using it still runs as a preview until the person keeps it). Anyone else's waits for the person: a template runs as Helm's own code with all its powers, so they must allow it in Helm's window (Templates shows it waiting, with who signed it); you can't allow it for them. The reply says which: `installed` (its id), or `pending` with `needs_consent`. Files no template may replace are never installed (`ignored` names them). list_templates shows it once installed.",
             input_schema: json!({
                 "type": "object",
                 "properties": {

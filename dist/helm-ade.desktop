@@ -2,7 +2,7 @@
 Type=Application
 Name=Helm
 GenericName=Coding Agent Controller
-Comment=Multi-device controller for coding agents
+Comment=Run your coding agents from one place
 Exec=helm-ade %u
 TryExec=helm-ade
 Icon=helm-ade

@@ -36,7 +36,6 @@ TEXT_GLOBS = [
     r"^scripts/[^/]+\.sh$",
 ]
 TEXT_LEFT_OUT = {
-    "docs/PARITY.md",
     "docs/chat2-sync.md",
     "docs/performance-workspace-search.md",
     "docs/mobile-polish.md",

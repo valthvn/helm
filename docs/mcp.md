@@ -1,7 +1,7 @@
 # Zeron MCP server
 
 `zeron mcp` serves the Model Context Protocol on stdin/stdout and proxies every
-tool into the running engine's localhost IPC (`ws://127.0.0.1:$ZERON_IPC_PORT`,
+tool into the running engine's localhost IPC (`ws://127.0.0.1:$HELM_ADE_IPC_PORT`,
 default 27654) — the same `zeron_rpc` surface the headed app
 dials. It is a subcommand of the one `zeron` binary: no Node runtime, no extra
 install, a few MB resident.
@@ -18,13 +18,13 @@ originating chat in the environment:
 
 | Variable                | Meaning                                                  |
 | ----------------------- | -------------------------------------------------------- |
-| `ZERON_IPC_PORT`        | Engine to proxy (default 27654).                         |
-| `ZERON_IPC_TOKEN_FILE`  | The engine's IPC bearer file (see below).                |
-| `ZERON_CHAT_ID`         | The chat whose agent spawned this server.                |
-| `ZERON_DEVICE_ID`       | That chat's host device.                                 |
-| `ZERON_SIDE_CHATS_ONLY` | `1`: the agent has no subagent tools of its own (below). |
+| `HELM_ADE_IPC_PORT`        | Engine to proxy (default 27654).                         |
+| `HELM_ADE_IPC_TOKEN_FILE`  | The engine's IPC bearer file (see below).                |
+| `HELM_ADE_CHAT_ID`         | The chat whose agent spawned this server.                |
+| `HELM_ADE_DEVICE_ID`       | That chat's host device.                                 |
+| `HELM_ADE_SIDE_CHATS_ONLY` | `1`: the agent has no subagent tools of its own (below). |
 
-`ZERON_SIDE_CHATS_ONLY=1`: the host device turned the provider's native
+`HELM_ADE_SIDE_CHATS_ONLY=1`: the host device turned the provider's native
 subagents off (Settings → Providers), so `initialize` tells the agent to
 delegate with `create_chats`. Never set for a chat that has a parent, nor
 for one whose host doesn't know its parent yet.
@@ -41,16 +41,16 @@ constant time) and is refused with `401` otherwise; the browser `Origin`
 rejection (`403`) still applies on top. In-process (in-memory) transports are
 unaffected.
 
-Clients resolve the token at every dial — `$ZERON_IPC_TOKEN`, then the file
-named by `$ZERON_IPC_TOKEN_FILE`, then `{ZERON_DATA_DIR or ~/.zeron}/ipc-token`
+Clients resolve the token at every dial — `$HELM_ADE_IPC_TOKEN`, then the file
+named by `$HELM_ADE_IPC_TOKEN_FILE`, then `{HELM_ADE_DATA_DIR or ~/.helm-ade}/ipc-token`
 (`zeron_rpc::connect_ipc`) — so they follow the rotation across engine
 restarts. The engine hands injected servers the file PATH
-(`ZERON_IPC_TOKEN_FILE`), never the token itself: Claude receives this env on
+(`HELM_ADE_IPC_TOKEN_FILE`), never the token itself: Claude receives this env on
 its command line (`--mcp-config <inline json>`), which other local users can
 read with `ps`. A client run against a different data dir (e.g. a viewport on
-a daemon's port) sets `ZERON_IPC_TOKEN_FILE` to the daemon's file.
+a daemon's port) sets `HELM_ADE_IPC_TOKEN_FILE` to the daemon's file.
 
-When `ZERON_CHAT_ID` is set, every `send_message` is prefixed with a
+When `HELM_ADE_CHAT_ID` is set, every `send_message` is prefixed with a
 `[Message from Zeron chat <title> (<id8>) …]` line so the receiving agent and the
 human reading that transcript can tell an agent-to-agent message from a typed
 one, and the server refuses to message its own chat. The transcript renders
@@ -70,7 +70,7 @@ instructions in the stored prompt for agents.
 
 `kind: "chat"` with a nonempty `parent`, `kind: "side"` without an origin/parent,
 and unknown kinds fail before any writes. Empty `parent` uses the default.
-The creation result includes the effective `kind`, `chatId`, `deviceId`,
+The creation result includes the effective `kind`, `chatId`,
 `project` and `parentChatId`. Kind is derived from the parent; it is not persisted.
 
 Children record `Chat.parent_chat_id` (proto) ⇄ `parentChatId` on the registry
@@ -79,7 +79,7 @@ Delegation is one level deep: a chat that has a parent creates no chats at all,
 and a new chat's parent (the origin, or an explicit `parent`) must be top-level.
 Standalone sessions have no parent.
 
-For children, `parent` (id, prefix, or title) overrides the origin (`ZERON_CHAT_ID`).
+For children, `parent` (id, prefix, or title) overrides the origin (`HELM_ADE_CHAT_ID`).
 `list_chats { parent }` returns children, and chat summaries carry `parentChatId`.
 Rows from older engines read as parentless; a dangling parent id is tolerated.
 
@@ -145,16 +145,15 @@ can return `interrupted`; a lost host is never interpreted as successful
 completion. See [agent and terminal status](program-status.md).
 
 Chats are referenced by full id, a unique id prefix, or an exact title.
-Projects by id, path, display name, or unique path suffix. Devices by id or
-name (default: the local engine's device).
+Projects by id, path, display name, or unique path suffix.
 
 | Tool               | Engine calls                                              |
 | ------------------ | --------------------------------------------------------- |
-| `whoami`           | `LocalDevice`, `EngineInfo`, origin chat summary          |
-| `list_devices`     | `WatchDevices` snapshot                                   |
+| `whoami`           | `EngineInfo`, origin chat summary                         |
+| `computer_stats`   | `DeviceStats`                                             |
 | `list_projects`    | `WatchSpaces` snapshot                                    |
-| `list_harnesses`   | `ListHarnesses` + `ListAgentAccounts` (`targetDeviceId?`) |
-| `list_models`      | `ListModels {harness, targetDeviceId?}`                                    |
+| `list_harnesses`   | `ListHarnesses` + `ListAgentAccounts`                     |
+| `list_models`      | `ListModels {harness}`                                    |
 | `list_chats`       | `WatchChats` + `WatchSessions` snapshots (status merged)  |
 | `get_chat`         | above + `WatchDocMessages` opening frame (pending input)  |
 | `create_chat`      | `Mutate createChat` (+ `renameChat`; optional first send) |
@@ -195,9 +194,9 @@ between turns are labeled **Send next** in the composer.
 The opt-in `steering_live` engine test checks a rapid burst, foreground and
 background process survival, retained context, exactly-once effects, and ordered
 normal queue delivery. For Claude, Cursor and Codex it additionally requires the
-burst to finish within the original turn. Set `ZERON_TEST_BURST=6` to reproduce a
-six-message burst; select an inexpensive model with `ZERON_TEST_MODEL` and the
-harness with `ZERON_TEST_HARNESS`. Codex is checked for child survival during
+burst to finish within the original turn. Set `HELM_ADE_TEST_BURST=6` to reproduce a
+six-message burst; select an inexpensive model with `HELM_ADE_TEST_MODEL` and the
+harness with `HELM_ADE_TEST_HARNESS`. Codex is checked for child survival during
 the active tool: its runtime cleans up background jobs on normal tool completion
 even without steering. Other providers also check a job that outlives that tool.
 
@@ -215,7 +214,7 @@ done (this was the one bug the first live run found).
 
 ### Visual replies
 
-`show_visual` is listed only when `ZERON_CHAT_ID` is set: it shows an
+`show_visual` is listed only when `HELM_ADE_CHAT_ID` is set: it shows an
 interactive visual (chart, table, dashboard, diagram, simulation, 3D view)
 inline in the calling chat, above the agent's final reply. A visual is a Luau
 script, not a web page. The script builds its data and state once and returns a
@@ -294,51 +293,41 @@ from the chat's own folder only and never copied (see
 an agent about that: the tool description and server instructions name only
 `show_image`, and no harness prompt changes.
 
-## Selecting a host and project
+## Choosing a project and a harness
 
-`list_projects {device?}` filters by device id or exact name; without arguments
-it lists all projects. `list_harnesses {device?}` and
-`list_models {harness, device?}` query the selected host with `targetDeviceId`;
-without `device` they retain the local engine catalogs.
+`list_projects`, `list_harnesses` and `list_models {harness}` say what there is
+to choose from. A chat created without a project gets a scratch folder of its
+own, unless `cwd` is given. Repeated names are errors with candidate ids; use
+ids from discovery.
 
-For creation, project alone determines the host. Device alone creates a session
-without a project on that device. With both, the project is resolved **within**
-the selected device, and a project id belonging to another device is rejected.
-Neither argument means a projectless session on the local engine. Repeated names
-or paths are errors with candidate ids and devices; use ids from discovery.
-
-Before writing, creation checks the chosen engine's harness catalog, chooses
-its connected default (Claude Code when connected, otherwise the first connected
-non-mock harness, falling back to an available provider), and validates any
-explicit model against that host's catalog.
-An explicit harness must be offered, installed and enabled. Catalog failures,
-including model lookup failures, are returned with the device id; there is no
-fallback to the local catalog. A successful remote query checks reachability;
-`lastSeenAt` alone does not establish that an engine is online.
+Before writing, creation checks the harness catalog, chooses the connected
+default (Claude Code when connected, otherwise the first connected non-mock
+harness, falling back to an available provider), and validates any explicit
+model against that harness's models. An explicit harness must be offered,
+installed and enabled. Catalog failures, including model lookup failures, are
+returned as errors.
 
 Discover and launch a standalone session:
 
 ```text
-list_devices {}
-list_projects { device: "<device-id>" }
-list_harnesses { device: "<device-id>" }
-list_models { device: "<device-id>", harness: "codex" }
+list_projects {}
+list_harnesses {}
+list_models { harness: "codex" }
 create_chat {
   kind: "chat",
-  device: "<device-id>",
   project: "<project-id>",
   harness: "codex",
-  model: "<model-id from that host's catalog>",
+  model: "<model-id from list_models>",
   title: "Implement feature",
   prompt: "Implement the feature...",
   wait: false
 }
 ```
 
-Without a project (the host uses its home directory unless `cwd` is given):
+Without a project:
 
 ```json
-{"kind":"chat", "device":"<device-id>", "harness":"codex", "prompt":"Reply with pong", "wait":true}
+{"kind":"chat", "harness":"codex", "prompt":"Reply with pong", "wait":true}
 ```
 
 A mixed `create_chats` batch, with an origin chat or explicit top-level parent:
@@ -346,15 +335,13 @@ A mixed `create_chats` batch, with an origin chat or explicit top-level parent:
 ```json
 {
   "requests": [
-    {"kind":"chat", "device":"<device-id>", "project":"<project-id>", "title":"Feature", "prompt":"Implement the feature"},
+    {"kind":"chat", "project":"<project-id>", "title":"Feature", "prompt":"Implement the feature"},
     {"kind":"side", "parent":"<parent-chat-id>", "project":"<project-id>", "prompt":"Review the API"}
   ]
 }
 ```
 
-The first prompt and later sends use durable chat commands drained by the host.
-Transcript reads target the chat's host; session status comes from the shared
-registry. Sends remember the session and existing message ids on the MCP connection before
+The first prompt and later sends use durable chat commands. Sends remember the session and existing message ids on the MCP connection before
 sending, so a subsequent `wait_for_turn` after `wait:false` waits for that send,
 even before a session row appears. A separate MCP server has no send baseline
 and reports the chat's current posture. Creation records the send time before dispatching its first
@@ -370,8 +357,8 @@ The `zeron` server is injected into every real harness (table above), and
 other: Claude Code → Codex and the reverse, or to Cursor, OpenCode, and so on.
 `list_harnesses` marks each provider:
 
-- `available` — installed and enabled on this device.
-- `signedIn` — whether a login for it is present on the selected host
+- `available` — installed and enabled on this computer.
+- `signedIn` — whether a login for it is present
   (`ListAgentAccounts`), or `null` when that could not be determined.
 - `connected` — available and not known to be signed out. This is what a
   delegating agent should choose from; `create_chat` without a `harness` also
@@ -440,7 +427,7 @@ both the MCP transport and engine support concurrent chat runs.
 
 By default, Zeron runs **CLI-first** (`RunRequest.mcp = None`) instead of injecting 58 `mcp__zeron__*` tool schemas (~45 KB / ~12,000+ tokens) and per-chat MCP connections into every agent:
 
-- **Run-scoped stateless CLI (`ZERON_RUN_FILE`)**: every agent run receives `ZERON_RUN_FILE` pointing to a `0600` JSON file (`{"url":"http://127.0.0.1:<port>/mcp","token":"<run-token>"}`) inside a private `0700` per-engine directory (revoked and unlinked when the run's `Grant` drops; the env var name intentionally omits `KEY`/`SECRET`/`TOKEN` so Codex's default shell env policy preserves it), plus `{data_dir}/bin` on `PATH` so `zeron` resolves to the running engine binary. Fast-path std-only subcommands (`crates/mcp/src/cli.rs`) short-circuit before clap/tokio/engine setup (~2–3 ms startup, zero persistent child processes):
+- **Run-scoped stateless CLI (`HELM_ADE_RUN_FILE`)**: every agent run receives `HELM_ADE_RUN_FILE` pointing to a `0600` JSON file (`{"url":"http://127.0.0.1:<port>/mcp","token":"<run-token>"}`) inside a private `0700` per-engine directory (revoked and unlinked when the run's `Grant` drops; the env var name intentionally omits `KEY`/`SECRET`/`TOKEN` so Codex's default shell env policy preserves it), plus `{data_dir}/bin` on `PATH` so `zeron` resolves to the running engine binary. Fast-path std-only subcommands (`crates/mcp/src/cli.rs`) short-circuit before clap/tokio/engine setup (~2–3 ms startup, zero persistent child processes):
   - `zeron tool list [--search <query>] [--json]`
   - `zeron tool schema <name> [--json]` (includes full `show_visual` Luau guide)
   - `zeron tool call <name> [<json_args>] [--stdin] [--json]`
@@ -458,8 +445,8 @@ By default, Zeron runs **CLI-first** (`RunRequest.mcp = None`) instead of inject
   - Legacy SSE (`GET` stream + same-origin `event: endpoint` POST) and lazily spawned local stdio child processes reaped by a deadline-driven, zero-idle-CPU reaper.
   - Paginated `tools/list` (following `nextCursor` across all pages) cached in `Arc` with TTL and invalidated on `notifications/tools/list_changed` or server edits/auth changes.
 - **Legacy escape hatches**:
-  - `ZERON_LEGACY_MCP=1` restores full 58-tool `RunRequest.mcp` injection for Zeron's own tools.
-  - `ZERON_DIRECT_MCP=1` restores direct per-server stamping of managed external MCP servers into `RunRequest.extra_mcp`.
+  - `HELM_ADE_LEGACY_MCP=1` restores full 58-tool `RunRequest.mcp` injection for Zeron's own tools.
+  - `HELM_ADE_DIRECT_MCP=1` restores direct per-server stamping of managed external MCP servers into `RunRequest.extra_mcp`.
 
 ## Smoke recipe
 
@@ -467,7 +454,7 @@ By default, Zeron runs **CLI-first** (`RunRequest.mcp = None`) instead of inject
 BIN=target/debug/zeron
 { echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
   echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_chats","arguments":{"limit":5}}}'
-  sleep 5; } | ZERON_IPC_PORT=27655 ZERON_DATA_DIR=/path/to/that/engine/data $BIN mcp
+  sleep 5; } | HELM_ADE_IPC_PORT=27655 HELM_ADE_DATA_DIR=/path/to/that/engine/data $BIN mcp
 ```
 
 `create_chat` with `"prompt": "Reply with exactly the word pong", "wait": true`
