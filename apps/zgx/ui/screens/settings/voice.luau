@@ -518,6 +518,7 @@ local function nemo_voice(): Node
 	end
 	return ui.column {
 		w_full = true,
+		gap = "$space.6",
 		search.anchor("nemo_voice", ds.Settings.Section {
 			title = ui.t("settings.voice.nemo.title"),
 			ds.Settings.Group {

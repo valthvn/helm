@@ -1057,7 +1057,7 @@ mod tests {
             host.async_action("dictation.call", move |args: Value| {
                 let args = value_json(&args);
                 let op = args["op"].as_str().unwrap_or("").to_owned();
-                if !["keep", "use", "clean", "words"].contains(&op.as_str()) {
+                if !["keep", "use", "clean", "words", "language"].contains(&op.as_str()) {
                     asked.borrow_mut().push(op.clone());
                 }
                 let state = match op.as_str() {
