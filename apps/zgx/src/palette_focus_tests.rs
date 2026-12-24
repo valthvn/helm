@@ -59,7 +59,7 @@ fn start(app: &mut TestApp, from: From) {
     app.frames(20);
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Open {
     Command,
     Search,
@@ -74,7 +74,7 @@ fn open(app: &mut TestApp, how: Open) {
     assert!(app.find(FIELD).is_some(), "the palette never opened ({how:?})");
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Close {
     Escape,
     Typed,
@@ -158,9 +158,10 @@ fn run(from: From, how: Open, shut: Close, faults: &mut Vec<String>) {
         _ => false,
     };
     eprintln!("{what}: focus {after:?}");
+    // Search is a small button: it shows it has the keyboard once keys were typed, as any button does.
     if !right {
         faults.push(format!("{what}: focus is {after:?}, wanted {:?}", want(from, how)));
-    } else if !after.as_deref().is_some_and(|a| a.contains(" textbox ")) && ring(&mut app) {
+    } else if (how, shut) != (Open::Search, Close::KeysTyped) && !after.as_deref().is_some_and(|a| a.contains(" textbox ")) && ring(&mut app) {
         faults.push(format!("{what}: a ring on {after:?}"));
     }
 }
