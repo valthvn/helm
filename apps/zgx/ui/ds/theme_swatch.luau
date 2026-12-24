@@ -3,7 +3,7 @@ local M = {}
 M.W = 48
 M.H = 32
 
-export type Props = { themes: () -> { string }, class: string? }
+export type Props = { themes: () -> { string }, class: string?, w: number?, h: number? }
 
 local function half(props: Props, i: number): Node
 	local function bar(color: string, width: string): Node
@@ -22,7 +22,7 @@ local function half(props: Props, i: number): Node
 				return props.themes()[i] or "zeron-dark"
 			end,
 			w = function(): number
-				return (M.W - 2) / math.max(#props.themes(), 1)
+				return ((props.w or M.W) - 2) / math.max(#props.themes(), 1)
 			end,
 			shrink = 0,
 			h_full = true,
@@ -43,8 +43,8 @@ end
 
 function M.Swatch(props: Props): Node
 	return ui.row {
-		w = M.W,
-		h = M.H,
+		w = props.w or M.W,
+		h = props.h or M.H,
 		shrink = 0,
 		rounded = "$radius.md",
 		overflow = "hidden",

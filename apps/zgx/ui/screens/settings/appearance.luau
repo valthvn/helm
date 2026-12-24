@@ -12,6 +12,8 @@ local plugin_settings = require("@app/screens/plugins/settings")
 local motion = require("@ds/motion")
 local prefers = require("@ds/prefers")
 local themes = require("@app/screens/themes/state")
+local ThemeSwatch = require("@ds/theme_swatch")
+local control = require("@ds/control")
 local route = require("@app/screens/shell/route")
 
 local M = {}
@@ -25,6 +27,7 @@ search.index(M.ID, ui.t("settings.appearance.title"), ui.t("settings.appearance.
 	{ key = "theme_dark", title = ui.t("settings.appearance.theme.dark"), terms = ui.t("settings.appearance.theme.terms") },
 	{ key = "themes", title = ui.t("settings.appearance.theme.more"), terms = ui.t("settings.appearance.theme.terms") },
 	{ key = "accent", title = ui.t("settings.appearance.accent.label"), terms = ui.t("settings.appearance.accent.terms") },
+	{ key = "accent_own", title = ui.t("settings.appearance.accent.own"), about = ui.t("settings.appearance.accent.own_description"), terms = ui.t("settings.appearance.accent.terms") },
 	{ key = "reduce_motion", title = ui.t("settings.appearance.reduce_motion.label"), about = ui.t("settings.appearance.reduce_motion.description"), section = ui.t("settings.appearance.motion"), terms = ui.t("settings.appearance.reduce_motion.terms") },
 	{ key = "glass", title = ui.t("settings.appearance.glass.label"), about = ui.t("settings.appearance.glass.description"), terms = ui.t("settings.appearance.glass.terms") },
 	{ key = "interface_font", title = ui.t("settings.appearance.interface_font.label"), about = ui.t("settings.appearance.interface_font.description"), section = ui.t("settings.appearance.fonts"), terms = ui.t("settings.appearance.interface_font.terms") },
@@ -289,10 +292,92 @@ local function theme_row(kind: string): Node
 	})
 end
 
+local TILE_W, TILE_H = 92, 56
+-- A theme as it looks, worn at a click.
+local function theme_tile(e: themes.Entry, _i: number, now: State<any>): Node
+	local function on(): boolean
+		return themes.full(now:get())
+	end
+	local function use()
+		themes.use(now:peek())
+	end
+	return ui.column {
+		role = "radio",
+		checked = on,
+		class = "theme-tile",
+		label = function(): string
+			return now:get().name
+		end,
+		focusable = true,
+		cursor = "pointer",
+		shrink = 0,
+		w = TILE_W + 8,
+		p = "$space.1",
+		gap = "$space.1",
+		items = "center",
+		rounded = "$radius.lg",
+		border = 1,
+		border_color = function(): string
+			return if on() then "$text.primary" else "#00000000"
+		end,
+		hover = { bg = "$hover" },
+		focus = control.ring,
+		on_click = use,
+		on_key = function(k)
+			if k.key == " " or k.key == "Enter" then
+				use()
+				return true
+			end
+			return false
+		end,
+		ThemeSwatch.Swatch {
+			w = TILE_W,
+			h = TILE_H,
+			themes = function(): { string }
+				return themes.previews:get()[e.id] or {}
+			end,
+		},
+		ui.text {
+			function(): string
+				return now:get().name
+			end,
+			literal = true,
+			truncate = true,
+			max_w = TILE_W,
+			text_size = "$font.size.sm",
+			line_height = "$font.line.sm",
+			color = function(): string
+				return if on() then "$text.primary" else "$text.secondary"
+			end,
+		},
+	}
+end
+
+local function theme_gallery(): Node
+	themes.swatches()
+	return ui.row {
+		id = "theme-gallery",
+		role = "radiogroup",
+		label = ui.t("settings.appearance.theme.gallery"),
+		w_full = true,
+		p = "$space.3",
+		gap = "$zeron.space.hair",
+		flex_wrap = true,
+		ui.each(themes.entries, theme_tile, { key = function(e: themes.Entry): string
+			return e.id
+		end }),
+	}
+end
+
+local function own_accent(): boolean
+	return ds.look.find(ds.look.accent:get()).own == true
+end
+
 local function theme_rows(): Node
 	local scheme = appearance.scheme
 	return ui.column {
 		w_full = true,
+		ui.show(themes.ready, ui.column { w_full = true, theme_gallery(), settings_rule() }),
 		ui.show(function(): boolean
 			return scheme:get() ~= "dark"
 		end, theme_row("light")),
@@ -348,6 +433,18 @@ function M.view(): Node
 					end,
 					control = ds.AppearancePicker.Accents { value = ds.look.accent },
 				}),
+				later(own_accent, row("accent_own", {
+					label = ui.t("settings.appearance.accent.own"),
+					description = function(): string
+						local mine = ds.look.hex(ds.look.accent:get())
+						local worn = if mine then ds.look.fitted(mine) else nil
+						if worn and worn ~= mine then
+							return ui.t("settings.appearance.accent.own_adjusted", { color = worn }):get()
+						end
+						return ui.t("settings.appearance.accent.own_description"):get()
+					end,
+					control = ds.AppearancePicker.Own { value = ds.look.accent },
+				})),
 				row("glass", {
 					label = ui.t("settings.appearance.glass.label"),
 					description = ui.t("settings.appearance.glass.description"),

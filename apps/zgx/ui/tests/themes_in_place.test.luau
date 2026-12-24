@@ -282,3 +282,15 @@ test("a template's values of its own are worn over every palette, and a bad one 
 	expect(chosen:match("^7 51 ") ~= nil).to_be(true)
 	expect(chosen).never.to_contain(window)
 end)
+
+test("Appearance shows each theme as it looks, and a click wears it", function()
+	local app = open("appearance")
+	for _, name in { "Helm", "Gruvbox", "GitHub", "Dracula" } do
+		expect(app:has(`#theme-gallery >> role:radio "{name}"`)).to_be(true)
+	end
+	expect(app:tree('#theme-gallery >> role:radio "Helm"')).to_contain(" checked")
+	app:click('#theme-gallery >> role:radio "Gruvbox"')
+	app:frames(20)
+	expect(calls(app)).to_be("choose:light:gruvbox-light,choose:dark:gruvbox-dark")
+	expect(app:tree('#theme-gallery >> role:radio "Gruvbox"')).to_contain(" checked")
+end)

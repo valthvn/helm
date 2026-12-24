@@ -307,7 +307,10 @@
       "opaque": "Opaque",
       "frosted_hint": "Le bureau transparaît, doucement.",
       "opaque_hint": "Des surfaces pleines partout.",
-      "accent": "Couleur d’accent"
+      "accent": "Couleur d’accent",
+      "hue": "Teinte",
+      "hex": "Couleur en #RRVVBB",
+      "hex_wrong": "Six chiffres ou lettres de A à F"
     },
     "look": {
       "accent": {
@@ -318,7 +321,14 @@
         "cyan": "Cyan",
         "blue": "Bleu",
         "pink": "Rose",
-        "violet": "Violet"
+        "violet": "Violet",
+        "yellow": "Jaune",
+        "lime": "Citron vert",
+        "teal": "Sarcelle",
+        "indigo": "Indigo",
+        "fuchsia": "Fuchsia",
+        "red": "Rouge",
+        "own": "La tienne"
       }
     },
     "shortcut_recorder": {
@@ -1282,11 +1292,15 @@
         "one": "Thème",
         "terms": "thème couleurs palette theme colors colours palette vscode dracula",
         "more": "Tous les thèmes",
-        "more_description": "Parcours tous les thèmes, ou importes-en un de VS Code."
+        "more_description": "Parcours tous les thèmes, ou importes-en un de VS Code.",
+        "gallery": "Thèmes"
       },
       "accent": {
         "label": "Couleur d’accent",
-        "terms": "teinte couleur tint highlight swatch colour"
+        "terms": "teinte couleur tint highlight swatch colour",
+        "own": "Ta couleur",
+        "own_description": "Fais glisser la teinte, ou écris une couleur en #RRVVBB.",
+        "own_adjusted": "Affichée en {color} ici, pour rester lisible."
       },
       "reduce_motion": {
         "label": "Réduire les animations",
