@@ -74,6 +74,7 @@ fn at(fixture: &str, installed: Rc<RefCell<Vec<String>>>) -> (TestApp, Heard) {
     kept_at(fixture, installed, None)
 }
 fn kept_at(fixture: &str, installed: Rc<RefCell<Vec<String>>>, kept: Option<PathBuf>) -> (TestApp, Heard) {
+    let settings = fixture == "voice_fixture.luau";
     let fixture = fixture.to_string();
     let heard: Rc<RefCell<Option<Heard>>> = Rc::default();
     let keep = heard.clone();
@@ -81,6 +82,9 @@ fn kept_at(fixture: &str, installed: Rc<RefCell<Vec<String>>>, kept: Option<Path
         let host = ScriptHost::new(r, PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui").join(&fixture));
         *keep.borrow_mut() = Some(played(&host, installed.clone()));
         host.action("dictation.guard", |_| {});
+        host.async_action("voice_services.status", |_: Value| async {
+            Ok::<_, String>(Value::from_json("[]").unwrap())
+        });
         host.async_action("speech.call", |_: Value| async {
             Ok::<_, String>(
                 Value::from_json(r#"{"supported":true, "installed":false, "size":167000000, "credit":"Pierre"}"#).unwrap(),
@@ -91,7 +95,8 @@ fn kept_at(fixture: &str, installed: Rc<RefCell<Vec<String>>>, kept: Option<Path
             None => host,
         }
     });
-    app.ui.scene.borrow_mut().resize(960., 700.);
+    // Tall enough for the whole voice page: a click lands only on what the window shows.
+    app.ui.scene.borrow_mut().resize(960., if settings { 2400. } else { 700. });
     app.frames(30);
     assert_eq!(app.error(), None, "{}", app.tree());
     let heard = heard.borrow().clone().unwrap();
