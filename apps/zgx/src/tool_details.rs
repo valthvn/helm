@@ -22,9 +22,6 @@ pub fn install(host: &ScriptHost) {
         if let Some(key) = execution_key {
             params["executionKey"] = Json::String(key);
         }
-        if let Some(device) = crate::chat::host_of(&doc) {
-            params["targetDeviceId"] = Json::String(device);
-        }
         let mut text = String::new();
         for _ in 0..OUTPUT_MAX_CHUNKS {
             let chunk = engine::get().call("ReadToolOutput", params.clone()).await.map_err(|e| output_error(&e))?;

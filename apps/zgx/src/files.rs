@@ -205,15 +205,6 @@ fn operation_token() -> u64 {
     })
 }
 
-pub(crate) async fn route_to(device: Option<String>) -> Option<String> {
-    let device = device.filter(|d| !d.is_empty())?;
-    let files = FILES.with(Rc::clone);
-    match files.local_device().await {
-        Some(local) if local == device => None,
-        _ => Some(device),
-    }
-}
-
 fn text(value: Option<&Value>) -> String {
     match value {
         Some(value) => crate::auth::text(value),
@@ -513,11 +504,6 @@ impl Files {
             out.insert("spaceId".into(), Json::String(space));
         } else {
             return Err("no session or project".into());
-        }
-        if let Some(device) = opt_text(target.field("device"))
-            && self.local_device().await.is_none_or(|local| local != device)
-        {
-            out.insert("targetDeviceId".into(), Json::String(device));
         }
         Ok(out)
     }

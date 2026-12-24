@@ -7,18 +7,14 @@ pub fn watch_params(session: &Json) -> Option<Json> {
     if let Some(branch) = stamped.or_else(|| session["branch"].as_str().filter(|b| !b.is_empty())) {
         params["branch"] = json!(branch);
     }
-    if let Some(device) = session["device"].as_str().filter(|d| !d.is_empty()) {
-        params["targetDeviceId"] = json!(device);
-    }
     Some(params)
 }
 
 pub fn watch_key(params: &Json) -> String {
     format!(
-        "{}\u{0}{}\u{0}{}",
+        "{}\u{0}{}",
         params["cwd"].as_str().unwrap_or(""),
-        params["branch"].as_str().unwrap_or(""),
-        params["targetDeviceId"].as_str().unwrap_or("")
+        params["branch"].as_str().unwrap_or("")
     )
 }
 
@@ -52,44 +48,9 @@ impl Default for Retry {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Away {
-    NotHere,
-    Offline,
-}
-
-pub fn away(why: &str) -> Option<Away> {
-    if why.contains("not a known checkout") {
-        Some(Away::NotHere)
-    } else if why.contains("device is offline") {
-        Some(Away::Offline)
-    } else {
-        None
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Parked {
-    pub why: Away,
-    pub device: String,
-    seen_offline: bool,
-}
-
-impl Parked {
-    pub fn new(why: Away, params: &Json) -> Self {
-        Self { why, device: params["targetDeviceId"].as_str().unwrap_or("").to_string(), seen_offline: false }
-    }
-
-    pub fn wake(&mut self, online: Option<bool>) -> bool {
-        match online {
-            Some(false) => {
-                self.seen_offline = true;
-                false
-            }
-            Some(true) => self.seen_offline,
-            None => false,
-        }
-    }
+/// The checkout is gone: asking again won't help until the chat moves.
+pub fn not_here(why: &str) -> bool {
+    why.contains("not a known checkout")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -105,17 +66,17 @@ pub struct Entry<W> {
     pub watch: Option<W>,
     retry: Retry,
     wanted: bool,
-    parked: Option<Parked>,
+    parked: bool,
     again_at: Option<std::time::Instant>,
 }
 
 impl<W> Entry<W> {
     fn new(key: String, params: Json) -> Self {
-        Self { key, params, watch: None, retry: Retry::new(), wanted: true, parked: None, again_at: None }
+        Self { key, params, watch: None, retry: Retry::new(), wanted: true, parked: false, again_at: None }
     }
 
     fn ready(&self) -> bool {
-        self.wanted && self.watch.is_none() && self.parked.is_none()
+        self.wanted && self.watch.is_none() && !self.parked
     }
 }
 
@@ -144,7 +105,7 @@ impl<W> Watches<W> {
                 w.watch = None;
             }
         }
-        self.entries.retain(|_, w| w.wanted || w.parked.is_some() || w.again_at.is_some());
+        self.entries.retain(|_, w| w.wanted || w.parked || w.again_at.is_some());
         if self.entries.len() > keep_most {
             self.entries.retain(|_, w| w.wanted);
         }
@@ -183,8 +144,8 @@ impl<W> Watches<W> {
             return Ended::Stale;
         };
         w.watch = None;
-        if let Some(away) = away(why) {
-            w.parked = Some(Parked::new(away, &w.params));
+        if not_here(why) {
+            w.parked = true;
             w.again_at = None;
             return Ended::Parked;
         }
@@ -198,23 +159,17 @@ impl<W> Watches<W> {
     }
 
     pub fn any_parked(&self) -> bool {
-        self.entries.values().any(|w| w.parked.is_some())
+        self.entries.values().any(|w| w.parked)
     }
 
-    pub fn wake(&mut self, params: impl Fn(&str) -> Option<Json>, online: impl Fn(&str) -> Option<bool>) -> Vec<Start> {
+    pub fn wake(&mut self, params: impl Fn(&str) -> Option<Json>) -> Vec<Start> {
         let mut start = Vec::new();
         for (session, w) in self.entries.iter_mut() {
-            if !w.wanted {
+            if !w.wanted || !w.parked {
                 continue;
             }
-            let Some(parked) = w.parked.as_mut() else { continue };
-            match params(session) {
-                Some(now) if watch_key(&now) != w.key => {
-                    *w = Entry::new(watch_key(&now), now);
-                }
-                Some(_) if parked.wake(online(&parked.device)) => w.parked = None,
-                _ => continue,
-            }
+            let Some(now) = params(session).filter(|now| watch_key(now) != w.key) else { continue };
+            *w = Entry::new(watch_key(&now), now);
             start.push((session.clone(), w.key.clone(), w.params.clone()));
         }
         start
@@ -360,20 +315,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_session_s_checkout_is_watched_where_it_lives() {
-        let s = json!({ "id": "a1", "cwd": "/w/atlas", "branch": "fix/build", "device": "mac" });
+    fn a_session_s_checkout_is_watched_by_folder_and_branch() {
+        let s = json!({ "id": "a1", "cwd": "/w/atlas", "branch": "fix/build" });
         let p = watch_params(&s).unwrap();
-        assert_eq!(p, json!({ "cwd": "/w/atlas", "branch": "fix/build", "targetDeviceId": "mac" }));
+        assert_eq!(p, json!({ "cwd": "/w/atlas", "branch": "fix/build" }));
         assert!(watch_params(&json!({ "id": "new" })).is_none(), "no folder, nothing to watch");
-        let moved = watch_params(&json!({ "cwd": "/w/atlas", "branch": "feat/x", "device": "mac" })).unwrap();
+        let moved = watch_params(&json!({ "cwd": "/w/atlas", "branch": "feat/x" })).unwrap();
         assert_ne!(watch_key(&p), watch_key(&moved), "another branch is another watch");
     }
 
     #[test]
     fn the_branch_its_latest_run_started_on_wins_over_the_one_it_was_made_on() {
-        let s = json!({ "cwd": "/w/atlas", "branch": "main", "source_branch": "zeron/readme-pr", "device": "mac" });
+        let s = json!({ "cwd": "/w/atlas", "branch": "main", "source_branch": "zeron/readme-pr" });
         assert_eq!(watch_params(&s).unwrap()["branch"], json!("zeron/readme-pr"));
-        let s = json!({ "cwd": "/w/atlas", "branch": "main", "device": "mac" });
+        let s = json!({ "cwd": "/w/atlas", "branch": "main" });
         assert_eq!(watch_params(&s).unwrap()["branch"], json!("main"));
     }
 
@@ -389,33 +344,16 @@ mod tests {
     }
 
     #[test]
-    fn a_chat_that_isn_t_here_or_whose_device_is_offline_is_set_aside() {
-        assert_eq!(away("bad params: cwd is not a known checkout on this device"), Some(Away::NotHere));
-        assert_eq!(away("transport: peer desk-3f2a: device is offline (no recent presence)"), Some(Away::Offline));
-        for transient in ["closed", "no engine", "transport: peer mac: connect timed out", "transport: peer mac: unreachable (backing off after 3 failed dials; retrying in ~8s)"] {
-            assert_eq!(away(transient), None, "{transient}");
+    fn only_a_checkout_that_is_gone_is_set_aside() {
+        assert!(not_here("bad params: cwd is not a known checkout on this device"));
+        for transient in ["closed", "no engine"] {
+            assert!(!not_here(transient), "{transient}");
         }
     }
 
-    #[test]
-    fn a_set_aside_watch_wakes_only_when_its_device_comes_back() {
-        let params = json!({ "cwd": "/w", "targetDeviceId": "box" });
-        let mut parked = Parked::new(Away::Offline, &params);
-        assert_eq!(parked.device, "box");
-        for _ in 0..50 {
-            assert!(!parked.wake(Some(true)));
-        }
-        assert!(!parked.wake(None), "not listed: nothing to go by");
-        assert!(!parked.wake(Some(false)));
-        assert!(!parked.wake(Some(false)));
-        assert!(parked.wake(Some(true)), "back online");
-        let mut here = Parked::new(Away::NotHere, &json!({ "cwd": "/gone", "targetDeviceId": "mac" }));
-        assert!((0..50).all(|_| !here.wake(Some(true))));
-    }
-
-    fn shown(ids: &[(&str, &str, &str)]) -> Vec<(String, Json)> {
+    fn shown(ids: &[(&str, &str)]) -> Vec<(String, Json)> {
         ids.iter()
-            .map(|(id, cwd, device)| (id.to_string(), watch_params(&json!({ "cwd": cwd, "branch": "fix", "device": device })).unwrap()))
+            .map(|(id, cwd)| (id.to_string(), watch_params(&json!({ "cwd": cwd, "branch": "fix" })).unwrap()))
             .collect()
     }
 
@@ -424,7 +362,7 @@ mod tests {
         use std::time::{Duration, Instant};
         let t0 = Instant::now();
         let mut w: Watches<u32> = Watches::default();
-        let list = shown(&[("a", "/elsewhere", "mac")]);
+        let list = shown(&[("a", "/elsewhere")]);
         let start = w.want(&list, t0, 512);
         assert_eq!(start.len(), 1);
         let (session, key, _) = start[0].clone();
@@ -434,31 +372,14 @@ mod tests {
             let at = t0 + Duration::from_secs(i);
             assert!(w.want(if i % 2 == 0 { &list } else { &[] }, at, 512).is_empty());
             let same = list[0].1.clone();
-            assert!(w.wake(|_| Some(same.clone()), |_| Some(true)).is_empty());
+            assert!(w.wake(|_| Some(same.clone())).is_empty());
             assert_eq!(w.due(&session, &key), None);
         }
         assert!(w.want(&list, t0, 512).is_empty());
-        let moved = watch_params(&json!({ "cwd": "/elsewhere", "branch": "next", "device": "mac" })).unwrap();
-        let start = w.wake(|_| Some(moved.clone()), |_| Some(true));
+        let moved = watch_params(&json!({ "cwd": "/elsewhere", "branch": "next" })).unwrap();
+        let start = w.wake(|_| Some(moved.clone()));
         assert_eq!(start.len(), 1);
         assert_eq!(start[0].1, watch_key(&moved));
-    }
-
-    #[test]
-    fn a_chat_on_an_offline_device_is_asked_about_again_once_it_s_back() {
-        use std::time::Instant;
-        let t0 = Instant::now();
-        let mut w: Watches<u32> = Watches::default();
-        let list = shown(&[("a", "/w", "box")]);
-        let (session, key, params) = w.want(&list, t0, 512).remove(0);
-        w.started(&session, &key, 1);
-        assert_eq!(w.ended(&session, &key, "transport: peer box: device is offline (no recent presence)", t0), Ended::Parked);
-        let p = |_: &str| Some(params.clone());
-        assert!(w.wake(p, |_| Some(true)).is_empty(), "still called online by the list");
-        assert!(w.wake(p, |_| Some(false)).is_empty());
-        assert_eq!(w.wake(p, |_| Some(true)).len(), 1, "back");
-        w.started(&session, &key, 2);
-        assert!(w.get(&session).unwrap().watch.is_some());
     }
 
     #[test]
@@ -466,7 +387,7 @@ mod tests {
         use std::time::{Duration, Instant};
         let t0 = Instant::now();
         let mut w: Watches<u32> = Watches::default();
-        let list = shown(&[("a", "/w", "mac")]);
+        let list = shown(&[("a", "/w")]);
         let (session, key, _) = w.want(&list, t0, 512).remove(0);
         for (n, wait) in [2, 4, 8].into_iter().enumerate() {
             w.started(&session, &key, n as u32);
@@ -487,13 +408,12 @@ mod tests {
         use std::time::{Duration, Instant};
         let t0 = Instant::now();
         let chats = [
-            ("a", "/w/a", "mac"), ("b", "/w/b", "mac"), ("c", "/w/c", "mac"), ("d", "/w/d", "mac"), ("e", "/w/e", "mac"),
-            ("f", "/gone/f", "mac"), ("g", "/gone/g", "mac"), ("h", "/other/h", "mac"),
-            ("i", "/w/i", "box"), ("j", "/w/j", "box"),
+            ("a", "/w/a"), ("b", "/w/b"), ("c", "/w/c"), ("d", "/w/d"), ("e", "/w/e"),
+            ("f", "/gone/f"), ("g", "/gone/g"), ("h", "/other/h"),
+            ("i", "/w/i"), ("j", "/w/j"),
         ];
         let fails = |id: &str| match id {
             "f" | "g" | "h" => Some("bad params: cwd is not a known checkout on this device"),
-            "i" | "j" => Some("transport: peer box: device is offline (no recent presence)"),
             _ => None,
         };
         let shown_at = |tick: u64| -> Vec<(String, Json)> {
@@ -529,7 +449,7 @@ mod tests {
             }
             let list = shown_at(tick);
             let params = |id: &str| list.iter().find(|(s, _)| s == id).map(|(_, p)| p.clone());
-            for s in w.wake(params, |d| Some(d == "mac")) {
+            for s in w.wake(params) {
                 start(&mut w, &mut timers, at, s);
             }
             at += Duration::from_secs(5);
@@ -564,8 +484,8 @@ mod tests {
             at += Duration::from_secs(5);
             tick += 1;
         }
-        println!("failed pull request watches started in 20 min, 10 chats (5 failing): before {old_failed} ({:.1}/min), after {failed_starts} ({:.2}/min)", old_failed as f64 / 20.0, failed_starts as f64 / 20.0);
-        assert_eq!(failed_starts, 5, "each failing chat asked about once");
+        println!("failed pull request watches started in 20 min, 10 chats (3 failing): before {old_failed} ({:.1}/min), after {failed_starts} ({:.2}/min)", old_failed as f64 / 20.0, failed_starts as f64 / 20.0);
+        assert_eq!(failed_starts, 3, "each failing chat asked about once");
         assert!(old_failed > 100);
     }
 

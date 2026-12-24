@@ -3288,26 +3288,15 @@ impl Bridge {
                     let item = bridge.as_ref().and_then(|b| b.item(&plugin));
                     let asked = value_json(&asked);
                     let (method, mut params) = github::call(&asked, |p| item.as_ref().is_some_and(|i| i.may(p)))?;
-                    let sessions = bridge
-                        .as_ref()
-                        .map(|b| value_json(&b.host.shared("sessions", Value::Nil).signal().with_untracked(Value::clone)))
-                        .unwrap_or_default();
-                    let device_of = |list: &str, id: &str| {
-                        sessions[list].as_array().into_iter().flatten().find(|c| c["id"] == id).and_then(|c| c["device"].as_str()).filter(|d| !d.is_empty()).map(str::to_string)
-                    };
-                    if let (Some(session), Some(object)) = (asked["session"].as_str(), params.as_object_mut())
-                        && let Some(device) = device_of("chats", session)
+                    if method == "GetChangeRequestRepository"
+                        && let Some(project) = asked["project"].as_str()
                     {
-                        object.insert("targetDeviceId".into(), json!(device));
-                    }
-                    if let (Some(project), Some(object)) = (asked["project"].as_str(), params.as_object_mut()) {
-                        if let Some(device) = device_of("projects", project) {
-                            object.insert("targetDeviceId".into(), json!(device));
-                        }
-                        if method == "GetChangeRequestRepository" {
-                            let path = sessions["projects"].as_array().into_iter().flatten().find(|p| p["id"] == project).and_then(|p| p["path"].as_str()).map(str::to_string);
-                            object.insert("cwd".into(), json!(path.ok_or("There's no such project")?));
-                        }
+                        let sessions = bridge
+                            .as_ref()
+                            .map(|b| value_json(&b.host.shared("sessions", Value::Nil).signal().with_untracked(Value::clone)))
+                            .unwrap_or_default();
+                        let path = sessions["projects"].as_array().into_iter().flatten().find(|p| p["id"] == project).and_then(|p| p["path"].as_str()).map(str::to_string);
+                        params["cwd"] = json!(path.ok_or("There's no such project")?);
                     }
                     if method == "GetChangeRequestRepository" && params.get("cwd").is_none() {
                         return Err("Which project's repository: its id".to_string());
@@ -3627,7 +3616,7 @@ impl Bridge {
         let wait = match ended {
             github::Ended::Stale => return,
             github::Ended::Parked => {
-                return eprintln!("zeron-zgx: plugin {plugin}: {session}'s pull request watch ended ({why}); set aside until its chat or device changes");
+                return eprintln!("zeron-zgx: plugin {plugin}: {session}'s pull request watch ended ({why}); set aside until its chat changes");
             }
             github::Ended::Wait(wait) => wait,
         };
@@ -3678,15 +3667,7 @@ impl Bridge {
                     let chat = chats.iter().find(|c| c.field("id").map(text).as_deref() == Some(id))?;
                     github::watch_params(&value_json(chat))
                 };
-                let online = |device: &str| -> Option<bool> {
-                    let devices = sessions.field("devices")?.list();
-                    let found = devices.iter().find(|d| d.field("id").map(text).as_deref() == Some(device))?;
-                    match found.field("online") {
-                        Some(Value::Bool(online)) => Some(*online),
-                        _ => None,
-                    }
-                };
-                for (session, key, _) in gh.watches.wake(params, online) {
+                for (session, key, _) in gh.watches.wake(params) {
                     start.push((plugin.clone(), session, key));
                 }
             }

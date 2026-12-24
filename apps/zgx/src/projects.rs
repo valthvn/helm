@@ -25,7 +25,7 @@ pub fn install_dialogs(cx: &zgx_desktop::WindowContext, host: &ScriptHost) {
 pub fn install(host: &ScriptHost) {
     host.async_action("projects.fresh", |arg| { let allowed = crate::plugins::preview::refuse("projects.fresh"); async move { allowed?;
         let name = field(&arg, "name").ok_or("Name the project")?;
-        let repo = call("CreateRepo", json!({ "name": name, "parent": PROJECTS }), &arg).await?;
+        let repo = engine::get().call("CreateRepo", json!({ "name": name, "parent": PROJECTS })).await?;
         Ok(value(&json!({ "path": repo["path"], "name": repo["name"] })))
     } });
     host.async_action("projects.folders", |arg| async move {
@@ -33,7 +33,7 @@ pub fn install(host: &ScriptHost) {
         if let Some(path) = field(&arg, "path") {
             params["path"] = Json::from(path);
         }
-        let found = call("ListFolders", params, &arg).await?;
+        let found = engine::get().call("ListFolders", params).await?;
         let entries: Vec<Json> = found["entries"]
             .as_array()
             .into_iter()
@@ -49,12 +49,12 @@ pub fn install(host: &ScriptHost) {
         Ok(value(&json!({ "path": found["path"], "entries": entries, "truncated": found["truncated"].as_bool().unwrap_or(false) })))
     });
     host.async_action("projects.drives", |arg| async move {
-        let found = call("ListDrives", json!({}), &arg).await?;
+        let found = engine::get().call("ListDrives", json!({})).await?;
         Ok(value(&found["drives"]))
     });
     host.async_action("projects.search_home", |arg| async move {
         let query = field(&arg, "query").unwrap_or_default();
-        let found = call("SearchHomeFolders", json!({ "query": query, "limit": 20 }), &arg).await?;
+        let found = engine::get().call("SearchHomeFolders", json!({ "query": query, "limit": 20 })).await?;
         let matches: Vec<Json> = found["matches"]
             .as_array()
             .into_iter()
@@ -64,13 +64,13 @@ pub fn install(host: &ScriptHost) {
         Ok(value(&json!({ "matches": matches, "indexing": found["indexing"].as_bool().unwrap_or(false) })))
     });
     host.async_action("projects.release_home", |arg| async move {
-        let _ = call("ReleaseHomeFolderSearch", json!({}), &arg).await;
+        let _ = engine::get().call("ReleaseHomeFolderSearch", json!({})).await;
         Ok(Value::Nil)
     });
     host.async_action("projects.clone", |arg| { let allowed = crate::plugins::preview::refuse("projects.clone"); async move { allowed?;
         let url = field(&arg, "url").ok_or("Type the repository's address")?;
         let parent = field(&arg, "parent").ok_or("Choose where to clone it")?;
-        let repo = call("CloneRepo", json!({ "url": url, "parent": parent }), &arg).await?;
+        let repo = engine::get().call("CloneRepo", json!({ "url": url, "parent": parent })).await?;
         Ok(value(&json!({ "path": repo["path"], "name": repo["name"] })))
     } });
     host.async_action("projects.create", |arg| async move {
@@ -101,38 +101,10 @@ pub fn install(host: &ScriptHost) {
     } });
 }
 
-async fn call(method: &str, mut params: Json, arg: &Value) -> Result<Json, String> {
-    if arg.field("remote").is_some_and(Value::truthy)
-        && let Some(device) = field(arg, "device")
-    {
-        params["targetDeviceId"] = Json::from(device);
-    }
-    engine::get().call(method, params).await
-}
-
 fn field(arg: &Value, key: &str) -> Option<String> {
     arg.field(key).map(text).filter(|s| !s.trim().is_empty())
 }
 
 fn value(json: &Json) -> Value {
     Value::from_json(&json.to_string()).unwrap_or(Value::Nil)
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn another_devices_calls_name_it() {
-        let arg = |remote: bool| zgx_script::Value::from_json(&format!(r#"{{"device":"box","remote":{remote}}}"#)).unwrap();
-        let target = |arg: &zgx_script::Value| {
-            let mut params = serde_json::json!({});
-            if arg.field("remote").is_some_and(zgx_script::Value::truthy)
-                && let Some(device) = super::field(arg, "device")
-            {
-                params["targetDeviceId"] = serde_json::Value::from(device);
-            }
-            params
-        };
-        assert_eq!(target(&arg(true))["targetDeviceId"], "box");
-        assert!(target(&arg(false)).get("targetDeviceId").is_none());
-    }
 }

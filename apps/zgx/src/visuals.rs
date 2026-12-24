@@ -417,7 +417,7 @@ async fn open(v: Rc<Visuals>, arg: Value) -> Result<Value, String> {
     v.publish();
     let loaded = match arg.field("source") {
         Some(source) => Ok((crate::auth::text(source), zv::Assets::default())),
-        None => read_visual(&text(arg.field("path")), arg.field("device").map(crate::auth::text)).await,
+        None => read_visual(&text(arg.field("path"))).await,
     };
     v.with(&id, |e| match loaded {
         Ok((source, assets)) => e.start(&id, source, assets),
@@ -431,20 +431,19 @@ async fn open(v: Rc<Visuals>, arg: Value) -> Result<Value, String> {
     Ok(Value::Nil)
 }
 
-async fn read_visual(path: &str, device: Option<String>) -> Result<(String, zv::Assets), String> {
+async fn read_visual(path: &str) -> Result<(String, zv::Assets), String> {
     if !path.ends_with("-visual.luau") {
         return Err("That isn't a visual's script.".into());
     }
-    let device = device.filter(|d| !d.is_empty());
-    let bytes = read_file(path, device.as_deref()).await?;
+    let bytes = read_file(path).await?;
     let source = String::from_utf8(bytes).map_err(|_| "The visual's script isn't text.".to_string())?;
     let mut files = HashMap::new();
     let stem = path.trim_end_matches("-visual.luau");
-    if let Ok(manifest) = read_file(&format!("{stem}-assets.json"), device.as_deref()).await
+    if let Ok(manifest) = read_file(&format!("{stem}-assets.json")).await
         && let Ok(names) = serde_json::from_slice::<Vec<String>>(&manifest)
     {
         for name in names.into_iter().filter(|n| zv::assets::valid_name(n)).take(zv::assets::MAX_ASSETS) {
-            if let Ok(bytes) = read_file(&format!("{stem}-asset-{name}"), device.as_deref()).await {
+            if let Ok(bytes) = read_file(&format!("{stem}-asset-{name}")).await {
                 files.insert(name, Arc::<[u8]>::from(bytes));
             }
         }
@@ -452,15 +451,12 @@ async fn read_visual(path: &str, device: Option<String>) -> Result<(String, zv::
     Ok((source, zv::Assets::new(files)))
 }
 
-async fn read_file(path: &str, device: Option<&str>) -> Result<Vec<u8>, String> {
+async fn read_file(path: &str) -> Result<Vec<u8>, String> {
     use base64::Engine as _;
     let mut bytes = Vec::new();
     let mut offset = 0u64;
     loop {
-        let mut params = json!({ "path": path, "offset": offset });
-        if let Some(device) = device {
-            params["targetDeviceId"] = json!(device);
-        }
+        let params = json!({ "path": path, "offset": offset });
         let chunk = crate::engine::get().call("ReadAttachmentChunk", params).await?;
         let data = base64::engine::general_purpose::STANDARD
             .decode(chunk["data"].as_str().unwrap_or(""))

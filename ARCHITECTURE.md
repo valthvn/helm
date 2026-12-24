@@ -41,10 +41,6 @@ Device identity and machine resources remain device-scoped under the common data
 
 Local sessions are never uploaded. Attachments stay jailed under the profile's upload root.
 
-##### Calls for another device
-
-Engines don't connect to each other. The engine refuses any call whose `targetDeviceId` names another device, instead of running it here by mistake.
-
 ## 2. Data model — all Loro
 
 Two persistent doc kinds, both in the profile's store:

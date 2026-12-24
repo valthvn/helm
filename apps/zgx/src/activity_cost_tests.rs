@@ -311,7 +311,7 @@ fn a_reply_with_no_text_made_from_its_patches_is_the_reply_built_whole() {
 }
 
 fn built(entry: &Json) -> Value {
-    crate::chat::built_entry(entry, "doc", None, Some("Opus")).expect("a row")
+    crate::chat::built_entry(entry, "doc", Some("Opus")).expect("a row")
 }
 
 #[derive(Default, Clone, Copy)]
