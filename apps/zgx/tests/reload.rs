@@ -80,7 +80,6 @@ const INVOKES: &[&str] = &[
     "app.open_main",
     "appearance",
     "chat.catalog",
-    "chat.catalog_on",
     "chat.open",
     "files.unwatch",
     "github.cancel",

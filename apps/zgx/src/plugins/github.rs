@@ -93,10 +93,6 @@ impl<W> Default for Watches<W> {
 pub type Start = (String, String, Json);
 
 impl<W> Watches<W> {
-    pub fn get(&self, session: &str) -> Option<&Entry<W>> {
-        self.entries.get(session)
-    }
-
     pub fn want(&mut self, wanted: &[(String, Json)], now: std::time::Instant, keep_most: usize) -> Vec<Start> {
         let shown: std::collections::HashSet<&str> = wanted.iter().map(|(id, _)| id.as_str()).collect();
         for (id, w) in self.entries.iter_mut() {

@@ -659,9 +659,6 @@ ui.command {
 	end,
 }
 stub.load_catalog = function() end
-stub.catalog_on = function(device: string?)
-	note(`catalog_on:{device or "here"}`)
-end
 
 local FILES = { "src/chat.rs", "src/main.rs", "ui/screens/chat/composer.luau", "README.md" }
 local files_stub = files :: any
@@ -1953,19 +1950,10 @@ ui.command {
 	end,
 }
 ui.command {
-	id = "catalog_of_box",
-	title = "The box's catalog comes",
-	run = function()
-		local c = table.clone(store.catalog:peek()) :: any
-		c.device = "box"
-		store.catalog:set(c)
-	end,
-}
-ui.command {
 	id = "catalog_box_looking",
 	title = "The box doesn't answer",
 	run = function()
-		store.catalog:set { state = "looking", complete = false, device = "box", harnesses = {}, models = {} }
+		store.catalog:set { state = "looking", complete = false, harnesses = {}, models = {} }
 	end,
 }
 ui.command {

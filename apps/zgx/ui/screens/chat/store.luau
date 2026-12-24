@@ -220,10 +220,6 @@ function M.stop_task(session: string, task: string): any
 	return ui.call("chat.stop_task", { session = session, task = task })
 end
 
-function M.catalog_on(device: string?)
-	ui.invoke("chat.catalog_on", { device = device })
-end
-
 function M.escape_chat(id: string, running: boolean): boolean
 	if shared.let_go() then
 		return true

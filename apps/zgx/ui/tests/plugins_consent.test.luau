@@ -16,11 +16,11 @@ local function order(app: any, words: { string }): { number }
 	return at
 end
 
-test("a verified author's plugin lists what it asks, the risky last", function()
+test("your own plugin lists what it asks, the risky last", function()
 	local app = open()
 	local tree = app:tree("#consent")
 	expect(tree).to_contain("Allow Focus?")
-	expect(tree).to_contain("Made by @ada")
+	expect(tree).to_contain("Made by you")
 	expect(tree).to_contain("Add things to Helm's interface")
 	expect(tree).to_contain("Change how the sidebar shows")
 	expect(tree).to_contain("See your tasks' titles and status")

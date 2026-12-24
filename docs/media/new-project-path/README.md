@@ -22,6 +22,6 @@ This folder is the fixture's output as written, plus `new-project-path.gif` (12 
 - `07-edited-path-opened`: `da` and ⇥ give `~/code/work/dashboard/`; ↵ opens it and the trail comes back.
 - `08-missing-folder`: a typo keeps the field and says why; the list below it doesn't change.
 
-These captures validate rendering and the keyboard and mouse flow against a real engine's `ListFolders` and `createSpace` on the local device. Remote devices (`targetDeviceId`) and Windows paths are covered by unit tests, not captures.
+These captures validate rendering and the keyboard and mouse flow against a real engine's `ListFolders` and `createSpace`. Windows paths are covered by unit tests, not captures.
 
 Validation: `cargo test -p zeron-ui --lib -- pickers:: shell::spaces::` (137 passed; Esc and Tab are dispatched through a drawn window, and fail without their fixes); `cargo clippy -p zeron-ui --lib --tests --example new-project-path-fixture --features project-path-fixture` (no findings on changed lines); rustfmt on the changed hunks.

@@ -99,7 +99,6 @@ stub.send = function(req: any): any
 end
 stub.interrupt = function() end
 stub.load_catalog = function() end
-stub.catalog_on = function() end
 stub.configure = function() end
 stub.refs = function(): any
 	return {

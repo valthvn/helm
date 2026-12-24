@@ -237,11 +237,11 @@ async fn remote_voice_full_control_flow_and_idempotent_prepare_without_host_audi
         .call(
             methods::CONFIRM_VOICE_MEDIA_V2,
             serde_json::to_value(wire::Confirm {
-                    lease: prepared.lease.clone(),
+                lease: prepared.lease.clone(),
                     negotiation_id: id,
                     muted: false,
                 })
-                .unwrap(),,
+                .unwrap(),
         )
         .await
         .unwrap();

@@ -201,7 +201,7 @@ fn command(arg: Value) -> Result<Value, String> {
     if id.is_empty() {
         return Err("no terminal".into());
     }
-    let mut line = format!(
+    let line = format!(
         "{} terminal-bridge --port {port} --data {} --terminal {}",
         quote(&exe.to_string_lossy()),
         quote(&data.to_string_lossy()),

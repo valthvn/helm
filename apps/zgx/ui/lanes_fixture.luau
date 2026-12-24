@@ -238,9 +238,6 @@ end }
 ui.command { id = "side_edit_lost", title = "Its edit let go", run = function()
 	side_says({ queue = { { id = "q1", text = "Queued words" } } })
 end }
-ui.command { id = "side_on_box", title = "It runs on another computer", run = function()
-	side_says({ device = "box" })
-end }
 ui.command { id = "side_offline", title = "Its device goes away", run = function()
 	side_says({ state = "offline" })
 end }

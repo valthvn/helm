@@ -3218,8 +3218,8 @@ impl View {
         let chats = CHATS.with(Rc::clone);
         let id = args.field("id").map(text).unwrap_or_default();
         let item = args.field("item").map(text).unwrap_or_default();
-        let chat = chats.chat(&id).ok_or("missing")?;
-        let mut params = json!({
+        chats.chat(&id).ok_or("missing")?;
+        let params = json!({
             "chatId": id,
             "id": item,
             "editorDeviceId": chats.here.borrow().clone(),
@@ -6280,12 +6280,6 @@ fn waiting_value(items: &[Json]) -> Value {
     )
 }
 
-fn offered(h: &Json) -> bool {
-    h["id"].as_str() != Some("mock")
-        && h["installed"].as_bool() != Some(false)
-        && h["enabled"].as_bool() != Some(false)
-}
-
 fn stale(updated: &Json) -> bool {
     seconds(updated).is_some_and(|at| now_seconds() - at > STALE_SECONDS)
 }
@@ -8282,15 +8276,6 @@ mod tests {
         let out: Json = serde_json::from_str(&super::waiting_value(&items).to_json()).unwrap();
         assert_eq!(out[0]["text"], "Look at these");
         assert_eq!(out[1]["text"], "a.png, b.pdf");
-    }
-
-    #[test]
-    fn only_installed_agents_left_on_are_offered() {
-        let codex = json!({ "id": "codex", "installed": true, "enabled": false });
-        assert!(!super::offered(&codex));
-        assert!(!super::offered(&json!({ "id": "mock" })));
-        assert!(!super::offered(&json!({ "id": "claude-code", "installed": false })));
-        assert!(super::offered(&json!({ "id": "claude-code" })));
     }
 
     #[test]

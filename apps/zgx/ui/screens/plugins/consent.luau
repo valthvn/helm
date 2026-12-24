@@ -119,10 +119,6 @@ local function author(it: any): Node
 	local kind = it.author and it.author.kind
 	if kind == "you" then
 		return ds.Badge { ui.t("plugins.consent.made_by_you"), tone = "success", icon = "shield-check" }
-	elseif kind == "verified" and it.author.mine == true then
-		return ds.Badge { ui.t("plugins.consent.made_on_your_device"), tone = "info", icon = "shield-check" }
-	elseif kind == "verified" and type(it.author.username) == "string" and it.author.username ~= "" then
-		return ds.Badge { ui.t("plugins.consent.made_by", { username = it.author.username }), tone = "info", icon = "shield-check" }
 	end
 	return ds.Badge { ui.t("plugins.words.unverified"), tone = "warning", icon = "danger-triangle" }
 end
@@ -157,7 +153,7 @@ local Sheet = ui.component(function(props: { it: any }): Node
 	local lines = words.lines(it, asked(it))
 	local grew = words.diff(it)
 	local again = it.allowed and #it.allowed > 0 and it.status == "pending"
-	local unknown = not (it.author and (it.author.kind == "you" or it.author.kind == "verified"))
+	local unknown = not (it.author and it.author.kind == "you")
 	local claimable = unknown and it.status ~= "tampered"
 	local v = version(it)
 

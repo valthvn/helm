@@ -48,7 +48,7 @@ pub fn install(host: &ScriptHost) {
             .collect();
         Ok(value(&json!({ "path": found["path"], "entries": entries, "truncated": found["truncated"].as_bool().unwrap_or(false) })))
     });
-    host.async_action("projects.drives", |arg| async move {
+    host.async_action("projects.drives", |_| async move {
         let found = engine::get().call("ListDrives", json!({})).await?;
         Ok(value(&found["drives"]))
     });
@@ -63,7 +63,7 @@ pub fn install(host: &ScriptHost) {
             .collect();
         Ok(value(&json!({ "matches": matches, "indexing": found["indexing"].as_bool().unwrap_or(false) })))
     });
-    host.async_action("projects.release_home", |arg| async move {
+    host.async_action("projects.release_home", |_| async move {
         let _ = engine::get().call("ReleaseHomeFolderSearch", json!({})).await;
         Ok(Value::Nil)
     });

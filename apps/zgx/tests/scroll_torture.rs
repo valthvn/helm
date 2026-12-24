@@ -55,7 +55,6 @@ fn scroll_torture_100_tools_and_soak_stay_clean() {
             "surface_material",
             "chat.open",
             "chat.catalog",
-            "chat.catalog_on",
             "sessions.refresh",
             "notifications.sync",
             "sound.play",

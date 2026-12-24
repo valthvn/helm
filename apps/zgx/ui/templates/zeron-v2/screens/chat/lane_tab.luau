@@ -374,13 +374,7 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 		end
 		return where.plan() :: any
 	end
-	local accounts = Shared.model_accounts(function(): string?
-		if unsent() then
-			return device:get()
-		end
-		local s = session:get()
-		return if s then s.device else nil
-	end)
+	local accounts = Shared.model_accounts()
 	if lanes.take_keys:peek()[chat] then
 		ui.on_mount(function()
 			local left = table.clone(lanes.take_keys:peek())
