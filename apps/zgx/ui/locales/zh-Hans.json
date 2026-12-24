@@ -307,7 +307,10 @@
       "opaque": "不透明",
       "frosted_hint": "柔和地透出桌面。",
       "opaque_hint": "所有表面均不透明。",
-      "accent": "强调色"
+      "accent": "强调色",
+      "hue": "色相",
+      "hex": "颜色（#RRGGBB）",
+      "hex_wrong": "六位数字或字母 A 到 F"
     },
     "look": {
       "accent": {
@@ -318,7 +321,14 @@
         "cyan": "青色",
         "blue": "蓝色",
         "pink": "粉色",
-        "violet": "紫色"
+        "violet": "紫色",
+        "yellow": "黄色",
+        "lime": "青柠",
+        "teal": "蓝绿",
+        "indigo": "靛蓝",
+        "fuchsia": "洋红",
+        "red": "红色",
+        "own": "自定义"
       }
     },
     "shortcut_recorder": {
@@ -1282,11 +1292,15 @@
         "one": "主题",
         "terms": "主题 配色 颜色 调色板 vscode",
         "more": "全部主题",
-        "more_description": "浏览所有主题，或从 VS Code 导入。"
+        "more_description": "浏览所有主题，或从 VS Code 导入。",
+        "gallery": "主题"
       },
       "accent": {
         "label": "强调色",
-        "terms": "色调 高亮 颜色 tint highlight swatch colour"
+        "terms": "色调 高亮 颜色 tint highlight swatch colour",
+        "own": "自定义颜色",
+        "own_description": "滑动选择色相，或以 #RRGGBB 输入颜色。",
+        "own_adjusted": "为保持可读，这里显示为 {color}。"
       },
       "reduce_motion": {
         "label": "减弱动态效果",

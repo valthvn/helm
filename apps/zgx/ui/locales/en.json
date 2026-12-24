@@ -307,7 +307,10 @@
       "opaque": "Opaque",
       "frosted_hint": "The desktop shows through, softly.",
       "opaque_hint": "Solid surfaces throughout.",
-      "accent": "Accent"
+      "accent": "Accent",
+      "hue": "Hue",
+      "hex": "Color as #RRGGBB",
+      "hex_wrong": "Six digits or letters A to F"
     },
     "look": {
       "accent": {
@@ -318,7 +321,14 @@
         "cyan": "Cyan",
         "blue": "Blue",
         "pink": "Pink",
-        "violet": "Violet"
+        "violet": "Violet",
+        "yellow": "Yellow",
+        "lime": "Lime",
+        "teal": "Teal",
+        "indigo": "Indigo",
+        "fuchsia": "Fuchsia",
+        "red": "Red",
+        "own": "Your own"
       }
     },
     "shortcut_recorder": {
@@ -1282,11 +1292,15 @@
         "one": "Theme",
         "terms": "theme colors colours palette vscode dracula",
         "more": "All themes",
-        "more_description": "Browse every theme, or import one from VS Code."
+        "more_description": "Browse every theme, or import one from VS Code.",
+        "gallery": "Themes"
       },
       "accent": {
         "label": "Accent color",
-        "terms": "tint highlight swatch colour"
+        "terms": "tint highlight swatch colour",
+        "own": "Your own color",
+        "own_description": "Slide to a hue, or write a color as #RRGGBB.",
+        "own_adjusted": "Worn as {color} here, to stay readable."
       },
       "reduce_motion": {
         "label": "Reduce motion",

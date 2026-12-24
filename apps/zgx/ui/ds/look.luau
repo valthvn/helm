@@ -1,9 +1,10 @@
 local material = require("@self/material")
 local locale = require("@self/locale")
+local palettes = require("@self/palettes")
 
 local M = {}
 
-export type Accent = { value: string, label: string, preset: boolean? }
+export type Accent = { value: string, label: string, preset: boolean?, own: boolean? }
 
 local function accent(value: string, preset: boolean?): Accent
 	return setmetatable({ value = value, preset = preset }, {
@@ -18,18 +19,66 @@ end
 
 M.ACCENTS = {
 	accent("default"),
-	accent("zeron", true),
+	accent("red", true),
 	accent("orange", true),
 	accent("amber", true),
+	accent("yellow", true),
+	accent("lime", true),
 	accent("green", true),
+	accent("teal", true),
 	accent("cyan", true),
 	accent("blue", true),
+	accent("indigo", true),
+	accent("zeron", true),
+	accent("fuchsia", true),
 	accent("pink", true),
 } :: { Accent }
 
+-- A preset's name, or a colour of the person's own as "#rrggbb".
 M.accent = ui.persist("accent", "default")
+M.own = ui.persist("accent_own", "#e0a83c")
+
+-- "#rrggbb" of what was typed, with or without its #, three digits or six; nil for anything else.
+function M.hex(text: string): string?
+	local digits = string.lower(string.match(text, "^%s*#?(%x+)%s*$") or "")
+	if #digits == 3 then
+		digits = string.gsub(digits, "%x", "%0%0")
+	end
+	return if #digits == 6 then `#{digits}` else nil
+end
+
+-- A colour of one's own is worn as near to itself as can still be read on the window.
+function M.fitted(hex: string): string
+	local window = ui.theme.get("zeron.window")
+	return if type(window) == "string" then palettes.ensure(hex, { window }, 4.5) else hex
+end
+
+function M.hue(hex: string): number
+	local r, g, b = tonumber(string.sub(hex, 2, 3), 16) or 0, tonumber(string.sub(hex, 4, 5), 16) or 0, tonumber(string.sub(hex, 6, 7), 16) or 0
+	local most, least = math.max(r, g, b), math.min(r, g, b)
+	local d = most - least
+	if d == 0 then
+		return 0
+	end
+	local h = if most == r then ((g - b) / d) % 6 elseif most == g then (b - r) / d + 2 else (r - g) / d + 4
+	return math.floor(h * 60 + 0.5) % 360
+end
+
+-- One hue at a strength that stays pleasant under text and beside it.
+function M.of_hue(hue: number): string
+	local function channel(n: number): string
+		local k = (n + hue / 30) % 12
+		local v = 0.58 - 0.3 * math.max(-1, math.min(k - 3, 9 - k, 1))
+		return string.format("%02x", math.floor(v * 255 + 0.5))
+	end
+	return `#{channel(0)}{channel(8)}{channel(4)}`
+end
 
 function M.find(value: string): Accent
+	local own = M.hex(value)
+	if own then
+		return { value = own, label = locale.s("ds.look.accent.own"), preset = true, own = true }
+	end
 	for _, a in M.ACCENTS do
 		if a.value == value then
 			return a
@@ -39,13 +88,17 @@ function M.find(value: string): Accent
 end
 
 function M.ink(a: Accent): string
-	return `$zeron.accents.{a.value}`
+	return if a.own then M.fitted(a.value) else `$zeron.accents.{a.value}`
 end
 
 function M.theme(value: string?): { [string]: any }?
 	local a = M.find(value or M.accent:get())
 	if not a.preset then
 		return nil
+	end
+	if a.own then
+		local ink = M.fitted(a.value)
+		return { accent = ink, ["accent.hover"] = palettes.mix(ink, palettes.on(ink), 0.12), ["accent.text"] = palettes.on(ink) }
 	end
 	return { accent = `$zeron.accents.{a.value}` }
 end
