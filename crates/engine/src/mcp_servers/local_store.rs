@@ -3,9 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use zeron_proto::{
-    McpAuthKind, McpServerStatus, McpServerView, McpTransport, WorkspaceScope,
-};
+use zeron_proto::{McpAuthKind, McpServerStatus, McpServerView, McpTransport};
 
 use crate::now_ms;
 use crate::profile::EngineProfile;
@@ -18,21 +16,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub fn store_path_for(profile: &EngineProfile, data_dir: &Path) -> PathBuf {
-    match profile.scope() {
-        WorkspaceScope::Local => profile.store_root().join("mcp-servers.json"),
-        WorkspaceScope::Development => {
-            let path = profile.store_root().join("mcp-local-servers.json");
-            let shared = data_dir.join("mcp-local-servers.json");
-            if !path.exists() && shared.exists() {
-                let _ = std::fs::create_dir_all(profile.store_root());
-                if let Err(error) = std::fs::rename(&shared, &path) {
-                    tracing::warn!(%error, "mcp: the device's servers weren't moved to this account");
-                }
-            }
-            path
-        }
-    }
+pub fn store_path_for(profile: &EngineProfile) -> PathBuf {
+    profile.store_root().join("mcp-servers.json")
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -996,23 +981,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn path_isolation_between_local_and_development_profiles() {
+    fn each_profile_keeps_its_own_servers() {
         let dir = tempfile::tempdir().unwrap();
-        let local_profile = EngineProfile::local(dir.path()).unwrap();
-        let dev_profile = EngineProfile::development(dir.path(), "dev-org", "dev-user");
-
-        assert_eq!(
-            store_path_for(&local_profile, dir.path()),
-            local_profile.store_root().join("mcp-servers.json")
-        );
-        assert_eq!(
-            store_path_for(&dev_profile, dir.path()),
-            dev_profile.store_root().join("mcp-local-servers.json")
-        );
-        assert_ne!(
-            store_path_for(&local_profile, dir.path()),
-            store_path_for(&dev_profile, dir.path())
-        );
+        let local = EngineProfile::local(dir.path()).unwrap();
+        let named = EngineProfile::named(dir.path(), "dev-org", "dev-user");
+        assert_eq!(store_path_for(&local), local.store_root().join("mcp-servers.json"));
+        assert_ne!(store_path_for(&local), store_path_for(&named));
     }
 
     #[test]
@@ -1064,19 +1038,6 @@ mod tests {
                 .is_none()
         );
         assert!(store.get("s").unwrap().oauth.is_none());
-    }
-
-    #[test]
-    fn a_shared_store_becomes_the_first_accounts_own() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("mcp-local-servers.json"), "first").unwrap();
-        let first = EngineProfile::development(dir.path(), "org-1", "user-1");
-        let second = EngineProfile::development(dir.path(), "org-1", "user-2");
-        let path = store_path_for(&first, dir.path());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "first");
-        assert!(!dir.path().join("mcp-local-servers.json").exists());
-        assert!(!store_path_for(&second, dir.path()).exists());
-        assert_eq!(store_path_for(&first, dir.path()), path);
     }
 
     #[test]

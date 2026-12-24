@@ -108,9 +108,8 @@ impl RepositoryLook {
 
 impl RegistryDoc {
     pub(super) fn spaces_with_looks(&self) -> Vec<Space> {
-        let rows = self.overlay_rows(KIND_SPACES);
-        let mut spaces: Vec<(Space, &RegistryRow)> = rows
-            .iter()
+        let mut spaces: Vec<(Space, &RegistryRow)> = self
+            .rows(KIND_SPACES)
             .filter_map(|row| {
                 let raw = row_to::<crate::workspace::RawSpace>(row)?;
                 Some((Space::from(raw), row))
@@ -124,8 +123,8 @@ impl RegistryDoc {
                 looks
                     .entry(identity.to_owned())
                     .or_insert_with(|| {
-                        let row = self.overlay_row(KIND_REPOSITORY_LOOKS, &look_row_id(identity));
-                        RepositoryLook::of_row(row.as_ref())
+                        let row = self.row(KIND_REPOSITORY_LOOKS, &look_row_id(identity));
+                        RepositoryLook::of_row(row)
                     })
                     .consider(space, row);
             }
@@ -144,8 +143,8 @@ impl RegistryDoc {
     }
 
     pub(super) fn space_with_look(&self, space_id: &str) -> Option<Space> {
-        let row = self.overlay_row(KIND_SPACES, space_id)?;
-        let space = Space::from(row_to::<crate::workspace::RawSpace>(&row)?);
+        let row = self.row(KIND_SPACES, space_id)?;
+        let space = Space::from(row_to::<crate::workspace::RawSpace>(row)?);
         if shared_identity(space.repository_id.as_deref()).is_none() {
             return Some(space);
         }
@@ -155,9 +154,10 @@ impl RegistryDoc {
     }
 
     pub(super) fn write_look_field(&mut self, space_id: &str, field: &str, value: Value) -> bool {
-        let Some(row) = self.overlay_row(KIND_SPACES, space_id) else {
+        let Some(row) = self.row(KIND_SPACES, space_id) else {
             return false;
         };
+        let identity = (row.fields.get("repositoryId").and_then(Value::as_str)).map(str::to_owned);
         let hlc = self.next_hlc();
         let op = |kind: &str, id: &str, op: OpKind| RowOp {
             kind: kind.to_owned(),
@@ -168,15 +168,14 @@ impl RegistryDoc {
             clocks: None,
         };
         let mut ops = vec![op(KIND_SPACES, space_id, OpKind::Update)];
-        let identity = row.fields.get("repositoryId").and_then(Value::as_str);
-        if let Some(identity) = shared_identity(identity) {
+        if let Some(identity) = shared_identity(identity.as_deref()) {
             ops.push(op(
                 KIND_REPOSITORY_LOOKS,
                 &look_row_id(identity),
                 OpKind::Upsert,
             ));
         }
-        self.enqueue_ops(ops);
+        self.apply_ops(ops);
         true
     }
 }

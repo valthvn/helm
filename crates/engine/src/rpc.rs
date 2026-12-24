@@ -827,12 +827,11 @@ impl EngineRpc {
         diff_sync: CheckoutDiffSync,
         uploads: Uploads,
         agent_accounts: AgentAccounts,
-        workspace_scope: WorkspaceScope,
     ) -> Self {
         sessions.track_terminal_activity(terminals.clone(), workspace.clone());
         let engine_info = EngineInfo {
             device_id: doc_host.device_id().to_string(),
-            workspace_scope,
+            workspace_scope: WorkspaceScope::Local,
             cursor_sdk_version: Some(zeron_harness::CursorHarness::sdk_version().into()),
             capabilities: {
                 let mut capabilities = zeron_proto::capabilities::current();

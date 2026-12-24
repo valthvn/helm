@@ -129,7 +129,7 @@ async fn profiles_remain_isolated_across_restarts() {
         (device_id, upload)
     };
 
-    let other_profile = EngineProfile::development(dir.path(), "other-org", "other-user");
+    let other_profile = EngineProfile::named(dir.path(), "other-org", "other-user");
     {
         let core = assemble(other_profile.clone());
         assert_eq!(core.device_id, local_upload.0, "device identity is global");

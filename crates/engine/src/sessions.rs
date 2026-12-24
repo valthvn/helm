@@ -10302,7 +10302,7 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let profile = crate::profile::EngineProfile::local(dir.path()).unwrap();
-        let manager = crate::mcp_servers::McpServers::new(&profile, dir.path());
+        let manager = crate::mcp_servers::McpServers::new(&profile);
         manager
             .upsert_server(zeron_proto::UpsertMcpServerRequest {
                 id: Some("docs".into()),

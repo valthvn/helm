@@ -6,7 +6,6 @@ pub mod presets;
 mod requests;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -96,10 +95,10 @@ pub struct McpServers {
 }
 
 impl McpServers {
-    pub fn new(profile: &EngineProfile, data_dir: &Path) -> Arc<Self> {
+    pub fn new(profile: &EngineProfile) -> Arc<Self> {
         let (snapshot_tx, _) = watch::channel(McpServersSnapshot::default());
         let manager = Arc::new(Self {
-            local_store: LocalStore::open(local_store::store_path_for(profile, data_dir)),
+            local_store: LocalStore::open(local_store::store_path_for(profile)),
             presets: presets::default_presets(),
             oauth_flows: OAuthFlowManager::new(),
             http: build_http_client(),
@@ -1082,7 +1081,7 @@ mod tests {
     fn local_manager() -> (tempfile::TempDir, Arc<McpServers>) {
         let dir = tempfile::tempdir().unwrap();
         let profile = EngineProfile::local(dir.path()).unwrap();
-        let mgr = McpServers::new(&profile, dir.path());
+        let mgr = McpServers::new(&profile);
         (dir, mgr)
     }
 

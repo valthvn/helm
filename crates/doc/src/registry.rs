@@ -18,7 +18,6 @@ pub const KIND_PREFERENCES: &str = "preferences";
 pub const SIDEBAR_PINS_STATE_ID: &str = "sidebarPins";
 pub const KIND_SIDEBAR_PINS: &str = "sidebarPins";
 pub const KIND_REPOSITORY_LOOKS: &str = "repositoryLooks";
-mod op_budget;
 mod repository_looks;
 mod row_cache;
 mod sidebar_pins;
@@ -213,7 +212,8 @@ pub fn apply_op(row: Option<&RegistryRow>, op: &RowOp) -> (Option<RegistryRow>, 
     }
 }
 
-pub fn row_to_seed_op(row: &RegistryRow) -> RowOp {
+/// The writes that make this row, each with the time it had.
+fn op_of(row: &RegistryRow) -> RowOp {
     if row.deleted {
         return RowOp {
             kind: row.kind.clone(),
@@ -232,9 +232,9 @@ pub fn row_to_seed_op(row: &RegistryRow) -> RowOp {
         id: row.id.clone(),
         op: OpKind::Upsert,
         set: Some(
-            row.fields
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
+            // A field with a time and no value was cleared then.
+            (row.clocks.keys().map(|k| (k.clone(), Value::Null)))
+                .chain(row.fields.iter().map(|(k, v)| (k.clone(), v.clone())))
                 .collect(),
         ),
         hlc: row
@@ -245,127 +245,42 @@ pub fn row_to_seed_op(row: &RegistryRow) -> RowOp {
     }
 }
 
-pub fn coalesce_ops(a: &RowOp, b: &RowOp) -> Option<RowOp> {
-    if a.kind != b.kind || a.id != b.id {
-        return None;
-    }
-    let (op, hlc) = match (a.op, b.op) {
-        (OpKind::Delete, _) | (_, OpKind::Delete) => return None,
-        (_, OpKind::Update) => (a.op, a.hlc.clone()),
-        (OpKind::Upsert, OpKind::Upsert) if b.hlc <= a.hlc || shadows(b, a) => {
-            (OpKind::Upsert, a.hlc.clone().max(b.hlc.clone()))
-        }
-        (OpKind::Update, OpKind::Upsert) if shadows(b, a) => (OpKind::Upsert, b.hlc.clone()),
-        _ => return None,
-    };
-    let mut writes: BTreeMap<String, (Value, String)> = BTreeMap::new();
-    for (key, value) in a.set.iter().flatten() {
-        writes.insert(key.clone(), (value.clone(), a.clock_for(key).to_string()));
-    }
-    for (key, value) in b.set.iter().flatten() {
-        let clock = b.clock_for(key);
-        if writes
-            .get(key)
-            .is_none_or(|(_, prev)| hlc_newer(clock, Some(prev)))
-        {
-            writes.insert(key.clone(), (value.clone(), clock.to_string()));
-        }
-    }
-    let mut set = BTreeMap::new();
-    let mut clocks = BTreeMap::new();
-    for (key, (value, clock)) in writes {
-        if clock != hlc {
-            clocks.insert(key.clone(), clock);
-        }
-        set.insert(key, value);
-    }
-    let merged = RowOp {
-        kind: a.kind.clone(),
-        id: a.id.clone(),
-        op,
-        set: Some(set),
-        hlc,
-        clocks: (!clocks.is_empty()).then_some(clocks),
-    };
-    fits_op_budget(&merged).then_some(merged)
+/// Writes an older version kept apart until an account's server had them.
+#[derive(Serialize, Deserialize)]
+struct PendingBatch {
+    ops: Vec<RowOp>,
 }
 
-pub const MAX_OP_BYTES: usize = 16 * 1024;
-
-const MAX_OPS_PER_BATCH: usize = 400;
-
-fn fits_op_budget(op: &RowOp) -> bool {
-    op_budget::surely_fits(op)
-}
-
-fn session_signal(op: &RowOp) -> (Option<&Value>, Option<&Value>) {
-    let field = |name: &str| op.set.as_ref().and_then(|s| s.get(name));
-    (field("status"), field("lastCompletedTurn"))
-}
-
-fn chat_gates_notifications(op: &RowOp) -> bool {
-    op.op != OpKind::Update
-        || op.set.as_ref().is_some_and(|s| {
-            ["title", "archived", "parentChatId"]
-                .iter()
-                .any(|k| s.contains_key(*k))
-        })
-}
-
-fn shadows(b: &RowOp, a: &RowOp) -> bool {
-    let b_set = b.set.as_ref();
-    a.set.iter().flatten().all(|(key, _)| {
-        b_set.is_some_and(|s| s.contains_key(key))
-            && hlc_newer(b.clock_for(key), Some(a.clock_for(key)))
-    })
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// What was only of use with a server, which older versions need to read the file.
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PendingBatch {
-    pub batch: String,
-    pub ops: Vec<RowOp>,
-    #[serde(default, skip_serializing)]
-    pub in_flight: bool,
-    /// True while the HTTPS fallback holds it ([`RegistryDoc::take_pushable_over_https`]):
-    /// the socket's push stops at it instead of going on to the batches
-    /// queued after it, so no later write reaches the room before it (an
-    /// update overtaking the upsert that creates its row is a no-op there,
-    /// and acked).
-    #[serde(default, skip_serializing)]
-    pub over_https: bool,
-    /// The room refused it in a way a retry may yet pass (a field an older
-    /// room doesn't know; [`RegistryDoc::hold_batch`]). It is still retried,
-    /// but no later batch writing one of its rows is pushed, on either
-    /// transport, until it is acked: an update of a row it creates would be
-    /// a no-op in the room, and acked, so lost. Persisted, so a restart
-    /// doesn't send them together either.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub held: bool,
+struct Synced {
+    resync_epoch: u32,
+    server_seq: u64,
+    gc_floor: u64,
+    local_writes: bool,
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StateOutcome {
-    Delta,
-    Replaced,
-    Reseeded,
+impl Default for Synced {
+    fn default() -> Self {
+        Self {
+            resync_epoch: 1,
+            server_seq: 0,
+            gc_floor: 0,
+            local_writes: true,
+        }
+    }
 }
-
-const CURRENT_RESYNC_EPOCH: u32 = 1;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PersistedState {
     v: u32,
-    #[serde(default)]
-    resync_epoch: u32,
+    #[serde(flatten, skip_deserializing)]
+    synced: Synced,
     device_id: String,
-    server_seq: u64,
-    gc_floor: u64,
     clock: HlcClock,
-    #[serde(default)]
-    local_writes: bool,
     rows: Vec<RegistryRow>,
+    #[serde(default)]
     pending: Vec<PendingBatch>,
 }
 
@@ -373,27 +288,21 @@ struct PersistedState {
 #[serde(rename_all = "camelCase")]
 struct PersistedDelta {
     v: u32,
-    resync_epoch: u32,
-    server_seq: u64,
-    gc_floor: u64,
+    #[serde(flatten, skip_deserializing)]
+    synced: Synced,
     clock: HlcClock,
-    local_writes: bool,
     rows: Vec<RegistryRow>,
+    #[serde(default)]
     pending: Vec<PendingBatch>,
 }
 
 pub struct RegistryDoc {
     device_id: String,
-    authoritative: HashMap<String, HashMap<String, RegistryRow>>,
-    server_seq: u64,
-    gc_floor: u64,
+    rows: HashMap<String, HashMap<String, RegistryRow>>,
     clock: HlcClock,
-    pending: Vec<PendingBatch>,
-    local_only: bool,
-    local_writes: bool,
     generation: u64,
     cache: std::sync::Mutex<row_cache::RowCache>,
-    unsaved: Option<HashSet<(String, String)>>,
+    unsaved: HashSet<(String, String)>,
     rows_parsed: std::sync::atomic::AtomicU64,
 }
 
@@ -401,16 +310,11 @@ impl RegistryDoc {
     pub fn new(device_id: impl Into<String>) -> Self {
         Self {
             device_id: device_id.into(),
-            authoritative: HashMap::new(),
-            server_seq: 0,
-            gc_floor: 0,
+            rows: HashMap::new(),
             clock: HlcClock::default(),
-            pending: Vec::new(),
-            local_only: false,
-            local_writes: false,
             generation: 0,
             cache: std::sync::Mutex::new(row_cache::RowCache::default()),
-            unsaved: Some(HashSet::new()),
+            unsaved: HashSet::new(),
             rows_parsed: std::sync::atomic::AtomicU64::new(0),
         }
     }
@@ -421,26 +325,7 @@ impl RegistryDoc {
 
     fn touch_row(&mut self, kind: &str, id: &str) {
         self.cache_mut().touch(kind, id);
-        if let Some(unsaved) = &mut self.unsaved {
-            unsaved.insert((kind.to_owned(), id.to_owned()));
-        }
-    }
-
-    fn touch_overlay(&mut self, kind: &str, id: &str) {
-        self.cache_mut().touch(kind, id);
-    }
-
-    fn touch_ops<'a>(&mut self, ops: impl IntoIterator<Item = &'a RowOp>) {
-        let keys: Vec<(String, String)> =
-            ops.into_iter().map(|op| (op.kind.clone(), op.id.clone())).collect();
-        for (kind, id) in keys {
-            self.touch_overlay(&kind, &id);
-        }
-    }
-
-    fn touch_everything(&mut self) {
-        self.cache_mut().touch_all();
-        self.unsaved = None;
+        self.unsaved.insert((kind.to_owned(), id.to_owned()));
     }
 
     pub fn kind_version(&self, kind: &str) -> u64 {
@@ -458,105 +343,44 @@ impl RegistryDoc {
         &self.device_id
     }
 
-    pub fn cursor(&self) -> u64 {
-        self.server_seq
-    }
-
     pub fn generation(&self) -> u64 {
         self.generation
     }
 
-    pub fn pending_len(&self) -> usize {
-        self.pending.len()
-    }
-
-    pub fn pending_ops_len(&self) -> usize {
-        self.pending.iter().map(|b| b.ops.len()).sum()
-    }
-
-    pub fn set_local_only(&mut self, local_only: bool) {
-        self.local_only = local_only;
-        if local_only {
-            let pending = std::mem::take(&mut self.pending);
-            if pending.is_empty() {
-                return;
-            }
-            self.touch_ops(pending.iter().flat_map(|b| &b.ops));
-            let ops: usize = pending.iter().map(|b| b.ops.len()).sum();
-            tracing::info!(
-                batches = pending.len(),
-                ops,
-                "registry: folded queued writes into the local-only replica"
-            );
-            self.generation += 1;
-            self.local_writes = true;
-            for batch in pending {
-                for op in &batch.ops {
-                    self.fold_op(op);
-                }
-            }
-        } else if self.local_writes {
-            self.local_writes = false;
-            let seed: Vec<RowOp> = self
-                .authoritative
-                .values()
-                .flat_map(|m| m.values())
-                .map(row_to_seed_op)
-                .collect();
-            self.enqueue_ops(seed);
-        }
-    }
-
-    fn fold_op(&mut self, op: &RowOp) {
-        let row = self.authoritative.get(&op.kind).and_then(|m| m.get(&op.id));
-        if let (Some(next), true) = apply_op(row, op) {
-            self.put_authoritative(next);
-        }
-    }
-
     pub fn to_bytes(&self) -> Result<Vec<u8>, DocError> {
         let rows = self
-            .authoritative
+            .rows
             .values()
             .flat_map(|m| m.values().cloned())
             .collect();
         let state = PersistedState {
             v: 1,
-            resync_epoch: CURRENT_RESYNC_EPOCH,
+            synced: Synced::default(),
             device_id: self.device_id.clone(),
-            server_seq: self.server_seq,
-            gc_floor: self.gc_floor,
             clock: self.clock.clone(),
-            local_writes: self.local_writes,
             rows,
-            pending: self.pending.clone(),
+            pending: Vec::new(),
         };
         Ok(serde_json::to_vec(&state)?)
     }
 
-    pub fn delta_bytes(&self) -> Result<Option<Vec<u8>>, DocError> {
-        let Some(unsaved) = &self.unsaved else {
-            return Ok(None);
-        };
-        let rows = unsaved
-            .iter()
-            .filter_map(|(kind, id)| self.authoritative.get(kind)?.get(id).cloned())
+    /// The rows written since [`Self::mark_saved`].
+    pub fn delta_bytes(&self) -> Result<Vec<u8>, DocError> {
+        let rows = (self.unsaved.iter())
+            .filter_map(|(kind, id)| self.rows.get(kind)?.get(id).cloned())
             .collect();
         let delta = PersistedDelta {
             v: 1,
-            resync_epoch: CURRENT_RESYNC_EPOCH,
-            server_seq: self.server_seq,
-            gc_floor: self.gc_floor,
+            synced: Synced::default(),
             clock: self.clock.clone(),
-            local_writes: self.local_writes,
             rows,
-            pending: self.pending.clone(),
+            pending: Vec::new(),
         };
-        Ok(Some(serde_json::to_vec(&delta)?))
+        Ok(serde_json::to_vec(&delta)?)
     }
 
     pub fn mark_saved(&mut self) {
-        self.unsaved = Some(HashSet::new());
+        self.unsaved.clear();
     }
 
     pub fn from_saved(
@@ -566,62 +390,60 @@ impl RegistryDoc {
         device_id: &str,
     ) -> Result<(Self, bool), DocError> {
         let state: PersistedState = serde_json::from_slice(base)?;
-        let mut doc = Self::from_state(state, device_id)?;
-        let mut after_break: Vec<&Vec<u8>> = Vec::new();
-        for (i, bytes) in chain.iter().enumerate() {
+        let (mut doc, mut pending) = Self::from_state(state, device_id)?;
+        let mut saved = chain.iter();
+        let mut lost: Vec<&Vec<u8>> = Vec::new();
+        for bytes in saved.by_ref() {
             match serde_json::from_slice::<PersistedDelta>(bytes) {
-                Ok(delta) if delta.v == 1 => doc.apply_delta(delta),
+                Ok(delta) if delta.v == 1 => pending = doc.apply_delta(delta),
                 _ => {
-                    tracing::warn!(at = i, deltas = chain.len(), "registry delta did not decode; loading up to the one before it");
-                    after_break.extend(&chain[i + 1..]);
-                    after_break.push(bytes);
+                    tracing::warn!(deltas = chain.len(), "a registry delta did not decode");
+                    lost.push(bytes);
                     break;
                 }
             }
         }
-        after_break.extend(tail);
-        let clean = after_break.is_empty();
-        if !clean {
-            let mut known: HashSet<String> = doc.pending.iter().map(|b| b.batch.clone()).collect();
-            for bytes in after_break {
-                if let Ok(delta) = serde_json::from_slice::<PersistedDelta>(bytes) {
-                    for batch in delta.pending {
-                        if known.insert(batch.batch.clone()) {
-                            doc.pending.push(batch);
-                        }
-                    }
-                }
+        doc.unsaved.clear();
+        doc.fold_pending(pending);
+        lost.extend(saved.chain(tail));
+        // What was saved after the break is still newer than what came before it.
+        for bytes in &lost {
+            if let Ok(delta) = serde_json::from_slice::<PersistedDelta>(bytes) {
+                doc.apply_ops(delta.rows.iter().map(op_of).collect());
+                doc.fold_pending(delta.pending);
             }
         }
-        doc.coalesce_loaded();
-        doc.unsaved = Some(HashSet::new());
-        Ok((doc, clean))
+        Ok((doc, lost.is_empty()))
     }
 
-    fn apply_delta(&mut self, delta: PersistedDelta) {
-        self.server_seq = if delta.resync_epoch < CURRENT_RESYNC_EPOCH {
-            0
-        } else {
-            delta.server_seq
-        };
-        self.gc_floor = delta.gc_floor;
+    fn fold_pending(&mut self, pending: Vec<PendingBatch>) {
+        let ops: Vec<RowOp> = pending.into_iter().flat_map(|b| b.ops).collect();
+        if !ops.is_empty() {
+            tracing::info!(ops = ops.len(), "registry: took in writes an older version kept apart");
+            self.apply_ops(ops);
+        }
+    }
+
+    fn apply_delta(&mut self, delta: PersistedDelta) -> Vec<PendingBatch> {
         self.clock = delta.clock;
-        self.local_writes = delta.local_writes;
-        self.pending = delta.pending;
         for row in delta.rows {
-            self.put_authoritative(row);
+            self.put(row);
         }
         self.cache_mut().touch_all();
+        delta.pending
     }
 
     pub fn from_bytes(bytes: &[u8], device_id: &str) -> Result<Self, DocError> {
         let state: PersistedState = serde_json::from_slice(bytes)?;
-        let mut doc = Self::from_state(state, device_id)?;
-        doc.coalesce_loaded();
+        let (mut doc, pending) = Self::from_state(state, device_id)?;
+        doc.fold_pending(pending);
         Ok(doc)
     }
 
-    fn from_state(state: PersistedState, device_id: &str) -> Result<Self, DocError> {
+    fn from_state(
+        state: PersistedState,
+        device_id: &str,
+    ) -> Result<(Self, Vec<PendingBatch>), DocError> {
         if state.v != 1 {
             return Err(DocError::Schema(format!(
                 "unknown registry snapshot version {}",
@@ -629,317 +451,19 @@ impl RegistryDoc {
             )));
         }
         let mut doc = Self::new(device_id);
-        if state.resync_epoch < CURRENT_RESYNC_EPOCH {
-            doc.server_seq = 0;
-        } else {
-            doc.server_seq = state.server_seq;
-        }
-        doc.gc_floor = state.gc_floor;
         doc.clock = state.clock;
-        doc.local_writes = state.local_writes;
-        doc.pending = state.pending;
         for row in state.rows {
-            doc.authoritative
+            doc.rows
                 .entry(row.kind.clone())
                 .or_default()
                 .insert(row.id.clone(), row);
         }
-        Ok(doc)
+        Ok((doc, state.pending))
     }
 
-    fn coalesce_loaded(&mut self) {
-        self.fit_never_accepted();
-        self.split_oversized_batches();
-        let before = self.pending_ops_len();
-        if self.coalesce_unsent() > 0 {
-            tracing::info!(
-                before,
-                after = self.pending_ops_len(),
-                batches = self.pending.len(),
-                "registry: compacted queued writes on load"
-            );
-        }
-    }
-
-    fn fit_never_accepted(&mut self) {
-        let mut fitted: Vec<RowOp> = Vec::new();
-        for batch in &mut self.pending {
-            if !batch.ops.iter().any(|op| op_budget::never_accepted(op).is_some()) {
-                continue;
-            }
-            let mut ops = Vec::with_capacity(batch.ops.len());
-            for op in std::mem::take(&mut batch.ops) {
-                let Some(bytes) = op_budget::never_accepted(&op) else {
-                    ops.push(op);
-                    continue;
-                };
-                tracing::warn!(
-                    kind = %op.kind,
-                    id = %op.id,
-                    bytes,
-                    limit = MAX_OP_BYTES,
-                    batch = %batch.batch,
-                    "registry: fitting a queued write the room refuses as too large"
-                );
-                fitted.push(op.clone());
-                ops.extend(
-                    op_budget::fit_op(op)
-                        .into_iter()
-                        .filter(|piece| op_budget::never_accepted(piece).is_none()),
-                );
-            }
-            batch.ops = ops;
-        }
-        if fitted.is_empty() {
-            return;
-        }
-        self.pending.retain(|b| !b.ops.is_empty());
-        self.touch_ops(&fitted);
-        self.generation += 1;
-    }
-
-    fn split_oversized_batches(&mut self) {
-        if !self
-            .pending
-            .iter()
-            .any(|b| !b.in_flight && op_budget::batch_too_big(&b.ops, MAX_OPS_PER_BATCH))
-        {
-            return;
-        }
-        for b in std::mem::take(&mut self.pending) {
-            if b.in_flight || !op_budget::batch_too_big(&b.ops, MAX_OPS_PER_BATCH) {
-                self.pending.push(b);
-                continue;
-            }
-            let chunks = op_budget::chunk_groups(op_budget::split_pieces(b.ops), MAX_OPS_PER_BATCH);
-            tracing::warn!(
-                batch = %b.batch,
-                into = chunks.len(),
-                "registry: splitting a queued batch too big to send"
-            );
-            for ops in chunks {
-                let batch = format!("b-{}", self.next_hlc());
-                self.pending.push(PendingBatch {
-                    batch,
-                    ops,
-                    in_flight: false,
-                    over_https: false,
-                    held: b.held,
-                });
-            }
-        }
-        self.generation += 1;
-    }
-
-    pub fn reject_batch(&mut self, batch: &str, reason: &str) -> bool {
-        let Some(at) = self.pending.iter().position(|b| b.batch == batch) else {
-            return false;
-        };
-        let refused = self.pending.remove(at);
-        for op in &refused.ops {
-            tracing::warn!(
-                kind = %op.kind,
-                id = %op.id,
-                batch,
-                reason,
-                "registry: the room refused a queued write for good; dropped"
-            );
-        }
-        self.touch_ops(&refused.ops);
-        self.generation += 1;
-        true
-    }
-
-
-    pub fn apply_state_since(
-        &mut self,
-        since: u64,
-        seq: u64,
-        full: bool,
-        gc_floor: u64,
-        rows: Vec<RegistryRow>,
-    ) -> Option<StateOutcome> {
-        if seq >= since && seq < self.server_seq {
-            return None;
-        }
-        Some(self.apply_state(seq, full, gc_floor, rows))
-    }
-
-    pub fn apply_state(
-        &mut self,
-        seq: u64,
-        full: bool,
-        gc_floor: u64,
-        rows: Vec<RegistryRow>,
-    ) -> StateOutcome {
-        self.generation += 1;
-        if !full {
-            for row in rows {
-                self.put_authoritative(row);
-            }
-            self.server_seq = seq;
-            self.gc_floor = gc_floor;
-            return StateOutcome::Delta;
-        }
-        if seq < self.server_seq {
-            let seed: Vec<RowOp> = self
-                .authoritative
-                .values()
-                .flat_map(|m| m.values())
-                .map(row_to_seed_op)
-                .collect();
-            for row in rows {
-                self.put_authoritative(row);
-            }
-            self.server_seq = seq;
-            self.gc_floor = gc_floor;
-            if !seed.is_empty() {
-                self.enqueue_ops(seed);
-            }
-            return StateOutcome::Reseeded;
-        }
-        let mut incoming: HashMap<String, HashMap<String, RegistryRow>> = HashMap::new();
-        for row in rows {
-            incoming
-                .entry(row.kind.clone())
-                .or_default()
-                .insert(row.id.clone(), row);
-        }
-        let mut seed: Vec<RowOp> = Vec::new();
-        for (kind, by_id) in &self.authoritative {
-            for (id, row) in by_id {
-                if !incoming.get(kind).is_some_and(|m| m.contains_key(id)) {
-                    seed.push(row_to_seed_op(row));
-                }
-            }
-        }
-        self.authoritative = incoming;
-        self.touch_everything();
-        self.server_seq = seq;
-        self.gc_floor = gc_floor;
-        if seed.is_empty() {
-            StateOutcome::Replaced
-        } else {
-            self.enqueue_ops(seed);
-            StateOutcome::Reseeded
-        }
-    }
-
-    #[must_use]
-    pub fn apply_rows(&mut self, seq: u64, rows: Vec<RegistryRow>) -> bool {
-        self.generation += 1;
-        for row in rows {
-            self.put_authoritative(row);
-        }
-        if seq > self.server_seq + 1 {
-            return false;
-        }
-        if seq > self.server_seq {
-            self.server_seq = seq;
-        }
-        true
-    }
-
-    pub fn ack_batch(&mut self, batch: &str, _seq: u64) -> bool {
-        let before = self.pending.len();
-        let acked: Vec<RowOp> = self
-            .pending
-            .iter()
-            .filter(|b| b.batch == batch)
-            .flat_map(|b| b.ops.iter().cloned())
-            .collect();
-        self.pending.retain(|b| b.batch != batch);
-        self.touch_ops(&acked);
-        if self.pending.len() != before {
-            self.generation += 1;
-            true
-        } else {
-            false
-        }
-    }
-
-    pub fn take_pushable(&mut self) -> Vec<PendingBatch> {
-        self.take_for(false)
-    }
-
-    /// [`Self::take_pushable`] for the HTTPS fallback: marked as its own,
-    /// and up to the first batch the socket still has in flight.
-    pub fn take_pushable_over_https(&mut self) -> Vec<PendingBatch> {
-        self.take_for(true)
-    }
-
-    fn take_for(&mut self, https: bool) -> Vec<PendingBatch> {
-        let mut out = Vec::new();
-        // The rows of held batches ([`PendingBatch::held`]) and of the
-        // batches waiting on them: a later batch writing one waits too.
-        let mut waiting: HashSet<(String, String)> = HashSet::new();
-        for batch in &mut self.pending {
-            let waits = !waiting.is_empty()
-                && batch
-                    .ops
-                    .iter()
-                    .any(|op| waiting.contains(&(op.kind.clone(), op.id.clone())));
-            if batch.held || waits {
-                waiting.extend(batch.ops.iter().map(|op| (op.kind.clone(), op.id.clone())));
-            }
-            if batch.in_flight {
-                if batch.over_https != https {
-                    break;
-                }
-                continue;
-            }
-            if waits {
-                continue;
-            }
-            batch.in_flight = true;
-            batch.over_https = https;
-            out.push(batch.clone());
-        }
-        out
-    }
-
-    pub fn mark_disconnected(&mut self) {
-        for batch in &mut self.pending {
-            if !batch.over_https {
-                batch.in_flight = false;
-            }
-        }
-    }
-
-    /// The HTTPS fallback is done with what it took: whatever it didn't
-    /// retire becomes pushable again, on either transport.
-    pub fn release_https(&mut self) {
-        for batch in &mut self.pending {
-            if batch.over_https {
-                batch.in_flight = false;
-                batch.over_https = false;
-            }
-        }
-    }
-
-    /// The room refused `batch` without saying it is for good: keep it for a
-    /// retry, and hold back the later writes to its rows until it is acked
-    /// ([`PendingBatch::held`]). Returns whether it was pending.
-    pub fn hold_batch(&mut self, batch: &str) -> bool {
-        let Some(b) = self.pending.iter_mut().find(|b| b.batch == batch) else {
-            return false;
-        };
-        if !b.held {
-            b.held = true;
-            self.generation += 1;
-        }
-        true
-    }
-
-    /// Whether `batch` is pending and held ([`Self::hold_batch`]): its ack
-    /// frees the writes waiting on it.
-    pub fn is_held(&self, batch: &str) -> bool {
-        self.pending.iter().any(|b| b.batch == batch && b.held)
-    }
-
-    fn put_authoritative(&mut self, row: RegistryRow) {
+    fn put(&mut self, row: RegistryRow) {
         self.touch_row(&row.kind, &row.id);
-        self.authoritative
+        self.rows
             .entry(row.kind.clone())
             .or_default()
             .insert(row.id.clone(), row);
@@ -954,142 +478,22 @@ impl RegistryDoc {
         self.clock.next(Self::now_ms(), &device)
     }
 
-    fn enqueue_ops(&mut self, ops: Vec<RowOp>) {
+    fn apply_ops(&mut self, ops: Vec<RowOp>) {
         if ops.is_empty() {
             return;
         }
-        self.touch_ops(&ops);
-        if self.local_only {
-            self.generation += 1;
-            self.local_writes = true;
-            for op in &ops {
-                self.fold_op(op);
-            }
-            return;
-        }
-        let groups: Vec<Vec<RowOp>> = ops.into_iter().map(op_budget::fit_op).collect();
         self.generation += 1;
-        for ops in op_budget::chunk_groups(groups, MAX_OPS_PER_BATCH) {
-            let batch = format!("b-{}", self.next_hlc());
-            self.pending.push(PendingBatch {
-                batch,
-                ops,
-                in_flight: false,
-                over_https: false,
-                held: false,
-            });
-        }
-        self.coalesce_unsent();
-    }
-
-    fn coalesce_unsent(&mut self) -> usize {
-        let start = self
-            .pending
-            .iter()
-            .rposition(|b| b.in_flight)
-            .map_or(0, |i| i + 1);
-        if self.pending.len().saturating_sub(start) < 2 {
-            return 0;
-        }
-        let tail_ops: Vec<RowOp> = self.pending[start..]
-            .iter()
-            .flat_map(|b| b.ops.iter().cloned())
-            .collect();
-        let mut tail: Vec<(String, Vec<Option<RowOp>>, bool, bool)> = self
-            .pending
-            .split_off(start)
-            .into_iter()
-            .map(|b| (b.batch, b.ops.into_iter().map(Some).collect(), false, b.held))
-            .collect();
-        let mut last: HashMap<(String, String), ((usize, usize), bool)> = HashMap::new();
-        let mut gating_chat: HashMap<String, (usize, usize)> = HashMap::new();
-        let mut folded = 0;
-        for bi in 0..tail.len() {
-            for oi in 0..tail[bi].1.len() {
-                let Some(op) = tail[bi].1[oi].as_ref() else {
-                    continue;
-                };
-                let here = (bi, oi);
-                let key = (op.kind.clone(), op.id.clone());
-                let prev = last
-                    .get(&key)
-                    .and_then(|&(at, head)| Some((at, head, tail[at.0].1[at.1].as_ref()?)));
-                let session = op.kind == KIND_SESSIONS;
-                let head = session
-                    && prev.is_none_or(|(_, _, p)| {
-                        p.op == OpKind::Delete || session_signal(p) != session_signal(op)
-                    });
-                let merged = prev.and_then(|(at, prev_head, prev_op)| {
-                    // A held batch keeps its op and id (it is what waits on
-                    // the room), so nothing merges into or out of it.
-                    let single = tail[bi].1.len() == 1
-                        && tail[at.0].1.len() == 1
-                        && !tail[bi].3
-                        && !tail[at.0].3;
-                    let may_move = if session {
-                        !head && !prev_head && !gating_chat.get(&op.id).is_some_and(|&c| c > at)
-                    } else if op.kind == KIND_CHATS && chat_gates_notifications(prev_op) {
-                        !last
-                            .get(&(KIND_SESSIONS.to_string(), op.id.clone()))
-                            .is_some_and(|&(s, _)| s > at)
-                    } else {
-                        true
-                    };
-                    (single && may_move)
-                        .then(|| coalesce_ops(prev_op, op))
-                        .flatten()
-                        .map(|merged| (at, merged))
-                });
-                if let Some((at, merged)) = merged {
-                    tail[at.0].1[at.1] = None;
-                    tail[bi].1[oi] = Some(merged);
-                    tail[bi].2 = true;
-                    folded += 1;
-                }
-                let op = tail[bi].1[oi].as_ref().expect("op stays live");
-                if op.kind == KIND_CHATS && chat_gates_notifications(op) {
-                    gating_chat.insert(op.id.clone(), here);
-                }
-                last.insert(key, (here, head));
+        for op in &ops {
+            let row = self.rows.get(&op.kind).and_then(|m| m.get(&op.id));
+            if let (Some(next), true) = apply_op(row, op) {
+                self.put(next);
             }
         }
-        if folded == 0 {
-            self.pending
-                .extend(tail.into_iter().map(|(batch, ops, _, held)| PendingBatch {
-                    batch,
-                    ops: ops.into_iter().flatten().collect(),
-                    in_flight: false,
-                    over_https: false,
-                    held,
-                }));
-            return 0;
-        }
-        for (batch, ops, gained, held) in tail {
-            let ops: Vec<RowOp> = ops.into_iter().flatten().collect();
-            if ops.is_empty() {
-                continue;
-            }
-            let batch = if gained {
-                format!("b-{}", self.next_hlc())
-            } else {
-                batch
-            };
-            self.pending.push(PendingBatch {
-                batch,
-                ops,
-                in_flight: false,
-                over_https: false,
-                held,
-            });
-        }
-        self.touch_ops(&tail_ops);
-        self.generation += 1;
-        folded
     }
 
     fn write(&mut self, kind: &str, id: &str, op: OpKind, set: BTreeMap<String, Value>) {
         let hlc = self.next_hlc();
-        self.enqueue_ops(vec![RowOp {
+        self.apply_ops(vec![RowOp {
             kind: kind.to_string(),
             id: id.to_string(),
             op,
@@ -1106,7 +510,7 @@ impl RegistryDoc {
         set: BTreeMap<String, Value>,
         same: impl Fn(&str, &Value, &Value) -> bool,
     ) {
-        let current = self.overlay_row(kind, id);
+        let current = self.row(kind, id);
         let set: BTreeMap<String, Value> = set
             .into_iter()
             .filter(|(key, value)| {
@@ -1135,50 +539,21 @@ impl RegistryDoc {
                 clocks: None,
             })
             .collect();
-        self.enqueue_ops(ops);
+        self.apply_ops(ops);
     }
 
-    fn pending_ops(&self) -> impl Iterator<Item = &RowOp> {
-        self.pending.iter().flat_map(|b| &b.ops)
+    fn row_or_tombstone(&self, kind: &str, id: &str) -> Option<&RegistryRow> {
+        self.rows.get(kind)?.get(id)
     }
 
-    fn overlay_row_or_tombstone(&self, kind: &str, id: &str) -> Option<RegistryRow> {
-        replay_row(
-            self.authoritative.get(kind).and_then(|m| m.get(id)),
-            self.pending_ops()
-                .filter(|op| op.kind == kind && op.id == id),
-        )
+    fn row(&self, kind: &str, id: &str) -> Option<&RegistryRow> {
+        self.row_or_tombstone(kind, id).filter(|row| !row.deleted)
     }
 
-    fn overlay_row(&self, kind: &str, id: &str) -> Option<RegistryRow> {
-        overlay(
-            self.authoritative.get(kind).and_then(|m| m.get(id)),
-            self.pending_ops()
-                .filter(|op| op.kind == kind && op.id == id),
-        )
-    }
-
-    fn overlay_rows(&self, kind: &str) -> Vec<RegistryRow> {
-        let authoritative = self.authoritative.get(kind);
-        let mut ids: Vec<&str> = authoritative
-            .map(|m| m.keys().map(String::as_str).collect())
-            .unwrap_or_default();
-        let mut ops: HashMap<&str, Vec<&RowOp>> = HashMap::new();
-        for op in self.pending_ops().filter(|op| op.kind == kind) {
-            let row_ops = ops.entry(op.id.as_str()).or_default();
-            if row_ops.is_empty() && !authoritative.is_some_and(|m| m.contains_key(&op.id)) {
-                ids.push(&op.id);
-            }
-            row_ops.push(op);
-        }
-        ids.into_iter()
-            .filter_map(|id| {
-                overlay(
-                    authoritative.and_then(|m| m.get(id)),
-                    ops.get(id).into_iter().flatten().copied(),
-                )
-            })
-            .collect()
+    fn rows(&self, kind: &str) -> impl Iterator<Item = &RegistryRow> {
+        (self.rows.get(kind).into_iter())
+            .flat_map(|rows| rows.values())
+            .filter(|row| !row.deleted)
     }
 
     fn parse_row<R: serde::de::DeserializeOwned, T>(
@@ -1212,23 +587,21 @@ impl RegistryDoc {
                 kind,
                 std::any::TypeId::of::<(R, T)>(),
                 || {
-                    self.overlay_rows(kind)
-                        .iter()
+                    self.rows(kind)
                         .filter_map(|row| {
                             self.parse_row(kind, row, convert).map(|v| (row.id.clone(), v))
                         })
                         .collect()
                 },
                 |id| {
-                    self.overlay_row(kind, id)
-                        .and_then(|row| self.parse_row(kind, &row, convert))
+                    self.row(kind, id)
+                        .and_then(|row| self.parse_row(kind, row, convert))
                 },
             );
         #[cfg(test)]
         {
             let mut fresh: Vec<String> = self
-                .overlay_rows(kind)
-                .iter()
+                .rows(kind)
                 .filter_map(|row| {
                     let value = Value::Object(row.fields.clone().into_iter().collect());
                     serde_json::from_value::<R>(value)
@@ -1248,7 +621,7 @@ impl RegistryDoc {
     }
 
     fn row_exists(&self, kind: &str, id: &str) -> bool {
-        self.overlay_row(kind, id).is_some()
+        self.row(kind, id).is_some()
     }
 
     pub fn upsert_device(&mut self, device: &Device) -> Result<(), DocError> {
@@ -1309,12 +682,12 @@ impl RegistryDoc {
     }
 
     pub fn device_deleted(&self, id: &str) -> bool {
-        self.overlay_row_or_tombstone(KIND_DEVICES, id)
+        self.row_or_tombstone(KIND_DEVICES, id)
             .is_some_and(|r| r.deleted)
     }
 
     pub fn chat_deleted(&self, chat_id: &str) -> bool {
-        self.overlay_row_or_tombstone(KIND_CHATS, chat_id)
+        self.row_or_tombstone(KIND_CHATS, chat_id)
             .is_some_and(|r| r.deleted)
     }
 
@@ -1484,7 +857,7 @@ impl RegistryDoc {
     }
 
     pub fn set_chat_seen(&mut self, chat_id: &str, at: DateTime<Utc>) -> Result<bool, DocError> {
-        let Some(row) = self.overlay_row(KIND_CHATS, chat_id) else {
+        let Some(row) = self.row(KIND_CHATS, chat_id) else {
             return Ok(false);
         };
         let current = row.fields.get("lastSeenAt").and_then(Value::as_i64);
@@ -1540,13 +913,13 @@ impl RegistryDoc {
 
     pub fn chat(&self, chat_id: &str) -> Result<Option<Chat>, DocError> {
         Ok(self
-            .overlay_row(KIND_CHATS, chat_id)
+            .row(KIND_CHATS, chat_id)
             .and_then(|row| row_to::<crate::workspace::RawChat>(&row))
             .map(Chat::from))
     }
 
     pub fn chat_parent_recorded(&self, chat_id: &str) -> bool {
-        self.overlay_row(KIND_CHATS, chat_id)
+        self.row(KIND_CHATS, chat_id)
             .is_some_and(|row| row.clocks.contains_key("parentChatId"))
     }
 
@@ -1984,33 +1357,24 @@ impl RegistryDoc {
         }
         let count = ops.len();
         for chunk in ops.chunks(400) {
-            self.enqueue_ops(chunk.to_vec());
+            self.apply_ops(chunk.to_vec());
         }
         Ok(count)
     }
 }
 
-fn overlay<'a>(
-    base: Option<&RegistryRow>,
-    ops: impl IntoIterator<Item = &'a RowOp>,
-) -> Option<RegistryRow> {
-    replay_row(base, ops).filter(|r| !r.deleted)
-}
-
-fn replay_row<'a>(
-    base: Option<&RegistryRow>,
-    ops: impl IntoIterator<Item = &'a RowOp>,
-) -> Option<RegistryRow> {
-    let mut row = base.cloned();
-    for op in ops {
-        let (next, _) = apply_op(row.as_ref(), op);
-        if let Some(next) = next {
-            row = Some(next);
-        }
+/// `s` cut to at most `max` bytes at a char boundary, marked with "…" when
+/// anything was cut.
+fn cut_str(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_owned();
     }
-    row
+    let mut end = max.saturating_sub('…'.len_utf8());
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", &s[..end])
 }
-
 
 pub const SYNCED_TASK_COMMAND_BYTES: usize = 512;
 pub const SYNCED_TASK_DESCRIPTION_BYTES: usize = 256;
@@ -2023,8 +1387,8 @@ fn synced_background_tasks(tasks: &[zeron_proto::BackgroundTask]) -> Vec<zeron_p
             task.description = task
                 .description
                 .filter(|d| *d != task.command)
-                .map(|d| op_budget::cut_str(&d, SYNCED_TASK_DESCRIPTION_BYTES));
-            task.command = op_budget::cut_str(&task.command, SYNCED_TASK_COMMAND_BYTES);
+                .map(|d| cut_str(&d, SYNCED_TASK_DESCRIPTION_BYTES));
+            task.command = cut_str(&task.command, SYNCED_TASK_COMMAND_BYTES);
             task
         })
         .collect()
@@ -2035,7 +1399,7 @@ pub const SYNCED_WAITING_LABEL_BYTES: usize = SYNCED_TASK_COMMAND_BYTES;
 fn synced_waiting(waiting: &zeron_proto::SessionWaiting) -> zeron_proto::SessionWaiting {
     let mut waiting = waiting.clone();
     for on in &mut waiting.on {
-        on.label = op_budget::cut_str(&on.label, SYNCED_WAITING_LABEL_BYTES);
+        on.label = cut_str(&on.label, SYNCED_WAITING_LABEL_BYTES);
     }
     waiting
 }

@@ -181,7 +181,7 @@ fn seed_ops_preserve_original_causality() {
         Some(&row),
         &update(&[("status", json!("working"))], hlc(9000)),
     );
-    let seeded = applied(None, &row_to_seed_op(&row));
+    let seeded = applied(None, &op_of(&row));
     assert_eq!(seeded.fields, row.fields);
     assert_eq!(seeded.clocks, row.clocks);
     let (_, changed) = apply_op(
@@ -190,7 +190,7 @@ fn seed_ops_preserve_original_causality() {
     );
     assert!(!changed);
     let gone = applied(None, &delete(7000));
-    let reseeded = applied(None, &row_to_seed_op(&gone));
+    let reseeded = applied(None, &op_of(&gone));
     assert!(reseeded.deleted);
     assert_eq!(reseeded.del_hlc.as_deref(), Some(hlc(7000).as_str()));
 }
@@ -317,15 +317,13 @@ fn background_processes_replicate_and_clear() {
         started_at: ts(3_100),
     }];
     host.upsert_session(&row).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     assert_eq!(viewer.read_sessions().unwrap(), vec![row.clone()]);
 
     row.background_tasks.clear();
     row.updated_at = ts(3_600);
     host.upsert_session(&row).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     assert_eq!(viewer.read_sessions().unwrap(), vec![row]);
 }
 
@@ -358,9 +356,7 @@ fn program_activity_and_native_outcome_survive_replication_and_restart() {
         },
     });
     host.upsert_session(&row).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     assert_eq!(viewer.read_sessions().unwrap(), vec![row.clone()]);
     let restored = RegistryDoc::from_bytes(&viewer.to_bytes().unwrap(), "viewer").unwrap();
     assert_eq!(restored.read_sessions().unwrap(), vec![row.clone()]);
@@ -372,46 +368,17 @@ fn program_activity_and_native_outcome_survive_replication_and_restart() {
         out_of_quota: false,
     });
     host.upsert_session(&row).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     assert_eq!(viewer.read_sessions().unwrap(), vec![row]);
 }
 
-fn server_round(
-    server: &mut HashMap<(String, String), RegistryRow>,
-    seq: &mut u64,
-    docs: &mut [&mut RegistryDoc],
-) {
-    let mut acks: Vec<(usize, String)> = Vec::new();
-    let mut touched_all: Vec<RegistryRow> = Vec::new();
-    let mut batches: Vec<(usize, PendingBatch)> = Vec::new();
-    for (i, doc) in docs.iter_mut().enumerate() {
-        for batch in doc.take_pushable() {
-            batches.push((i, batch));
-        }
-    }
-    for (i, batch) in batches {
-        *seq += 1;
-        let mut touched: Vec<RegistryRow> = Vec::new();
-        for op in &batch.ops {
-            let key = (op.kind.clone(), op.id.clone());
-            let (next, changed) = apply_op(server.get(&key), op);
-            if let Some(mut next) = next
-                && changed
-            {
-                next.seq = *seq;
-                server.insert(key, next.clone());
-                touched.retain(|r| !(r.kind == next.kind && r.id == next.id));
-                touched.push(next);
-            }
-        }
-        acks.push((i, batch.batch));
-        touched_all.extend(touched);
-    }
-    for doc in docs.iter_mut() {
-        let _ = doc.apply_rows(*seq, touched_all.clone());
-    }
-    for (i, batch) in acks {
-        docs[i].ack_batch(&batch, *seq);
+/// Everyone gets what the others wrote.
+fn meet(docs: &mut [&mut RegistryDoc]) {
+    let ops: Vec<RowOp> = (docs.iter())
+        .flat_map(|doc| doc.rows.values().flat_map(|rows| rows.values()).map(op_of))
+        .collect();
+    for doc in docs {
+        doc.apply_ops(ops.clone());
     }
 }
 
@@ -445,76 +412,6 @@ fn rows_round_trip_and_upsert_refreshes() {
 }
 
 #[test]
-fn own_push_ack_never_advances_the_cursor() {
-    let mut ws = RegistryDoc::new("dev-a");
-    ws.apply_state(10, true, 0, Vec::new());
-    assert_eq!(ws.cursor(), 10);
-    ws.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let batch = ws.take_pushable().pop().expect("pending batch");
-    assert!(ws.ack_batch(&batch.batch, 15));
-    assert_eq!(
-        ws.cursor(),
-        10,
-        "the next pull must still fetch the peers' batches 11..=14"
-    );
-    assert_eq!(ws.pending_len(), 0, "the ack still retires the batch");
-}
-
-#[test]
-fn broadcast_seq_gap_applies_rows_but_holds_the_cursor() {
-    let mut ws = RegistryDoc::new("dev-a");
-    ws.apply_state(10, true, 0, Vec::new());
-    let row = |id: &str, seq: u64| RegistryRow {
-        kind: "chats".into(),
-        id: id.into(),
-        seq,
-        deleted: false,
-        del_hlc: None,
-        fields: [
-            ("id".to_owned(), json!(id)),
-            ("deviceId".to_owned(), json!("dev-b")),
-            ("createdAt".to_owned(), json!(1_000)),
-        ]
-        .into_iter()
-        .collect(),
-        clocks: Default::default(),
-    };
-    assert!(ws.apply_rows(11, vec![row("chat-a", 11)]));
-    assert_eq!(ws.cursor(), 11);
-    assert!(!ws.apply_rows(15, vec![row("chat-b", 15)]));
-    assert_eq!(ws.cursor(), 11, "cursor holds across the gap");
-    assert_eq!(ws.read_chats().unwrap().len(), 2, "fresh rows still apply");
-    assert!(ws.apply_rows(11, vec![row("chat-a", 11)]));
-}
-
-#[test]
-fn pre_epoch_snapshots_resync_in_full_once() {
-    let mut ws = RegistryDoc::new("dev-a");
-    ws.apply_state(42, true, 0, Vec::new());
-    ws.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let bytes = ws.to_bytes().unwrap();
-
-    let restored = RegistryDoc::from_bytes(&bytes, "dev-a").unwrap();
-    assert_eq!(restored.cursor(), 42);
-    assert_eq!(restored.read_chats().unwrap().len(), 1);
-
-    let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    v.as_object_mut().unwrap().remove("resyncEpoch");
-    let old = serde_json::to_vec(&v).unwrap();
-    let healed = RegistryDoc::from_bytes(&old, "dev-a").unwrap();
-    assert_eq!(
-        healed.cursor(),
-        0,
-        "pre-epoch snapshot forces a full resync"
-    );
-    assert_eq!(
-        healed.read_chats().unwrap().len(),
-        1,
-        "rows survive the reset"
-    );
-}
-
-#[test]
 fn future_harness_chat_rows_stay_visible_without_their_config() {
     let mut ws = RegistryDoc::new("dev-a");
     ws.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
@@ -533,18 +430,15 @@ fn future_harness_chat_rows_stay_visible_without_their_config() {
     ]
     .into_iter()
     .collect();
-    let _ = ws.apply_rows(
-        7,
-        vec![RegistryRow {
-            kind: "chats".into(),
-            id: "chat-2".into(),
-            seq: 7,
-            deleted: false,
-            del_hlc: None,
-            fields,
-            clocks: Default::default(),
-        }],
-    );
+    ws.put(RegistryRow {
+        kind: "chats".into(),
+        id: "chat-2".into(),
+        seq: 7,
+        deleted: false,
+        del_hlc: None,
+        fields,
+        clocks: Default::default(),
+    });
 
     let chats = ws.read_chats().unwrap();
     assert_eq!(chats.len(), 2, "the future-harness row must not vanish");
@@ -589,16 +483,16 @@ fn field_mutators_round_trip() {
 }
 
 #[test]
-fn repeated_host_stamps_push_only_what_changed() {
+fn repeated_host_stamps_write_only_what_changed() {
     let mut ws = RegistryDoc::new("dev-a");
     ws.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    ws.take_pushable();
-    let pushed = |ws: &mut RegistryDoc| -> Vec<Vec<String>> {
-        ws.take_pushable()
-            .into_iter()
-            .flat_map(|b| b.ops)
-            .map(|op| op.set.unwrap_or_default().into_keys().collect())
-            .collect()
+    let mut before = ws.row(KIND_CHATS, "chat-1").unwrap().clocks.clone();
+    let mut written = |ws: &mut RegistryDoc| -> Vec<String> {
+        let now = ws.row(KIND_CHATS, "chat-1").unwrap().clocks.clone();
+        let new = (now.iter()).filter(|(field, at)| before.get(*field) != Some(at)).map(|(field, _)| field.clone());
+        let new = new.collect();
+        before = now;
+        new
     };
     let context = |branch: &str, at: i64| zeron_proto::ConversationSourceContext {
         checkout_id: "co-1".into(),
@@ -610,31 +504,31 @@ fn repeated_host_stamps_push_only_what_changed() {
     };
 
     assert!(ws.set_chat_harness_session("chat-1", "hs-1", "/repo", Some("claude")).unwrap());
-    assert_eq!(pushed(&mut ws).len(), 1);
+    assert!(!written(&mut ws).is_empty());
     assert!(ws.set_chat_harness_session("chat-1", "hs-1", "/repo", Some("claude")).unwrap());
-    assert!(pushed(&mut ws).is_empty(), "the same session again");
+    assert!(written(&mut ws).is_empty(), "the same session again");
     ws.set_chat_harness_session("chat-1", "hs-2", "/repo", Some("claude")).unwrap();
-    assert_eq!(pushed(&mut ws), vec![vec!["harnessSessionId".to_string()]]);
+    assert_eq!(written(&mut ws), vec!["harnessSessionId".to_string()]);
 
     ws.set_chat_source_context("chat-1", &context("main", 1_000)).unwrap();
-    assert_eq!(pushed(&mut ws).len(), 1);
+    assert!(!written(&mut ws).is_empty());
     ws.set_chat_source_context("chat-1", &context("main", 9_000)).unwrap();
-    assert!(pushed(&mut ws).is_empty(), "only the observation time moved");
+    assert!(written(&mut ws).is_empty(), "only the observation time moved");
     ws.set_chat_source_context("chat-1", &context("feature", 9_000)).unwrap();
-    assert_eq!(pushed(&mut ws), vec![vec!["branch".to_string(), "sourceContext".to_string()]]);
+    assert_eq!(written(&mut ws), vec!["branch".to_string(), "sourceContext".to_string()]);
 
     ws.set_chat_branch("chat-1", "feature").unwrap();
     ws.set_chat_checkout("chat-1", "co-1").unwrap();
     ws.set_chat_room_gen("chat-1", 2).unwrap();
-    assert_eq!(pushed(&mut ws), vec![vec!["roomGen".to_string()]]);
+    assert_eq!(written(&mut ws), vec!["roomGen".to_string()]);
     ws.set_chat_room_gen("chat-1", 2).unwrap();
     ws.set_chat_cwd("chat-1", "/tmp").unwrap();
-    assert_eq!(pushed(&mut ws), vec![vec!["cwd".to_string()]]);
+    assert_eq!(written(&mut ws), vec!["cwd".to_string()]);
 
     ws.set_chat_harness_session("chat-1", "hs-2", "/repo", None).unwrap();
-    assert_eq!(pushed(&mut ws), vec![vec!["harnessSessionHarness".to_string()]]);
+    assert_eq!(written(&mut ws), vec!["harnessSessionHarness".to_string()]);
     ws.set_chat_harness_session("chat-1", "hs-2", "/repo", None).unwrap();
-    assert!(pushed(&mut ws).is_empty());
+    assert!(written(&mut ws).is_empty());
     let row = ws.chat("chat-1").unwrap().unwrap();
     assert_eq!(row.harness_session_id.as_deref(), Some("hs-2"));
     assert_eq!(row.branch.as_deref(), Some("feature"));
@@ -739,9 +633,9 @@ fn chat_seen_is_monotonic() {
         ws.chat("chat-1").unwrap().unwrap().last_seen_at,
         Some(ts(5_000))
     );
-    let before = ws.pending_len();
+    let before = ws.generation();
     assert!(ws.set_chat_seen("chat-1", ts(4_000)).unwrap());
-    assert_eq!(ws.pending_len(), before);
+    assert_eq!(ws.generation(), before);
     assert_eq!(
         ws.chat("chat-1").unwrap().unwrap().last_seen_at,
         Some(ts(5_000))
@@ -760,9 +654,7 @@ fn two_docs_converge_through_a_server() {
     b.upsert_device(&device("dev-b", "vps")).unwrap();
     b.upsert_chat(&chat("chat-b", "dev-b")).unwrap();
 
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
 
     let sa = a.read_all().unwrap();
     let sb = b.read_all().unwrap();
@@ -776,12 +668,10 @@ fn two_docs_converge_through_a_server() {
         vec!["chat-a", "chat-b"]
     );
     assert_eq!(sa.sessions.len(), 1);
-    assert_eq!(a.pending_len(), 0);
-    assert_eq!(b.pending_len(), 0);
 
     a.rename_chat("chat-a", "from a").unwrap();
     b.rename_chat("chat-a", "from b").unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     let title_a = a.chat("chat-a").unwrap().unwrap().title;
     let title_b = b.chat("chat-a").unwrap().unwrap().title;
     assert_eq!(title_a, title_b);
@@ -800,9 +690,7 @@ fn late_create_chat_config_survives_a_prior_claim() {
     std::thread::sleep(std::time::Duration::from_millis(2));
     host.claim_chat("chat-race", Some("/tmp/repo"), Some("space-1"), ts(9_000));
 
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    server_round(&mut server, &mut seq, &mut [&mut viewer, &mut host]);
+    meet(&mut [&mut viewer, &mut host]);
 
     for doc in [&viewer, &host] {
         let merged = doc.chat("chat-race").unwrap().expect("merged row");
@@ -827,16 +715,14 @@ fn delete_space_cascades_and_converges() {
     a.upsert_session(&session("chat-1", "dev-a", SessionStatus::Working))
         .unwrap();
     let mut b = RegistryDoc::new("dev-b");
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(a.read_all().unwrap(), b.read_all().unwrap());
 
     let deleted = a.delete_space("sp-1").unwrap();
     assert!(deleted.existed);
     assert_eq!(deleted.chat_ids, vec!["chat-1".to_string()]);
     assert_eq!(a.read_spaces().unwrap().len(), 1);
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
 
     for ws in [&a, &b] {
         let state = ws.read_all().unwrap();
@@ -864,141 +750,36 @@ fn delete_space_cascades_and_converges() {
 }
 
 #[test]
-fn persistence_round_trips_rows_pending_and_cursor() {
+fn a_registry_is_read_back_as_it_was_saved() {
     let mut doc = RegistryDoc::new("dev-a");
     doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    server_round(&mut server, &mut seq, &mut [&mut doc]);
-    doc.rename_chat("chat-1", "unacked").unwrap();
-    assert_eq!(doc.pending_len(), 1);
-
-    let bytes = doc.to_bytes().unwrap();
-    let restored = RegistryDoc::from_bytes(&bytes, "dev-a").unwrap();
-    assert_eq!(restored.cursor(), doc.cursor());
-    assert_eq!(restored.pending_len(), 1);
+    doc.rename_chat("chat-1", "renamed").unwrap();
+    let restored = RegistryDoc::from_bytes(&doc.to_bytes().unwrap(), "dev-a").unwrap();
     assert_eq!(restored.read_all().unwrap(), doc.read_all().unwrap());
-    assert_eq!(
-        restored.chat("chat-1").unwrap().unwrap().title.as_deref(),
-        Some("unacked")
-    );
 }
 
 #[test]
-fn state_frames_delta_replace_and_reseed() {
+fn writes_an_older_version_kept_apart_are_taken_in_once() {
     let mut doc = RegistryDoc::new("dev-a");
     doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    server_round(&mut server, &mut seq, &mut [&mut doc]);
-    assert_eq!(doc.cursor(), seq);
-
-    let remote = applied(
-        None,
-        &RowOp {
-            kind: "chats".into(),
-            id: "chat-9".into(),
-            op: OpKind::Upsert,
-            set: Some(
-                [
-                    ("id".to_string(), json!("chat-9")),
-                    ("deviceId".to_string(), json!("dev-b")),
-                    ("createdAt".to_string(), json!(1)),
-                ]
-                .into(),
-            ),
-            hlc: hlc_by(50, "dev-b"),
-            clocks: None,
-        },
-    );
-    let outcome = doc.apply_state(seq + 1, false, 0, vec![remote.clone()]);
-    assert_eq!(outcome, StateOutcome::Delta);
-    assert_eq!(doc.read_chats().unwrap().len(), 2);
-    assert_eq!(doc.cursor(), seq + 1);
-
-    let outcome = doc.apply_state(seq + 2, true, 0, vec![remote]);
-    assert_eq!(outcome, StateOutcome::Reseeded);
-    assert!(doc.pending_len() > 0);
-    let seeded = doc
-        .chat("chat-1")
-        .unwrap()
-        .expect("kept via reseed overlay");
-    assert_eq!(seeded.device_id, "dev-a");
-
-    let mut fresh = RegistryDoc::new("dev-a");
-    fresh.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let mut server2 = HashMap::new();
-    let mut seq2 = 0u64;
-    server_round(&mut server2, &mut seq2, &mut [&mut fresh]);
-    assert_eq!(fresh.pending_len(), 0);
-    let outcome = fresh.apply_state(0, true, 0, vec![]);
-    assert_eq!(outcome, StateOutcome::Reseeded);
-    assert!(fresh.pending_len() > 0);
-    assert_eq!(fresh.read_chats().unwrap().len(), 1);
-}
-
-#[test]
-fn a_write_queued_behind_a_batch_held_over_https_waits_for_it() {
-    // The HTTPS fallback holds the upsert creating a chat when the socket
-    // comes back; a rename queued meanwhile must not reach the room first
-    // (an update on a row not yet there is acked as a no-op).
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let https = doc.take_pushable_over_https();
-    assert_eq!(https.len(), 1);
-    assert!(doc.rename_chat("chat-1", "Renamed").unwrap());
-    assert!(doc.take_pushable().is_empty(), "the socket waits behind it");
-    // A socket drop leaves what HTTPS holds its own.
-    doc.mark_disconnected();
-    assert!(doc.take_pushable().is_empty());
-    assert_eq!(doc.take_pushable_over_https().len(), 1, "HTTPS goes on in order");
-    doc.release_https();
-    // Released, the socket takes both, the upsert first.
-    let socket = doc.take_pushable();
-    assert_eq!(socket.len(), 2);
-    assert_eq!(socket[0].batch, https[0].batch);
-    assert!(socket[1].ops.iter().any(|op| op.id == "chat-1"
-        && op.set.as_ref().and_then(|s| s.get("title")) == Some(&serde_json::json!("Renamed"))));
-    // Acked over HTTPS instead, the socket goes straight on to the rename.
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let https = doc.take_pushable_over_https();
-    assert!(doc.rename_chat("chat-1", "Renamed").unwrap());
-    assert!(doc.take_pushable().is_empty());
-    assert!(doc.ack_batch(&https[0].batch, 1));
-    assert_eq!(doc.take_pushable().len(), 1);
-}
-
-#[test]
-fn reconnect_replay_is_idempotent() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    let batches = doc.take_pushable();
-    for batch in &batches {
-        seq += 1;
-        for op in &batch.ops {
-            let key = (op.kind.clone(), op.id.clone());
-            let (next, changed) = apply_op(server.get(&key), op);
-            if let Some(mut next) = next
-                && changed
-            {
-                next.seq = seq;
-                server.insert(key, next);
-            }
-        }
+    let mut saved: Value = serde_json::from_slice(&doc.to_bytes().unwrap()).unwrap();
+    // It kept its own marks beside the writes.
+    let batch = |op: Value| json!({ "batch": "b-1", "held": true, "ops": [op] });
+    let later = doc.next_hlc();
+    saved["pending"] = json!([
+        batch(json!({ "kind": "chats", "id": "chat-1", "op": "update", "set": { "title": "offline edit" }, "hlc": later })),
+        batch(json!({ "kind": "chats", "id": "chat-1", "op": "update", "set": { "title": "too old" }, "hlc": "0000000000001-000000-dev-a" })),
+    ]);
+    for field in ["localWrites", "resyncEpoch"] {
+        saved.as_object_mut().unwrap().remove(field);
     }
-    doc.mark_disconnected();
-    let replay = doc.take_pushable();
-    assert_eq!(replay.len(), batches.len());
-    for batch in &replay {
-        for op in &batch.ops {
-            let key = (op.kind.clone(), op.id.clone());
-            let (_, changed) = apply_op(server.get(&key), op);
-            assert!(!changed, "replayed op must be a no-op");
-        }
-    }
+    let read = RegistryDoc::from_bytes(&serde_json::to_vec(&saved).unwrap(), "dev-a").unwrap();
+    let title = |d: &RegistryDoc| d.chat("chat-1").unwrap().unwrap().title;
+    assert_eq!(title(&read).as_deref(), Some("offline edit"));
+    let again: Value = serde_json::from_slice(&read.to_bytes().unwrap()).unwrap();
+    assert_eq!(again["pending"], json!([]));
+    // An older version refuses a file without them.
+    assert_eq!((&again["serverSeq"], &again["gcFloor"]), (&json!(0), &json!(0)));
 }
 
 fn pin_sessions(doc: &mut RegistryDoc, ids: &[&str]) {
@@ -1098,95 +879,10 @@ fn sidebar_rejects_invalid_or_missing_sessions_before_writing() {
 }
 
 #[test]
-fn sidebar_independent_moves_merge_and_only_write_the_moved_pin() {
-    use zeron_proto::SidebarPinChange;
-    let mut desktop = RegistryDoc::new("desktop");
-    let mut phone = RegistryDoc::new("phone");
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    for id in ["a", "b", "c", "d"] {
-        desktop.upsert_chat(&chat(id, "desktop")).unwrap();
-    }
-    pin_sessions(&mut desktop, &["a", "b", "c", "d"]);
-    server_round(&mut server, &mut seq, &mut [&mut desktop, &mut phone]);
-    desktop
-        .change_sidebar_pin(&SidebarPinChange::Move {
-            session_id: "d".into(),
-            after: None,
-            before: Some("a".into()),
-        })
-        .unwrap();
-    phone
-        .change_sidebar_pin(&SidebarPinChange::Move {
-            session_id: "b".into(),
-            after: Some("d".into()),
-            before: None,
-        })
-        .unwrap();
-    for doc in [&desktop, &phone] {
-        assert_eq!(doc.pending.len(), 1);
-        let ops = &doc.pending[0].ops;
-        assert_eq!(ops.len(), 1);
-        assert_eq!(ops[0].kind, KIND_SIDEBAR_PINS);
-        assert_eq!(
-            ops[0].set.as_ref().unwrap().keys().collect::<Vec<_>>(),
-            vec!["orderKey"]
-        );
-    }
-    server_round(&mut server, &mut seq, &mut [&mut desktop, &mut phone]);
-    assert_eq!(desktop.sidebar_preferences(), phone.sidebar_preferences());
-    assert_eq!(
-        desktop.sidebar_preferences().unwrap().pinned_session_ids,
-        ["d", "a", "c", "b"]
-    );
-}
-
-#[test]
-fn sidebar_unpin_survives_concurrent_move_and_replayed_pin() {
-    use zeron_proto::SidebarPinChange;
-    for reverse in [false, true] {
-        let mut a = RegistryDoc::new("a");
-        let mut b = RegistryDoc::new("b");
-        let mut server = HashMap::new();
-        let mut seq = 0;
-        a.upsert_chat(&chat("pin", "a")).unwrap();
-        pin_sessions(&mut a, &["pin"]);
-        let seed = a.pending.last().unwrap().clone();
-        server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
-        a.change_sidebar_pin(&SidebarPinChange::Unpin {
-            session_id: "pin".into(),
-        })
-        .unwrap();
-        b.change_sidebar_pin(&SidebarPinChange::Move {
-            session_id: "pin".into(),
-            after: None,
-            before: None,
-        })
-        .unwrap();
-        if reverse {
-            server_round(&mut server, &mut seq, &mut [&mut b, &mut a]);
-        } else {
-            server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
-        }
-        b.enqueue_ops(seed.ops);
-        server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
-        assert_eq!(a.sidebar_preferences(), b.sidebar_preferences());
-        assert!(
-            a.sidebar_preferences()
-                .unwrap()
-                .pinned_session_ids
-                .is_empty()
-        );
-    }
-}
-
-#[test]
 fn sidebar_concurrent_additions_keep_overflow_and_allow_removal_and_moves() {
     use zeron_proto::SidebarPinChange;
     let mut a = RegistryDoc::new("a");
     let mut b = RegistryDoc::new("b");
-    let mut server = HashMap::new();
-    let mut seq = 0;
     let ids: Vec<_> = (0..199).map(|i| format!("pin-{i}")).collect();
     for id in ids
         .iter()
@@ -1196,7 +892,7 @@ fn sidebar_concurrent_additions_keep_overflow_and_allow_removal_and_moves() {
         a.upsert_chat(&chat(id, "a")).unwrap();
     }
     pin_sessions(&mut a, &ids.iter().map(String::as_str).collect::<Vec<_>>());
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     for (doc, id) in [(&mut a, "extra-a"), (&mut b, "extra-b")] {
         doc.change_sidebar_pin(&SidebarPinChange::Pin {
             session_id: id.into(),
@@ -1205,7 +901,7 @@ fn sidebar_concurrent_additions_keep_overflow_and_allow_removal_and_moves() {
         })
         .unwrap();
     }
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(
         a.sidebar_preferences().unwrap().pinned_session_ids.len(),
         201
@@ -1229,7 +925,7 @@ fn sidebar_concurrent_additions_keep_overflow_and_allow_removal_and_moves() {
         session_id: "extra-b".into(),
     })
     .unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(
         a.sidebar_preferences().unwrap().pinned_session_ids.len(),
         200
@@ -1238,7 +934,7 @@ fn sidebar_concurrent_additions_keep_overflow_and_allow_removal_and_moves() {
 }
 
 #[test]
-fn sidebar_keys_and_pending_membership_survive_restart() {
+fn sidebar_keys_and_membership_survive_restart() {
     use zeron_proto::SidebarPinChange;
     let mut a = RegistryDoc::new("a");
     a.upsert_chat(&chat("pin", "a")).unwrap();
@@ -1268,7 +964,7 @@ fn sidebar_local_edits_follow_an_observed_future_clock() {
     };
     let mut row = apply_op(None, &remote).0.unwrap();
     row.seq = 1;
-    let _ = doc.apply_rows(1, vec![row]);
+    doc.put(row);
     doc.change_sidebar_pin(&SidebarPinChange::Unpin {
         session_id: "pin".into(),
     })
@@ -1289,52 +985,11 @@ fn sidebar_local_edits_follow_an_observed_future_clock() {
         doc.sidebar_preferences().unwrap().pinned_session_ids,
         ["pin"]
     );
-    assert!(doc.pending.last().unwrap().ops[0].hlc > remote.hlc);
+    assert!(doc.row(KIND_SIDEBAR_PINS, "pin").unwrap().max_clock() > Some(remote.hlc.as_str()));
 }
 
 #[test]
-fn sidebar_concurrent_moves_of_one_pin_converge_by_clock_in_either_order() {
-    use zeron_proto::SidebarPinChange;
-    for reverse in [false, true] {
-        let mut a = RegistryDoc::new("a");
-        let mut b = RegistryDoc::new("b");
-        let mut server = HashMap::new();
-        let mut seq = 0;
-        pin_sessions(&mut a, &["first", "moved", "last"]);
-        server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
-        a.change_sidebar_pin(&SidebarPinChange::Move {
-            session_id: "moved".into(),
-            after: None,
-            before: Some("first".into()),
-        })
-        .unwrap();
-        b.change_sidebar_pin(&SidebarPinChange::Move {
-            session_id: "moved".into(),
-            after: Some("last".into()),
-            before: None,
-        })
-        .unwrap();
-        let a_wins = a.pending[0].ops[0].hlc > b.pending[0].ops[0].hlc;
-        let expected = if a_wins {
-            ["moved", "first", "last"]
-        } else {
-            ["first", "last", "moved"]
-        };
-        if reverse {
-            server_round(&mut server, &mut seq, &mut [&mut b, &mut a]);
-        } else {
-            server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
-        }
-        assert_eq!(a.sidebar_preferences(), b.sidebar_preferences());
-        assert_eq!(
-            a.sidebar_preferences().unwrap().pinned_session_ids,
-            expected
-        );
-    }
-}
-
-#[test]
-fn migration_seeds_pending_upserts_that_lose_to_live_writes() {
+fn migration_seeds_upserts_that_lose_to_live_writes() {
     let legacy = crate::workspace::WorkspaceDoc::new();
     legacy.upsert_device(&device("dev-a", "laptop")).unwrap();
     legacy
@@ -1361,14 +1016,12 @@ fn migration_seeds_pending_upserts_that_lose_to_live_writes() {
     other
         .seed_from_workspace(&legacy.read_all().unwrap())
         .unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    server_round(&mut server, &mut seq, &mut [&mut doc, &mut other]);
+    meet(&mut [&mut doc, &mut other]);
     assert_eq!(doc.read_all().unwrap(), other.read_all().unwrap());
     assert_eq!(doc.read_all().unwrap(), legacy.read_all().unwrap());
 
     other.rename_chat("chat-1", "live rename").unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut doc, &mut other]);
+    meet(&mut [&mut doc, &mut other]);
     assert_eq!(
         doc.chat("chat-1").unwrap().unwrap().title.as_deref(),
         Some("live rename")
@@ -1379,16 +1032,14 @@ fn migration_seeds_pending_upserts_that_lose_to_live_writes() {
 fn completion_marker_replicates_and_survives_next_turn() {
     let mut source = RegistryDoc::new("dev-a");
     let mut viewer = RegistryDoc::new("dev-b");
-    let mut server = HashMap::new();
-    let mut seq = 0;
     let mut row = session("chat-1", "dev-a", SessionStatus::Idle);
     row.last_completed_turn = Some("turn-one".into());
     source.upsert_session(&row).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut source, &mut viewer]);
+    meet(&mut [&mut source, &mut viewer]);
     assert_eq!(viewer.read_sessions().unwrap(), vec![row.clone()]);
     row.status = SessionStatus::Working;
     source.upsert_session(&row).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut source, &mut viewer]);
+    meet(&mut [&mut source, &mut viewer]);
     assert_eq!(viewer.read_sessions().unwrap(), vec![row]);
 }
 
@@ -1402,8 +1053,6 @@ fn sidebar_sections_keep_placed_order_across_devices() {
     use zeron_proto::SidebarSectionChange::*;
     let mut a = RegistryDoc::new("a");
     let mut b = RegistryDoc::new("b");
-    let mut server = HashMap::new();
-    let mut seq = 0;
     for id in ["one", "two", "three", "legacy"] {
         a.upsert_chat(&chat(id, "desktop")).unwrap();
     }
@@ -1437,10 +1086,10 @@ fn sidebar_sections_keep_placed_order_across_devices() {
     assert_eq!(order(&a), ["two", "one", "legacy"]);
     place(&mut a, "three", Some("two"), Some("one"));
     assert_eq!(order(&a), ["two", "three", "one", "legacy"]);
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(order(&b), ["two", "three", "one", "legacy"]);
     place(&mut b, "legacy", None, Some("two"));
-    server_round(&mut server, &mut seq, &mut [&mut b, &mut a]);
+    meet(&mut [&mut b, &mut a]);
     assert_eq!(order(&a), ["legacy", "two", "three", "one"]);
     assert_eq!(order(&a), order(&b));
     section_change(
@@ -1459,8 +1108,6 @@ fn sidebar_sections_reorder_and_converge_across_devices() {
     use zeron_proto::SidebarSectionChange::*;
     let mut a = RegistryDoc::new("a");
     let mut b = RegistryDoc::new("b");
-    let mut server = HashMap::new();
-    let mut seq = 0;
     let create = |doc: &mut RegistryDoc, id: &str| {
         section_change(
             doc,
@@ -1494,32 +1141,32 @@ fn sidebar_sections_reorder_and_converge_across_devices() {
     assert_eq!(order(&a), ["one", "two", "three"]);
     moved(&mut a, "three", None, Some("one"));
     assert_eq!(order(&a), ["three", "one", "two"]);
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(order(&b), ["three", "one", "two"]);
     create(&mut b, "four");
     assert_eq!(order(&b), ["three", "one", "two", "four"]);
     moved(&mut a, "one", Some("two"), None);
     moved(&mut b, "four", None, Some("three"));
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(order(&a), order(&b));
     assert_eq!(order(&a), ["four", "three", "two", "one"]);
     moved(&mut a, "two", None, Some("four"));
     std::thread::sleep(std::time::Duration::from_millis(5));
     moved(&mut b, "two", Some("one"), None);
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(order(&a), order(&b));
     assert_eq!(order(&a), ["four", "three", "one", "two"]);
     section_change(&mut a, Delete { id: "three".into() });
     moved(&mut a, "three", None, Some("four"));
     moved(&mut a, "one", Some("three"), None);
     assert_eq!(order(&a), ["four", "two", "one"]);
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     moved(&mut a, "one", None, Some("four"));
     std::thread::sleep(std::time::Duration::from_millis(5));
     create(&mut b, "five");
     moved(&mut b, "two", Some("five"), None);
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(order(&a), order(&b));
     assert_eq!(order(&a), ["one", "four", "five", "two"]);
 }
@@ -1529,8 +1176,6 @@ fn sidebar_sections_sync_metadata_membership_and_delete_without_deleting_session
     use zeron_proto::SidebarSectionChange::*;
     let mut a = RegistryDoc::new("a");
     let mut b = RegistryDoc::new("b");
-    let mut server = HashMap::new();
-    let mut seq = 0;
     pin_sessions(&mut a, &["session"]);
     section_change(
         &mut a,
@@ -1548,7 +1193,7 @@ fn sidebar_sections_sync_metadata_membership_and_delete_without_deleting_session
             before: None,
         },
     );
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     let prefs = b.sidebar_preferences().unwrap();
     assert!(prefs.pinned_session_ids.is_empty());
     assert_eq!(prefs.sections[0].session_ids, ["session"]);
@@ -1566,7 +1211,7 @@ fn sidebar_sections_sync_metadata_membership_and_delete_without_deleting_session
             collapsed: true,
         },
     );
-    server_round(&mut server, &mut seq, &mut [&mut b, &mut a]);
+    meet(&mut [&mut b, &mut a]);
     let prefs = a.sidebar_preferences().unwrap();
     assert_eq!(prefs, b.sidebar_preferences().unwrap());
     assert_eq!(prefs.sections[0].name, "Today");
@@ -1574,13 +1219,13 @@ fn sidebar_sections_sync_metadata_membership_and_delete_without_deleting_session
     let mut archived = a.chat("session").unwrap().unwrap();
     archived.archived = true;
     a.upsert_chat(&archived).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(
         b.sidebar_preferences().unwrap().sections[0].session_ids,
         ["session"]
     );
     section_change(&mut b, Delete { id: "focus".into() });
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert!(a.sidebar_preferences().unwrap().sections.is_empty());
     assert!(a.chat("session").unwrap().is_some());
 }
@@ -1591,8 +1236,6 @@ fn sidebar_sections_concurrent_pin_and_section_moves_converge() {
     for reverse in [false, true] {
         let mut a = RegistryDoc::new("a");
         let mut b = RegistryDoc::new("b");
-        let mut server = HashMap::new();
-        let mut seq = 0;
         pin_sessions(&mut a, &["session"]);
         for id in ["focus", "later"] {
             section_change(
@@ -1603,7 +1246,7 @@ fn sidebar_sections_concurrent_pin_and_section_moves_converge() {
                 },
             );
         }
-        server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+        meet(&mut [&mut a, &mut b]);
         section_change(
             &mut a,
             Assign {
@@ -1623,9 +1266,9 @@ fn sidebar_sections_concurrent_pin_and_section_moves_converge() {
             },
         );
         if reverse {
-            server_round(&mut server, &mut seq, &mut [&mut b, &mut a]);
+            meet(&mut [&mut b, &mut a]);
         } else {
-            server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+            meet(&mut [&mut a, &mut b]);
         }
         let prefs = a.sidebar_preferences().unwrap();
         assert_eq!(prefs, b.sidebar_preferences().unwrap());
@@ -1653,9 +1296,9 @@ fn sidebar_sections_concurrent_pin_and_section_moves_converge() {
             },
         );
         if reverse {
-            server_round(&mut server, &mut seq, &mut [&mut b, &mut a]);
+            meet(&mut [&mut b, &mut a]);
         } else {
-            server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+            meet(&mut [&mut a, &mut b]);
         }
         let prefs = a.sidebar_preferences().unwrap();
         assert_eq!(prefs, b.sidebar_preferences().unwrap());
@@ -1676,8 +1319,6 @@ fn sidebar_sections_migration_is_replay_safe_and_preserves_newer_remote_intent()
     use zeron_proto::SidebarSectionChange::*;
     let mut a = RegistryDoc::new("a");
     let mut b = RegistryDoc::new("b");
-    let mut server = HashMap::new();
-    let mut seq = 0;
     a.upsert_chat(&chat("session", "a")).unwrap();
     let import = Import {
         sections: vec![zeron_proto::SidebarSection {
@@ -1689,7 +1330,7 @@ fn sidebar_sections_migration_is_replay_safe_and_preserves_newer_remote_intent()
     };
     section_change(&mut a, import.clone());
     let mut a = RegistryDoc::from_bytes(&a.to_bytes().unwrap(), "a").unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert!(b.sidebar_preferences().unwrap().sections[0].collapsed);
     section_change(
         &mut b,
@@ -1707,7 +1348,7 @@ fn sidebar_sections_migration_is_replay_safe_and_preserves_newer_remote_intent()
             name: "Renamed".into(),
         },
     );
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     section_change(&mut a, import.clone());
     assert_eq!(a.sidebar_preferences().unwrap().sections[0].name, "Renamed");
     assert!(
@@ -1716,7 +1357,7 @@ fn sidebar_sections_migration_is_replay_safe_and_preserves_newer_remote_intent()
             .is_empty()
     );
     section_change(&mut b, Delete { id: "focus".into() });
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     section_change(&mut a, import);
     assert!(a.sidebar_preferences().unwrap().sections.is_empty());
     assert!(a.chat("session").unwrap().is_some());
@@ -1790,12 +1431,10 @@ fn side_chat_origin_syncs_and_survives_updates_and_restart() {
     side.parent_chat_id = Some("main".into());
     side.room_gen = Some(2);
     a.upsert_chat(&side).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(b.chat("side").unwrap(), Some(side.clone()));
     b.rename_chat("side", "Investigate caching").unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(
         a.chat("side").unwrap().unwrap().parent_chat_id.as_deref(),
         Some("main")
@@ -1824,13 +1463,11 @@ fn a_child_kind_syncs_and_survives_updates_and_restart() {
     let mut side = chat("side", "dev-a");
     side.parent_chat_id = Some("main".into());
     a.upsert_chat(&side).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(b.chat("sub").unwrap(), Some(sub.clone()));
     assert_eq!(b.chat("side").unwrap().unwrap().child_kind, None);
     b.rename_chat("sub", "Survey the tests").unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(
         a.chat("sub").unwrap().unwrap().child_kind,
         Some(zeron_proto::ChildKind::Subagent)
@@ -1842,593 +1479,13 @@ fn a_child_kind_syncs_and_survives_updates_and_restart() {
     );
 }
 
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self, n: u64) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0 % n
-    }
-
-    fn hlc(&mut self) -> String {
-        let device = if self.next(2) == 0 { "dev-a" } else { "dev-b" };
-        encode_hlc(1 + self.next(12) as i64, 0, device)
-    }
-
-    fn op(&mut self) -> RowOp {
-        let kind = match self.next(5) {
-            0 => OpKind::Delete,
-            1 | 2 => OpKind::Update,
-            _ => OpKind::Upsert,
-        };
-        let mut set = BTreeMap::new();
-        let mut clocks = BTreeMap::new();
-        for field in ["a", "b", "c"] {
-            if self.next(3) == 0 {
-                continue;
-            }
-            let value = match self.next(4) {
-                0 => Value::Null,
-                v => json!(v),
-            };
-            set.insert(field.to_string(), value);
-            if self.next(3) == 0 {
-                clocks.insert(field.to_string(), self.hlc());
-            }
-        }
-        RowOp {
-            kind: "chats".into(),
-            id: "chat-1".into(),
-            op: kind,
-            set: (kind != OpKind::Delete).then_some(set),
-            hlc: self.hlc(),
-            clocks: (kind != OpKind::Delete && !clocks.is_empty()).then_some(clocks),
-        }
-    }
-}
-
-fn replay(base: Option<RegistryRow>, ops: &[&RowOp]) -> Option<RegistryRow> {
-    let mut row = base;
-    for op in ops {
-        if let Some(next) = apply_op(row.as_ref(), op).0 {
-            row = Some(next);
-        }
-    }
-    row
-}
-
-#[test]
-fn coalesced_ops_are_exact_on_every_row_state() {
-    let mut rng = Rng(0x5eed_cafe_f00d);
-    let mut merged = 0;
-    for _ in 0..50_000 {
-        let history: Vec<RowOp> = (0..rng.next(4)).map(|_| rng.op()).collect();
-        let base = replay(None, &history.iter().collect::<Vec<_>>());
-        let (a, b) = (rng.op(), rng.op());
-        let Some(c) = coalesce_ops(&a, &b) else {
-            continue;
-        };
-        merged += 1;
-        assert_eq!(
-            replay(base.clone(), &[&c]),
-            replay(base.clone(), &[&a, &b]),
-            "a={a:?}\nb={b:?}\nc={c:?}\nbase={base:?}"
-        );
-    }
-    assert!(merged > 10_000, "only {merged} pairs coalesced");
-}
-
-#[test]
-fn steady_state_writers_coalesce_to_a_bounded_queue() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    for i in 0..500 {
-        let mut touch = session("chat-1", "dev-a", SessionStatus::Working);
-        touch.updated_at = ts(10_000 + i * 10_000);
-        doc.upsert_session(&touch).unwrap();
-        doc.set_chat_last_message("chat-1", &format!("msg {i}"), ts(10_000 + i))
-            .unwrap();
-    }
-    doc.rename_chat("chat-1", "Renamed").unwrap();
-    assert_eq!(doc.pending_ops_len(), 4);
-    let chat = doc.chat("chat-1").unwrap().unwrap();
-    assert_eq!(chat.title.as_deref(), Some("Renamed"));
-    assert_eq!(chat.last_message_preview.as_deref(), Some("msg 499"));
-    assert_eq!(
-        doc.read_sessions().unwrap()[0].updated_at,
-        ts(10_000 + 499 * 10_000)
-    );
-}
-
-fn queued_statuses(doc: &RegistryDoc) -> Vec<String> {
-    doc.pending_ops()
-        .filter(|op| op.kind == KIND_SESSIONS)
-        .map(|op| op.set.as_ref().unwrap()["status"].as_str().unwrap().into())
-        .collect()
-}
-
-#[test]
-fn status_changes_never_coalesce_but_keepalives_do() {
-    let mut doc = RegistryDoc::new("dev-a");
-    let mut at = 10_000;
-    let mut touch = |doc: &mut RegistryDoc, status| {
-        at += 10_000;
-        let mut row = session("chat-1", "dev-a", status);
-        row.updated_at = ts(at);
-        doc.upsert_session(&row).unwrap();
-    };
-    touch(&mut doc, SessionStatus::Working);
-    touch(&mut doc, SessionStatus::AwaitingInput);
-    touch(&mut doc, SessionStatus::Working);
-    assert_eq!(
-        queued_statuses(&doc),
-        ["working", "awaitingInput", "working"]
-    );
-    for _ in 0..50 {
-        touch(&mut doc, SessionStatus::Working);
-    }
-    assert_eq!(
-        queued_statuses(&doc),
-        ["working", "awaitingInput", "working", "working"]
-    );
-}
-
-fn notification(
-    before: Option<&RegistryRow>,
-    after: &RegistryRow,
-    now: i64,
-) -> Option<&'static str> {
-    let before = before.filter(|r| !r.deleted)?;
-    if after.deleted {
-        return None;
-    }
-    let indicator = |row: &RegistryRow| {
-        let updated = row
-            .fields
-            .get("updatedAt")
-            .and_then(Value::as_i64)
-            .unwrap_or(0);
-        match row.fields.get("status").and_then(Value::as_str) {
-            Some("errored") => "errored",
-            Some("working") if now - updated <= 45_000 => "working",
-            Some("awaitingInput") if now - updated <= 45_000 => "awaiting",
-            _ => "none",
-        }
-    };
-    let (prev, next) = (indicator(before), indicator(after));
-    if next == "errored" && prev != "errored" {
-        return Some("failed");
-    }
-    if next == "awaiting" && prev != "awaiting" {
-        return Some("input");
-    }
-    let turn = |row: &RegistryRow| {
-        row.fields
-            .get("lastCompletedTurn")
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-    };
-    let updated = after
-        .fields
-        .get("updatedAt")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    let fresh = now - updated <= 45_000;
-    (fresh && turn(after).is_some() && turn(after) != turn(before)).then_some("done")
-}
-
-fn pushed_notifications(
-    base: &HashMap<(String, String), RegistryRow>,
-    batches: &[Vec<RowOp>],
-    now: i64,
-) -> Vec<&'static str> {
-    let mut rows = base.clone();
-    let mut out = Vec::new();
-    for batch in batches {
-        let mut before: HashMap<String, Option<RegistryRow>> = HashMap::new();
-        for op in batch {
-            let key = (op.kind.clone(), op.id.clone());
-            if op.kind == KIND_SESSIONS {
-                before
-                    .entry(op.id.clone())
-                    .or_insert_with(|| rows.get(&key).cloned());
-            }
-            if let (Some(next), true) = apply_op(rows.get(&key), op) {
-                rows.insert(key, next);
-            }
-        }
-        for (id, prev) in before {
-            if let Some(after) = rows.get(&(KIND_SESSIONS.to_string(), id)) {
-                out.extend(notification(prev.as_ref(), after, now));
-            }
-        }
-    }
-    out
-}
-
-#[test]
-fn coalescing_preserves_every_push_notification() {
-    let mut rng = Rng(0xa1e7_5eed);
-    let statuses = ["working", "awaitingInput", "errored", "idle"];
-    let mut notified = 0;
-    for _ in 0..300 {
-        let mut doc = RegistryDoc::new("dev-a");
-        let mut base = HashMap::new();
-        let mut at = 100_000 + rng.next(100_000) as i64;
-        let mut turn = 0;
-        let row_for = |rng: &mut Rng, at: &mut i64, turn: &mut i32, ms: i64| {
-            *at += 1 + rng.next(30_000) as i64;
-            if rng.next(4) == 0 {
-                *turn += 1;
-            }
-            let set: BTreeMap<String, Value> = [
-                ("chatId".to_string(), json!("chat-1")),
-                ("status".to_string(), json!(statuses[rng.next(4) as usize])),
-                ("lastCompletedTurn".to_string(), json!(format!("t{turn}"))),
-                ("updatedAt".to_string(), json!(*at)),
-            ]
-            .into();
-            RowOp {
-                kind: KIND_SESSIONS.into(),
-                id: "chat-1".into(),
-                op: OpKind::Upsert,
-                set: Some(set),
-                hlc: encode_hlc(ms, 0, "dev-a"),
-                clocks: None,
-            }
-        };
-        let seed = row_for(&mut rng, &mut at, &mut turn, 1);
-        base.insert(
-            (KIND_SESSIONS.to_string(), "chat-1".to_string()),
-            apply_op(None, &seed).0.unwrap(),
-        );
-        let mut ops = Vec::new();
-        let mut current = row_for(&mut rng, &mut at, &mut turn, 2);
-        for i in 0..20 + rng.next(40) as i64 {
-            if rng.next(6) == 0 {
-                current = row_for(&mut rng, &mut at, &mut turn, 3 + i);
-            } else {
-                at += 1 + rng.next(30_000) as i64;
-                let set = current.set.as_mut().unwrap();
-                set.insert("updatedAt".into(), json!(at));
-                current.hlc = encode_hlc(3 + i, 0, "dev-a");
-            }
-            ops.push(current.clone());
-            doc.enqueue_ops(vec![current.clone()]);
-        }
-        let original: Vec<Vec<RowOp>> = ops.iter().map(|op| vec![op.clone()]).collect();
-        let coalesced: Vec<Vec<RowOp>> = doc.pending.iter().map(|b| b.ops.clone()).collect();
-        assert!(coalesced.len() <= original.len());
-        for _ in 0..8 {
-            let now = 100_000 + rng.next((at - 50_000).max(1) as u64 + 200_000) as i64;
-            let expected = pushed_notifications(&base, &original, now);
-            assert_eq!(
-                pushed_notifications(&base, &coalesced, now),
-                expected,
-                "now={now}"
-            );
-            notified += expected.len();
-        }
-    }
-    assert!(notified > 500, "only {notified} notifications exercised");
-}
-
-#[test]
-fn a_session_op_never_moves_past_a_notification_gating_chat_op() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let touch = |doc: &mut RegistryDoc, ms| {
-        let mut row = session("chat-1", "dev-a", SessionStatus::Working);
-        row.updated_at = ts(ms);
-        doc.upsert_session(&row).unwrap();
-    };
-    touch(&mut doc, 10_000);
-    touch(&mut doc, 20_000);
-    doc.set_chat_archived("chat-1", true).unwrap();
-    touch(&mut doc, 30_000);
-    let order: Vec<(String, bool)> = doc
-        .pending_ops()
-        .map(|op| {
-            (
-                op.kind.clone(),
-                op.set
-                    .as_ref()
-                    .is_some_and(|s| s.contains_key("archived") && op.op == OpKind::Update),
-            )
-        })
-        .collect();
-    assert_eq!(
-        order,
-        [
-            ("chats".to_string(), false),
-            ("sessions".to_string(), false),
-            ("sessions".to_string(), false),
-            ("chats".to_string(), true),
-            ("sessions".to_string(), false),
-        ]
-    );
-    let before = doc.pending_ops_len();
-    for i in 0..20 {
-        doc.set_chat_last_message("chat-1", &format!("m{i}"), ts(40_000 + i))
-            .unwrap();
-        touch(&mut doc, 40_000 + i * 1_000);
-    }
-    assert!(
-        doc.pending_ops_len() <= before + 2,
-        "{}",
-        doc.pending_ops_len()
-    );
-}
-
-#[test]
-fn merges_that_would_exceed_the_op_budget_stay_separate() {
-    let big = |field: &str, at: i64| {
-        let mut op = update(&[(field, json!("x".repeat(9 * 1024)))], hlc(at));
-        op.kind = KIND_SPACES.into();
-        op
-    };
-    let (a, b) = (big("name", 1), big("path", 2));
-    assert!(fits_op_budget(&a) && fits_op_budget(&b));
-    assert_eq!(coalesce_ops(&a, &b), None);
-    assert!(coalesce_ops(&a, &big("name", 2)).is_some());
-
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.enqueue_ops(vec![a.clone()]);
-    doc.enqueue_ops(vec![b.clone()]);
-    assert_eq!(doc.pending_ops_len(), 2);
-    for batch in doc.take_pushable() {
-        assert!(batch.ops.iter().all(fits_op_budget));
-    }
-}
-
-#[test]
-fn multi_op_batches_keep_their_ops_in_place() {
-    let mut doc = RegistryDoc::new("dev-a");
-    let state = WorkspaceState {
-        devices: vec![device("dev-a", "laptop")],
-        spaces: vec![space("space-1", "dev-a", "/p")],
-        chats: vec![chat("chat-1", "dev-a")],
-        sessions: vec![],
-    };
-    doc.seed_from_workspace(&state).unwrap();
-    let seed = doc.pending[0].clone();
-    assert_eq!(seed.ops.len(), 3);
-    for i in 0..5 {
-        doc.rename_chat("chat-1", &format!("t{i}")).unwrap();
-    }
-    assert_eq!(doc.pending[0].batch, seed.batch);
-    assert_eq!(doc.pending[0].ops, seed.ops);
-    assert_eq!(doc.pending_ops_len(), 4);
-    assert_eq!(
-        doc.chat("chat-1").unwrap().unwrap().title.as_deref(),
-        Some("t4")
-    );
-}
-
-#[test]
-fn tail_coalescing_preserves_the_overlay_and_the_server_outcome() {
-    let mut rng = Rng(0x0dd_ba11);
-    for _ in 0..300 {
-        let mut doc = RegistryDoc::new("dev-a");
-        let history: Vec<RowOp> = (0..rng.next(4)).map(|_| rng.op()).collect();
-        let base = replay(None, &history.iter().collect::<Vec<_>>());
-        if let Some(row) = base.clone() {
-            doc.put_authoritative(row);
-        }
-        let ops: Vec<RowOp> = (0..1 + rng.next(30)).map(|_| rng.op()).collect();
-        for op in &ops {
-            doc.enqueue_ops(vec![op.clone()]);
-        }
-        let expected = replay(base.clone(), &ops.iter().collect::<Vec<_>>());
-        assert!(doc.pending_ops_len() <= ops.len());
-        assert_eq!(
-            doc.overlay_row("chats", "chat-1"),
-            expected.clone().filter(|r| !r.deleted)
-        );
-        let pushed: Vec<RowOp> = doc
-            .take_pushable()
-            .into_iter()
-            .flat_map(|b| b.ops)
-            .collect();
-        assert_eq!(replay(base, &pushed.iter().collect::<Vec<_>>()), expected);
-    }
-}
-
-#[test]
-fn in_flight_batches_are_never_coalesced_and_still_ack() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let sent = doc.take_pushable();
-    assert_eq!(sent.len(), 1);
-    for i in 0..10 {
-        doc.rename_chat("chat-1", &format!("title {i}")).unwrap();
-    }
-    assert_eq!(doc.pending_len(), 2);
-    assert_eq!(doc.pending[0].batch, sent[0].batch);
-    assert_eq!(doc.pending[0].ops, sent[0].ops);
-    assert_eq!(doc.pending[1].ops.len(), 1);
-    assert!(doc.apply_rows(1, vec![applied(None, &sent[0].ops[0])]));
-    assert!(doc.ack_batch(&sent[0].batch, 1));
-    assert_eq!(doc.pending_len(), 1);
-    assert_eq!(
-        doc.chat("chat-1").unwrap().unwrap().title.as_deref(),
-        Some("title 9")
-    );
-    let renames = doc.take_pushable();
-    assert!(doc.ack_batch(&renames[0].batch, 2));
-    assert_eq!(doc.pending_len(), 0);
-}
-
-#[test]
-fn a_late_ack_for_a_coalesced_away_batch_cannot_drop_newer_writes() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let raced = doc.take_pushable().pop().unwrap();
-    doc.mark_disconnected();
-    doc.rename_chat("chat-1", "after the drop").unwrap();
-    assert_eq!(doc.pending_len(), 1);
-    assert_ne!(doc.pending[0].batch, raced.batch);
-    assert!(!doc.ack_batch(&raced.batch, 1));
-    assert_eq!(doc.pending_ops_len(), 1);
-    assert_eq!(
-        doc.chat("chat-1").unwrap().unwrap().title.as_deref(),
-        Some("after the drop")
-    );
-}
-
-#[test]
-fn local_only_writes_fold_and_keep_pending_empty() {
-    let mut local = RegistryDoc::new("dev-a");
-    local.set_local_only(true);
-    let mut queued = RegistryDoc::new("dev-a");
-    for doc in [&mut local, &mut queued] {
-        doc.upsert_device(&device("dev-a", "laptop")).unwrap();
-        doc.upsert_space(&space("space-1", "dev-a", "/p")).unwrap();
-        doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-        doc.upsert_chat(&chat("chat-2", "dev-a")).unwrap();
-        for _ in 0..50 {
-            doc.upsert_session(&session("chat-1", "dev-a", SessionStatus::Working))
-                .unwrap();
-        }
-        doc.rename_chat("chat-1", "renamed").unwrap();
-        doc.delete_chat("chat-2").unwrap();
-        pin_sessions(doc, &["chat-1"]);
-    }
-    assert_eq!(local.pending_len(), 0);
-    assert!(queued.pending_len() > 0);
-    assert_eq!(local.read_all().unwrap(), queued.read_all().unwrap());
-    assert_eq!(local.sidebar_preferences(), queued.sidebar_preferences());
-    assert_eq!(local.read_chats().unwrap().len(), 1);
-}
-
-fn bloated_snapshot() -> (Vec<u8>, Vec<RowOp>) {
-    let mut doc = RegistryDoc::new("dev-a");
-    let mut ops = Vec::new();
-    let mut write = |doc: &mut RegistryDoc, f: &dyn Fn(&mut RegistryDoc)| {
-        f(doc);
-        ops.extend(doc.take_pushable().into_iter().flat_map(|b| b.ops));
-    };
-    write(&mut doc, &|d| {
-        d.upsert_device(&device("dev-a", "laptop")).unwrap()
-    });
-    write(&mut doc, &|d| {
-        d.upsert_chat(&chat("chat-1", "dev-a")).unwrap()
-    });
-    write(&mut doc, &|d| {
-        d.upsert_chat(&chat("chat-2", "dev-a")).unwrap()
-    });
-    for i in 0..2_000 {
-        write(&mut doc, &|d| {
-            d.upsert_session(&session("chat-1", "dev-a", SessionStatus::Working))
-                .unwrap()
-        });
-        if i % 10 == 0 {
-            write(&mut doc, &|d| {
-                d.set_chat_seen("chat-1", ts(5_000 + i)).unwrap();
-            });
-        }
-    }
-    write(&mut doc, &|d| {
-        d.delete_chat("chat-2").unwrap();
-    });
-    assert_eq!(doc.pending_ops_len(), ops.len());
-    (doc.to_bytes().unwrap(), ops)
-}
-
-#[test]
-fn loading_a_bloated_snapshot_coalesces_it() {
-    let (bytes, ops) = bloated_snapshot();
-    assert!(ops.len() > 2_000);
-    let doc = RegistryDoc::from_bytes(&bytes, "dev-a").unwrap();
-    assert_eq!(doc.pending_ops_len(), 8);
-    let expected = {
-        let mut server = HashMap::new();
-        for op in &ops {
-            let key = (op.kind.clone(), op.id.clone());
-            if let Some(next) = apply_op(server.get(&key), op).0 {
-                server.insert(key, next);
-            }
-        }
-        server
-    };
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    let mut doc = doc;
-    server_round(&mut server, &mut seq, &mut [&mut doc]);
-    assert_eq!(server.len(), expected.len());
-    for (key, row) in &expected {
-        let got = &server[key];
-        assert_eq!(
-            (&got.fields, &got.clocks, got.deleted),
-            (&row.fields, &row.clocks, row.deleted)
-        );
-    }
-    assert!(doc.to_bytes().unwrap().len() * 50 < bytes.len());
-}
-
-#[test]
-fn loading_a_bloated_snapshot_local_only_folds_it() {
-    let (bytes, _) = bloated_snapshot();
-    let queued = RegistryDoc::from_bytes(&bytes, "dev-a").unwrap();
-    let mut doc = RegistryDoc::from_bytes(&bytes, "dev-a").unwrap();
-    doc.set_local_only(true);
-    assert_eq!(doc.pending_len(), 0);
-    assert_eq!(doc.read_all().unwrap(), queued.read_all().unwrap());
-    let compact = doc.to_bytes().unwrap();
-    assert!(compact.len() * 50 < bytes.len());
-    let restored = RegistryDoc::from_bytes(&compact, "dev-a").unwrap();
-    assert_eq!(restored.pending_len(), 0);
-    assert_eq!(restored.read_all().unwrap(), queued.read_all().unwrap());
-}
-
-#[test]
-fn attaching_an_edge_after_local_only_writes_reseeds_them() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut doc]);
-    let mut doc = RegistryDoc::from_bytes(&doc.to_bytes().unwrap(), "dev-a").unwrap();
-    doc.set_local_only(true);
-    doc.rename_chat("chat-1", "offline edit").unwrap();
-    doc.upsert_chat(&chat("chat-2", "dev-a")).unwrap();
-    assert_eq!(doc.pending_len(), 0);
-
-    let mut doc = RegistryDoc::from_bytes(&doc.to_bytes().unwrap(), "dev-a").unwrap();
-    doc.set_local_only(false);
-    assert!(doc.pending_len() > 0);
-    let rows: Vec<RegistryRow> = server.values().cloned().collect();
-    doc.apply_state(seq, true, 0, rows);
-    let title = |d: &RegistryDoc| d.chat("chat-1").unwrap().unwrap().title;
-    assert_eq!(title(&doc).as_deref(), Some("offline edit"));
-    server_round(&mut server, &mut seq, &mut [&mut doc]);
-    assert_eq!(doc.pending_len(), 0);
-    assert_eq!(title(&doc).as_deref(), Some("offline edit"));
-    assert_eq!(doc.read_chats().unwrap().len(), 2);
-    let key = ("chats".to_string(), "chat-1".to_string());
-    assert_eq!(server[&key].fields["title"], json!("offline edit"));
-
-    let mut doc = RegistryDoc::from_bytes(&doc.to_bytes().unwrap(), "dev-a").unwrap();
-    doc.set_local_only(false);
-    assert_eq!(doc.pending_len(), 0);
-}
-
 #[test]
 fn a_deleted_device_row_reads_as_deleted_not_unknown() {
     let mut ws = RegistryDoc::new("dev-a");
     ws.upsert_device(&device("laptop", "Laptop")).unwrap();
     assert!(!ws.device_deleted("laptop"));
     assert!(!ws.device_deleted("never-heard-of"));
-    let _ = ws.apply_rows(
-        1,
-        vec![RegistryRow::tombstone(
-            KIND_DEVICES,
-            "cloud-1",
-            hlc_by(5_000, "cloud-edge"),
-        )],
-    );
+    ws.put(RegistryRow::tombstone(KIND_DEVICES, "cloud-1", hlc_by(5_000, "elsewhere")));
     assert!(ws.device_deleted("cloud-1"));
     assert!(ws.read_devices().unwrap().iter().all(|d| d.id != "cloud-1"));
     let mut back = device("cloud-1", "Cloud session");
@@ -2447,15 +1504,13 @@ fn a_device_removed_from_another_is_gone_everywhere_and_comes_back_on_its_own_bo
     box_chat.space_id = Some("sp-b".into());
     b.upsert_chat(&box_chat).unwrap();
     b.upsert_space(&space("sp-b", "dev-b", "/srv/app")).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0u64;
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(a.read_devices().unwrap().len(), 2);
 
     assert!(a.delete_device("dev-b").unwrap());
     assert!(a.read_devices().unwrap().iter().all(|d| d.id != "dev-b"));
     assert!(a.device_deleted("dev-b"));
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     for ws in [&a, &b] {
         let ids: Vec<String> = ws.read_devices().unwrap().into_iter().map(|d| d.id).collect();
         assert_eq!(ids, vec!["dev-a".to_string()]);
@@ -2466,10 +1521,9 @@ fn a_device_removed_from_another_is_gone_everywhere_and_comes_back_on_its_own_bo
     assert!(!a.delete_device("dev-b").unwrap());
     assert!(!a.delete_device("never-heard-of").unwrap());
     assert!(!a.rename_device("dev-b", "x").unwrap());
-    assert_eq!(a.pending_len(), 0);
 
     b.upsert_device(&device("dev-b", "Old box")).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     for ws in [&a, &b] {
         assert!(!ws.device_deleted("dev-b"));
         assert_eq!(ws.read_devices().unwrap().len(), 2);
@@ -2505,15 +1559,13 @@ fn a_sleep_set_on_one_device_and_a_wake_on_its_host_both_land() {
     let mut host = RegistryDoc::new("host");
     let mut viewer = RegistryDoc::new("viewer");
     host.upsert_chat(&chat("chat-1", "host")).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     assert!(viewer.set_chat_sleep("chat-1", Some(ts(90_000)), ts(1_000)).unwrap());
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     assert_eq!(host.chat("chat-1").unwrap().unwrap().sleep.unwrap().until, ts(90_000));
     std::thread::sleep(std::time::Duration::from_millis(3));
     assert!(host.wake_chat("chat-1", ts(2_000)).unwrap());
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     let seen = viewer.chat("chat-1").unwrap().unwrap().sleep.unwrap();
     assert_eq!((seen.until, seen.woke_at), (ts(90_000), Some(ts(2_000))));
 }
@@ -2528,13 +1580,11 @@ fn a_wait_replicates_and_an_unreadable_one_costs_only_the_wait() {
         on: vec![zeron_proto::WaitingOn::runtime("bn1", zeron_proto::WaitingKind::Agent, "Review the diff")],
     });
     host.upsert_session(&row).unwrap();
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     assert_eq!(viewer.read_sessions().unwrap(), vec![row.clone()]);
 
     host.write(KIND_SESSIONS, "chat", OpKind::Update, fields([("waiting", json!({ "since": "soon" }))]));
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
+    meet(&mut [&mut host, &mut viewer]);
     let read = viewer.read_sessions().unwrap();
     assert_eq!(read.len(), 1);
     assert_eq!(read[0].waiting, None);
@@ -2585,7 +1635,7 @@ fn existing_copy(
         set.insert("icon".into(), json!({ "emoji": emoji }));
         clocks.insert("icon".to_owned(), encode_hlc(ms, 0, device));
     }
-    doc.enqueue_ops(vec![RowOp {
+    doc.apply_ops(vec![RowOp {
         kind: KIND_SPACES.into(),
         id: id.into(),
         op: OpKind::Upsert,
@@ -2597,17 +1647,15 @@ fn existing_copy(
 
 #[test]
 fn a_rename_on_one_device_shows_on_every_copy_of_the_repository() {
-    let mut server = HashMap::new();
-    let mut seq = 0;
     let mut a = RegistryDoc::new("dev-a");
     let mut b = RegistryDoc::new("dev-b");
     add_copy(&mut a, "sp-a", "/home/a/flint", Some(REPOSITORY));
     add_copy(&mut b, "sp-b", "/Users/b/flint-copy", Some(REPOSITORY));
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(shown_name(&a, "sp-b"), "flint-copy", "no choice yet: its own folder");
 
     assert!(a.rename_space("sp-a", Some("Flint")).unwrap());
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     for doc in [&a, &b] {
         assert_eq!(shown_name(doc, "sp-a"), "Flint");
         assert_eq!(shown_name(doc, "sp-b"), "Flint");
@@ -2616,28 +1664,26 @@ fn a_rename_on_one_device_shows_on_every_copy_of_the_repository() {
 
     std::thread::sleep(std::time::Duration::from_millis(2));
     assert!(b.rename_space("sp-b", Some("Flint 2")).unwrap());
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(shown_name(&a, "sp-a"), "Flint 2");
 
     std::thread::sleep(std::time::Duration::from_millis(2));
     assert!(a.rename_space("sp-a", None).unwrap());
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     assert_eq!(shown_name(&b, "sp-a"), "flint");
     assert_eq!(shown_name(&b, "sp-b"), "flint-copy");
 }
 
 #[test]
 fn an_icon_set_on_one_device_shows_on_every_copy_and_clears_for_all() {
-    let mut server = HashMap::new();
-    let mut seq = 0;
     let mut a = RegistryDoc::new("dev-a");
     let mut b = RegistryDoc::new("dev-b");
     add_copy(&mut a, "sp-a", "/home/a/flint", Some(REPOSITORY));
     add_copy(&mut b, "sp-b", "/Users/b/flint", Some(REPOSITORY));
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
 
     assert!(b.set_space_icon("sp-b", Some(&rocket())).unwrap());
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     for doc in [&a, &b] {
         assert_eq!(doc.space("sp-a").unwrap().unwrap().icon, Some(rocket()));
         assert_eq!(doc.space("sp-b").unwrap().unwrap().icon, Some(rocket()));
@@ -2645,7 +1691,7 @@ fn an_icon_set_on_one_device_shows_on_every_copy_and_clears_for_all() {
 
     std::thread::sleep(std::time::Duration::from_millis(2));
     assert!(a.set_space_icon("sp-a", None).unwrap());
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
     for doc in [&a, &b] {
         assert_eq!(shown_emoji(doc, "sp-a"), None);
         assert_eq!(shown_emoji(doc, "sp-b"), None);
@@ -2654,22 +1700,20 @@ fn an_icon_set_on_one_device_shows_on_every_copy_and_clears_for_all() {
 
 #[test]
 fn a_device_adding_the_repository_later_inherits_both() {
-    let mut server = HashMap::new();
-    let mut seq = 0;
     let mut a = RegistryDoc::new("dev-a");
     add_copy(&mut a, "sp-a", "/home/a/flint", Some(REPOSITORY));
-    server_round(&mut server, &mut seq, &mut [&mut a]);
+    meet(&mut [&mut a]);
     a.rename_space("sp-a", Some("Flint")).unwrap();
     a.set_space_icon("sp-a", Some(&rocket())).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a]);
+    meet(&mut [&mut a]);
 
     std::thread::sleep(std::time::Duration::from_millis(2));
     let mut c = RegistryDoc::new("dev-c");
-    c.apply_state(seq, true, 0, server.values().cloned().collect());
+    meet(&mut [&mut a, &mut c]);
     add_copy(&mut c, "sp-c", "/srv/flint-three", Some(REPOSITORY));
     assert_eq!(shown_name(&c, "sp-c"), "Flint");
     assert_eq!(shown_emoji(&c, "sp-c").as_deref(), Some("🚀"));
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut c]);
+    meet(&mut [&mut a, &mut c]);
     assert_eq!(shown_name(&a, "sp-a"), "Flint", "the newcomer changes nobody");
     assert_eq!(shown_name(&a, "sp-c"), "Flint");
     assert_eq!(shown_emoji(&a, "sp-a").as_deref(), Some("🚀"));
@@ -2717,7 +1761,7 @@ fn a_name_written_only_at_creation_is_no_choice_unless_it_says_something() {
 
     let mut doc = RegistryDoc::new("reader");
     let migrated = encode_hlc(1_000_000_000_500, 0, "migration");
-    doc.enqueue_ops(vec![RowOp {
+    doc.apply_ops(vec![RowOp {
         kind: KIND_SPACES.into(),
         id: "sp-m".into(),
         op: OpKind::Upsert,
@@ -2738,8 +1782,6 @@ fn a_name_written_only_at_creation_is_no_choice_unless_it_says_something() {
 
 #[test]
 fn local_and_folder_projects_keep_their_own_name_and_icon() {
-    let mut server = HashMap::new();
-    let mut seq = 0;
     let local = Some("local:abc");
     let mut a = RegistryDoc::new("dev-a");
     let mut b = RegistryDoc::new("dev-b");
@@ -2750,7 +1792,7 @@ fn local_and_folder_projects_keep_their_own_name_and_icon() {
     a.rename_space("local-a", Some("Mine")).unwrap();
     a.set_space_icon("local-a", Some(&rocket())).unwrap();
     a.rename_space("folder-a", Some("My notes")).unwrap();
-    server_round(&mut server, &mut seq, &mut [&mut a, &mut b]);
+    meet(&mut [&mut a, &mut b]);
 
     for doc in [&a, &b] {
         assert_eq!(shown_name(doc, "local-a"), "Mine", "shown everywhere, as ever");
@@ -2784,14 +1826,14 @@ fn an_older_engine_still_reads_the_name_and_icon_on_the_row_they_were_set_on() {
     let mut doc = RegistryDoc::new("dev-a");
     add_copy(&mut doc, "sp-a", "/a/flint", Some(REPOSITORY));
     add_copy(&mut doc, "sp-b", "/b/flint", Some(REPOSITORY));
-    let before = doc.overlay_row(KIND_SPACES, "sp-b").unwrap();
+    let before = doc.row(KIND_SPACES, "sp-b").unwrap().clone();
     doc.rename_space("sp-a", Some("Flint")).unwrap();
     doc.set_space_icon("sp-a", Some(&rocket())).unwrap();
 
-    let own = doc.overlay_row(KIND_SPACES, "sp-a").unwrap();
+    let own = doc.row(KIND_SPACES, "sp-a").unwrap();
     assert_eq!(own.fields.get("name"), Some(&json!("Flint")));
     assert_eq!(own.fields.get("icon"), Some(&json!(rocket())));
-    assert_eq!(doc.overlay_row(KIND_SPACES, "sp-b").unwrap(), before);
+    assert_eq!(*doc.row(KIND_SPACES, "sp-b").unwrap(), before);
 }
 
 #[test]
@@ -2812,7 +1854,7 @@ fn an_unreadable_look_never_loses_a_project_row() {
     doc.rename_space("sp-a", Some("Flint")).unwrap();
     doc.set_space_icon("sp-a", Some(&rocket())).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(2));
-    for row in doc.overlay_rows("repositoryLooks") {
+    for row in doc.rows("repositoryLooks").cloned().collect::<Vec<_>>() {
         doc.write(&row.kind, &row.id, OpKind::Update, fields([("name", json!(7)), ("icon", json!("🚀"))]));
     }
     assert_eq!(doc.read_spaces().unwrap().len(), 1);
@@ -2866,11 +1908,9 @@ fn cached_reads_match_full_reads_under_every_mutation() {
     let statuses = [SessionStatus::Idle, SessionStatus::Working, SessionStatus::AwaitingInput];
     let mut doc = RegistryDoc::new("host");
     let mut other = RegistryDoc::new("peer");
-    let mut server_seq = 0u64;
-    let mut local_only = false;
     for step in 0..3_000 {
         let id = format!("c{}", next(24));
-        match next(11) {
+        match next(7) {
             0 => doc.upsert_chat(&chat(&id, "host")).unwrap(),
             1 => {
                 doc.rename_chat(&id, &format!("title {step}")).unwrap();
@@ -2881,14 +1921,7 @@ fn cached_reads_match_full_reads_under_every_mutation() {
             3 => doc
                 .upsert_session(&session(&id, "host", statuses[next(3) as usize]))
                 .unwrap(),
-            4 => {
-                let pushed = doc.take_pushable();
-                if let Some(batch) = pushed.first() {
-                    server_seq += 1;
-                    doc.ack_batch(&batch.batch, server_seq);
-                }
-            }
-            5 | 6 => {
+            4 | 5 => {
                 if next(2) == 0 {
                     other.upsert_chat(&chat(&id, "peer")).unwrap();
                 } else {
@@ -2896,44 +1929,8 @@ fn cached_reads_match_full_reads_under_every_mutation() {
                         .upsert_session(&session(&id, "peer", statuses[next(3) as usize]))
                         .unwrap();
                 }
-                let rows: Vec<RegistryRow> = other
-                    .take_pushable()
-                    .iter()
-                    .flat_map(|b| &b.ops)
-                    .filter_map(|op| apply_op(None, op).0)
-                    .collect();
-                server_seq += 1;
-                let _ = doc.apply_rows(server_seq, rows);
+                meet(&mut [&mut doc, &mut other]);
             }
-            7 => {
-                let rows: Vec<RegistryRow> = other
-                    .read_chats()
-                    .unwrap()
-                    .iter()
-                    .map(|c| {
-                        let mut row = RegistryRow {
-                            kind: KIND_CHATS.into(),
-                            id: c.id.clone(),
-                            seq: server_seq,
-                            deleted: false,
-                            del_hlc: None,
-                            fields: Default::default(),
-                            clocks: Default::default(),
-                        };
-                        row.fields.insert("id".into(), json!(c.id));
-                        row.fields.insert("deviceId".into(), json!(c.device_id));
-                        row.fields.insert("createdAt".into(), json!(c.created_at.timestamp_millis()));
-                        row
-                    })
-                    .collect();
-                server_seq += 1;
-                let _ = doc.apply_state(server_seq, next(2) == 0, 0, rows);
-            }
-            8 => {
-                local_only = !local_only;
-                doc.set_local_only(local_only);
-            }
-            9 => doc.mark_disconnected(),
             _ => {
                 doc.set_chat_archived(&id, next(2) == 0).unwrap();
             }
@@ -2951,7 +1948,6 @@ fn cached_reads_match_full_reads_under_every_mutation() {
 #[test]
 fn a_session_status_stream_parses_only_the_rows_that_changed() {
     let mut doc = RegistryDoc::new("host");
-    doc.set_local_only(true);
     for i in 0..300 {
         doc.upsert_chat(&chat(&format!("c{i}"), "host")).unwrap();
         doc.upsert_session(&session(&format!("c{i}"), "host", SessionStatus::Idle)).unwrap();
@@ -2976,8 +1972,6 @@ fn same_replica(a: &RegistryDoc, b: &RegistryDoc) {
     assert_eq!(a.read_chats().unwrap(), b.read_chats().unwrap());
     assert_eq!(a.read_sessions().unwrap(), b.read_sessions().unwrap());
     assert_eq!(a.read_devices().unwrap(), b.read_devices().unwrap());
-    assert_eq!(a.cursor(), b.cursor());
-    assert_eq!(a.pending_len() == 0, b.pending_len() == 0);
 }
 
 #[test]
@@ -2999,21 +1993,13 @@ fn a_registry_saved_as_deltas_loads_back_the_same() {
             }
             2 => {
                 peer.upsert_session(&session(&format!("p{step}"), "peer", SessionStatus::Idle)).unwrap();
-                let rows: Vec<RegistryRow> = peer
-                    .take_pushable()
-                    .iter()
-                    .flat_map(|b| &b.ops)
-                    .filter_map(|op| apply_op(None, op).0)
-                    .collect();
-                let _ = doc.apply_rows(step + 1, rows);
+                meet(&mut [&mut doc, &mut peer]);
             }
             _ => {
-                if let Some(batch) = doc.take_pushable().first() {
-                    doc.ack_batch(&batch.batch.clone(), step);
-                }
+                doc.delete_chat(&id).unwrap();
             }
         }
-        deltas.push(doc.delta_bytes().unwrap().expect("incremental"));
+        deltas.push(doc.delta_bytes().unwrap());
         doc.mark_saved();
     }
     let (loaded, clean) = RegistryDoc::from_saved(&base, &deltas, &[], "host").unwrap();
@@ -3024,7 +2010,6 @@ fn a_registry_saved_as_deltas_loads_back_the_same() {
 #[test]
 fn a_session_status_change_saves_one_row_not_the_registry() {
     let mut doc = RegistryDoc::new("host");
-    doc.set_local_only(true);
     for i in 0..300 {
         doc.upsert_chat(&chat(&format!("c{i}"), "host")).unwrap();
         doc.upsert_session(&session(&format!("c{i}"), "host", SessionStatus::Idle)).unwrap();
@@ -3034,7 +2019,7 @@ fn a_session_status_change_saves_one_row_not_the_registry() {
     let statuses = [SessionStatus::Working, SessionStatus::Idle];
     for turn in 0..100 {
         doc.upsert_session(&session(&format!("c{}", turn % 5), "host", statuses[turn % 2])).unwrap();
-        let delta = doc.delta_bytes().unwrap().expect("incremental").len();
+        let delta = doc.delta_bytes().unwrap().len();
         assert!(delta < 2_000, "a one-row change saved {delta} B (whole registry {whole} B)");
         doc.mark_saved();
     }
@@ -3042,247 +2027,20 @@ fn a_session_status_change_saves_one_row_not_the_registry() {
 }
 
 #[test]
-fn a_full_replace_needs_a_whole_save() {
-    let mut doc = RegistryDoc::new("host");
-    doc.upsert_chat(&chat("c1", "host")).unwrap();
-    doc.mark_saved();
-    let _ = doc.apply_state(5, true, 0, Vec::new());
-    assert!(doc.delta_bytes().unwrap().is_none());
-    doc.mark_saved();
-    doc.upsert_chat(&chat("c2", "host")).unwrap();
-    assert!(doc.delta_bytes().unwrap().is_some());
-}
-
-#[test]
-fn a_broken_delta_chain_keeps_its_pending_writes() {
+fn a_broken_delta_chain_keeps_what_came_after() {
     let mut doc = RegistryDoc::new("host");
     let base = doc.to_bytes().unwrap();
     doc.mark_saved();
     doc.upsert_chat(&chat("kept", "host")).unwrap();
-    let first = doc.delta_bytes().unwrap().unwrap();
+    let first = doc.delta_bytes().unwrap();
     doc.mark_saved();
     doc.upsert_chat(&chat("after", "host")).unwrap();
-    let after = doc.delta_bytes().unwrap().unwrap();
+    let after = doc.delta_bytes().unwrap();
     let (loaded, clean) =
         RegistryDoc::from_saved(&base, &[first, b"not json".to_vec(), after], &[], "host").unwrap();
     assert!(!clean);
     let ids: Vec<String> = loaded.read_chats().unwrap().into_iter().map(|c| c.id).collect();
-    assert_eq!(ids, ["after", "kept"], "the pending write after the break was lost");
-}
-
-// ── the room's op size limit ────────────────────────────────────────────────
-
-/// The shape the room refused for good: an agent's background shell whose
-/// command is an 11 KB heredoc, listed again as its description (field
-/// incident: 176 queued rewrites of three such rows, 23 KB each).
-fn heredoc_session(chat: &str, at: i64) -> Session {
-    let heredoc = format!(
-        "cat > tests/settings.rs <<'EOF'\n{}EOF",
-        "// settings test line\n".repeat(530)
-    );
-    let mut row = session(chat, "dev-a", SessionStatus::Idle);
-    row.updated_at = ts(at);
-    row.background_tasks = vec![zeron_proto::BackgroundTask {
-        id: "bgsh".into(),
-        command: heredoc.clone(),
-        description: Some(heredoc),
-        started_at: ts(3_100),
-    }];
-    row
-}
-
-/// What re-sending `batches` costs: their push frames as the client sends
-/// them, every one again on each reconnect while the room refuses them.
-fn push_frame_bytes(batches: &[PendingBatch]) -> usize {
-    batches
-        .iter()
-        .map(|b| {
-            serde_json::to_vec(&json!({ "t": "push", "batch": b.batch, "ops": b.ops }))
-                .unwrap()
-                .len()
-        })
-        .sum()
-}
-
-/// A write an older build could queue: one op whose JSON is `bytes` long.
-fn raw_op_of_len(id: &str, bytes: usize) -> RowOp {
-    let mut op = RowOp {
-        kind: "chats".into(),
-        id: id.into(),
-        op: OpKind::Upsert,
-        set: Some(BTreeMap::from([("note".to_string(), json!(""))])),
-        hlc: hlc(4_000),
-        clocks: None,
-    };
-    let base = serde_json::to_vec(&op).unwrap().len();
-    op.set
-        .as_mut()
-        .unwrap()
-        .insert("note".into(), json!("n".repeat(bytes - base)));
-    assert_eq!(serde_json::to_vec(&op).unwrap().len(), bytes);
-    op
-}
-
-fn single(batch: &str, op: RowOp) -> PendingBatch {
-    PendingBatch {
-        batch: batch.into(),
-        ops: vec![op],
-        in_flight: false,
-        over_https: false,
-        held: false,
-    }
-}
-
-fn queued(doc: &RegistryDoc) -> Vec<(String, Vec<String>)> {
-    doc.pending
-        .iter()
-        .map(|b| (b.batch.clone(), b.ops.iter().map(|o| o.id.clone()).collect()))
-        .collect()
-}
-
-#[test]
-fn a_session_with_a_long_background_command_queues_only_ops_that_fit() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.mark_saved();
-    for i in 0..176 {
-        doc.upsert_session(&heredoc_session("chat-1", 4_000 + i * 10_000))
-            .unwrap();
-    }
-    assert!(doc.pending_ops().all(fits_op_budget));
-    // Small again, the keepalive rewrites coalesce: the run's head plus one.
-    assert_eq!(doc.pending_ops_len(), 2);
-    let read = doc.read_sessions().unwrap();
-    let task = &read[0].background_tasks[0];
-    assert!(task.command.len() <= SYNCED_TASK_COMMAND_BYTES);
-    assert!(task.command.starts_with("cat > tests/settings.rs") && task.command.ends_with('…'));
-    assert_eq!(task.description, None, "a description that repeats the command is dropped");
-
-    let reconnect = push_frame_bytes(&doc.pending);
-    let save = doc.delta_bytes().unwrap().unwrap().len();
-    eprintln!(
-        "176 heredoc session rewrites: {} queued ops, {reconnect} bytes re-sent per reconnect, \
-         {save} bytes per registry save",
-        doc.pending_ops_len()
-    );
-    assert!(reconnect < 4 * 1024, "{reconnect}");
-    assert!(save < 8 * 1024, "{save}");
-}
-
-#[test]
-fn a_session_waiting_on_long_commands_queues_only_ops_that_fit_and_coalesces() {
-    // The agent waits on two heredoc shells with no description: each
-    // label is the whole command, 22 KB of `waiting` uncapped. Split to
-    // fit, every keepalive was a 2-op batch that never coalesced.
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.mark_saved();
-    let waiting_row = |at: i64| {
-        let mut row = heredoc_session("chat-1", at);
-        let heredoc = row.background_tasks[0].command.clone();
-        row.waiting = Some(zeron_proto::SessionWaiting {
-            since: ts(3_200),
-            on: ["bgsh", "bgsh2"]
-                .map(|id| zeron_proto::WaitingOn {
-                    id: id.into(),
-                    kind: zeron_proto::WaitingKind::Process,
-                    label: heredoc.clone(),
-                    child_chat_id: None,
-                    device_id: None,
-                    harness: None,
-                    started_at: None,
-                })
-                .into(),
-        });
-        row
-    };
-    for i in 0..176 {
-        doc.upsert_session(&waiting_row(4_000 + i * 10_000))
-            .unwrap();
-    }
-    assert!(doc.pending_ops().all(fits_op_budget));
-    assert_eq!(doc.pending_ops_len(), 2, "the keepalive rewrites coalesce");
-    let waiting = doc.read_sessions().unwrap()[0].waiting.clone().unwrap();
-    assert_eq!(waiting.since, ts(3_200));
-    assert_eq!(
-        waiting.on.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(),
-        ["bgsh", "bgsh2"]
-    );
-    for on in &waiting.on {
-        assert_eq!(on.kind, zeron_proto::WaitingKind::Process);
-        assert!(on.label.len() <= SYNCED_WAITING_LABEL_BYTES);
-        assert!(on.label.starts_with("cat > tests/settings.rs") && on.label.ends_with('…'));
-    }
-    let reconnect = push_frame_bytes(&doc.pending);
-    assert!(reconnect < 6 * 1024, "{reconnect}");
-}
-
-#[test]
-fn a_split_op_keeps_its_pieces_in_one_batch() {
-    let mut doc = RegistryDoc::new("dev-a");
-    let mut ops: Vec<RowOp> = (0..399)
-        .map(|i| raw_op_of_len(&format!("c-{i}"), 200))
-        .collect();
-    let mut big = raw_op_of_len("big", 200);
-    for f in ["a", "b", "c"] {
-        big.set.as_mut().unwrap().insert(f.into(), json!("x".repeat(7_000)));
-    }
-    ops.push(big);
-    doc.enqueue_ops(ops);
-    let holding: Vec<usize> = doc
-        .pending
-        .iter()
-        .map(|b| b.ops.iter().filter(|o| o.id == "big").count())
-        .filter(|&n| n > 0)
-        .collect();
-    assert_eq!(holding.len(), 1);
-    assert!(holding[0] > 1);
-    assert!(doc.pending.iter().all(|b| b.ops.len() <= 400));
-}
-
-fn assert_batches_sendable(doc: &RegistryDoc) {
-    for b in &doc.pending {
-        let frame = serde_json::to_vec(&json!({ "t": "push", "batch": b.batch, "ops": b.ops }))
-            .unwrap()
-            .len();
-        assert!(b.ops.len() <= MAX_OPS_PER_BATCH, "{} ops", b.ops.len());
-        assert!(frame < 1_000_000, "{frame} bytes");
-    }
-}
-
-#[test]
-fn a_write_heavier_than_a_frame_is_split_into_batches_that_send() {
-    let ops: Vec<RowOp> = (0..400)
-        .map(|i| raw_op_of_len(&format!("c-{i}"), 12_000))
-        .collect();
-    let ids: Vec<String> = ops.iter().map(|o| o.id.clone()).collect();
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.enqueue_ops(ops);
-    assert!(doc.pending.len() > 1);
-    assert_batches_sendable(&doc);
-    let queued: Vec<String> = doc.pending_ops().map(|o| o.id.clone()).collect();
-    assert_eq!(queued, ids);
-}
-
-#[test]
-fn load_splits_a_queued_batch_too_big_to_send() {
-    let ops: Vec<RowOp> = (0..400)
-        .map(|i| raw_op_of_len(&format!("c-{i}"), 12_000))
-        .collect();
-    let ids: Vec<String> = ops.iter().map(|o| o.id.clone()).collect();
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.pending.push(PendingBatch {
-        batch: "b-old".into(),
-        ops,
-        in_flight: false,
-        over_https: false,
-        held: false,
-    });
-    let bytes = doc.to_bytes().unwrap();
-    let (loaded, _) = RegistryDoc::from_saved(&bytes, &[], &[], "dev-a").unwrap();
-    assert!(loaded.pending.len() > 1);
-    assert!(loaded.pending.iter().all(|b| b.batch != "b-old"));
-    assert_batches_sendable(&loaded);
-    let queued: Vec<String> = loaded.pending_ops().map(|o| o.id.clone()).collect();
-    assert_eq!(queued, ids);
+    assert_eq!(ids, ["after", "kept"], "the write after the break was lost");
 }
 
 #[test]
@@ -3317,249 +2075,5 @@ fn a_description_is_kept_when_it_says_something_else() {
     }];
     doc.upsert_session(&row).unwrap();
     assert_eq!(doc.read_sessions().unwrap(), vec![row]);
-}
-
-#[test]
-fn any_write_over_the_limit_is_split_into_ops_that_fit_and_replicates_whole() {
-    let mut host = RegistryDoc::new("host");
-    let mut viewer = RegistryDoc::new("viewer");
-    // A chat row whose fields together pass the limit, each one well under.
-    let mut chat_row = chat("chat-1", "host");
-    chat_row.title = Some("t".repeat(9_000));
-    chat_row.last_message_preview = Some("p".repeat(9_000));
-    host.upsert_chat(&chat_row).unwrap();
-    assert!(host.pending_ops_len() > 1);
-    assert!(host.pending_ops().all(fits_op_budget));
-    let mut server = HashMap::new();
-    let mut seq = 0;
-    server_round(&mut server, &mut seq, &mut [&mut host, &mut viewer]);
-    let seen = viewer.read_chats().unwrap();
-    assert_eq!(seen[0].title, chat_row.title);
-    assert_eq!(seen[0].last_message_preview, chat_row.last_message_preview);
-}
-
-#[test]
-fn load_fits_the_writes_the_room_can_never_accept_and_keeps_the_rest_as_is() {
-    let mut old = RegistryDoc::new("dev-a");
-    old.pending = vec![
-        single("b-1", raw_op_of_len("good-1", 900)),
-        single("b-2", raw_op_of_len("too-big-1", 23_234)),
-        single("b-3", raw_op_of_len("good-2", 900)),
-        // Exactly at the limit: the room takes it, so it stays as is.
-        single("b-4", raw_op_of_len("at-limit", MAX_OP_BYTES)),
-        single("b-5", raw_op_of_len("one-past", MAX_OP_BYTES + 1)),
-        PendingBatch {
-            batch: "b-6".into(),
-            ops: vec![raw_op_of_len("good-3", 900), raw_op_of_len("too-big-2", 24_000)],
-            in_flight: false,
-            over_https: false,
-            held: false,
-        },
-        single("b-7", raw_op_of_len("good-4", 900)),
-    ];
-    let bytes = old.to_bytes().unwrap();
-    let loaded = RegistryDoc::from_bytes(&bytes, "dev-a").unwrap();
-    // Every write stays, in its batch and in order.
-    let kept = vec![
-        ("b-1".to_string(), vec!["good-1".to_string()]),
-        ("b-2".to_string(), vec!["too-big-1".to_string()]),
-        ("b-3".to_string(), vec!["good-2".to_string()]),
-        ("b-4".to_string(), vec!["at-limit".to_string()]),
-        ("b-5".to_string(), vec!["one-past".to_string()]),
-        ("b-6".to_string(), vec!["good-3".to_string(), "too-big-2".to_string()]),
-        ("b-7".to_string(), vec!["good-4".to_string()]),
-    ];
-    assert_eq!(queued(&loaded), kept);
-    // Those over the limit now fit it (their note cut); the rest are untouched.
-    let before: Vec<&RowOp> = old.pending.iter().flat_map(|b| &b.ops).collect();
-    for (was, now) in before.iter().zip(loaded.pending_ops()) {
-        assert!(fits_op_budget(now), "{} still over the limit", now.id);
-        let note = now.set.as_ref().unwrap()["note"].as_str().unwrap();
-        if op_budget::never_accepted(was).is_some() {
-            assert!(note.ends_with('…'), "{} not cut", now.id);
-        } else {
-            assert_eq!(now, *was);
-        }
-    }
-    // A sweep that finds nothing changes nothing.
-    let again = RegistryDoc::from_bytes(&loaded.to_bytes().unwrap(), "dev-a").unwrap();
-    assert_eq!(queued(&again), kept);
-    assert!(again.pending_ops().eq(loaded.pending_ops()));
-}
-
-#[test]
-fn load_keeps_the_create_a_queued_update_needs_when_it_was_over_the_limit() {
-    // An older build queued a chat create over the limit (a long title and
-    // preview), then its archive on its own (merged, it was too big).
-    let mut old = RegistryDoc::new("dev-a");
-    let create = RowOp {
-        kind: KIND_CHATS.into(),
-        id: "chat-1".into(),
-        op: OpKind::Upsert,
-        set: Some(fields([
-            ("deviceId", json!("dev-a")),
-            ("title", json!("t".repeat(9_000))),
-            ("lastMessagePreview", json!("p".repeat(9_000))),
-        ])),
-        hlc: hlc(4_000),
-        clocks: None,
-    };
-    assert!(op_budget::never_accepted(&create).is_some());
-    let archive = RowOp {
-        kind: KIND_CHATS.into(),
-        id: "chat-1".into(),
-        op: OpKind::Update,
-        set: Some(fields([("archived", json!(true))])),
-        hlc: hlc(5_000),
-        clocks: None,
-    };
-    old.pending = vec![single("b-1", create), single("b-2", archive)];
-    let mut loaded = RegistryDoc::from_bytes(&old.to_bytes().unwrap(), "dev-a").unwrap();
-
-    // Replayed into an empty room that, as the real one, refuses a batch
-    // with an op over the limit and takes an update of a missing row as a
-    // no-op: the chat is there, whole and archived. With the create
-    // dropped on load, the archive was acked as a no-op and nothing was.
-    let mut room: HashMap<(String, String), RegistryRow> = HashMap::new();
-    for batch in loaded.take_pushable() {
-        assert!(batch.ops.iter().all(fits_op_budget));
-        for op in &batch.ops {
-            let key = (op.kind.clone(), op.id.clone());
-            if let (Some(next), true) = apply_op(room.get(&key), op) {
-                room.insert(key, next);
-            }
-        }
-        loaded.ack_batch(&batch.batch, 1);
-    }
-    let row = room
-        .get(&(KIND_CHATS.to_string(), "chat-1".to_string()))
-        .expect("the chat reached the room");
-    assert_eq!(row.fields["archived"], json!(true));
-    assert_eq!(row.fields["title"], json!("t".repeat(9_000)));
-    assert_eq!(row.fields["lastMessagePreview"], json!("p".repeat(9_000)));
-    assert_eq!(loaded.pending_len(), 0);
-}
-
-#[test]
-fn a_restart_in_the_middle_of_the_sweep_loses_no_write() {
-    let mut old = RegistryDoc::new("dev-a");
-    old.pending = vec![
-        single("b-1", raw_op_of_len("good-1", 900)),
-        single("b-2", raw_op_of_len("too-big", 23_234)),
-        single("b-3", raw_op_of_len("good-2", 900)),
-    ];
-    let base = old.to_bytes().unwrap();
-
-    // Swept on load, a new write queued and saved as a delta on the old
-    // whole save; then the process stops.
-    let mut first = RegistryDoc::from_bytes(&base, "dev-a").unwrap();
-    first.mark_saved();
-    first.upsert_chat(&chat("chat-new", "dev-a")).unwrap();
-    let delta = first.delta_bytes().unwrap().unwrap();
-    let expected = queued(&first);
-    assert_eq!(
-        expected.iter().map(|(_, ids)| ids.concat()).collect::<Vec<_>>(),
-        ["good-1", "too-big", "good-2", "chat-new"]
-    );
-
-    // Loaded from the whole save plus that delta: the same queue.
-    let (second, clean) = RegistryDoc::from_saved(&base, &[delta], &[], "dev-a").unwrap();
-    assert!(clean);
-    assert_eq!(queued(&second), expected);
-    assert!(second.pending_ops().eq(first.pending_ops()));
-
-    // Stopped before any save after the sweep: the old save sweeps again
-    // to the same writes.
-    let (third, _) = RegistryDoc::from_saved(&base, &[], &[], "dev-a").unwrap();
-    assert_eq!(queued(&third), expected[..3].to_vec());
-    assert!(third.pending_ops().eq(first.pending_ops().take(3)));
-}
-
-#[test]
-fn a_held_batch_holds_back_the_writes_to_its_rows_on_either_transport_until_acked() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    // HTTPS takes the create; the rename, queued meanwhile, is a batch of
-    // its own, and so is an unrelated chat.
-    let create = doc.take_pushable_over_https();
-    assert!(doc.rename_chat("chat-1", "Renamed").unwrap());
-    doc.upsert_chat(&chat("chat-2", "dev-a")).unwrap();
-    assert_eq!(doc.pending_len(), 3);
-    let rename = doc.pending[1].batch.clone();
-    // The room refuses the create, not for good.
-    assert!(doc.hold_batch(&create[0].batch));
-    assert!(doc.is_held(&create[0].batch));
-    doc.release_https();
-    let sent = |batches: Vec<PendingBatch>| batches.into_iter().map(|b| b.batch).collect::<Vec<_>>();
-    let unrelated = doc.pending[2].batch.clone();
-    let without_rename = vec![create[0].batch.clone(), unrelated.clone()];
-    // Handed to the socket: it retries the create and sends the unrelated
-    // chat, not the rename (it would be a no-op, acked, if the create is
-    // refused again).
-    assert_eq!(sent(doc.take_pushable()), without_rename);
-    assert!(doc.take_pushable().is_empty());
-    doc.mark_disconnected();
-    // Back on HTTPS, the same.
-    assert_eq!(sent(doc.take_pushable_over_https()), without_rename);
-    doc.release_https();
-    // After a restart too (and the load's compaction doesn't fold the
-    // rename into the held create).
-    let mut restored = RegistryDoc::from_bytes(&doc.to_bytes().unwrap(), "dev-a").unwrap();
-    assert_eq!(sent(restored.take_pushable()), without_rename);
-    // The create acked: the rename goes.
-    assert!(restored.ack_batch(&create[0].batch, 1));
-    assert_eq!(sent(restored.take_pushable()), vec![rename]);
-}
-
-#[test]
-fn a_state_older_than_the_cursor_now_is_dropped_and_one_from_a_room_behind_it_is_not() {
-    let mut doc = RegistryDoc::new("dev-a");
-    let op = |op: OpKind, title: &str, ms| RowOp {
-        kind: KIND_CHATS.into(),
-        id: "chat-1".into(),
-        op,
-        set: Some(fields([("title", json!(title))])),
-        hlc: hlc_by(ms, "dev-b"),
-        clocks: None,
-    };
-    let mut old = applied(None, &op(OpKind::Upsert, "Old", 10));
-    old.seq = 1;
-    let mut new = applied(Some(&old), &op(OpKind::Update, "New", 20));
-    new.seq = 2;
-    // A pull asked at cursor 0 and answered at seq 1; while it was on its
-    // way the socket applied seq 1 and 2.
-    assert!(doc.apply_rows(1, vec![old.clone()]));
-    assert!(doc.apply_rows(2, vec![new]));
-    let title = |doc: &RegistryDoc| doc.authoritative[KIND_CHATS]["chat-1"].fields["title"].clone();
-    assert_eq!(doc.apply_state_since(0, 1, false, 0, vec![old.clone()]), None);
-    assert_eq!(title(&doc), json!("New"));
-    assert_eq!(doc.cursor(), 2);
-    // A full answer as old isn't a wiped room: nothing is re-seeded.
-    assert_eq!(doc.apply_state_since(0, 1, true, 0, vec![old.clone()]), None);
-    assert_eq!(doc.pending_len(), 0);
-    assert_eq!(title(&doc), json!("New"));
-    // An answer as new as the cursor applies.
-    assert_eq!(
-        doc.apply_state_since(0, 2, false, 0, vec![]),
-        Some(StateOutcome::Delta)
-    );
-    // A room behind the cursor it was asked at was wiped: re-seeded.
-    assert_eq!(
-        doc.apply_state_since(2, 0, true, 0, vec![]),
-        Some(StateOutcome::Reseeded)
-    );
-    assert_eq!(doc.cursor(), 0);
-    assert!(doc.pending_len() > 0);
-}
-
-#[test]
-fn a_batch_the_room_refused_for_good_is_dropped_and_the_rest_stay() {
-    let mut doc = RegistryDoc::new("dev-a");
-    doc.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
-    doc.upsert_chat(&chat("chat-2", "dev-a")).unwrap();
-    let pushed = doc.take_pushable();
-    assert!(doc.reject_batch(&pushed[0].batch, "chats/chat-1: bad id"));
-    assert!(!doc.reject_batch(&pushed[0].batch, "again"));
-    assert_eq!(queued(&doc), vec![(pushed[1].batch.clone(), vec!["chat-2".to_string()])]);
 }
 

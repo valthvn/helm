@@ -33,7 +33,7 @@ Helm has no accounts. Every engine opens the one local profile (`EngineProfile::
 
 The profile holds the session snapshots, registry snapshot, run journals, and attachments: the store and journals are in `{data_dir}/profiles/local/`, uploads in `{data_dir}/profiles/local/uploads/`. Its identity lives in `{data_dir}/local-profile.json`; that UUID is stable across restarts.
 
-`WorkspaceScope::Development` profiles live in `{data_dir}/orgs/{org_id}/{user_id}/`. Only tests open them, to run several engines side by side.
+Tests open throwaway profiles with `EngineProfile::named`, in `{data_dir}/orgs/{org_id}/{user_id}/`, to run several side by side.
 
 Device identity and machine resources remain device-scoped under the common data directory: `device-id`, repository registration, managed worktrees, agent credentials/accounts, plugins/templates/themes, and UI settings. They are available across profiles, but they do not contain or expose another profile's transcripts or attachments.
 

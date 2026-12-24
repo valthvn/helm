@@ -14,7 +14,7 @@ fn assemble(dir: &Path) -> (EngineCore, EngineProfile) {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../harness/tests/fixtures/fake-codex.sh");
     let registry = Arc::new(HarnessRegistry::new());
     registry.register(Arc::new(CodexHarness::new().with_executable(fixture)));
-    let profile = EngineProfile::development(dir, "test-org", "test-user");
+    let profile = EngineProfile::named(dir, "test-org", "test-user");
     let core = EngineCore::assemble_with_profile(profile.clone(), registry, HarnessId::Codex)
         .unwrap();
     (core, profile)
