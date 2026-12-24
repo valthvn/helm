@@ -39,6 +39,7 @@ fn nemo_may(method: &str, params: &Value) -> bool {
         | methods::UPDATE_DELEGATED_TASK
         | methods::NOTE_HANDED
         | methods::LIST_DELEGATED_TASKS
+        | methods::SHOW_PERSON
         | methods::NEMO_MEMORY
         | methods::REMEMBER
         | methods::FORGET
@@ -86,6 +87,9 @@ impl EngineRpc {
         }
         if !nemo && matches!(method, methods::NEMO_MEMORY | methods::REMEMBER | methods::FORGET) {
             return Err(refused("This memory is Nemo's and the person's"));
+        }
+        if !nemo && method == methods::SHOW_PERSON {
+            return Err(refused("Only Nemo opens things for the person"));
         }
         if !nemo && method == methods::CONTINUE_TASK {
             return Err(refused("Only the person or Nemo goes on with a paused task"));

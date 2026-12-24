@@ -488,6 +488,58 @@ function M.open_url(session: any, url: string?, project: any?, page: any?): bool
 	return true
 end
 
+-- A page put before the person. `quiet` leaves the keyboard where it is, and one of the same site already open as it is.
+function M.show_page(session: any, url: string, opts: { quiet: boolean?, keep_closed: boolean? }?)
+	local k = state.key(session, nil)
+	if not k then
+		return
+	end
+	local site = string.match(url, "^%a+://[^/]+") or url
+	local found: string? = nil
+	local blank: { Tab } = {}
+	for _, t in state.of(k).tabs do
+		if t.kind == "browser" then
+			if t.url == nil or t.url == "" then
+				table.insert(blank, t)
+			elseif string.match(t.url, "^%a+://[^/]+") == site then
+				found = t.id
+			end
+		end
+	end
+	if found and opts and opts.quiet then
+		return
+	end
+	finish_before_open(k)
+	if found then
+		state.activate(k, found, false)
+	else
+		local id = state.open(k, "browser", { url = url })
+		if Browser then
+			Browser.opened_quietly(id)
+		end
+		-- The start page had nothing on it: this takes its place.
+		for _, t in blank do
+			state.close(k, t.id)
+			if Browser then
+				Browser.close(t)
+			end
+		end
+	end
+	if not (opts and opts.keep_closed) then
+		open_if_shown(k)
+	end
+end
+
+function M.open_changes(chat: string)
+	M.open_plugin_tab(chat, {
+		plugin = "git",
+		kind = "git-changes",
+		title = ui.t("panel.places.changes"):get(),
+		icon = "file-diff",
+		data = { session = chat },
+	})
+end
+
 function M.open_plugin_tab(session: any, tab: { [string]: any })
 	local page = tab.page
 	if type(page) == "table" and page.plugin ~= tab.plugin then
@@ -1211,17 +1263,15 @@ M.Panel = ui.component(function(props: Props): Node
 		if place.id ~= "changes" then
 			state.open(k, place.kind)
 		elseif chat then
-			M.open_plugin_tab(chat, {
-				plugin = CHANGES.plugin,
-				kind = CHANGES.kind,
-				title = ui.t("panel.places.changes"):get(),
-				icon = "file-diff",
-				data = { session = chat },
-			})
+			M.open_changes(chat)
 		end
 	end
 	local function has_place(place: Place): boolean
 		local k = key:get()
+		-- Nemo has no work of their own: only what they show is there.
+		if k and require("@app/screens/shell/route").is_nemo(chat_id(k)) then
+			return place == "preview"
+		end
 		if place == "changes" then
 			return chat_id(k) ~= nil
 		elseif place == "files" then

@@ -2605,6 +2605,13 @@
       "label": "{name}：剩余 {percent}%",
       "left": "剩余 {percent}%",
       "window": "{window}：剩余 {percent}%"
+    },
+    "shown": {
+      "page": "Nemo 有一个页面要给你看：{title}",
+      "preview": "Nemo 想给你看“{title}”的预览",
+      "file": "Nemo 想给你看“{title}”的一个文件",
+      "changes": "Nemo 想给你看“{title}”的更改",
+      "see": "查看"
     }
   },
   "onboarding": {

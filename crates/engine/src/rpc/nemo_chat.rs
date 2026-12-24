@@ -1,7 +1,7 @@
 //! Opening Nemo's conversation, and choosing the brain of the next one.
 
 use super::*;
-use zeron_proto::nemo::{Brain, BrainSettings, CHAT_PREFIX, CHAT_TITLE, NemoChat, can_be_brain, is_nemo_chat};
+use zeron_proto::nemo::{Brain, BrainSettings, CHAT_PREFIX, CHAT_TITLE, NemoChat, Showing, can_be_brain};
 use zeron_proto::{Chat, SandboxLevel};
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -24,6 +24,17 @@ struct MemoryParams {
     project_id: Option<String>,
     text: String,
     person_asked: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShowParams {
+    what: Showing,
+    chat_id: Option<String>,
+    path: Option<String>,
+    line: Option<u32>,
+    title: Option<String>,
+    html: Option<String>,
 }
 
 fn failed(error: impl std::fmt::Display) -> RpcError {
@@ -65,6 +76,23 @@ impl EngineRpc {
                 self.nemo_settings()?.choose(p.brain).map_err(failed)?;
                 RpcReply::value(&self.brain_settings().await?)
             }
+            methods::SHOW_PERSON => {
+                self.show_person(parse_params(params)?)?;
+                RpcReply::value(&serde_json::json!({ "shown": true }))
+            }
+            methods::WATCH_SHOWN => {
+                let shown = self.nemo_settings()?.watch_shown();
+                let stream = futures::stream::unfold(shown, |mut shown| async move {
+                    loop {
+                        match shown.recv().await {
+                            Ok(next) => return Some((serde_json::to_value(next).ok()?, shown)),
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
+                        }
+                    }
+                });
+                Ok(RpcReply::Stream(stream.boxed()))
+            }
             methods::NEMO_MEMORY => RpcReply::value(&self.memory()?.list().map_err(failed)?),
             methods::DELETE_NEMO_MEMORY => {
                 let p: MemoryParams = parse_params(params)?;
@@ -91,6 +119,30 @@ impl EngineRpc {
 
     pub(super) fn nemo_settings(&self) -> Result<&crate::nemo::Nemo, RpcError> {
         self.nemo.as_ref().ok_or_else(|| failed("Nemo is unavailable"))
+    }
+
+    fn show_person(&self, p: ShowParams) -> Result<(), RpcError> {
+        let nemo = self.nemo_settings()?;
+        let previews = || self.previews.as_ref().ok_or_else(|| failed("Previews are unavailable"));
+        let task = || {
+            let id = p.chat_id.as_deref().ok_or_else(|| RpcError::BadParams("say which task it is in".into()))?;
+            self.workspace.chat(id).map_err(failed)?.ok_or_else(|| RpcError::BadParams("no such task".into()))
+        };
+        let shown = match p.what {
+            Showing::Preview => crate::showing::preview(previews()?.catalog(), &task()?, nemo),
+            Showing::Changes => Ok(crate::showing::changes(&task()?, nemo)),
+            Showing::File => {
+                let path = p.path.as_deref().ok_or_else(|| RpcError::BadParams("say which file".into()))?;
+                crate::showing::file(&task()?, nemo, path, p.line)
+            }
+            Showing::Page => {
+                let html = p.html.clone().ok_or_else(|| RpcError::BadParams("a page needs its html".into()))?;
+                let title = p.title.as_deref().map(str::trim).filter(|t| !t.is_empty()).unwrap_or(CHAT_TITLE);
+                crate::showing::page(previews()?, title, html)
+            }
+        }
+        .map_err(failed)?;
+        if nemo.show(shown) { Ok(()) } else { Err(failed("Helm's window isn't open, so there is nowhere to show it")) }
     }
 
     fn memory(&self) -> Result<&crate::memory::Memory, RpcError> {

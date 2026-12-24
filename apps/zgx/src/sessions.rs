@@ -39,6 +39,10 @@ struct Sessions {
     /// What Nemo waits for the person to allow, and each window's copy of it.
     asks: RefCell<Json>,
     asks_shared: RefCell<Vec<(u64, Shared)>>,
+    /// The last things put before the person, numbered, and how many there were.
+    shown: RefCell<Vec<Json>>,
+    shown_count: Cell<u64>,
+    shown_shared: RefCell<Vec<(u64, Shared)>>,
     next_window: Cell<u64>,
     watching: Cell<bool>,
     heard: Cell<bool>,
@@ -615,11 +619,14 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     s.shared.borrow_mut().push((window, host.shared("sessions", s.value())));
     let asks = crate::plugins::json_value(&list_or_empty(&s.asks.borrow()));
     s.asks_shared.borrow_mut().push((window, host.shared("nemo.asks", asks)));
+    // A window opened now shows nothing of before.
+    s.shown_shared.borrow_mut().push((window, host.shared("nemo.shown", Value::List(Vec::<Value>::new().into()))));
     let me = Rc::downgrade(&s);
     cx.on_closed(move || {
         if let Some(s) = me.upgrade() {
             s.shared.borrow_mut().retain(|(w, _)| *w != window);
             s.asks_shared.borrow_mut().retain(|(w, _)| *w != window);
+            s.shown_shared.borrow_mut().retain(|(w, _)| *w != window);
         }
     });
     if !s.watching.replace(true) {
@@ -641,6 +648,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
                 ("WatchSpaces", Slot::Spaces),
                 ("WatchSidebarPreferences", Slot::Places),
                 ("WatchNemoApprovals", Slot::Asks),
+                ("WatchShown", Slot::Shown),
             ] {
                 let heard = Rc::downgrade(&s);
                 watches.push(rpc.watch(method, json!({}), move |item| {
@@ -833,7 +841,11 @@ enum Slot {
     Live,
     Places,
     Asks,
+    Shown,
 }
+
+/// Several can come before the screen is drawn again.
+const SHOWN_AT_ONCE: usize = 8;
 
 fn list_or_empty(list: &Json) -> Json {
     if list.is_array() { list.clone() } else { json!([]) }
@@ -869,7 +881,7 @@ impl Sessions {
                     return;
                 }
             }
-            Slot::Spaces | Slot::Places | Slot::Asks => return self.heard(slot, frame.list.clone()),
+            Slot::Spaces | Slot::Places | Slot::Asks | Slot::Shown => return self.heard(slot, frame.list.clone()),
         }
         self.publish();
     }
@@ -916,6 +928,21 @@ impl Sessions {
                     *self.expected.borrow_mut() = places.clone();
                 }
                 *self.confirmed.borrow_mut() = places;
+            }
+            Slot::Shown => {
+                let n = self.shown_count.get() + 1;
+                self.shown_count.set(n);
+                let mut item = item;
+                item["n"] = json!(n);
+                let mut shown = self.shown.borrow_mut();
+                shown.push(item);
+                let over = shown.len().saturating_sub(SHOWN_AT_ONCE);
+                shown.drain(..over);
+                let list = crate::plugins::json_value(&Json::Array(shown.clone()));
+                for (_, shared) in self.shown_shared.borrow().iter() {
+                    shared.set(list.clone());
+                }
+                return;
             }
             Slot::Asks => {
                 if replace_changed(&self.asks, item) {

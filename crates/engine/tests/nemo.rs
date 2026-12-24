@@ -738,3 +738,80 @@ async fn what_nemo_remembers_opens_the_next_conversation_and_stays_the_persons()
     ship.client.call(methods::DELETE_NEMO_MEMORY, json!({})).await.unwrap();
     assert!(!preferences.exists());
 }
+
+fn serving(ship: &Ship, task: &str, folder: &Path) {
+    let listener = zeron_preview::discovery::Listener {
+        pid: 4242,
+        parent: 1,
+        cwd: folder.to_owned(),
+        args: vec!["vite".into()],
+        started_at: 1,
+        address: ([127, 0, 0, 1], 5173).into(),
+        zeron_owned: true,
+        origin: None,
+        chat_id: Some(task.to_owned()),
+        signing_in: false,
+        test_run: false,
+    };
+    ship.core.previews.catalog().replace_local(vec![(folder.to_owned(), listener)]).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nemo_shows_files_changes_pages_and_previews_and_a_finished_task_its_own() {
+    let ship = Ship::new().await;
+    let task = ship.start("site", "Home page", "hold page").await;
+    ship.working("hold page").await;
+    let folder = ship.stage.worked.lock().unwrap()[0].1.clone();
+    std::fs::write(folder.join("index.html"), "hello").unwrap();
+    std::fs::write(ship.dir.path().join("secret"), "x").unwrap();
+
+    let nobody = ship.say(&format!("use show {}", json!({ "what": "changes", "task": task }))).await;
+    assert!(nobody.contains("window isn't open"), "{nobody}");
+
+    let mut shown = ship.client.subscribe(methods::WATCH_SHOWN, json!({})).await.unwrap();
+    let agent = raw(&ship);
+    let changes = json!({ "what": "changes", "chatId": task });
+    let first = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let _ = agent.call(methods::SHOW_PERSON, changes.clone()).await;
+            if let Ok(first) = tokio::time::timeout(Duration::from_millis(200), shown.recv()).await {
+                return first.unwrap();
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!((&first["what"], &first["task"], &first["byNemo"]), (&json!("changes"), &json!(task), &json!(true)));
+    while tokio::time::timeout(Duration::from_millis(200), shown.recv()).await.is_ok() {}
+
+    ship.uses("show", json!({ "what": "file", "task": "Home page", "path": "index.html", "line": 1 })).await;
+    let file = shown.recv().await.unwrap();
+    assert_eq!((&file["path"], &file["line"]), (&json!("index.html"), &json!(1)));
+    let outside = ship.dir.path().join("secret");
+    for path in ["../secret", "nowhere.txt", ".", outside.to_str().unwrap()] {
+        let said = ship.say(&format!("use show {}", json!({ "what": "file", "task": task, "path": path }))).await;
+        assert!(said.contains("no such file"), "{path}: {said}");
+    }
+
+    ship.uses("show", json!({ "what": "page", "title": "The plan", "html": "<p>north</p>" })).await;
+    let page = shown.recv().await.unwrap();
+    assert_eq!((&page["title"], &page["task"]), (&json!("The plan"), &Value::Null));
+    assert!(page["url"].as_str().unwrap().contains(".shown.localhost:"), "{page}");
+
+    let none = ship.say(&format!("use show {}", json!({ "what": "preview", "task": task }))).await;
+    assert!(none.contains("no preview"), "{none}");
+    serving(&ship, &task, &folder);
+    ship.uses("show", json!({ "what": "preview", "task": task })).await;
+    let preview = shown.recv().await.unwrap();
+    assert_eq!(preview["finished"], false);
+
+    ship.stage.open("page");
+    let finished = tokio::time::timeout(Duration::from_secs(20), shown.recv()).await.unwrap().unwrap();
+    assert_eq!((&finished["finished"], &finished["url"], &finished["task"]), (&json!(true), &preview["url"], &json!(task)));
+
+    let other = zeron_rpc::memory_client(zeron_rpc::agent_service(ship.core.rpc_service(), task.clone()));
+    assert!(other.call(methods::SHOW_PERSON, changes).await.is_err(), "a task's agent opens nothing");
+    for method in [methods::WATCH_SHOWN, methods::NEW_PLUGIN, methods::SET_PLUGIN_OFF, methods::CALL_PLUGIN_TOOL] {
+        assert!(raw(&ship).call(method, json!({})).await.is_err(), "{method}");
+    }
+}

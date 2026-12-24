@@ -31,6 +31,7 @@ for _, module in {
 	"@app/screens/chat",
 	"@app/screens/panel",
 	"@app/screens/files",
+	"@app/screens/shell/shown",
 } do
 	boundary.load(module)
 end

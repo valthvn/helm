@@ -2893,12 +2893,7 @@ impl RpcService for EngineRpc {
                             .and_then(|p| p.file_name())
                             .map(|s| s.to_string_lossy().into_owned());
                         snapshot.services.retain(|service| {
-                            service.device_id == device
-                                && service.zeron_owned
-                                && (service.chat_id.as_deref() == Some(chat_id.as_str())
-                                    || cwd.as_ref().is_some_and(|cwd| {
-                                        cwd == std::path::Path::new(&service.project_cwd)
-                                    }))
+                            crate::showing::is_preview_of(service, &chat_id, &device, cwd.as_deref())
                         });
                         let value = serde_json::to_value(snapshot).ok()?;
                         Some((value, (changes, chats, false, workspace, catalog, chat_id)))
@@ -4006,6 +4001,8 @@ impl RpcService for EngineRpc {
             methods::OPEN_NEMO
             | methods::GET_NEMO_BRAIN
             | methods::SET_NEMO_BRAIN
+            | methods::SHOW_PERSON
+            | methods::WATCH_SHOWN
             | methods::NEMO_MEMORY
             | methods::DELETE_NEMO_MEMORY
             | methods::REMEMBER

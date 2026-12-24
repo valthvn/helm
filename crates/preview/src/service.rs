@@ -138,6 +138,7 @@ struct TaskRegistry {
 
 struct Inner {
     catalog: Catalog,
+    pages: crate::pages::Pages,
     stop: CancellationToken,
     tasks: Mutex<TaskRegistry>,
     scan_wake: Arc<tokio::sync::Notify>,
@@ -239,6 +240,7 @@ impl PreviewService {
         Ok(Self(Arc::new(Inner {
             scan_wake: Arc::new(tokio::sync::Notify::new()),
             catalog: Catalog::open(file, device_id, device_name)?,
+            pages: Default::default(),
             stop: CancellationToken::new(),
             tasks: Mutex::new(TaskRegistry {
                 started: false,
@@ -249,6 +251,10 @@ impl PreviewService {
     }
     pub fn catalog(&self) -> &Catalog {
         &self.0.catalog
+    }
+    /// The pages Nemo made for the person.
+    pub fn pages(&self) -> &crate::pages::Pages {
+        &self.0.pages
     }
     pub fn rescan(&self) {
         self.0.scan_wake.notify_one();
@@ -277,6 +283,7 @@ impl PreviewService {
         let router = proxy::Router {
             catalog: self.0.catalog.clone(),
             local,
+            pages: self.0.pages.clone(),
         };
         let proxy_catalog = self.0.catalog.clone();
         let proxy_stop = self.0.stop.clone();
