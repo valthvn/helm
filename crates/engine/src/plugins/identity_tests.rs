@@ -1,27 +1,9 @@
 use std::collections::BTreeMap;
 
-use super::keys::Lookup;
-use super::keys::tests::FakeDirectory;
 use super::*;
 
 mod shim {
     use super::*;
-
-    pub fn found(username: Option<&str>, mine: bool) -> Lookup {
-        FakeDirectory::found(username, mine)
-    }
-
-    pub async fn retire(plugins: &Plugins) {
-        plugins.retire_signing_key().await;
-    }
-
-    pub fn revoked(fake: &FakeDirectory) -> Vec<String> {
-        fake.revoked.lock().unwrap().clone()
-    }
-
-    pub async fn register(plugins: &Plugins) {
-        plugins.register_key().await;
-    }
 
     pub async fn review(plugins: &Plugins, id: &str, hash: &serde_json::Value) -> serde_json::Value {
         match super::call(plugins, methods::REVIEW_PLUGIN, serde_json::json!({ "id": id, "hash": hash })).await {
@@ -88,12 +70,8 @@ fn package_file(f: &Fixture, name: &str, raw: &[u8]) -> PathBuf {
     path
 }
 
-fn known(f: &Fixture, fake: &Arc<FakeDirectory>, username: Option<&str>, mine: bool) -> SigningKey {
-    let (key, _) = SigningKey::generate().unwrap();
-    fake.keys.lock().unwrap().insert(key.public(), shim::found(username, mine));
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
-    key
+fn someone() -> SigningKey {
+    SigningKey::generate().unwrap().0
 }
 
 async fn install(f: &Fixture, name: &str, raw: &[u8]) -> Result<serde_json::Value, String> {
@@ -104,8 +82,7 @@ async fn install(f: &Fixture, name: &str, raw: &[u8]) -> Result<serde_json::Valu
 #[tokio::test]
 async fn r3_a_same_key_update_that_changes_programs_and_mcp_waits() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = known(&f, &fake, Some("ada"), false);
+    let ada = signing::load_or_create_key(&f.data).unwrap();
     let permissions = serde_json::json!(["commands", "native", "tools"]);
     let v1 = package(&ada, "focus", "1.0.0", serde_json::json!({
         "permissions": permissions, "commands": ["gh"],
@@ -139,8 +116,7 @@ async fn r3_a_same_key_update_that_changes_programs_and_mcp_waits() {
 #[tokio::test]
 async fn r3_an_update_inside_its_powers_does_not_ask() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = known(&f, &fake, Some("ada"), false);
+    let ada = signing::load_or_create_key(&f.data).unwrap();
     let extra = serde_json::json!({ "permissions": ["commands", "ui.change"], "commands": ["gh", "git"], "ui": { "change": ["#composer"] } });
     let path = package_file(&f, "focus.zeron-plugin", &package(&ada, "focus", "1.0.0", extra.clone()));
     call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
@@ -214,13 +190,11 @@ async fn r4_an_own_key_package_never_turns_on_native_without_consent() {
 }
 
 #[tokio::test]
-async fn r4_another_devices_key_is_verified_and_asked() {
+async fn r4_someone_elses_key_is_unknown_and_asked() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let other_device = known(&f, &fake, Some("me"), true);
-    let raw = package(&other_device, "theirs", "1.0.0", serde_json::json!({ "permissions": ["ui.add"] }));
+    let raw = package(&someone(), "theirs", "1.0.0", serde_json::json!({ "permissions": ["ui.add"] }));
     let installed = install(&f, "theirs.zeron-plugin", &raw).await.unwrap();
-    assert_eq!(installed["plugin"]["author"], serde_json::json!({ "kind": "verified", "username": "me", "mine": true }));
+    assert_eq!(installed["plugin"]["author"], serde_json::json!({ "kind": "unknown", "reason": UNKNOWN_AUTHOR }));
     assert_eq!(installed["plugin"]["status"], "pending");
 }
 
@@ -235,8 +209,7 @@ async fn r4_sign_plugin_signs_only_here_and_never_takes_over() {
     assert!(call(&f.plugins, methods::SIGN_PLUGIN, serde_json::json!({ "path": folder })).await.is_err());
     assert_eq!(scan::inspect(&folder, false).sig, SigCheck::Unsigned, "nothing signed outside");
 
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = known(&f, &fake, Some("ada"), false);
+    let ada = someone();
     install(&f, "focus.zeron-plugin", &package(&ada, "focus", "1.0.0", serde_json::json!({ "permissions": ["ui.add"] })))
         .await
         .unwrap();
@@ -246,42 +219,7 @@ async fn r4_sign_plugin_signs_only_here_and_never_takes_over() {
     let taken = call(&f.plugins, methods::SIGN_PLUGIN, serde_json::json!({ "id": "focus", "review": review })).await;
     assert!(taken.is_err(), "{taken:?}");
     let still = item(&f.plugins, "focus").await;
-    assert_eq!((still["own"].as_bool(), still["author"]["username"].as_str()), (Some(false), Some("ada")));
-}
-
-#[tokio::test]
-async fn r13_sign_out_revokes_this_devices_key_and_deletes_it() {
-    let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
-    shim::register(&f.plugins).await;
-    let key = signing::load_key(&f.data).unwrap().public();
-    assert_eq!(fake.registered.lock().unwrap().clone(), vec![key.clone()]);
-    shim::retire(&f.plugins).await;
-    assert_eq!(shim::revoked(&fake), vec![key]);
-    assert!(signing::load_key(&f.data).is_none(), "the private key is gone");
-}
-
-#[tokio::test]
-async fn r13_a_stale_lookup_is_unknown_before_a_grant() {
-    let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = known(&f, &fake, Some("ada"), false);
-    let entry = keys::CachedKey::from_lookup(&shim::found(Some("ada"), false), "user-1", now_secs() - keys::CACHE_TTL_SECS - 10);
-    lock(&f.plugins.inner.cache).0.insert(ada.public(), entry);
-    fake.unreachable.store(true, Ordering::SeqCst);
-    assert_eq!(f.plugins.resolve_now(&ada.public()).await, Author::unknown(keys::COULD_NOT_CHECK));
-    assert_eq!(f.plugins.author_of(&ada.public()), Author::unknown(keys::COULD_NOT_CHECK));
-}
-
-#[tokio::test]
-async fn r17_a_key_without_a_username_is_unknown() {
-    let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let nobody = known(&f, &fake, None, false);
-    let installed = install(&f, "x.zeron-plugin", &package(&nobody, "anon", "1", serde_json::json!({}))).await.unwrap();
-    assert_eq!(installed["plugin"]["author"]["kind"], "unknown", "{installed}");
+    assert_eq!((still["own"].as_bool(), still["author"]["kind"].as_str()), (Some(false), Some("unknown")));
 }
 
 #[tokio::test]
@@ -290,19 +228,17 @@ async fn r19_a_stale_own_id_never_makes_a_strangers_package_yours() {
     call(&f.plugins, methods::NEW_PLUGIN, serde_json::json!({ "id": "focus", "name": "Focus" })).await.unwrap();
     std::fs::remove_dir_all(f.plugins.plugins_dir().join("focus")).unwrap();
     let _ = call(&f.plugins, methods::LIST_PLUGINS, serde_json::json!({})).await.unwrap();
-    let fake = Arc::new(FakeDirectory::default());
-    let eve = known(&f, &fake, Some("eve"), false);
+    let eve = someone();
     let installed = install(&f, "focus.zeron-plugin", &package(&eve, "focus", "1.0.0", serde_json::json!({}))).await.unwrap();
     assert_eq!(installed["plugin"]["own"], false, "{installed}");
-    assert_eq!(installed["plugin"]["author"]["username"], "eve");
+    assert_eq!(installed["plugin"]["author"]["kind"], "unknown");
     assert!(!State::load(f.plugins.plugins_dir()).own.contains("focus"));
 }
 
 #[tokio::test]
 async fn r23_a_signed_downgrade_is_refused() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = known(&f, &fake, Some("ada"), false);
+    let ada = someone();
     let path = package_file(&f, "focus.zeron-plugin", &package(&ada, "focus", "2.0.0", serde_json::json!({})));
     call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
     std::fs::write(&path, package(&ada, "focus", "1.0.0", serde_json::json!({}))).unwrap();
@@ -314,111 +250,27 @@ async fn r23_a_signed_downgrade_is_refused() {
 }
 
 #[tokio::test]
-async fn r13_settings_lists_and_revokes_keys() {
+async fn r13_only_this_computers_key_is_shown_and_revoked() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
-    shim::register(&f.plugins).await;
+    let shown = call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({})).await.unwrap();
     let own = signing::load_key(&f.data).unwrap().public();
-    fake.rows.lock().unwrap().extend([
-        keys::KeyRow { key: own.clone(), fingerprint: "aaaa".into(), device_id: "dev-1".into(), created_at: 1, revoked_at: None },
-        keys::KeyRow { key: "ELSEWHERE".into(), fingerprint: "bbbb".into(), device_id: "dev-2".into(), created_at: 2, revoked_at: None },
-    ]);
-    let listed = call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({ "keys": true })).await.unwrap();
-    assert_eq!(listed["keys"].as_array().unwrap().len(), 2, "{listed}");
-    assert_eq!(listed["keys"][0]["this_device"], true);
-    assert!(listed.get("private").is_none() && !listed.to_string().contains("PRIVATE"), "never the private key");
-    call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({ "revoke": "ELSEWHERE" })).await.unwrap();
-    assert_eq!(shim::revoked(&fake), vec!["ELSEWHERE".to_string()]);
-    assert!(signing::load_key(&f.data).is_some(), "this device's key stays");
-    call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({ "revoke": own })).await.unwrap();
-    assert_eq!(shim::revoked(&fake).last(), Some(&own));
-    assert!(signing::load_key(&f.data).is_none());
+    assert_eq!(shown, serde_json::json!({ "key": own }), "never the private key");
+    let other = someone().public();
+    assert!(call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({ "revoke": other })).await.is_err());
+    assert_eq!(signing::load_key(&f.data).unwrap().public(), own, "it stays");
+    assert_eq!(super::read_revocation_epoch(&f.data).unwrap(), 0);
 }
 
 #[tokio::test]
-async fn r13_a_key_revoked_elsewhere_stops_counting_within_the_ttl() {
-    assert!(keys::CACHE_TTL_SECS <= 60 * 60);
+async fn r13_what_a_revoked_key_signed_stops_being_yours() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = known(&f, &fake, Some("ada"), false);
-    install(&f, "focus.zeron-plugin", &package(&ada, "focus", "1.0.0", serde_json::json!({ "permissions": ["ui.add"] })))
-        .await
-        .unwrap();
-    assert_eq!(allow(&f.plugins, "focus").await["status"], "on");
-    fake.keys.lock().unwrap().insert(ada.public(), Lookup::Unknown);
-    lock(&f.plugins.inner.cache).0.get_mut(&ada.public()).unwrap().checked_at -= keys::CACHE_TTL_SECS + 1;
-    assert_eq!(item(&f.plugins, "focus").await["status"], "on", "still on while it's checked again");
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let now = item(&f.plugins, "focus").await;
-    assert_eq!((now["status"].as_str(), now["author"]["kind"].as_str()), (Some("tampered"), Some("unknown")), "{now}");
-    assert!(now.get("snapshot").is_none());
-}
-
-#[tokio::test]
-async fn r13_the_key_registers_with_a_fresh_ticket_before_sign_in_is_announced() {
-    let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| None);
-    *lock(&f.plugins.inner.step_up) = Some(Arc::new(|| Some("ticket-1".to_string())));
-    f.plugins.register_key_as("user-1").await;
-    let key = signing::load_key(&f.data).unwrap().public();
-    assert_eq!(fake.registered.lock().unwrap().clone(), vec![key.clone()]);
-    assert_eq!(fake.step_ups.lock().unwrap().clone(), vec![Some("ticket-1".to_string())]);
-    assert!(keys::Registration::load(&f.data).covers(&key, "user-1"));
-}
-
-#[tokio::test]
-async fn r13_new_keys_on_other_devices_are_noticed_at_start() {
-    let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
-    let notices: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
-    let seen = notices.clone();
-    f.plugins.set_notifier(move |_, _, body, _| {
-        seen.lock().unwrap().push(body.to_owned());
-        "posted".into()
-    });
-    let now = chrono::Utc::now().timestamp_millis();
-    fake.now.store(now, Ordering::SeqCst);
-    fake.rows.lock().unwrap().push(keys::KeyRow {
-        key: "B-KEY".into(), fingerprint: "abcd".into(), device_id: "dev-2".into(), created_at: now - 60_000, revoked_at: None,
-    });
-    f.plugins.start();
-    let found = tokio::time::timeout(Duration::from_secs(5), async {
-        loop {
-            let reply = call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({})).await.unwrap();
-            if reply["new_keys"].as_array().is_some_and(|k| !k.is_empty()) {
-                return reply;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-    })
-    .await
-    .expect("noticed at start");
-    assert_eq!(found["new_keys"][0]["key"], "B-KEY");
-    assert!(notices.lock().unwrap().iter().any(|n| n.contains("A new signing key was added")));
-    f.plugins.shutdown().await;
-}
-
-#[tokio::test]
-async fn r13_this_devices_key_revoked_elsewhere_stops_being_yours() {
-    let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
     let banners: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
     let seen = banners.clone();
     f.plugins.set_notifier(move |_, _, body, _| {
         seen.lock().unwrap().push(body.to_owned());
         "posted".into()
     });
-    shim::register(&f.plugins).await;
-    let old = signing::load_key(&f.data).unwrap();
-    fake.keys.lock().unwrap().insert(old.public(), shim::found(Some("me"), true));
+    let old = signing::load_or_create_key(&f.data).unwrap();
     call(&f.plugins, methods::NEW_PLUGIN, serde_json::json!({ "id": "mine", "name": "Mine", "permissions": ["ui.add"] })).await.unwrap();
     let dir = f.plugins.plugins_dir().join("mine");
     let mut manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join(MANIFEST_FILE)).unwrap()).unwrap();
@@ -429,24 +281,12 @@ async fn r13_this_devices_key_revoked_elsewhere_stops_being_yours() {
     assert_eq!(allow(&f.plugins, "mine").await["status"], "on");
     install(&f, "signed.zeron-plugin", &package(&old, "signed", "1.0.0", serde_json::json!({ "permissions": ["ui.add"] }))).await.unwrap();
     assert_eq!(item(&f.plugins, "signed").await["author"]["kind"], "you");
-    call(&f.plugins, methods::CHECK_PLUGIN_KEY, serde_json::json!({})).await.unwrap();
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!(signing::load_key(&f.data).unwrap().public(), old.public());
+    assert_eq!(item(&f.plugins, "signed").await["status"], "on");
 
-    fake.keys.lock().unwrap().insert(old.public(), Lookup::Found { username: Some("me".into()), mine: true, revoked: true, verified: Some(false) });
-    *lock(&f.plugins.inner.own_key_checked) = None;
-    call(&f.plugins, methods::CHECK_PLUGIN_KEY, serde_json::json!({})).await.unwrap();
-    let new = tokio::time::timeout(Duration::from_secs(5), async {
-        loop {
-            if let Some(key) = signing::load_key(&f.data).map(|k| k.public()).filter(|k| *k != old.public()) {
-                return key;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    })
-    .await
-    .expect("rotated at once");
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    let revoked = call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({ "revoke": old.public() })).await.unwrap();
+    assert_eq!(revoked["revoked"], old.public());
+    let new = signing::load_key(&f.data).expect("a new key at once").public();
+    assert_ne!(new, old.public());
     let status = call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({})).await.unwrap();
     assert_eq!(status["key"], new);
     let signed = item(&f.plugins, "signed").await;
@@ -459,39 +299,18 @@ async fn r13_this_devices_key_revoked_elsewhere_stops_being_yours() {
     assert_eq!(scan::inspect(&dir, true).sig, SigCheck::Valid(new.clone()), "re-signed with the new key");
     let list = call(&f.plugins, methods::LIST_PLUGINS, serde_json::json!({})).await.unwrap();
     let notice = list["key_notices"].as_array().unwrap().iter().find(|n| n["kind"] == "own_key_revoked").cloned().expect("a host notice");
-    assert!(notice["words"].as_str().unwrap().contains("signing key was revoked from another device"));
-    assert!(banners.lock().unwrap().iter().any(|n| n.contains("signing key was revoked from another device")));
-    fake.register_answers.lock().unwrap().push(Err(keys::RegisterError::StepUp));
-    let _ = std::fs::remove_file(f.data.join(keys::REGISTRATION_FILE));
-    shim::register(&f.plugins).await;
-    let status = call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({})).await.unwrap();
-    assert_eq!(status["registered"], false);
-}
-
-#[tokio::test]
-async fn r13_revoking_a_devices_key_tells_that_device() {
-    let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
-    fake.rows.lock().unwrap().push(keys::KeyRow {
-        key: "B-KEY".into(), fingerprint: "bbbb".into(), device_id: "dev-2".into(), created_at: 1, revoked_at: None,
-    });
-    call(&f.plugins, methods::PLUGIN_SIGNING_KEY, serde_json::json!({ "revoke": "B-KEY" })).await.unwrap();
-    assert_eq!(shim::revoked(&fake), vec!["B-KEY".to_string()]);
+    assert!(notice["words"].as_str().unwrap().contains("signing key was revoked"));
+    assert!(banners.lock().unwrap().iter().any(|n| n.contains("signing key was revoked")));
 }
 
 #[tokio::test(start_paused = true)]
-async fn signed_out_no_rescan_every_half_minute() {
+async fn no_rescan_without_a_reason() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| None);
     f.plugins.start();
     tokio::time::sleep(super::lifecycle::FIRST_CHECK + std::time::Duration::from_secs(10)).await;
     let scans = || f.plugins.inner.scans.load(std::sync::atomic::Ordering::SeqCst);
     let settled = scans();
     assert!(settled >= 1, "the start's own scan");
     tokio::time::sleep(std::time::Duration::from_secs(150)).await;
-    assert_eq!(scans(), settled, "rescanned with nothing to look up");
+    assert_eq!(scans(), settled, "rescanned for nothing");
 }

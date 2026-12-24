@@ -662,7 +662,7 @@ Helm checks the signature over every file before anything is written, so an unsi
 When installing or updating fails, the error reads `"<reason>: <words>"`, for example `rate_limited: GitHub is turning away requests…`. The reason is a stable word (`git_missing`, `repo_unreadable`, `rate_limited`, `release_not_found`, `no_package`, `download_failed`, `tampered`, `other_signer`, `not_newer`, …); Helm's window says each one in the person's language. `rate_limited` means GitHub answered 403 or 429: wait, or sign in with `gh auth login` (Helm looks up releases as you when `gh` is signed in, or `GITHUB_TOKEN`/`GH_TOKEN` is set). `git_missing` means installing from a repository needs git on that device; a release or a `.zeron-plugin` file doesn't.
 - **Signed with this device's key, installed from Helm's window:** what it does inside its sandbox is allowed at once. Anything outside it (`commands`, `native`, `service`, `devices`, `ui.replace`, `accounts.switch`, `models.set`, `messages.send`) waits for the person. Installed by an agent, it waits.
 - **Signed by anyone else:** it waits until the person allows it in Helm. The reply says `waiting`; you can't allow it for them.
-- **An update:** it must be signed by the same key as the installed version, or by another live key of the same account (the author on a new machine; an old key revoked still counts as theirs). One signed by a new key installs but waits for the person to allow it again. One that asks for a new permission still installs, but waits for the person to allow just that.
+- **An update:** it must be signed by the same key as the installed version, or it is refused. Your own loads at once, unless it asks for something new: then it waits for the person to allow just that. Someone else's always waits for the person to allow it again.
 - **Removing a plugin** (Settings) takes away its folder, what it stored, its pages and its placements.
 
 ### Making a package
@@ -676,18 +676,16 @@ Then attach that file to a GitHub release, or send it. People install it from th
 
 ### Who made it
 
-Helm says who made a plugin from its signature, never from its manifest. Each device makes a signing key of its own and registers it to the Helm account signed in there (a new key needs a fresh sign-in). To check a plugin, Helm asks Helm's servers whose key signed it. The answer is kept for an hour, so a key revoked elsewhere stops counting within that.
+Helm says who made a plugin from its signature, never from its manifest. Each computer makes a signing key of its own and keeps it. Helm has no accounts and asks no server, so it only recognises what this computer's key signed: everyone else's plugins show as Unverified, and where they came from.
+
+When this computer's key is revoked (the engine's `PluginSigningKey { revoke }`, never open to agents), a new one replaces it. What the old key signed stops being yours, and your own plugins' powers outside their sandbox wait to be allowed again.
 
 | what people see | it means |
 |---|---|
 | by Helm | one of Helm's own, shipped in the app |
 | by you, Made by you | signed with this device's key |
-| Made on one of your devices | signed with your account's key from another of your devices. It's still asked, like anyone's |
-| by @username, Made by @username | signed with a key registered to the account that holds that username, and not revoked |
-| Unverified, Unknown author | Helm can't confirm who made it: it's unsigned, its key was never registered or was revoked, its author has no username yet, or Helm couldn't check (offline, signed out). The sheet says which, and where it came from |
+| Unverified, Unknown author | it's unsigned, or signed with a key that isn't this computer's |
 | Changed since you allowed it | its files changed after you allowed it, in a way its author's signature doesn't vouch for (edited on disk, or an unverified plugin replaced). It doesn't run, and it can't be allowed as it is: its sheet offers Remove, or Reinstall (fetched again from where it came from, then asked again) |
-
-**Claiming a username.** Your plugins read as "by @username" to others only once your account has a username. You claim it once, in Helm's setup right after you sign in: 3 to 20 letters, digits, `_` or `-`, starting with a letter or digit, kept lowercase. It can't be changed afterwards, and names that look like Helm's, its staff's or a brand's are reserved. Until you have one, your plugins show as Unverified to everyone else.
 
 A plugin you wrote that shows as Unverified here (one you copied in unsigned, say) can be made yours: the consent sheet's "It's mine…" signs it with this device's key. A plugin someone else signed can't be taken over; copy it under a new id to make your own version.
 

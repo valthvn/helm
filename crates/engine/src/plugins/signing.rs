@@ -10,7 +10,6 @@ use super::manifest::Manifest;
 
 pub const PAYLOAD_PREFIX: &str = "zeron-plugin:v1\n";
 pub const TEMPLATE_PAYLOAD_PREFIX: &str = "zeron-template:v1\n";
-pub const KEY_PROOF_PREFIX: &str = "zeron-plugin-key:v1:";
 pub const KEY_FILE: &str = "plugin-signing-key";
 
 pub type FileHashes = BTreeMap<String, String>;
@@ -221,10 +220,6 @@ impl SigningKey {
         B64URL.encode(self.pair.sign(message).as_ref())
     }
 
-    pub fn proof(&self) -> String {
-        self.sign(format!("{KEY_PROOF_PREFIX}{}", self.public()).as_bytes())
-    }
-
     pub fn sign_manifest(
         &self,
         manifest: &serde_json::Value,
@@ -430,18 +425,5 @@ mod tests {
             SigCheck::FilesDiffer,
             "a missing file"
         );
-    }
-
-    #[test]
-    fn plugins_proof_verifies() {
-        let (key, _) = SigningKey::generate().unwrap();
-        let public = B64URL.decode(key.public()).unwrap();
-        let proof = B64URL.decode(key.proof()).unwrap();
-        let message = format!("{KEY_PROOF_PREFIX}{}", key.public());
-        UnparsedPublicKey::new(&ED25519, &public)
-            .verify(message.as_bytes(), &proof)
-            .unwrap();
-        assert_eq!(public.len(), 32);
-        assert_eq!(proof.len(), 64);
     }
 }

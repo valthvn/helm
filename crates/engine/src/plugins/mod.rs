@@ -4,7 +4,6 @@ pub mod capability;
 pub mod files;
 pub mod guides;
 pub mod install;
-pub mod keys;
 mod lifecycle;
 pub mod manifest;
 pub mod package;
@@ -32,7 +31,6 @@ use tokio::sync::{mpsc, watch};
 use zeron_rpc::{RpcError, RpcReply, methods, parse_params};
 
 use broker::{CallError, Slot, ToolAnswer, ToolBroker};
-use keys::{CachedKey, KeyCache, KeyDirectory};
 use manifest::MANIFEST_FILE;
 use scan::{Entry, Inspected};
 use signing::{SigCheck, SigningKey};
@@ -626,18 +624,19 @@ fn discover_bundled_install() -> (Option<BundledInstallSpec>, Option<BuiltinRoot
     .ok();
     (Some(install), verified)
 }
-/// How often this device looks for signing keys added on the account's
-/// other devices, and rescans so authors looked up longer ago than
-/// `keys::CACHE_TTL_SECS` are looked up again (a key revoked elsewhere
-/// stops counting within the hour).
-const NEW_KEYS_EVERY: Duration = Duration::from_secs(15 * 60);
-const OWN_KEY_CHECK_APART: Duration = Duration::from_secs(5);
-const KEYS_RETRY: Duration = Duration::from_secs(30);
-
 const RESCAN_DEBOUNCE: Duration = Duration::from_millis(200);
 const RESIGN_DEBOUNCE: Duration = Duration::from_millis(300);
-const LOOKUP_RETRY: Duration = Duration::from_secs(5 * 60);
-const LOOKUP_NOW_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Said of a plugin or template signed by a key that isn't this computer's.
+pub const UNKNOWN_AUTHOR: &str = "Couldn't check who made it";
+
+fn author_by_key(key: &str, own_key: Option<&str>) -> Author {
+    if own_key == Some(key) {
+        Author::You
+    } else {
+        Author::unknown(UNKNOWN_AUTHOR)
+    }
+}
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -675,7 +674,6 @@ pub fn handles(method: &str) -> bool {
             | methods::PLUGIN_AGENTS
             | methods::WATCH_PLUGIN_CHANNEL
             | methods::PLUGIN_SIGNING_KEY
-            | methods::CHECK_PLUGIN_KEY
             | methods::LIST_TEMPLATES
             | methods::CREATE_TEMPLATE
             | methods::USE_TEMPLATE
@@ -698,7 +696,6 @@ const STATUS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
 
 pub const ELEMENTS_FILE: &str = ".elements.json";
 
-type AccountFn = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 type NotifyFn = Arc<dyn Fn(&str, &str, &str, Option<&str>) -> String + Send + Sync>;
 type FoldersFn = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 
@@ -770,9 +767,9 @@ struct ScanSnapshot {
     /// desktop to withhold runnable plugins (without forgetting settings) even
     /// if a root is temporarily unready.
     state_unreadable: bool,
-    /// What the host says about the account's signing keys (a key added on
-    /// another device, this device's revoked): `{id, kind, words}`, carried
-    /// on the plugin list for the app's own strip, newest last.
+    /// What the host says about the signing key (it was revoked):
+    /// `{id, kind, words}`, carried on the plugin list for the app's own
+    /// strip, newest last.
     key_notices: Vec<serde_json::Value>,
 }
 
@@ -801,7 +798,6 @@ struct PrunedUserRoot {
 
 struct ScanOutcome {
     entries: Vec<Entry>,
-    owed: Vec<String>,
     keeps: bool,
     roots_ready: (bool, bool),
     builtin_integrity_failed: bool,
@@ -876,8 +872,6 @@ struct Inner {
     instance_id: String,
     device_name: Mutex<String>,
     workspace: Mutex<Option<crate::WorkspaceHost>>,
-    directory: Mutex<Option<Arc<dyn KeyDirectory>>>,
-    can_look_up: Arc<tokio::sync::Notify>,
     #[cfg(test)]
     scans: std::sync::atomic::AtomicUsize,
     /// Optional one-shot test hook run inside `scan_blocking` immediately after
@@ -910,6 +904,10 @@ struct Inner {
     /// `FsWatchHub` and right before checking `watch_lifecycle` to store it.
     #[cfg(test)]
     install_watch_before_store_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// Runs once the installed plugin was looked at and before `scan_lock` is
+    /// taken: ownership may change there.
+    #[cfg(test)]
+    install_before_lock_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     #[cfg(test)]
     install_before_commit_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     #[cfg(test)]
@@ -918,7 +916,6 @@ struct Inner {
     reinstall_after_fetch_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     #[cfg(test)]
     reinstall_before_move_aside_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
-    account: Mutex<Option<AccountFn>>,
     /// Serializes signing-key rotation/deletion against `auto_resign` manifest
     /// signing and pending-resign acknowledgement so an in-flight watcher
     /// signer can never overwrite a newer signature with a retired key or clear
@@ -987,9 +984,6 @@ struct Inner {
     /// deferred so an unreadable `.state.json` is never overwritten with an
     /// empty `State::default()`.
     state_unreadable: AtomicBool,
-    cache: Mutex<KeyCache>,
-    lookup_failed: Mutex<HashMap<String, Instant>>,
-    lookups: Mutex<HashSet<String>>,
     /// Latest atomic scan result (`revision`, `entries`, `roots_ready`).
     snapshot: Mutex<ScanSnapshot>,
     /// Built-in plugin IDs learned for the current packaged installation (from
@@ -1036,14 +1030,7 @@ struct Inner {
     notifier: Mutex<Option<NotifyFn>>,
     folders: Mutex<Option<FoldersFn>>,
     reviews: Mutex<reviews::Reviews>,
-    step_up: Mutex<Option<StepUpFn>>,
-    new_keys: Mutex<Vec<keys::KeyRow>>,
-    /// When this device's own key was last looked up on a peer's word
-    /// (`CheckPluginKey`): at most every few seconds.
-    own_key_checked: Mutex<Option<Instant>>,
 }
-
-type StepUpFn = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
 enum JournalReconcile {
     Clean,
@@ -1572,7 +1559,6 @@ impl Plugins {
                 reset_needed,
             );
         }
-        let cache = KeyCache::load(data_dir);
         let instance_id = crate::new_id();
         let empty = serde_json::json!({
             "instance": instance_id,
@@ -1612,8 +1598,6 @@ impl Plugins {
                 instance_id,
                 device_name: Mutex::new(crate::local_device_name(device_id)),
                 workspace: Mutex::new(None),
-                directory: Mutex::new(None),
-                can_look_up: Arc::new(tokio::sync::Notify::new()),
                 #[cfg(test)]
                 scans: Default::default(),
                 #[cfg(test)]
@@ -1631,6 +1615,8 @@ impl Plugins {
                 #[cfg(test)]
                 install_watch_before_store_hook: Mutex::new(None),
                 #[cfg(test)]
+                install_before_lock_hook: Mutex::new(None),
+                #[cfg(test)]
                 install_before_commit_hook: Mutex::new(None),
                 #[cfg(test)]
                 install_after_commit_hook: Mutex::new(None),
@@ -1638,7 +1624,6 @@ impl Plugins {
                 reinstall_after_fetch_hook: Mutex::new(None),
                 #[cfg(test)]
                 reinstall_before_move_aside_hook: Mutex::new(None),
-                account: Mutex::new(None),
                 resign_io: Mutex::new(()),
                 state_io: Mutex::new(()),
                 state: Mutex::new(state),
@@ -1654,9 +1639,6 @@ impl Plugins {
                 revocation_epoch_unreadable: AtomicBool::new(revocation_epoch_unreadable),
                 revocation_write_pending: AtomicBool::new(false),
                 state_unreadable: AtomicBool::new(state_unreadable),
-                cache: Mutex::new(cache),
-                lookup_failed: Mutex::new(HashMap::new()),
-                lookups: Mutex::new(HashSet::new()),
                 snapshot: Mutex::new(ScanSnapshot {
                     revision: 0,
                     entries: Vec::new(),
@@ -1692,9 +1674,6 @@ impl Plugins {
                 agents: agents::Agents::default(),
                 notifier: Mutex::new(None),
                 folders: Mutex::new(None),
-                step_up: Mutex::new(None),
-                new_keys: Mutex::new(Vec::new()),
-                own_key_checked: Mutex::new(None),
             }),
         };
         plugins.inner.services.set_hooks(Arc::new(ServiceHooks {
@@ -1736,27 +1715,8 @@ impl Plugins {
         &self.inner.plugins_dir
     }
 
-    pub fn set_directory(&self, directory: Arc<dyn KeyDirectory>) {
-        *lock(&self.inner.directory) = Some(directory);
-        self.inner.can_look_up.notify_one();
-    }
-
-    pub fn set_account(&self, account: impl Fn() -> Option<String> + Send + Sync + 'static) {
-        *lock(&self.inner.account) = Some(Arc::new(account));
-        self.inner.can_look_up.notify_one();
-    }
-
     pub fn set_workspace(&self, workspace: crate::WorkspaceHost) {
         *lock(&self.inner.workspace) = Some(workspace);
-    }
-
-    fn account(&self) -> Option<String> {
-        let account = lock(&self.inner.account).clone();
-        account.and_then(|f| f())
-    }
-
-    fn directory(&self) -> Option<Arc<dyn KeyDirectory>> {
-        lock(&self.inner.directory).clone()
     }
 
     fn device_name(&self, device_id: &str) -> String {
@@ -1810,30 +1770,12 @@ impl Plugins {
             }
             let watcher = this.clone();
             let _ = tokio::task::spawn_blocking(move || watcher.install_watch(tx, start_gen)).await;
-            this.register_key().await;
             this.rescan().await;
             if !lock(&this.inner.deferred_resign).is_empty() {
                 this.kick(Kick::Rescan);
             }
         });
-        let weak = Arc::downgrade(&self.inner);
-        let can_look_up = self.inner.can_look_up.clone();
-        let new_keys = runtime.spawn(async move {
-            loop {
-                let Some(inner) = weak.upgrade() else { return };
-                let plugins = Plugins { inner };
-                if plugins.directory().is_none() || plugins.account().is_none() {
-                    drop(plugins);
-                    can_look_up.notified().await;
-                    continue;
-                }
-                let checked = plugins.check_keys().await;
-                plugins.kick(Kick::Rescan);
-                drop(plugins);
-                tokio::time::sleep(if checked { NEW_KEYS_EVERY } else { KEYS_RETRY }).await;
-            }
-        });
-        lock(&self.inner.tasks).extend([worker, setup, new_keys]);
+        lock(&self.inner.tasks).extend([worker, setup]);
         self.spawn_update_checks();
     }
 
@@ -2271,195 +2213,6 @@ impl Plugins {
         }
     }
 
-    async fn register_key(&self) {
-        if let Some(account) = self.account() {
-            self.register_key_as(&account).await;
-        }
-    }
-
-    fn spawn_register(&self) {
-        let (Some(account), Ok(runtime)) = (self.account(), tokio::runtime::Handle::try_current()) else {
-            return;
-        };
-        let registered = signing::load_key(&self.inner.data_dir)
-            .is_some_and(|key| keys::Registration::load(&self.inner.data_dir).covers(&key.public(), &account));
-        if !registered {
-            let this = self.clone();
-            runtime.spawn(async move { this.register_key().await });
-        }
-    }
-
-    async fn register_key_as(&self, account: &str) {
-        if let Some(directory) = self.directory() {
-            self.register_key_through(directory.as_ref(), account).await;
-        }
-    }
-
-    async fn register_key_through(&self, directory: &dyn KeyDirectory, account: &str) {
-        let account = account.to_owned();
-        let step_up = lock(&self.inner.step_up).clone().and_then(|f| f());
-        let old_key = signing::load_key(&self.inner.data_dir).map(|k| k.public());
-        let mut revoked_keys: Vec<String> = Vec::new();
-        let result = keys::ensure_registered_checked(
-            &self.inner.data_dir,
-            directory,
-            &self.inner.device_id,
-            &account,
-            step_up.as_deref(),
-            Some(&self.inner.resign_io),
-            |revoked_key| {
-                let newly = self.record_key_revocation_epoch_live_for(revoked_key)?;
-                if newly {
-                    revoked_keys.push(revoked_key.to_owned());
-                }
-                Ok(newly)
-            },
-            || {
-                self.publish_tools();
-                self.sync_services();
-            },
-        )
-        .await;
-        // Always refresh the device revocation generation from disk (including
-        // on Err, e.g. when attempt 1 observed RegisterError::Revoked, bumped
-        // the epoch, rotated the key, and attempt 2 then failed) and combine
-        // with `revoked_keys` (since `record_key_revocation_epoch_live_for`
-        // already published the new live epoch before awaiting attempt 2) so
-        // both revocation paths run the exact same outside-sandbox reset protocol.
-        let synced_advance = self.sync_revocation_epoch_from_disk();
-        let epoch_advanced = !revoked_keys.is_empty() || synced_advance;
-        if epoch_advanced {
-            let current_key = signing::load_key(&self.inner.data_dir).map(|k| k.public());
-            let mut to_invalidate: Vec<String> = revoked_keys;
-            if let Some(old_key) = old_key
-                && !to_invalidate.contains(&old_key)
-            {
-                to_invalidate.push(old_key);
-            }
-            let retired: Vec<String> = to_invalidate
-                .into_iter()
-                .filter(|k| current_key.as_deref() != Some(k.as_str()))
-                .collect();
-            if !retired.is_empty() {
-                let cached = {
-                    let mut cache = lock(&self.inner.cache);
-                    let now = now_secs();
-                    for retired_key in &retired {
-                        cache.0.insert(
-                            retired_key.clone(),
-                            keys::CachedKey::from_lookup(&keys::Lookup::Unknown, &account, now),
-                        );
-                    }
-                    cache.clone()
-                };
-                cached.save(&self.inner.data_dir);
-                lock(&self.inner.new_keys).retain(|row| !retired.contains(&row.key));
-            }
-            self.run_blocking_in_shutdown_barrier(|this| {
-                this.apply_revocation_reset_and_seed_resign();
-            })
-            .await;
-        }
-        match result {
-            Ok(true) => {
-                self.run_blocking_in_shutdown_barrier(|this| this.resign_all_own())
-                    .await;
-                self.kick(Kick::Rescan);
-            }
-            Ok(false) => {
-                if epoch_advanced {
-                    if signing::load_key(&self.inner.data_dir).is_some() {
-                        self.run_blocking_in_shutdown_barrier(|this| this.resign_all_own())
-                            .await;
-                    }
-                    self.kick(Kick::Rescan);
-                }
-            }
-            Err(keys::RegisterAttemptError::RevocationRecordFailed(error)) => {
-                tracing::warn!(
-                    %error,
-                    "plugins: couldn't durably record key revocation during registration; holding old key until retry"
-                );
-                self.publish_tools();
-                self.sync_services();
-                let this = self.clone();
-                let _ = tokio::task::spawn_blocking(move || {
-                    this.strip_in_memory_outside_sandbox();
-                })
-                .await;
-                self.schedule_transient_retry();
-                self.kick(Kick::Rescan);
-            }
-            Err(keys::RegisterAttemptError::Other(error)) => {
-                tracing::warn!(%error, "plugins: signing key not registered yet");
-                if epoch_advanced {
-                    self.kick(Kick::Rescan);
-                }
-            }
-        }
-    }
-
-    pub async fn retire_signing_key(&self) {
-        let directory = self.directory();
-        keys::retire_key(&self.inner.data_dir, directory.as_deref(), self.account().as_deref()).await;
-        lock(&self.inner.new_keys).clear();
-    }
-
-    async fn look_for_new_keys(&self) -> bool {
-        let (Some(directory), Some(account)) = (self.directory(), self.account()) else {
-            return false;
-        };
-        match keys::new_keys_elsewhere(&self.inner.data_dir, directory.as_ref(), &self.inner.device_id, &account).await {
-            Ok(rows) => {
-                for row in &rows {
-                    let named = self.device_name(&row.device_id);
-                    let device = if named == row.device_id || named.trim().is_empty() { "another device".to_owned() } else { named };
-                    tracing::info!(device = %row.device_id, fingerprint = %row.fingerprint, "plugins: a new signing key on the account");
-                    self.key_notice(
-                        &format!("key-added:{}", row.key),
-                        "key_added",
-                        Some(&device),
-                        "A new signing key",
-                        &format!(
-                            "A new signing key was added to your account on {device}. If that wasn't you, revoke it in Settings → Account. (Fingerprint {}.)",
-                            row.fingerprint
-                        ),
-                    );
-                }
-                lock(&self.inner.new_keys).extend(rows);
-                true
-            }
-            Err(error) => {
-                tracing::info!(%error, "plugins: couldn't look for new signing keys yet");
-                false
-            }
-        }
-    }
-
-    async fn check_own_key(&self) -> bool {
-        let (Some(directory), Some(account)) = (self.directory(), self.account()) else {
-            return false;
-        };
-        let Some(key) = signing::load_key(&self.inner.data_dir).map(|k| k.public()) else {
-            return true;
-        };
-        let registered = keys::Registration::load(&self.inner.data_dir).covers(&key, &account);
-        *lock(&self.inner.own_key_checked) = Some(Instant::now());
-        let revoked = match directory.lookup(&key).await {
-            Ok(keys::Lookup::Found { revoked: true, mine: true, .. }) => true,
-            Ok(keys::Lookup::Found { mine: false, .. }) | Ok(keys::Lookup::Unknown) => registered,
-            Ok(keys::Lookup::Found { .. }) => false,
-            Err(error) => {
-                tracing::info!(%error, "plugins: couldn't check this device's signing key yet");
-                return false;
-            }
-        };
-        if revoked {
-            return self.own_key_revoked(&key).await;
-        }
-        true
-    }
-
     fn snapshot_grants_stale(&self, snap: &ScanSnapshot) -> bool {
         snap.revocation_epoch < self.inner.revocation_epoch.load(Ordering::SeqCst)
             || self.inner.revocation_epoch_unreadable.load(Ordering::SeqCst)
@@ -2562,8 +2315,13 @@ impl Plugins {
         }
     }
 
+    /// Revoke this computer's signing key and make a new one: what `key`
+    /// signed stops counting as yours, and your own plugins' powers outside
+    /// their sandbox wait to be allowed again. Returns whether it's done; on
+    /// `false` the old key is kept, its powers withheld, and it can be asked
+    /// again.
     async fn own_key_revoked(&self, key: &str) -> bool {
-        tracing::warn!("plugins: this device's signing key was revoked elsewhere; making a new one");
+        tracing::warn!("plugins: this computer's signing key was revoked; making a new one");
         // What runs outside their sandbox was allowed your own plugins as
         // you: durably advance `<data_dir>/plugin-revocation-epoch` FIRST as a
         // mandatory prerequisite BEFORE deleting or replacing the signing key
@@ -2579,7 +2337,6 @@ impl Plugins {
             let record_res = self.record_key_revocation_epoch_live_for(key);
             if still_current && record_res.is_ok() {
                 signing::delete_key(&self.inner.data_dir);
-                let _ = std::fs::remove_file(self.inner.data_dir.join(keys::REGISTRATION_FILE));
             }
             (still_current, record_res)
         };
@@ -2602,14 +2359,6 @@ impl Plugins {
             self.kick(Kick::Rescan);
             return false;
         }
-        let cached = {
-            let mut cache = lock(&self.inner.cache);
-            if let Some(account) = self.account() {
-                cache.0.insert(key.to_owned(), keys::CachedKey::from_lookup(&keys::Lookup::Unknown, &account, now_secs()));
-            }
-            cache.clone()
-        };
-        cached.save(&self.inner.data_dir);
         self.run_blocking_in_shutdown_barrier(|this| {
             this.apply_revocation_reset_and_seed_resign();
             if signing::load_or_create_key(&this.inner.data_dir).is_ok() {
@@ -2617,30 +2366,24 @@ impl Plugins {
             }
         })
         .await;
-        lock(&self.inner.new_keys).retain(|row| row.key != key);
-        let here = if cfg!(target_os = "macos") { "This Mac's" } else { "This device's" };
         self.key_notice(
             &format!("key-revoked:{key}"),
             "own_key_revoked",
-            None,
             "Signing key revoked",
-            &format!(
-                "{here} signing key was revoked from another device. Plugins it signed no longer count as yours; your own plugins' programs, services and other code-running powers wait for you to allow them again. Sign in again to register a new key."
-            ),
+            "This computer's plugin signing key was revoked and replaced. Plugins it signed no longer count as yours; your own plugins' programs, services and other code-running powers wait for you to allow them again.",
         );
-        self.register_key().await;
         self.kick(Kick::Rescan);
         true
     }
 
-    fn key_notice(&self, id: &str, kind: &str, device: Option<&str>, title: &str, words: &str) {
+    fn key_notice(&self, id: &str, kind: &str, title: &str, words: &str) {
         {
             let mut snap = lock(&self.inner.snapshot);
             if snap.key_notices.iter().any(|n| n["id"] == id) {
                 return;
             }
             snap.key_notices
-                .push(serde_json::json!({ "id": id, "kind": kind, "device": device, "words": words }));
+                .push(serde_json::json!({ "id": id, "kind": kind, "words": words }));
             let excess = snap.key_notices.len().saturating_sub(20);
             snap.key_notices.drain(..excess);
             snap.revision += 1;
@@ -2649,19 +2392,6 @@ impl Plugins {
         if let Some(notify) = lock(&self.inner.notifier).clone() {
             notify("zeron", title, words, None);
         }
-    }
-
-    async fn check_own_key_soon(&self) {
-        let recent = lock(&self.inner.own_key_checked).is_some_and(|at| at.elapsed() < OWN_KEY_CHECK_APART);
-        if !recent {
-            self.check_own_key().await;
-        }
-    }
-
-    async fn check_keys(&self) -> bool {
-        let own = self.check_own_key().await;
-        let others = self.look_for_new_keys().await;
-        own && others
     }
 
     // ── Scanning ────────────────────────────────────────────────────────────
@@ -2825,7 +2555,6 @@ impl Plugins {
         if pruned_user.root_changed {
             return ScanOutcome {
                 entries: Vec::new(),
-                owed: Vec::new(),
                 keeps: false,
                 roots_ready: (false, false),
                 builtin_integrity_failed: false,
@@ -2863,42 +2592,20 @@ impl Plugins {
             // `Status::On`, `allowed`, and `snapshot` grants.
             state.own.clear();
         }
-        let cache = lock(&self.inner.cache).clone();
-        let failed = lock(&self.inner.lookup_failed).clone();
         let prior_entries = lock(&self.inner.snapshot).entries.clone();
         let own_key = signing::load_key(&self.inner.data_dir).map(|k| k.public());
-        let account = self.account();
-        let can_look_up = self.directory().is_some() && account.is_some();
-        let now = now_secs();
-        let mut owed = Vec::new();
         let mut preserved = std::collections::HashSet::new();
 
         // Always compute authorization (author, status, allowed, ask) from the
-        // CURRENT state and key cache — both for freshly scanned folders and
+        // CURRENT state and signing key — both for freshly scanned folders and
         // for cached inspections preserved across an unavailable-root scan —
         // so key revocations and off decisions take effect immediately.
-        let mut build_user_entry = |inspected: scan::Inspected| -> Entry {
+        let build_user_entry = |inspected: scan::Inspected| -> Entry {
             let own = state.own.contains(&inspected.folder);
             let author = match inspected.signature_author() {
                 _ if own => Author::You,
                 Ok(author) => author,
-                Err(key) => {
-                    let gave_up = !can_look_up || failed.contains_key(&key);
-                    match keys::resolve_cached(
-                        &cache,
-                        &key,
-                        own_key.as_deref(),
-                        account.as_deref(),
-                        now,
-                        gave_up,
-                    ) {
-                        Ok(author) => author,
-                        Err(author) => {
-                            owed.push(key);
-                            author
-                        }
-                    }
-                }
+                Err(key) => author_by_key(&key, own_key.as_deref()),
             };
             scan::entry(inspected, author, &state)
         };
@@ -3232,7 +2939,6 @@ impl Plugins {
         {
             return ScanOutcome {
                 entries: Vec::new(),
-                owed: Vec::new(),
                 keeps: false,
                 roots_ready: (false, builtin_ok),
                 builtin_integrity_failed,
@@ -3317,7 +3023,6 @@ impl Plugins {
         {
             return ScanOutcome {
                 entries: Vec::new(),
-                owed: Vec::new(),
                 keeps: false,
                 roots_ready: (false, builtin_ok),
                 builtin_integrity_failed,
@@ -3356,7 +3061,6 @@ impl Plugins {
             || !lock(&self.inner.deferred_resign).is_empty();
         ScanOutcome {
             entries,
-            owed,
             keeps,
             roots_ready: (user_ok, builtin_ok),
             builtin_integrity_failed,
@@ -4368,7 +4072,6 @@ impl Plugins {
         };
         self.publish_tools();
         self.sync_services();
-        self.spawn_lookups(outcome.owed);
         if self.inner.shut_down.load(Ordering::SeqCst) {
             return;
         }
@@ -4517,72 +4220,11 @@ impl Plugins {
         });
     }
 
-    fn spawn_lookups(&self, keys_owed: Vec<String>) {
-        if self.inner.shut_down.load(Ordering::SeqCst) {
-            return;
-        }
-        let (Some(directory), Some(account)) = (self.directory(), self.account()) else {
-            return;
-        };
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        for key in keys_owed {
-            let recently_failed = lock(&self.inner.lookup_failed)
-                .get(&key)
-                .is_some_and(|at| at.elapsed() < LOOKUP_RETRY);
-            if recently_failed || !lock(&self.inner.lookups).insert(key.clone()) {
-                continue;
-            }
-            let this = self.clone();
-            let directory = directory.clone();
-            let account = account.clone();
-            runtime.spawn(async move {
-                this.look_up(directory.as_ref(), &key, &account).await;
-                lock(&this.inner.lookups).remove(&key);
-                this.kick(Kick::Rescan);
-            });
-        }
-    }
-
-    async fn look_up(
-        &self,
-        directory: &dyn KeyDirectory,
-        key: &str,
-        account: &str,
-    ) -> Option<CachedKey> {
-        match directory.lookup(key).await {
-            Ok(lookup) => {
-                let entry = CachedKey::from_lookup(&lookup, account, now_secs());
-                let cache = {
-                    let mut cache = lock(&self.inner.cache);
-                    cache.0.insert(key.to_owned(), entry.clone());
-                    cache.clone()
-                };
-                cache.save(&self.inner.data_dir);
-                lock(&self.inner.lookup_failed).remove(key);
-                Some(entry)
-            }
-            Err(error) => {
-                tracing::debug!(%error, "plugins: key lookup failed");
-                lock(&self.inner.lookup_failed).insert(key.to_owned(), Instant::now());
-                None
-            }
-        }
-    }
-
+    /// Who signed with `key`: you, when it's this computer's own; otherwise
+    /// nobody Helm can name.
     pub fn author_of(&self, key: &str) -> Author {
-        let cache = lock(&self.inner.cache).clone();
         let own_key = signing::load_key(&self.inner.data_dir).map(|k| k.public());
-        let account = self.account();
-        let gave_up = self.directory().is_none()
-            || account.is_none()
-            || lock(&self.inner.lookup_failed).contains_key(key);
-        let resolved = keys::resolve_cached(&cache, key, own_key.as_deref(), account.as_deref(), now_secs(), gave_up);
-        if resolved.is_err() {
-            self.spawn_lookups(vec![key.to_owned()]);
-        }
-        keys::for_granting(resolved, gave_up)
+        author_by_key(key, own_key.as_deref())
     }
 
     fn with_template_authors(&self, mut reply: serde_json::Value) -> serde_json::Value {
@@ -4618,54 +4260,6 @@ impl Plugins {
             .collect();
         reply["pending"] = serde_json::json!(pending);
         reply
-    }
-
-    async fn resolve_now(&self, key: &str) -> Author {
-        let own_key = signing::load_key(&self.inner.data_dir).map(|k| k.public());
-        let account = self.account();
-        let cached = {
-            let cache = lock(&self.inner.cache);
-            keys::resolve_cached(
-                &cache,
-                key,
-                own_key.as_deref(),
-                account.as_deref(),
-                now_secs(),
-                false,
-            )
-        };
-        if let Ok(author) = cached {
-            return author;
-        }
-        let (Some(directory), Some(account)) = (self.directory(), account) else {
-            return Author::unknown(keys::COULD_NOT_CHECK);
-        };
-        match tokio::time::timeout(
-            LOOKUP_NOW_TIMEOUT,
-            self.look_up(directory.as_ref(), key, &account),
-        )
-        .await
-        {
-            Ok(Some(entry)) => entry.author(),
-            _ => Author::unknown(keys::COULD_NOT_CHECK),
-        }
-    }
-
-    pub(super) async fn same_account(&self, old: &str, new: &str) -> bool {
-        if old == new {
-            return false;
-        }
-        let (Some(directory), Some(account)) = (self.directory(), self.account()) else {
-            return false;
-        };
-        let look = |key: &str| {
-            let (directory, account, key) = (directory.clone(), account.clone(), key.to_owned());
-            async move { tokio::time::timeout(LOOKUP_NOW_TIMEOUT, self.look_up(directory.as_ref(), &key, &account)).await.ok().flatten() }
-        };
-        let (Some(old), Some(new)) = (look(old).await, look(new).await) else {
-            return false;
-        };
-        keys::same_account(&old, &new)
     }
 
     fn entry(&self, id: &str) -> Option<Entry> {
@@ -5371,7 +4965,7 @@ impl Plugins {
                     && !entry.item.own
                     && !entry.item.builtin
                     && let Some(key) = entry.key()
-                    && self.resolve_now(key).await != entry.item.author
+                    && self.author_of(key) != entry.item.author
                 {
                     self.rescan().await;
                     return Err(failed("Who made it couldn't be confirmed just now; review it again"));
@@ -5799,7 +5393,6 @@ impl Plugins {
                 })
                 .await
                 .map_err(|_| failed("Couldn't sign it"))??;
-                self.spawn_register();
                 match id {
                     Some(id) => {
                         let mut reply = serde_json::to_value(
@@ -6137,65 +5730,30 @@ impl Plugins {
                 map["guide_summary"] = serde_json::json!(guides::PLUGINS_SUMMARY);
                 RpcReply::value(&map)
             }
-            methods::CHECK_PLUGIN_KEY => {
-                let this = self.clone();
-                if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-                    runtime.spawn(async move { this.check_own_key_soon().await });
-                }
-                RpcReply::value(&serde_json::json!({ "checking": true }))
-            }
             methods::PLUGIN_SIGNING_KEY => {
                 #[derive(Deserialize, Default)]
                 struct KeyParams {
-                    #[serde(default)]
-                    keys: bool,
                     #[serde(default)]
                     revoke: Option<String>,
                 }
                 let p: KeyParams = parse_params(params)?;
                 if let Some(revoke) = p.revoke.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty()) {
-                    let directory = self.directory().ok_or_else(|| failed("Sign in to revoke a key"))?;
                     let own = signing::load_key(&self.inner.data_dir).map(|k| k.public());
-                    if own.as_deref() == Some(revoke.as_str()) {
-                        self.retire_signing_key().await;
-                    } else {
-                        directory.revoke(&revoke).await.map_err(|_| failed("Couldn't revoke it: the edge can't be reached"))?;
+                    if own.as_deref() != Some(revoke.as_str()) {
+                        return Err(failed("That isn't this computer's signing key"));
                     }
-                    lock(&self.inner.new_keys).retain(|row| row.key != revoke);
-                    lock(&self.inner.cache).0.remove(&revoke);
-                    self.kick(Kick::Rescan);
+                    if !self.own_key_revoked(&revoke).await {
+                        return Err(failed("Couldn't revoke it: Helm's data folder can't be written. Try again"));
+                    }
                     return RpcReply::value(&serde_json::json!({ "revoked": revoke }));
                 }
-                let listed = if p.keys {
-                    let directory = self.directory().ok_or_else(|| failed("Sign in to see your keys"))?;
-                    let (rows, _) = directory.keys_since(0).await.map_err(|_| failed("Couldn't list your keys"))?;
-                    Some(rows)
-                } else {
-                    None
-                };
                 let data_dir = self.inner.data_dir.clone();
                 let key =
                     tokio::task::spawn_blocking(move || signing::load_or_create_key(&data_dir))
                         .await
-                        .map_err(|_| failed("Couldn't read this device's signing key"))?
+                        .map_err(|_| failed("Couldn't read this computer's signing key"))?
                         .map_err(failed)?;
-                let registered = self.account().is_some_and(|account| {
-                    keys::Registration::load(&self.inner.data_dir).covers(&key.public(), &account)
-                });
-                let new_keys = lock(&self.inner.new_keys).clone();
-                let mut reply = serde_json::json!({ "key": key.public(), "registered": registered, "new_keys": new_keys });
-                if let Some(rows) = listed {
-                    reply["keys"] = serde_json::json!(rows
-                        .iter()
-                        .map(|row| {
-                            let mut row_value = serde_json::json!(row);
-                            row_value["this_device"] = serde_json::json!(row.key == key.public());
-                            row_value["device_name"] = serde_json::json!(self.device_name(&row.device_id));
-                            row_value
-                        })
-                        .collect::<Vec<_>>());
-                }
-                RpcReply::value(&reply)
+                RpcReply::value(&serde_json::json!({ "key": key.public() }))
             }
             method if lifecycle::handles(method) => self.lifecycle(method, params).await,
             _ => Err(RpcError::UnknownMethod(method.to_owned())),
@@ -6220,7 +5778,7 @@ impl Plugins {
         let author = match inspected.signature_author() {
             _ if own => Author::You,
             Ok(author) => author,
-            Err(key) => self.resolve_now(&key).await,
+            Err(key) => self.author_of(&key),
         };
         let status = match (&inspected.error, &inspected.sig) {
             (Some(_), _) => "broken",

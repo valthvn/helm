@@ -1,5 +1,3 @@
-use super::keys::Lookup;
-use super::keys::tests::FakeDirectory;
 use super::*;
 
 struct Fixture {
@@ -378,84 +376,40 @@ async fn plugins_unknown_author_allowed_then_tampered() {
 }
 
 #[tokio::test]
-async fn plugins_verified_author_and_different_author() {
+async fn plugins_someone_elses_is_unknown_and_what_your_key_signed_is_yours() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let (ada, _) = SigningKey::generate().unwrap();
-    let (eve, _) = SigningKey::generate().unwrap();
-    fake.keys.lock().unwrap().insert(
-        ada.public(),
-        Lookup::Found {
-            username: Some("ada".into()),
-            mine: false,
-            revoked: false,
-            verified: None,
-        },
-    );
-    fake.keys.lock().unwrap().insert(
-        eve.public(),
-        Lookup::Found {
-            username: Some("eve".into()),
-            mine: false,
-            revoked: false,
-            verified: None,
-        },
-    );
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
+    let ada = someone();
     write_plugin(
         f.plugins.plugins_dir(),
         "focus",
         serde_json::json!({ "permissions": ["ui.add"] }),
         Some(&ada),
     );
-    let first = item(&f.plugins, "focus").await;
-    assert_eq!(first["author"]["reason"], keys::CHECKING);
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let known = item(&f.plugins, "focus").await;
+    let found = item(&f.plugins, "focus").await;
     assert_eq!(
-        known["author"],
-        serde_json::json!({ "kind": "verified", "username": "ada" })
+        found["author"],
+        serde_json::json!({ "kind": "unknown", "reason": UNKNOWN_AUTHOR })
     );
-    assert_eq!(known["status"], "pending");
+    assert_eq!(found["status"], "pending");
     call(
         &f.plugins,
         methods::DECIDE_PLUGIN,
-        serde_json::json!({ "id": "focus", "allow": true, "hash": known["hash"] }),
+        serde_json::json!({ "id": "focus", "allow": true, "hash": found["hash"] }),
     )
     .await
     .unwrap();
-    let mut manifest = serde_json::json!({ "permissions": ["ui.add"], "version": "1.1.0" });
-    write_plugin(
-        f.plugins.plugins_dir(),
-        "focus",
-        manifest.clone(),
-        Some(&ada),
-    );
     assert_eq!(item(&f.plugins, "focus").await["status"], "on");
     write_plugin(
         f.plugins.plugins_dir(),
         "focus",
-        manifest.clone(),
-        Some(&eve),
+        serde_json::json!({ "permissions": ["ui.add"], "version": "1.1.0" }),
+        Some(&ada),
     );
-    let _ = item(&f.plugins, "focus").await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let other = item(&f.plugins, "focus").await;
-    assert_eq!(other["author"]["username"], "eve");
-    assert_eq!(other["status"], "pending");
-    assert_eq!(other["ask"], serde_json::json!(["ui.add"]));
-    let (zed, _) = SigningKey::generate().unwrap();
-    fake.unreachable.store(true, Ordering::SeqCst);
-    manifest["version"] = serde_json::json!("2");
-    write_plugin(f.plugins.plugins_dir(), "other", manifest, Some(&zed));
-    let _ = item(&f.plugins, "other").await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(
-        item(&f.plugins, "other").await["author"]["reason"],
-        keys::COULD_NOT_CHECK
+        item(&f.plugins, "focus").await["status"],
+        "tampered",
+        "allowed as it was, not whatever the same key signs next"
     );
-    f.plugins.set_account(|| None);
     let own = signing::load_or_create_key(&f.data).unwrap();
     write_plugin(
         f.plugins.plugins_dir(),
@@ -619,7 +573,6 @@ async fn plugins_verify_any_folder_and_sign_only_in_the_plugins_folder() {
     .await
     .unwrap();
     assert_eq!(key["key"], signing::load_key(&f.data).unwrap().public());
-    assert_eq!(key["registered"], false);
 }
 
 async fn allowed_plugin(f: &Fixture, id: &str, extra: serde_json::Value) -> serde_json::Value {
@@ -946,15 +899,8 @@ async fn plugins_zeron_s_own_load_from_the_app_s_folder_with_none_of_yours_besid
 
 use super::install::tests::signed_package;
 
-fn someone(f: &Fixture, fake: &Arc<FakeDirectory>, username: &str) -> SigningKey {
-    let (key, _) = SigningKey::generate().unwrap();
-    fake.keys.lock().unwrap().insert(
-        key.public(),
-        Lookup::Found { username: Some(username.into()), mine: false, revoked: false, verified: None },
-    );
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
-    key
+fn someone() -> SigningKey {
+    SigningKey::generate().unwrap().0
 }
 
 fn package_file(f: &Fixture, name: &str, raw: &[u8]) -> PathBuf {
@@ -967,15 +913,14 @@ fn package_file(f: &Fixture, name: &str, raw: &[u8]) -> PathBuf {
 #[tokio::test]
 async fn plugins_install_from_a_package_waits_for_consent_unless_yours() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let path = package_file(&f, "focus.zeron-plugin", &signed_package(&ada, "focus", "1.0.0", &["ui.add"], "return 1"));
     let installed = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
     assert_eq!(installed["update"], false);
     assert_eq!(installed["waiting"], true, "{installed}");
     let plugin = &installed["plugin"];
     assert_eq!(plugin["status"], "pending");
-    assert_eq!(plugin["author"], serde_json::json!({ "kind": "verified", "username": "ada" }));
+    assert_eq!(plugin["author"], serde_json::json!({ "kind": "unknown", "reason": UNKNOWN_AUTHOR }));
     assert_eq!(plugin["ask"], serde_json::json!(["ui.add"]));
     assert_eq!(plugin["source"]["kind"], "file");
     assert!(plugin["source"].get("path").is_none(), "never a local path in the list");
@@ -1005,8 +950,7 @@ async fn plugins_install_from_a_package_waits_for_consent_unless_yours() {
 #[tokio::test]
 async fn plugins_updates_keep_consent_ask_for_new_permissions_and_refuse_tampering() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = signing::load_or_create_key(&f.data).unwrap();
     let path = package_file(&f, "focus.zeron-plugin", &signed_package(&ada, "focus", "1.0.0", &["ui.add"], "return 1"));
     let installed = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
     call(&f.plugins, methods::DECIDE_PLUGIN, serde_json::json!({ "id": "focus", "allow": true, "hash": installed["plugin"]["hash"] }))
@@ -1026,7 +970,7 @@ async fn plugins_updates_keep_consent_ask_for_new_permissions_and_refuse_tamperi
     let kept = item(&f.plugins, "focus").await;
     assert_eq!((kept["version"].as_str(), kept["status"].as_str()), (Some("1.0.0"), Some("on")));
 
-    let eve = someone(&f, &fake, "eve");
+    let eve = someone();
     std::fs::write(&path, signed_package(&eve, "focus", "6.6.6", &[], "return 6")).unwrap();
     let checked = call(&f.plugins, methods::CHECK_PLUGIN_UPDATES, serde_json::json!({})).await.unwrap();
     assert!(checked["updates"][0]["refused"].as_str().unwrap().contains("someone else"), "{checked}");
@@ -1104,8 +1048,7 @@ async fn plugins_an_unknown_authors_update_keeps_consent_by_key() {
 #[tokio::test]
 async fn plugins_install_from_git_and_update_from_its_branch() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let repo = f.data.join("repo");
     let folder = repo.join("plugins/focus");
     let publish = |version: &str, permissions: &[&str], body: &str| {
@@ -1157,8 +1100,7 @@ async fn plugins_install_from_git_and_update_from_its_branch() {
 #[tokio::test]
 async fn plugins_uninstall_removes_its_folder_decision_storage_and_update() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let path = package_file(&f, "focus.zeron-plugin", &signed_package(&ada, "focus", "1.0.0", &["ui.add"], "return 1"));
     let installed = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
     call(&f.plugins, methods::DECIDE_PLUGIN, serde_json::json!({ "id": "focus", "allow": true, "hash": installed["plugin"]["hash"] }))
@@ -1227,56 +1169,19 @@ async fn theme_methods_write_this_device_s_files_and_tell_the_window() {
 }
 
 #[tokio::test]
-async fn plugins_an_authors_new_key_updates_and_asks_again() {
+async fn plugins_another_key_never_replaces_whats_installed() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let laptop = someone(&f, &fake, "ada");
-    let path = package_file(&f, "focus.zeron-plugin", &signed_package(&laptop, "focus", "1.0.0", &["ui.add"], "return 1"));
-    let installed = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
-    call(&f.plugins, methods::DECIDE_PLUGIN, serde_json::json!({ "id": "focus", "allow": true, "hash": installed["plugin"]["hash"] }))
-        .await
-        .unwrap();
-
-    let desktop = someone(&f, &fake, "ada");
-    std::fs::write(&path, signed_package(&desktop, "focus", "1.1.0", &["ui.add"], "return 2")).unwrap();
-    let checked = call(&f.plugins, methods::CHECK_PLUGIN_UPDATES, serde_json::json!({})).await.unwrap();
-    let found = &checked["updates"][0];
-    assert!(found.get("refused").is_none(), "{checked}");
-    assert_eq!(found["new_key"], true, "{checked}");
-    let updated = call(&f.plugins, methods::UPDATE_PLUGIN, serde_json::json!({ "id": "focus" })).await.unwrap();
-    assert_eq!((updated["update"].as_bool(), updated["waiting"].as_bool()), (Some(true), Some(true)), "{updated}");
-    let waiting = item(&f.plugins, "focus").await;
-    assert_eq!((waiting["version"].as_str(), waiting["status"].as_str()), (Some("1.1.0"), Some("pending")));
-    assert_eq!(waiting["allowed"], serde_json::json!(["ui.add"]));
-    call(&f.plugins, methods::DECIDE_PLUGIN, serde_json::json!({ "id": "focus", "allow": true, "hash": waiting["hash"] }))
-        .await
-        .unwrap();
-    assert_eq!(item(&f.plugins, "focus").await["status"], "on");
-
-    fake.keys.lock().unwrap().insert(
-        desktop.public(),
-        Lookup::Found { username: Some("ada".into()), mine: false, revoked: true, verified: Some(false) },
-    );
-    let phone = someone(&f, &fake, "ada");
-    let path = package_file(&f, "focus-2.zeron-plugin", &signed_package(&phone, "focus", "1.2.0", &["ui.add"], "return 3"));
-    let again = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
-    assert_eq!((again["plugin"]["version"].as_str(), again["waiting"].as_bool()), (Some("1.2.0"), Some(true)), "{again}");
-
-    let eve = someone(&f, &fake, "eve");
-    let stolen = someone(&f, &fake, "ada");
-    fake.keys.lock().unwrap().insert(
-        stolen.public(),
-        Lookup::Found { username: Some("ada".into()), mine: false, revoked: true, verified: Some(false) },
-    );
-    let unchecked = someone(&f, &fake, "ada");
-    for (key, offline) in [(&eve, false), (&stolen, false), (&unchecked, true)] {
-        fake.unreachable.store(offline, std::sync::atomic::Ordering::SeqCst);
-        let path = package_file(&f, "focus-x.zeron-plugin", &signed_package(key, "focus", "9.0.0", &["ui.add"], "return 9"));
+    let path = package_file(&f, "focus.zeron-plugin", &signed_package(&someone(), "focus", "1.0.0", &["ui.add"], "return 1"));
+    call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap();
+    let own = signing::load_or_create_key(&f.data).unwrap();
+    for key in [someone(), own] {
+        std::fs::write(&path, signed_package(&key, "focus", "9.0.0", &["ui.add"], "return 9")).unwrap();
+        let checked = call(&f.plugins, methods::CHECK_PLUGIN_UPDATES, serde_json::json!({})).await.unwrap();
+        assert!(checked["updates"][0]["refused"].as_str().unwrap().contains("someone else"), "{checked}");
         let refused = call(&f.plugins, methods::INSTALL_PLUGIN, serde_json::json!({ "path": path })).await.unwrap_err();
         assert!(refused.contains("signed by someone else"), "{refused}");
     }
-    fake.unreachable.store(false, std::sync::atomic::Ordering::SeqCst);
-    assert_eq!(item(&f.plugins, "focus").await["version"], "1.2.0");
+    assert_eq!(item(&f.plugins, "focus").await["version"], "1.0.0");
 }
 
 #[tokio::test]
@@ -1308,8 +1213,7 @@ async fn plugins_removing_a_folder_that_squats_a_builtin_keeps_the_builtins() {
 #[tokio::test]
 async fn plugins_storage_and_removed_folders_go_with_the_plugin() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let storage = f.plugins.plugins_dir().join(".storage");
     std::fs::create_dir_all(&storage).unwrap();
     std::fs::write(storage.join("focus.json"), "{\"secret\":1}").unwrap();
@@ -1989,27 +1893,13 @@ async fn plugins_unavailable_user_root_recomputes_key_revocation_and_clears_snap
         return;
     }
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let (ada, _) = SigningKey::generate().unwrap();
-    fake.keys.lock().unwrap().insert(
-        ada.public(),
-        Lookup::Found {
-            username: Some("ada".into()),
-            mine: false,
-            revoked: false,
-            verified: None,
-        },
-    );
-    f.plugins.set_directory(fake.clone());
-    f.plugins.set_account(|| Some("user-1".into()));
+    let own = signing::load_or_create_key(&f.data).unwrap();
     write_plugin(
         f.plugins.plugins_dir(),
         "focus",
         serde_json::json!({ "permissions": ["ui.add"] }),
-        Some(&ada),
+        Some(&own),
     );
-    f.plugins.rescan().await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
     let known = item(&f.plugins, "focus").await;
     assert_eq!(known["status"], "pending");
     call(
@@ -2023,21 +1913,10 @@ async fn plugins_unavailable_user_root_recomputes_key_revocation_and_clears_snap
     assert_eq!(active["status"], "on");
     assert!(active["snapshot"].as_str().is_some());
 
-    // Revoke Ada's key in cache, then make `<data>/plugins` unreadable (0o000).
-    // Preserved user entries MUST recompute authorization and clear snapshot.
-    lock(&f.plugins.inner.cache).0.insert(
-        ada.public(),
-        keys::CachedKey::from_lookup(
-            &Lookup::Found {
-                username: Some("ada".into()),
-                mine: false,
-                revoked: true,
-                verified: Some(false),
-            },
-            "user-1",
-            now_secs(),
-        ),
-    );
+    // Replace the key it was signed with, then make `<data>/plugins` unreadable
+    // (0o000). Preserved user entries MUST recompute authorization and clear
+    // snapshot.
+    signing::rotate_key(&f.data).unwrap();
     let mut locked = std::fs::metadata(f.plugins.plugins_dir()).unwrap().permissions();
     locked.set_mode(0o000);
     std::fs::set_permissions(f.plugins.plugins_dir(), locked).unwrap();
@@ -4237,8 +4116,7 @@ async fn plugins_install_waits_for_a_missing_initialized_root() {
 #[tokio::test]
 async fn plugins_git_update_check_does_not_recreate_missing_root() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let repo = f.data.join("repo-missing-root");
     let folder = repo.join("plugins/focus");
     let publish = |version: &str, body: &str| {
@@ -4324,7 +4202,6 @@ async fn plugins_git_update_check_does_not_recreate_missing_root() {
         refused: None,
         source: Some(fetched.1),
         digest_diff: None,
-        new_key: false,
     };
     assert!(install::keep_found(f.plugins.plugins_dir(), "focus", &found, Some(&fetched.0)).is_err());
     assert!(
@@ -4559,7 +4436,6 @@ async fn plugins_unreadable_source_json_preserves_prior_source_and_recovers() {
         refused: None,
         source: None,
         digest_diff: None,
-        new_key: false,
     };
     install::keep_found(f.plugins.plugins_dir(), "sourced", &found, None).unwrap();
     std::fs::set_permissions(&source_path, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -6428,74 +6304,6 @@ async fn plugins_round24_revocation_epoch_deferred_state_and_scrub_invariants() 
         restarted.shutdown().await;
     }
 
-    // 3. Finding #3: Registration discovering `RegisterError::Revoked` MUST
-    //    route through the same revocation-epoch + outside-sandbox reset
-    //    protocol BEFORE rotating the key and re-signing owned plugins.
-    {
-        let f3 = fixture();
-        let dir3 = setup_owned_outside_plugin(&f3, "reg-revoked").await;
-        let old_key = signing::load_key(&f3.data).unwrap().public();
-        let _ = std::fs::remove_file(f3.data.join(super::keys::REGISTRATION_FILE));
-        let fake = Arc::new(FakeDirectory::default());
-        fake.register_answers
-            .lock()
-            .unwrap()
-            .extend([Err(super::keys::RegisterError::Revoked), Ok(())]);
-        f3.plugins.set_directory(fake.clone());
-        f3.plugins.set_account(|| Some("acct-1".to_owned()));
-
-        #[cfg(unix)]
-        if unsafe { libc::geteuid() } != 0 {
-            use std::os::unix::fs::PermissionsExt as _;
-            let ro_fake = Arc::new(FakeDirectory::default());
-            ro_fake
-                .register_answers
-                .lock()
-                .unwrap()
-                .push(Err(super::keys::RegisterError::Revoked));
-            std::fs::set_permissions(&f3.data, std::fs::Permissions::from_mode(0o555)).unwrap();
-            f3.plugins
-                .register_key_through(ro_fake.as_ref(), "acct-1")
-                .await;
-            assert_eq!(
-                signing::load_key(&f3.data).map(|k| k.public()),
-                Some(old_key.clone()),
-                "registration revocation with unwritable data_dir must NOT rotate key"
-            );
-            std::fs::set_permissions(&f3.data, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-
-        f3.plugins
-            .register_key_through(fake.as_ref(), "acct-1")
-            .await;
-        assert_eq!(super::read_revocation_epoch(&f3.data).unwrap(), 1);
-        let new_key = signing::load_key(&f3.data).unwrap().public();
-        assert_ne!(new_key, old_key);
-        assert_eq!(
-            scan::inspect(&dir3, true).sig,
-            SigCheck::Valid(new_key.clone()),
-            "owned plugin should be re-signed with rotated key"
-        );
-        f3.plugins.rescan().await;
-        let after = item(&f3.plugins, "reg-revoked").await;
-        assert!(
-            !after["allowed"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|v| v.as_str() == Some("messages.send")),
-            "registration-discovered revocation must strip messages.send: {after}"
-        );
-        let disk3 = super::status::State::load(f3.plugins.plugins_dir());
-        assert_eq!(disk3.revocation_epoch, 1);
-        assert!(
-            !disk3
-                .decisions
-                .get("reg-revoked")
-                .is_some_and(|d| d.permissions.iter().any(|p| p == "messages.send"))
-        );
-    }
-
     // 4. Finding #4: Consuming a rollback journal MUST discard any older
     //    deferred state for that root so a subsequent switch away and back
     //    never resurrects grants the journal removed.
@@ -6750,21 +6558,8 @@ async fn plugins_round24_revocation_epoch_deferred_state_and_scrub_invariants() 
         assert_eq!(super::record_key_revocation_epoch(&f8.data).unwrap(), 1);
         let new_key = signing::rotate_key(&f8.data).unwrap().public();
         assert_ne!(new_key, old_key);
-        super::keys::Registration {
-            registered_for: Some("acct-boot".into()),
-            key: Some(new_key.clone()),
-        }
-        .save(&f8.data);
 
-        let fake8 = Arc::new(FakeDirectory::default());
-        fake8
-            .keys
-            .lock()
-            .unwrap()
-            .insert(new_key.clone(), FakeDirectory::found(Some("me"), true));
         let restarted8 = Plugins::new(&f8.data, "dev-1");
-        restarted8.set_directory(fake8);
-        restarted8.set_account(|| Some("acct-boot".to_owned()));
         assert!(
             lock(&restarted8.inner.deferred_resign).contains("boot-own"),
             "startup with behind-epoch readable state must seed deferred_resign"
@@ -7062,11 +6857,6 @@ async fn plugins_round25_set_off_race_pinned_scan_root_pin_and_resign_durability
         let new_signing_key = signing::rotate_key(&f4.data).unwrap();
         let new_pub = new_signing_key.public();
         assert_ne!(new_pub, old_pub);
-        super::keys::Registration {
-            registered_for: Some("acct-r25".into()),
-            key: Some(new_pub.clone()),
-        }
-        .save(&f4.data);
 
         // Persist `.state.json` with `revocation_epoch == epoch` already synced
         // (simulating crash AFTER epoch persistence and BEFORE manifest re-sign).
@@ -7079,15 +6869,7 @@ async fn plugins_round25_set_off_race_pinned_scan_root_pin_and_resign_durability
         }
         st.save(f4.plugins.plugins_dir()).unwrap();
 
-        let fake4 = Arc::new(FakeDirectory::default());
-        fake4
-            .keys
-            .lock()
-            .unwrap()
-            .insert(new_pub.clone(), FakeDirectory::found(Some("me"), true));
         let restarted = Plugins::new(&f4.data, "dev-1");
-        restarted.set_directory(fake4);
-        restarted.set_account(|| Some("acct-r25".to_owned()));
         assert!(
             lock(&restarted.inner.deferred_resign).contains("crash-own"),
             "startup (with_persisted_pending={with_persisted_pending}) must queue owned plugin whose manifest still carries the revoked key"
@@ -7380,11 +7162,6 @@ async fn plugins_round26_retention_pin_resign_races_missing_key_legacy_reload_an
         let new_key = signing::rotate_key(&f4.data).unwrap();
         let new_pub = new_key.public();
         assert_ne!(new_pub, old_pub);
-        super::keys::Registration {
-            registered_for: Some("acct-r26".into()),
-            key: Some(new_pub.clone()),
-        }
-        .save(&f4.data);
 
         let mut legacy_state = super::status::State::load(f4.plugins.plugins_dir());
         legacy_state.revocation_epoch = epoch;
@@ -7394,15 +7171,7 @@ async fn plugins_round26_retention_pin_resign_races_missing_key_legacy_reload_an
         // Make `.state.json` temporarily corrupt/unreadable at startup!
         std::fs::write(&state_path, b"{corrupt").unwrap();
 
-        let fake4 = Arc::new(FakeDirectory::default());
-        fake4
-            .keys
-            .lock()
-            .unwrap()
-            .insert(new_pub.clone(), FakeDirectory::found(Some("me"), true));
         let restarted = Plugins::new(&f4.data, "dev-1");
-        restarted.set_directory(fake4);
-        restarted.set_account(|| Some("acct-r26".to_owned()));
         assert!(
             restarted
                 .inner
@@ -8184,50 +7953,7 @@ async fn plugins_stale_epoch_read_cannot_clear_newer_read_failure() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn plugins_registration_revocation_advances_live_epoch_before_replacement_register_completes() {
-    struct BlockingReplacementDir {
-        calls: std::sync::atomic::AtomicUsize,
-        attempt2_entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
-        attempt2_release: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
-    }
-
-    #[async_trait::async_trait]
-    impl super::keys::KeyDirectory for BlockingReplacementDir {
-        async fn lookup(&self, _key: &str) -> Result<super::keys::Lookup, String> {
-            Ok(super::keys::Lookup::Unknown)
-        }
-
-        async fn register(
-            &self,
-            _key: &str,
-            _device_id: &str,
-            _proof: &str,
-            _step_up: Option<&str>,
-        ) -> Result<(), super::keys::RegisterError> {
-            let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if n == 0 {
-                Err(super::keys::RegisterError::Revoked)
-            } else {
-                if let Some(tx) = self.attempt2_entered.lock().unwrap().take() {
-                    let _ = tx.send(());
-                }
-                let rx = self.attempt2_release.lock().unwrap().take();
-                if let Some(rx) = rx {
-                    let _ = rx.await;
-                }
-                Ok(())
-            }
-        }
-
-        async fn revoke(&self, _key: &str) -> Result<(), String> {
-            Ok(())
-        }
-
-        async fn keys_since(&self, _since: i64) -> Result<(Vec<super::keys::KeyRow>, i64), String> {
-            Ok((Vec::new(), 0))
-        }
-    }
-
+async fn plugins_a_scan_begun_before_the_key_was_revoked_never_publishes_its_grants() {
     let f = fixture();
     let plugins_dir = f.data.join("plugins");
     write_plugin(
@@ -8246,7 +7972,7 @@ async fn plugins_registration_revocation_advances_live_epoch_before_replacement_
     assert_ne!(entry0.item.status, super::status::Status::On);
 
     // Record epoch-0 consent right before starting an epoch-0 scan that will
-    // race with `register_key_through` observing `RegisterError::Revoked`.
+    // race with the key being revoked.
     let decision = entry0.facts().record(true);
     {
         let mut state = f.plugins.inner.state.lock().unwrap();
@@ -8294,68 +8020,47 @@ async fn plugins_registration_revocation_advances_live_epoch_before_replacement_
         .await
         .expect("epoch-0 scan paused right before snapshot publication");
 
-    // Start registration whose first attempt receives `RegisterError::Revoked`
-    // and whose replacement-key attempt stays held open on the network.
-    let (attempt2_entered_tx, attempt2_entered_rx) = tokio::sync::oneshot::channel();
-    let (attempt2_release_tx, attempt2_release_rx) = tokio::sync::oneshot::channel();
-    let dir = std::sync::Arc::new(BlockingReplacementDir {
-        calls: std::sync::atomic::AtomicUsize::new(0),
-        attempt2_entered: std::sync::Mutex::new(Some(attempt2_entered_tx)),
-        attempt2_release: std::sync::Mutex::new(Some(attempt2_release_rx)),
-    });
-    let reg_plugins = f.plugins.clone();
-    let reg_dir = dir.clone();
-    let reg_task = tokio::spawn(async move {
-        reg_plugins
-            .register_key_through(reg_dir.as_ref(), "acct-1")
-            .await;
-    });
+    // Revoke the key while that scan is held: the live epoch advances at once,
+    // and the rest waits for the scan to let go.
+    let revoking = f.plugins.clone();
+    let revoked_key = old_key.public();
+    let revoke_task = tokio::spawn(async move { revoking.own_key_revoked(&revoked_key).await });
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while f.plugins.inner.revocation_epoch.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the live revocation epoch advances while a scan is in flight");
+    assert!(!revoke_task.is_finished(), "the reset waits for the scan");
 
-    // Wait until replacement registration is actively pending (so attempt 1 has
-    // already observed `Revoked`, recorded the epoch, and rotated the key).
-    attempt2_entered_rx
-        .await
-        .expect("replacement key registration entered attempt 2");
-    assert_eq!(
-        f.plugins
-            .inner
-            .revocation_epoch
-            .load(std::sync::atomic::Ordering::SeqCst),
-        1,
-        "live revocation epoch must advance before awaiting replacement registration"
-    );
-
-    // Release the stale epoch-0 scan WHILE replacement registration is STILL pending:
-    // it must discard the stale epoch-0 `Status::On` grant and never publish it.
+    // Release the stale epoch-0 scan: it must discard the stale epoch-0 `Status::On` grant and never publish it.
     scan_release_tx.send(()).unwrap();
     scan_task.await.unwrap();
     tokio::task::yield_now().await;
 
     assert!(
         !saw_on.load(std::sync::atomic::Ordering::SeqCst),
-        "watchers must NEVER see stale epoch-0 grants while replacement registration is pending"
+        "watchers must NEVER see stale epoch-0 grants once the key is revoked"
     );
     let published = item(&f.plugins, "my-files").await;
     assert_ne!(
         published["status"], "on",
-        "revoked outside-sandbox grant must be stripped before replacement registration finishes: {published}"
+        "revoked outside-sandbox grant must be stripped: {published}"
     );
     assert!(
         published.get("snapshot").is_none() || published["snapshot"].is_null(),
-        "revoked plugin must not publish a snapshot while replacement registration is pending: {published}"
+        "revoked plugin must not publish a snapshot: {published}"
     );
 
-    // Now allow replacement registration to complete and confirm the durable
-    // revocation reset + re-sign still ran even though the live epoch was
-    // already bumped during registration.
-    attempt2_release_tx.send(()).unwrap();
-    reg_task.await.unwrap();
+    // The durable reset and re-sign still ran.
+    assert!(revoke_task.await.unwrap());
     watcher.abort();
 
     let persisted = State::load(&plugins_dir);
     assert_eq!(
         persisted.revocation_epoch, 1,
-        "durable state revocation_epoch must advance after registration revocation"
+        "durable state revocation_epoch must advance after the key is revoked"
     );
     assert!(
         persisted
@@ -8368,55 +8073,12 @@ async fn plugins_registration_revocation_advances_live_epoch_before_replacement_
     assert_ne!(
         new_key.public(),
         old_key.public(),
-        "signing key must have rotated after RegisterError::Revoked"
+        "signing key must be replaced once revoked"
     );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn plugins_registration_revocation_immediately_withdraws_already_published_grants_before_retry_completes() {
-    struct BlockingReplacementDir {
-        calls: std::sync::atomic::AtomicUsize,
-        attempt2_entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
-        attempt2_release: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
-    }
-
-    #[async_trait::async_trait]
-    impl super::keys::KeyDirectory for BlockingReplacementDir {
-        async fn lookup(&self, _key: &str) -> Result<super::keys::Lookup, String> {
-            Ok(super::keys::Lookup::Unknown)
-        }
-
-        async fn register(
-            &self,
-            _key: &str,
-            _device_id: &str,
-            _proof: &str,
-            _step_up: Option<&str>,
-        ) -> Result<(), super::keys::RegisterError> {
-            let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if n == 0 {
-                Err(super::keys::RegisterError::Revoked)
-            } else {
-                if let Some(tx) = self.attempt2_entered.lock().unwrap().take() {
-                    let _ = tx.send(());
-                }
-                let rx = self.attempt2_release.lock().unwrap().take();
-                if let Some(rx) = rx {
-                    let _ = rx.await;
-                }
-                Ok(())
-            }
-        }
-
-        async fn revoke(&self, _key: &str) -> Result<(), String> {
-            Ok(())
-        }
-
-        async fn keys_since(&self, _since: i64) -> Result<(Vec<super::keys::KeyRow>, i64), String> {
-            Ok((Vec::new(), 0))
-        }
-    }
-
+async fn plugins_revoking_the_key_immediately_withdraws_already_published_grants() {
     let f = fixture();
     let plugins_dir = f.data.join("plugins");
     write_plugin(
@@ -8442,7 +8104,7 @@ async fn plugins_registration_revocation_immediately_withdraws_already_published
         state.decisions.insert("my-power".into(), decision);
         state.save(&plugins_dir).unwrap();
     }
-    // Publish the live epoch-0 `Status::On` grant BEFORE registration runs.
+    // Publish the live epoch-0 `Status::On` grant BEFORE the key is revoked.
     f.plugins.rescan().await;
     let live_before = f.plugins.entry("my-power").unwrap();
     assert_eq!(live_before.item.status, super::status::Status::On);
@@ -8454,30 +8116,16 @@ async fn plugins_registration_revocation_immediately_withdraws_already_published
     let mut rx = f.plugins.inner.list_tx.subscribe();
     let _ = rx.borrow_and_update();
 
-    let (attempt2_entered_tx, attempt2_entered_rx) = tokio::sync::oneshot::channel();
-    let (attempt2_release_tx, attempt2_release_rx) = tokio::sync::oneshot::channel();
-    let dir = std::sync::Arc::new(BlockingReplacementDir {
-        calls: std::sync::atomic::AtomicUsize::new(0),
-        attempt2_entered: std::sync::Mutex::new(Some(attempt2_entered_tx)),
-        attempt2_release: std::sync::Mutex::new(Some(attempt2_release_rx)),
-    });
-    let reg_plugins = f.plugins.clone();
-    let reg_dir = dir.clone();
-    let reg_task = tokio::spawn(async move {
-        reg_plugins
-            .register_key_through(reg_dir.as_ref(), "acct-1")
-            .await;
-    });
+    // Hold `scan_lock`, so nothing but the revocation itself can publish.
+    let scan_guard = Arc::clone(&f.plugins.inner.scan_lock).lock_owned().await;
+    let revoking = f.plugins.clone();
+    let revoked_key = old_key.public();
+    let revoke_task = tokio::spawn(async move { revoking.own_key_revoked(&revoked_key).await });
 
-    // Wait until replacement registration is pending — with NO concurrent rescan running!
-    attempt2_entered_rx
-        .await
-        .expect("replacement registration entered attempt 2");
-
-    // Watchers MUST have already received an immediate withdrawal frame!
+    // Watchers MUST receive an immediate withdrawal frame!
     tokio::time::timeout(std::time::Duration::from_secs(2), rx.changed())
         .await
-        .expect("watch stream must publish immediate withdrawal before replacement register returns")
+        .expect("watch stream must publish the withdrawal at once")
         .unwrap();
     let frame = rx.borrow_and_update().clone();
     let row = frame["plugins"]
@@ -8496,20 +8144,19 @@ async fn plugins_registration_revocation_immediately_withdraws_already_published
     );
 
     // Permission readers and tools MUST also immediately deny the revoked grants
-    // while replacement registration is still pending.
+    // while the durable reset still waits.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !f.plugins.tools_value()["tools"].as_array().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("tools from a revoked outside-sandbox plugin must be withdrawn");
     let live_during = f.plugins.entry("my-power").unwrap();
     assert_eq!(live_during.item.status, super::status::Status::Pending);
     assert!(!live_during.allows("messages.send"));
     assert!(!live_during.allows("devices"));
     assert!(live_during.item.snapshot.is_none());
-    assert!(
-        f.plugins.tools_value()["tools"]
-            .as_array()
-            .unwrap()
-            .is_empty(),
-        "tools from revoked outside-sandbox plugin must be withdrawn before retry completes"
-    );
-
     // Defense-in-depth: even if an old-epoch snapshot entry were still present
     // in `snapshot` with `Status::On`, permission readers must reject it when
     // `snap.revocation_epoch < live_epoch`.
@@ -8529,8 +8176,8 @@ async fn plugins_registration_revocation_immediately_withdraws_already_published
     assert!(read_stale.item.snapshot.is_none());
     assert!(f.plugins.tools_value()["tools"].as_array().unwrap().is_empty());
 
-    attempt2_release_tx.send(()).unwrap();
-    reg_task.await.unwrap();
+    drop(scan_guard);
+    assert!(revoke_task.await.unwrap());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -8585,7 +8232,7 @@ async fn plugins_shutdown_quiesces_detached_scan_and_prevents_post_shutdown_publ
         .unwrap_or(0);
 
     // Add a signed plugin from an unknown author so a post-shutdown scan would
-    // both publish a new list entry and try to spawn key lookups if unguarded.
+    // publish a new list entry if unguarded.
     let other_dir = f.data.join("other-key-dir");
     std::fs::create_dir_all(&other_dir).unwrap();
     let other_key = signing::load_or_create_key(&other_dir).unwrap();
@@ -8623,7 +8270,7 @@ async fn plugins_shutdown_quiesces_detached_scan_and_prevents_post_shutdown_publ
     );
 
     // Release the detached scan; shutdown must now complete without the scan
-    // publishing to snapshot/list_tx or spawning lookups.
+    // publishing to snapshot/list_tx.
     release_tx.send(()).unwrap();
     tokio::time::timeout(std::time::Duration::from_secs(5), shutdown_task)
         .await
@@ -8643,10 +8290,6 @@ async fn plugins_shutdown_quiesces_detached_scan_and_prevents_post_shutdown_publ
             .iter()
             .any(|p| p["id"] == "late-scan-plugin"),
         "detached scan drained during shutdown must not publish new entries"
-    );
-    assert!(
-        f.plugins.inner.lookups.lock().unwrap().is_empty(),
-        "detached scan drained during shutdown must not spawn lookups"
     );
     assert!(
         f.plugins.inner.user_root_pin.lock().unwrap().is_none(),
@@ -8822,8 +8465,7 @@ async fn plugins_cancelled_reinstall_stays_inside_shutdown_barrier_and_preserves
     // Part A: cancelling a reinstall RPC after the existing directory has been
     // moved aside keeps `scan_lock` held across commit until shutdown drains.
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let pkg_path = package_file(
         &f,
         "reinstall-pkg.zeron-plugin",
@@ -8906,8 +8548,7 @@ async fn plugins_cancelled_reinstall_stays_inside_shutdown_barrier_and_preserves
     // Part B: if state update fails during reinstall, both the prior directory
     // AND prior approval decision are preserved cleanly.
     let f2 = fixture();
-    let fake2 = Arc::new(FakeDirectory::default());
-    let ada2 = someone(&f2, &fake2, "ada");
+    let ada2 = someone();
     let pkg_path2 = package_file(
         &f2,
         "rollback-pkg.zeron-plugin",
@@ -9117,8 +8758,7 @@ async fn plugins_reinstall_rolls_back_in_original_root_when_root_moves_after_mov
     // and before `install_in_pinned` runs. Install fails -> rollback MUST restore
     // `move-rollback` inside displaced Root A while leaving replacement Root B untouched.
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let pkg_path = package_file(
         &f,
         "move-rollback.zeron-plugin",
@@ -9185,8 +8825,7 @@ async fn plugins_reinstall_rolls_back_in_original_root_when_root_moves_after_mov
     // and BEFORE `try_update_state_in_pinned` runs. State update fails -> rollback MUST
     // restore v1.0.0 inside displaced Root A without touching Root B.
     let f2 = fixture();
-    let fake2 = Arc::new(FakeDirectory::default());
-    let ada2 = someone(&f2, &fake2, "ada");
+    let ada2 = someone();
     let pkg_path2 = package_file(
         &f2,
         "move-rollback2.zeron-plugin",
@@ -9243,9 +8882,8 @@ async fn plugins_reinstall_rolls_back_in_original_root_when_root_moves_after_mov
 #[tokio::test]
 async fn plugins_reinstall_rejects_stale_target_replaced_during_fetch() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
-    let bob = someone(&f, &fake, "bob");
+    let ada = someone();
+    let bob = someone();
     let pkg_a = package_file(
         &f,
         "source-a.zeron-plugin",
@@ -9296,7 +8934,7 @@ async fn plugins_reinstall_rejects_stale_target_replaced_during_fetch() {
             version: "1.0.0".into(),
             installed_at: 200,
         };
-        install::install(&plugins_dir, &parsed_b, &src_b, None).unwrap();
+        install::install(&plugins_dir, &parsed_b, &src_b).unwrap();
         plugins_for_hook
             .update_state(|state| {
                 state.decisions.insert(
@@ -9344,8 +8982,7 @@ async fn plugins_reinstall_rejects_stale_target_replaced_during_fetch() {
 #[tokio::test]
 async fn plugins_reinstall_rollback_preserves_externally_replaced_folder_and_keeps_backup() {
     let f = fixture();
-    let fake = Arc::new(FakeDirectory::default());
-    let ada = someone(&f, &fake, "ada");
+    let ada = someone();
     let pkg_path = package_file(
         &f,
         "rollback-conflict.zeron-plugin",
@@ -9432,8 +9069,7 @@ async fn plugins_reinstall_verifies_moved_aside_dir_and_preserves_in_place_edits
     // Case 1 (f_3): External folder replacement between pre-move check and forward move
     // must abort reinstall without moving aside or deleting the replacement folder.
     let f1 = fixture();
-    let fake1 = Arc::new(FakeDirectory::default());
-    let ada1 = someone(&f1, &fake1, "ada");
+    let ada1 = someone();
     let pkg1 = package_file(
         &f1,
         "forward-swap.zeron-plugin",
@@ -9479,8 +9115,7 @@ async fn plugins_reinstall_verifies_moved_aside_dir_and_preserves_in_place_edits
     // check and forward move is detected after moving to `.incoming` and restored without
     // publishing the fetched package or deleting the edit.
     let f2 = fixture();
-    let fake2 = Arc::new(FakeDirectory::default());
-    let ada2 = someone(&f2, &fake2, "ada");
+    let ada2 = someone();
     let pkg2 = package_file(
         &f2,
         "forward-edit.zeron-plugin",
@@ -9526,8 +9161,7 @@ async fn plugins_reinstall_verifies_moved_aside_dir_and_preserves_in_place_edits
     // modified contents, preserve the edited directory in place, keep the v1 backup in
     // `.incoming/`, and report where both copies were kept.
     let f3 = fixture();
-    let fake3 = Arc::new(FakeDirectory::default());
-    let ada3 = someone(&f3, &fake3, "ada");
+    let ada3 = someone();
     let pkg3 = package_file(
         &f3,
         "rollback-edit.zeron-plugin",
@@ -9596,9 +9230,8 @@ async fn plugins_reinstall_verifies_moved_aside_dir_and_preserves_in_place_edits
     // decisions, leave the replacement folder, saved decision, and `.incoming` backup intact,
     // and return a conflict error instead of reporting success.
     let f4 = fixture();
-    let fake4 = Arc::new(FakeDirectory::default());
-    let ada4 = someone(&f4, &fake4, "ada");
-    let bob4 = someone(&f4, &fake4, "bob");
+    let ada4 = someone();
+    let bob4 = someone();
     let pkg4 = package_file(
         &f4,
         "commit-swap.zeron-plugin",
@@ -9645,7 +9278,7 @@ async fn plugins_reinstall_verifies_moved_aside_dir_and_preserves_in_place_edits
             version: "2.0.0".into(),
             installed_at: 300,
         };
-        install::install(&plugins_dir4, &parsed_bob, &src_bob, None).unwrap();
+        install::install(&plugins_dir4, &parsed_bob, &src_bob).unwrap();
     }));
 
     let err4 = call(
@@ -9671,7 +9304,7 @@ async fn plugins_reinstall_verifies_moved_aside_dir_and_preserves_in_place_edits
         .get("commit-swap")
         .expect("saved decision must not be cleared when committed dir changed externally");
     assert!(decision4.allowed);
-    assert_eq!(decision4.author_key.as_deref(), Some(ada4.public().as_str()));
+    assert_eq!(decision4.content_hash.as_deref(), installed4["plugin"]["hash"].as_str());
     let backups4: Vec<PathBuf> = std::fs::read_dir(f4.plugins.plugins_dir().join(install::INCOMING_DIR))
         .unwrap()
         .filter_map(Result::ok)
@@ -9694,50 +9327,7 @@ async fn plugins_reinstall_verifies_moved_aside_dir_and_preserves_in_place_edits
 }
 
 #[tokio::test]
-async fn plugins_install_rechecks_ownership_when_plugin_is_signed_during_lookup() {
-    struct PausingDirectory {
-        entered: Arc<tokio::sync::Notify>,
-        release: Arc<tokio::sync::Notify>,
-        pause_once: std::sync::atomic::AtomicBool,
-    }
-
-    #[async_trait::async_trait]
-    impl super::keys::KeyDirectory for PausingDirectory {
-        async fn lookup(&self, _key: &str) -> Result<super::keys::Lookup, String> {
-            if self
-                .pause_once
-                .swap(false, std::sync::atomic::Ordering::SeqCst)
-            {
-                self.entered.notify_one();
-                self.release.notified().await;
-            }
-            Ok(super::keys::Lookup::Found {
-                username: Some("me".into()),
-                mine: true,
-                revoked: false,
-                verified: None,
-            })
-        }
-
-        async fn register(
-            &self,
-            _key: &str,
-            _device_id: &str,
-            _proof: &str,
-            _step_up: Option<&str>,
-        ) -> Result<(), super::keys::RegisterError> {
-            Ok(())
-        }
-
-        async fn revoke(&self, _key: &str) -> Result<(), String> {
-            Ok(())
-        }
-
-        async fn keys_since(&self, _since: i64) -> Result<(Vec<super::keys::KeyRow>, i64), String> {
-            Ok((Vec::new(), 0))
-        }
-    }
-
+async fn plugins_install_rechecks_ownership_once_it_holds_the_scan_lock() {
     let f = fixture();
     let scratch_dir = tempfile::tempdir().unwrap();
     let other_key = signing::load_or_create_key(scratch_dir.path()).unwrap();
@@ -9761,48 +9351,26 @@ async fn plugins_install_rechecks_ownership_when_plugin_is_signed_during_lookup(
         &signed_package(&other_key, "own-race", "1.1.0", &["ui.add"], "return 'v2-overwrite'"),
     );
 
-    // Install pausing directory so the incoming v2 install pauses in `resolve_now`
-    // AFTER passing the initial `!entry.item.own` check and BEFORE acquiring `scan_lock`.
-    let entered = Arc::new(tokio::sync::Notify::new());
-    let release = Arc::new(tokio::sync::Notify::new());
-    f.plugins.set_account(|| Some("acct-own-race".to_owned()));
-    f.plugins.set_directory(Arc::new(PausingDirectory {
-        entered: Arc::clone(&entered),
-        release: Arc::clone(&release),
-        pause_once: std::sync::atomic::AtomicBool::new(true),
+    // It becomes yours after the install looked at it and before it holds the
+    // scan lock: the install MUST recheck and refuse to overwrite it.
+    let signing_meanwhile = f.plugins.clone();
+    *lock(&f.plugins.inner.install_before_lock_hook) = Some(Box::new(move || {
+        signing_meanwhile
+            .update_state(|state| {
+                state.own.insert("own-race".into());
+            })
+            .unwrap();
     }));
-
-    let plugins_for_install = f.plugins.clone();
-    let v2_path = v2_pkg.clone();
-    let install_task = tokio::spawn(async move {
-        call(
-            &plugins_for_install,
-            methods::INSTALL_PLUGIN,
-            serde_json::json!({ "path": v2_path }),
-        )
-        .await
-    });
-
-    // Wait until `install_package_keeping` is paused inside `resolve_now`.
-    entered.notified().await;
-
-    // Mark the installed plugin editable via SIGN_PLUGIN while install awaits lookup.
-    let signed = call(
+    let err = call(
         &f.plugins,
-        methods::SIGN_PLUGIN,
-        serde_json::json!({ "id": "own-race" }),
+        methods::INSTALL_PLUGIN,
+        serde_json::json!({ "path": v2_pkg }),
     )
     .await
-    .unwrap();
-    assert_eq!(signed["own"], true);
-
-    // Release the paused lookup: install MUST recheck ownership under `scan_lock`
-    // and refuse to overwrite the now-owned plugin.
-    release.notify_one();
-    let err = install_task.await.unwrap().unwrap_err();
+    .unwrap_err();
     assert!(
         err.contains("You're making a plugin called own-race on this device"),
-        "expected ownership refusal after concurrent SIGN_PLUGIN, got: {err}"
+        "expected ownership refusal, got: {err}"
     );
     assert_eq!(
         std::fs::read_to_string(f.plugins.plugins_dir().join("own-race").join("init.luau")).unwrap(),

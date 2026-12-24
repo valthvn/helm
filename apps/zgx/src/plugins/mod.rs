@@ -2119,7 +2119,7 @@ impl Bridge {
             if let (Some(id), Some(words)) = (notice["id"].as_str(), notice["words"].as_str())
                 && self.told.borrow_mut().insert(format!("key-notice:{id}"))
             {
-                host_bar::notice(host_bar::Notice::key(notice["kind"].as_str().unwrap_or(""), notice["device"].as_str(), words));
+                host_bar::notice(host_bar::Notice::key(notice["kind"].as_str().unwrap_or(""), words));
             }
         }
         // One removed, or put back from elsewhere under the same id, starts

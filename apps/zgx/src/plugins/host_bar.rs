@@ -51,23 +51,15 @@ impl Notice {
         }
     }
 
-    pub fn key(kind: &str, device: Option<&str>, words: &str) -> Self {
-        let here = if cfg!(target_os = "macos") { "This Mac's" } else { "This device's" };
+    pub fn key(kind: &str, words: &str) -> Self {
         let (title, body) = match kind {
-            "key_added" => (
-                "New signing key".to_owned(),
-                format!(
-                    "Added to your account on {}. If it wasn't you, revoke it in Settings → Account.",
-                    device.filter(|d| !d.trim().is_empty()).unwrap_or("another device")
-                ),
-            ),
             "own_key_revoked" => (
-                "Signing key revoked".to_owned(),
-                format!("{here} key was revoked on another device. Sign in again for a new one, then allow your plugins again."),
+                "Signing key revoked",
+                "This computer's plugin signing key was replaced. Allow your own plugins again to give them back their powers.",
             ),
-            _ => ("Signing keys".to_owned(), words.to_owned()),
+            _ => ("Signing keys", words),
         };
-        Notice { title, body, tone: Tone::Warning, action: None, stays: true }
+        Notice { title: title.to_owned(), body: body.to_owned(), tone: Tone::Warning, action: None, stays: true }
     }
 
     pub fn safe_at_launch(reason: preview::SafeReason) -> Self {
@@ -146,7 +138,7 @@ pub fn dev_toasts(cx: &mut WindowContext) -> Option<View> {
     preview::set(Some(preview::Preview { id: "inset".into(), name: "Inset".into() }));
     let chrome = toasts(&cx.ui.runtime, cx.ui.runtime.signal(zgx_script::Value::from("en")));
     notice(Notice::switched("Inset", false, true, true));
-    notice(Notice::key("key_added", Some("Wing's iPhone"), ""));
+    notice(Notice::key("own_key_revoked", ""));
     Some(chrome)
 }
 
@@ -733,15 +725,12 @@ mod tests {
         let back = Notice::switched("", true, false, false);
         assert_eq!((back.title.as_str(), back.action), ("Back to the default interface", None));
 
-        notice(Notice::key("key_added", Some("Wing's iPhone"), "…"));
-        notice(Notice::key("own_key_revoked", None, "…"));
+        notice(Notice::key("own_key_revoked", "…"));
         app.frames(6);
         let texts = app.texts().join("|");
-        assert!(texts.contains("New signing key") && texts.contains("Added to your account on Wing's iPhone. If it wasn't you, revoke it in Settings → Account."), "{texts}");
         assert!(texts.contains("Signing key revoked"), "{texts}");
         assert!(app.find("role:alert \"Signing key revoked\"").is_some(), "a warning is an alert");
-        assert_eq!(Notice::key("key_added", None, "").body, "Added to your account on another device. If it wasn't you, revoke it in Settings → Account.");
-        assert_eq!(Notice::key("other", None, "The engine's words.").body, "The engine's words.");
+        assert_eq!(Notice::key("other", "The engine's words.").body, "The engine's words.");
 
         notice(Notice::safe_at_launch(preview::SafeReason::Crashed));
         app.frames(6);
@@ -787,7 +776,7 @@ mod tests {
         app.frames(20);
         app.click("#shell-sidebar >> role:button \"Fix the build\"");
         app.frames(20);
-        notice(Notice::key("key_added", Some("Wing's iPhone"), ""));
+        notice(Notice::key("own_key_revoked", ""));
         assert!(app.host.run_command("fixture.toast") && app.host.run_command("fixture.toast"));
         for (w, h) in [(1240., 820.), (900., 600.)] {
             app.ui.scene.borrow_mut().resize(w, h);
@@ -795,7 +784,7 @@ mod tests {
             let host = bounds(&mut app, "#host-toasts");
             assert!((host.x + host.width - (w - OFF_CORNER)).abs() < 0.5, "{w}: 16 off the end: {host:?}");
             assert!((host.y + host.height - (h - OFF_CORNER)).abs() < 0.5, "{w}: 16 off the foot: {host:?}");
-            let (preview_card, key) = (card_of(&mut app, "Previewing Sleek"), card_of(&mut app, "New signing key"));
+            let (preview_card, key) = (card_of(&mut app, "Previewing Sleek"), card_of(&mut app, "Signing key revoked"));
             assert!(preview_card.y > key.y, "{w}: the preview's lowest");
             let ds = [card_of(&mut app, "Pushed to origin (1)"), card_of(&mut app, "Pushed to origin (2)")];
             for card in ds {
