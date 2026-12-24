@@ -1,6 +1,7 @@
 -- What becomes of a finished task's work: a bar over its conversation to keep it (into the project's branch), have it changed, or discard it.
 
 local ds = require("@ds")
+local Rule = require("@ds/dots").Rule
 local sessions = require("@account/sessions")
 local task_changes = require("@account/task_changes")
 local shared = require("@app/screens/chat/shared")
@@ -177,70 +178,71 @@ function M.Bar(which: () -> string?): Node
 		px = "$space.5",
 		pt = "$space.3",
 		justify = "center",
-		ui.row {
+		ui.column {
 			w_full = true,
 			max_w = function(): number
 				return prefs.conversation_width:get()
 			end,
-			flex_wrap = true,
-			gap = "$space.3",
-			px = "$space.4",
-			py = "$space.3",
-			items = "center",
-			rounded = "$radius.xl",
-			border = 1,
-			border_color = "$border",
-			bg = "$zeron.inset.bg",
-			ui.column {
-				grow = 1,
-				basis = 220,
-				min_w = 0,
-				live = "polite",
-				gap = "$zeron.space.hair",
-				ui.text { title, literal = true, wrap = true, text_size = "$font.size.md", weight = "$font.weight.medium", color = "$text.primary" },
-				ui.text { detail, literal = true, wrap = true, text_size = "$font.size.sm", color = "$text.secondary" },
-			},
+			Rule(),
 			ui.row {
-				shrink = 0,
-				gap = "$space.2",
+				w_full = true,
+				flex_wrap = true,
+				gap = "$space.3",
+				px = "$space.1",
+				py = "$space.3",
 				items = "center",
-				ui.show(function(): boolean
-					return met() == "conflict"
-				end, ds.Button {
-					ui.t("chat.outcome.conflict.ask"),
-					id = "task-merge",
-					tone = "accent",
-					size = "sm",
-					on_click = function()
-						local m = state().met
-						if m then
-							ask_to_merge(m)
-						end
-					end,
-				}),
-				ds.Button {
-					function(): string
-						return locale.s(if met() == "" then "chat.outcome.keep" else "chat.outcome.keep_again")
-					end,
-					id = "task-keep",
-					tone = "primary",
-					size = "sm",
-					disabled = busy,
-					on_click = act(M.keep),
+				ui.column {
+					grow = 1,
+					basis = 220,
+					min_w = 0,
+					live = "polite",
+					gap = "$zeron.space.hair",
+					ui.text { title, literal = true, wrap = true, text_size = "$font.size.md", weight = "$font.weight.medium", color = "$text.primary" },
+					ui.text { detail, literal = true, wrap = true, text_size = "$font.size.sm", color = "$text.secondary" },
 				},
-				ds.Button { ui.t("chat.outcome.change"), id = "task-change", tone = "secondary", size = "sm", disabled = busy, on_click = M.change },
-				ds.Button {
-					ui.t("chat.outcome.discard"),
-					id = "task-discard",
-					tone = "ghost",
-					size = "sm",
-					disabled = busy,
-					on_click = act(function(id: string)
-						discarding:set(id)
-						discard_open:set(true)
-					end),
+				ui.row {
+					shrink = 0,
+					gap = "$space.2",
+					items = "center",
+					ui.show(function(): boolean
+						return met() == "conflict"
+					end, ds.Button {
+						ui.t("chat.outcome.conflict.ask"),
+						id = "task-merge",
+						tone = "accent",
+						size = "sm",
+						on_click = function()
+							local m = state().met
+							if m then
+								ask_to_merge(m)
+							end
+						end,
+					}),
+					ds.Button {
+						function(): string
+							return locale.s(if met() == "" then "chat.outcome.keep" else "chat.outcome.keep_again")
+						end,
+						id = "task-keep",
+						tone = "primary",
+						size = "sm",
+						disabled = busy,
+						on_click = act(M.keep),
+					},
+					ds.Button { ui.t("chat.outcome.change"), id = "task-change", tone = "secondary", size = "sm", disabled = busy, on_click = M.change },
+					ds.Button {
+						ui.t("chat.outcome.discard"),
+						id = "task-discard",
+						tone = "ghost",
+						size = "sm",
+						disabled = busy,
+						on_click = act(function(id: string)
+							discarding:set(id)
+							discard_open:set(true)
+						end),
+					},
 				},
 			},
+			Rule(),
 		},
 	})
 end

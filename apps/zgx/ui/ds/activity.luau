@@ -1297,7 +1297,7 @@ return ui.component(function(props: Props): Node
 							Icon { name = "alt-arrow-right", size = 12 },
 						},
 				},
-				FadeText { title, roll = working, glide = false, grow = 1, text_size = "$font.size.sm" },
+				FadeText { title, roll = working, glide = false, grow = 1, text_size = "$font.size.xs", font = "$font.mono" },
 			}
 		),
 		ui.show(tree_made, Tree {}),

@@ -1,6 +1,7 @@
 -- Nemo's own conversation: opening it, the page before the first message, and the bar under its composer (Nemo's brain, and starting over).
 
 local ds = require("@ds")
+local Rule = require("@ds/dots").Rule
 local locale = require("@ds/locale")
 local api = require("@account/nemo")
 local route = require("@app/screens/shell/route")
@@ -274,13 +275,9 @@ local function ask_row(ask: api.Ask): Node
 		w_full = true,
 		flex_wrap = true,
 		gap = "$space.3",
-		px = "$space.4",
-		py = "$space.3",
+		px = "$space.1",
+		py = "$space.2",
 		items = "center",
-		rounded = "$radius.xl",
-		border = 1,
-		border_color = "$border",
-		bg = "$zeron.inset.bg",
 		ui.column {
 			grow = 1,
 			basis = 220,
@@ -352,11 +349,11 @@ function M.Asks(which: () -> string?): Node
 			max_w = function(): number
 				return prefs.conversation_width:get()
 			end,
-			gap = "$space.2",
+			Rule(),
 			ui.each(ids, function(id: string): Node
 				for _, ask in api.asks:peek() do
 					if ask.id == id then
-						return ask_row(ask)
+						return ui.column { w_full = true, ask_row(ask), Rule() }
 					end
 				end
 				return ui.div {}
