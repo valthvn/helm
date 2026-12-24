@@ -377,7 +377,10 @@ fn meet(docs: &mut [&mut RegistryDoc]) {
     let ops: Vec<RowOp> = (docs.iter())
         .flat_map(|doc| doc.rows.values().flat_map(|rows| rows.values()).map(op_of))
         .collect();
+    let mut clock = HlcClock::default();
+    docs.iter().for_each(|doc| clock.follow(&doc.clock));
     for doc in docs {
+        doc.clock.follow(&clock);
         doc.apply_ops(ops.clone());
     }
 }
@@ -2041,6 +2044,8 @@ fn a_broken_delta_chain_keeps_what_came_after() {
     assert!(!clean);
     let ids: Vec<String> = loaded.read_chats().unwrap().into_iter().map(|c| c.id).collect();
     assert_eq!(ids, ["after", "kept"], "the write after the break was lost");
+    let at = |doc: &RegistryDoc| (doc.clock.last_ms, doc.clock.counter);
+    assert_eq!(at(&loaded), at(&doc), "the next write would be stamped before the last one");
 }
 
 #[test]

@@ -56,6 +56,13 @@ impl HlcClock {
         }
         encode_hlc(self.last_ms, self.counter, device)
     }
+
+    /// Stamps what comes next after what `other` stamped.
+    fn follow(&mut self, other: &Self) {
+        if (other.last_ms, other.counter) > (self.last_ms, self.counter) {
+            *self = other.clone();
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -409,6 +416,7 @@ impl RegistryDoc {
         // What was saved after the break is still newer than what came before it.
         for bytes in &lost {
             if let Ok(delta) = serde_json::from_slice::<PersistedDelta>(bytes) {
+                doc.clock.follow(&delta.clock);
                 doc.apply_ops(delta.rows.iter().map(op_of).collect());
                 doc.fold_pending(delta.pending);
             }
