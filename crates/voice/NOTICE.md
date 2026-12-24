@@ -61,18 +61,15 @@ weights embedded; realfft 3 (MIT). Nothing more is downloaded. sonora's text is 
 
 ## Nemo's voice
 
-What Nemo speaks with is a download of its own, pinned in `voice.json` by address, size and SHA-256.
+What Nemo speaks with is downloaded, pinned in `voices.json` by address, size and SHA-256: Piper once, and each voice on
+its own.
 
 - Piper 2023.11.14-2, https://github.com/rhasspy/piper (MIT), run as a separate program and never linked. Its archive
   holds espeak-ng (GPL-3.0-or-later), piper-phonemize (MIT) and ONNX Runtime (MIT).
-- Pierre, in French: `fr_FR-upmc-medium`, speaker 1, of https://huggingface.co/rhasspy/piper-voices at commit
-  `97f2183611472245675bc257b5849a85ad0e853e`, trained on MaryTTS's `upmc-pierre` recordings. CC BY-SA 4.0:
-  https://creativecommons.org/licenses/by-sa/4.0/. Changes: the sounds written with two signs are taken out of its
-  settings file as it is installed, since this Piper refuses them. The weights are not changed.
-- John, in English: `en_US-john-medium`, same collection and commit, by Bryce Beattie from LibriVox recordings. Public
-  domain.
-
-The app shows this credit in Settings → Voice.
+- The voices, their authors and licences are listed in the root `THIRD_PARTY_NOTICES.md`, and shown beside each voice in
+  the settings. A voice is only added when its recordings, and those of the voice it was trained from, may be used
+  commercially: `gilles`, `tom`, `alan` and `ryan` are not.
+- `samples/` holds Nemo's greeting said by each, under that voice's licence.
 
 ## Test clips
 

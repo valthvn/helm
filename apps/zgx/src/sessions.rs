@@ -748,6 +748,10 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             Ok::<_, String>(Value::Nil)
         }
     });
+    host.async_action("nemo.set_language", move |language| {
+        let language = Some(text(&language)).filter(|l| !l.is_empty());
+        nemo("SetNemoLanguage", json!({ "language": language }), crate::plugins::preview::refuse("nemo.set_language"))
+    });
     host.async_action("nemo.set_brain", move |brain| {
         nemo("SetNemoBrain", json!({ "brain": brain_of(&brain) }), crate::plugins::preview::refuse("nemo.set_brain"))
     });

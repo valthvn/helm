@@ -294,6 +294,8 @@ impl EngineCore {
         }
         let memory = memory::Memory::open(profile.store_root());
         sessions.set_memory(memory.clone());
+        let nemo = nemo::Nemo::open(profile.store_root());
+        sessions.set_nemo(nemo.clone());
         sessions.set_doc_host(doc_host.clone());
         if !holds_work {
             match sessions.recover_stale() {
@@ -373,7 +375,6 @@ impl EngineCore {
         }));
         let spaces_sync = SpacesSync::start(repos.clone(), workspace.clone(), &device_id);
         plugins.start();
-        let nemo = nemo::Nemo::open(profile.store_root());
         let quota = quota::Quota::open(
             profile.store_root(),
             quota::Parts {

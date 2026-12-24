@@ -2,7 +2,7 @@ local PAGE = "#settings-page"
 
 local function voice(stub: any?): any
 	local app = mount("shell_fixture.luau")
-	app:resize(1200, 900)
+	app:resize(1200, 3000)
 	app:frames(30)
 	if stub then app:set_state("settings_stub_voice", stub) end
 	app:set_state("settings_dictation", true)
@@ -41,8 +41,8 @@ test("removing the model in use turns dictation off, nothing in use", function()
 	app:frames(10)
 	expect(app:state("settings_dictation")).to_be(false)
 	expect(shows(app, "In use")).to_be(false)
-	-- Three models, and Nemo's voice.
-	expect(app:count(`{PAGE} >> role:button "Download"`)).to_be(4)
+	-- Three models, and Nemo's four voices.
+	expect(app:count(`{PAGE} >> role:button "Download"`)).to_be(7)
 	expect(app:error()).to_be(nil)
 end)
 
@@ -71,7 +71,7 @@ end)
 
 test("a second model downloads on its own row, the switch left as it is", function()
 	local app = voice()
-	app:click(`{PAGE} >> role:button "Download"[2]`)
+	app:click(`{PAGE} >> role:button "Download"[6]`)
 	app:set_state("dictation_download", { phase = "downloading", bytes = 900000000, total = 1864739200 })
 	app:frames(5)
 	expect(shows(app, "Downloading · 900 MB of 1.9 GB")).to_be(true)
@@ -117,8 +117,6 @@ end)
 test("the person's own words are kept, one on each line", function()
 	local app = voice()
 	local BOX = `{PAGE} >> role:textbox "Words, one per line"`
-	app:scroll(PAGE, 1200)
-	app:frames(20)
 	app:click(BOX)
 	app:type(BOX, "Zeron = zero rond")
 	app:frames(5)

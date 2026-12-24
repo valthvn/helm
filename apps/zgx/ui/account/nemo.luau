@@ -65,7 +65,7 @@ end
 
 -- Nemo's voice (src/speech.rs).
 M.speaking = ui.shared("speech", { phase = "quiet" } :: { phase: "quiet" | "preparing" | "speaking" | "failed", error: string? })
-M.voice_download = ui.shared("speech_download", { phase = "idle" } :: { phase: string, bytes: number?, total: number?, error: string? })
+M.voice_download = ui.shared("speech_download", { phase = "idle" } :: { phase: string, bytes: number?, total: number?, voice: string?, error: string? })
 function M.speech(op: string, args: { [string]: any }?): any
 	local asked = if args then table.clone(args) else {}
 	asked.op = op

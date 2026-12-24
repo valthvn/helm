@@ -96,6 +96,13 @@ ui.effect(function()
 end)
 
 ui.effect(function()
+	local language = prefs.voice_hears:get()
+	pcall(function()
+		ui.call("dictation.call", { op = "language", language = language }):after(function() end, function() end)
+	end)
+end)
+
+ui.effect(function()
 	local words = prefs.voice_words:get()
 	pcall(function()
 		ui.call("dictation.call", { op = "words", words = words }):after(function() end, function() end)

@@ -21,49 +21,158 @@ use serde_json::json;
 
 use crate::Manifest;
 
-/// Who spoke in the recordings the voices were made from, and what they ask for in return.
-pub const CREDIT: &str = "Pierre (UPMC, MaryTTS) — CC BY-SA 4.0 · John (Bryce Beattie, LibriVox)";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 pub enum Language {
+    #[serde(rename = "fr")]
     French,
+    #[serde(rename = "en")]
     English,
 }
 
-/// Nemo's voice for this system: Piper, and a French and an English speaker. None where Piper isn't made for it.
-pub fn voice() -> Option<Manifest> {
-    let mut voice: Manifest =
-        serde_json::from_str(include_str!("../voice.json")).expect("pinned voice");
-    let here = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-    let made = voice.files.iter().any(|f| f.on.as_deref() == Some(&here));
-    voice
-        .files
-        .retain(|f| f.on.as_ref().is_none_or(|on| *on == here));
-    made.then_some(voice)
+impl Language {
+    pub const ALL: [Self; 2] = [Self::French, Self::English];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::French => "fr",
+            Self::English => "en",
+        }
+    }
+    pub fn of_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.code() == code)
+    }
+}
+
+/// Someone Nemo can speak as.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct Voice {
+    pub id: String,
+    pub name: String,
+    pub language: Language,
+    /// The one of `Catalogue::recordings` it speaks from: two voices can share it.
+    pub recording: String,
+    pub speaker: Option<u32>,
+    /// "low" or "high".
+    pub manner: String,
+    pub accent: Option<String>,
+    /// Who spoke, and whose recordings it was made from.
+    pub by: String,
+}
+
+/// Every voice, and what each needs on this computer. Each `Manifest` is kept in a folder of its name.
+#[derive(serde::Deserialize)]
+pub struct Catalogue {
+    program: Manifest,
+    recordings: Vec<Manifest>,
+    pub voices: Vec<Voice>,
+}
+
+pub fn catalogue() -> &'static Catalogue {
+    static ALL: std::sync::LazyLock<Catalogue> = std::sync::LazyLock::new(|| {
+        let mut all: Catalogue =
+            serde_json::from_str(include_str!("../voices.json")).expect("pinned voices");
+        let here = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
+        all.program.files.retain(|f| f.on.as_ref() == Some(&here));
+        all
+    });
+    &ALL
+}
+
+impl Catalogue {
+    /// Whether Piper is made for this system.
+    pub fn supported(&self) -> bool {
+        !self.program.files.is_empty()
+    }
+    pub fn voice(&self, id: &str) -> Option<&Voice> {
+        self.voices.iter().find(|v| v.id == id)
+    }
+    fn recording(&self, voice: &Voice) -> &Manifest {
+        (self.recordings.iter())
+            .find(|r| r.id == voice.recording)
+            .expect("a voice's recording is pinned with it")
+    }
+    pub fn license(&self, voice: &Voice) -> &str {
+        &self.recording(voice).license
+    }
+    /// What these voices need, each thing once.
+    fn needs<'a>(&'a self, voices: &[&'a Voice]) -> Vec<&'a Manifest> {
+        let mut needs = vec![&self.program];
+        for voice in voices {
+            let recording = self.recording(voice);
+            if !needs.iter().any(|n| n.id == recording.id) {
+                needs.push(recording);
+            }
+        }
+        needs
+    }
+    pub fn installed(&self, root: &Path, voice: &Voice) -> bool {
+        self.supported() && (self.needs(&[voice]).iter()).all(|need| ready(root, need))
+    }
+    /// What is left to download for these voices.
+    pub fn missing(&self, root: &Path, voices: &[&Voice]) -> u64 {
+        (self.needs(voices).iter())
+            .filter(|need| !ready(root, need))
+            .map(|need| need.size())
+            .sum()
+    }
+    pub fn size(&self, voices: &[&Voice]) -> u64 {
+        self.needs(voices).iter().map(|need| need.size()).sum()
+    }
+
+    /// `progress` counts what these voices still missed.
+    pub fn download(
+        &self,
+        root: &Path,
+        voices: &[&Voice],
+        cancel: &AtomicBool,
+        progress: impl Fn(u64),
+    ) -> Result<()> {
+        ensure!(
+            self.supported(),
+            "Nemo's voice isn't made for this system yet"
+        );
+        let mut before = 0;
+        for need in self.needs(voices) {
+            if ready(root, need) {
+                continue;
+            }
+            let dir = root.join(&need.id);
+            need.download(&dir, cancel, |bytes| progress(before + bytes))?;
+            if need.id == self.program.id {
+                unpack(need, &dir)?;
+            } else {
+                let path = dir.join(SETTINGS);
+                std::fs::write(&path, readable(&std::fs::read(&path)?)?)?;
+            }
+            std::fs::write(dir.join("ready"), need.marker())?;
+            before += need.size();
+        }
+        // Both voices of Nemo's first days were kept as one.
+        let _ = std::fs::remove_dir_all(root.join("nemo-voice-1"));
+        Ok(())
+    }
+
+    /// The folder this voice alone needs, unless one of `kept` speaks from it too.
+    pub fn folder(&self, root: &Path, voice: &Voice, kept: &[&Voice]) -> Option<PathBuf> {
+        (kept.iter().all(|k| k.recording != voice.recording)).then(|| root.join(&voice.recording))
+    }
 }
 
 const PROGRAM: &str = if cfg!(windows) { "piper.exe" } else { "piper" };
+const MODEL: &str = "voice.onnx";
+const SETTINGS: &str = "voice.onnx.json";
 
-pub fn installed(dir: &Path) -> bool {
-    voice().is_some_and(|voice| {
-        std::fs::read_to_string(dir.join("ready")).is_ok_and(|ready| ready == voice.marker())
-            && dir.join("piper").join(PROGRAM).is_file()
-            && voice
-                .files
-                .iter()
-                .filter(|f| f.on.is_none())
-                .all(|f| dir.join(&f.name).is_file())
-    })
+fn ready(root: &Path, need: &Manifest) -> bool {
+    let dir = root.join(&need.id);
+    let there = if need.files.iter().any(|f| f.on.is_some()) {
+        dir.join("piper").join(PROGRAM).is_file()
+    } else {
+        need.files.iter().all(|f| dir.join(&f.name).is_file())
+    };
+    there && std::fs::read_to_string(dir.join("ready")).is_ok_and(|r| r == need.marker())
 }
 
-pub fn download(dir: &Path, cancel: &AtomicBool, progress: impl FnMut(u64)) -> Result<()> {
-    let voice = voice().context("Nemo's voice isn't made for this system yet")?;
-    voice.download(dir, cancel, progress)?;
-    let packed = voice
-        .files
-        .iter()
-        .find(|f| f.on.is_some())
-        .context("Piper is missing")?;
+fn unpack(program: &Manifest, dir: &Path) -> Result<()> {
+    let packed = program.files.first().context("Piper is missing")?;
     let archive = dir.join(&packed.name);
     let _ = std::fs::remove_dir_all(dir.join("piper"));
     let file = std::fs::File::open(&archive)?;
@@ -72,13 +181,53 @@ pub fn download(dir: &Path, cancel: &AtomicBool, progress: impl FnMut(u64)) -> R
     } else {
         tar::Archive::new(flate2::read::GzDecoder::new(file)).unpack(dir)?;
     }
-    for name in ["fr.onnx.json", "en.onnx.json"] {
-        let path = dir.join(name);
-        std::fs::write(&path, readable(&std::fs::read(&path)?)?)?;
-    }
-    std::fs::write(dir.join("ready"), voice.marker())?;
     let _ = std::fs::remove_file(archive);
     Ok(())
+}
+
+/// Nemo's greeting in this voice, to hear it before it is downloaded.
+pub fn sample(voice: &Voice) -> Option<Sound> {
+    macro_rules! samples {
+        ($($id:literal)*) => {
+            match voice.id.as_str() {
+                $($id => &include_bytes!(concat!("../samples/", $id, ".wav"))[..],)*
+                _ => return None,
+            }
+        };
+    }
+    let mut wave =
+        samples!("pierre" "jessica" "siwis" "john" "joe" "norman" "bryce" "kristin" "cori" "alba");
+    read_wave(&mut wave).ok()
+}
+
+/// The two voices Nemo speaks with.
+#[derive(Debug, Clone)]
+pub struct Cast {
+    pub french: Voice,
+    pub english: Voice,
+}
+
+impl Cast {
+    /// The voices of these names, or the first one of a language when it has none of that name.
+    pub fn of(french: &str, english: &str) -> Self {
+        let find = |id: &str, language: Language| {
+            let all = &catalogue().voices;
+            (all.iter().find(|v| v.id == id && v.language == language))
+                .or_else(|| all.iter().find(|v| v.language == language))
+                .expect("a voice for each language")
+                .clone()
+        };
+        Self {
+            french: find(french, Language::French),
+            english: find(english, Language::English),
+        }
+    }
+    pub fn voice(&self, language: Language) -> &Voice {
+        match language {
+            Language::French => &self.french,
+            Language::English => &self.english,
+        }
+    }
 }
 
 /// A voice's settings without the sounds written with two signs, which this Piper refuses to load. French has none.
@@ -328,9 +477,16 @@ impl Shared {
 
 struct Said {
     turn: u64,
-    /// None to get ready.
-    sentence: Option<String>,
+    what: What,
     language: Language,
+}
+
+enum What {
+    /// Get ready.
+    Warm,
+    Sentence(String),
+    /// Made already.
+    Sound(Sound),
 }
 
 /// Says sentences in the order given, the next one being made while one plays.
@@ -344,11 +500,11 @@ const KEPT: Duration = Duration::from_secs(300);
 const REST: Duration = Duration::from_secs(2);
 
 impl Speaker {
-    /// Speaks with the voice in `dir` through the system's speakers. `changed` is called from another thread whenever
+    /// Speaks with the voices in `root` through the system's speakers. `changed` is called from another thread whenever
     /// the state did.
-    pub fn new(dir: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
+    pub fn new(root: PathBuf, cast: Cast, changed: impl Fn() + Send + Sync + 'static) -> Self {
         Self::with(
-            move || Piper::new(dir.clone()),
+            move || Piper::new(root.clone(), cast.clone()),
             Loudspeaker::default,
             changed,
         )
@@ -378,17 +534,21 @@ impl Speaker {
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 };
-                let Some(sentence) = said.sentence else {
+                if matches!(said.what, What::Warm) {
                     voice.get_or_insert_with(&synth).warm(said.language);
                     continue;
-                };
+                }
                 if !mine.current(said.turn) {
                     continue;
                 }
-                match voice
-                    .get_or_insert_with(&synth)
-                    .say(&sentence, said.language)
-                {
+                let sound = match said.what {
+                    What::Sound(sound) => Ok(sound),
+                    What::Sentence(sentence) => voice
+                        .get_or_insert_with(&synth)
+                        .say(&sentence, said.language),
+                    What::Warm => continue,
+                };
+                match sound {
                     Ok(sound) => {
                         if made.send((said.turn, sound)).is_err() {
                             return;
@@ -429,6 +589,15 @@ impl Speaker {
     }
 
     pub fn say(&self, sentence: String, language: Language) {
+        self.add(What::Sentence(sentence), language);
+    }
+
+    /// Plays what was made already.
+    pub fn play(&self, sound: Sound) {
+        self.add(What::Sound(sound), Language::English);
+    }
+
+    fn add(&self, what: What, language: Language) {
         let turn = {
             let mut now = self.shared.now();
             now.left += 1;
@@ -439,7 +608,7 @@ impl Speaker {
         };
         let _ = self.said.send(Said {
             turn,
-            sentence: Some(sentence),
+            what,
             language,
         });
         (self.shared.changed)();
@@ -449,7 +618,7 @@ impl Speaker {
     pub fn warm(&self, language: Language) {
         let _ = self.said.send(Said {
             turn: 0,
-            sentence: None,
+            what: What::Warm,
             language,
         });
     }
@@ -478,7 +647,8 @@ impl Drop for Speaker {
 
 /// Piper, one process for each language spoken so far.
 pub struct Piper {
-    dir: PathBuf,
+    root: PathBuf,
+    cast: Cast,
     running: HashMap<Language, Running>,
 }
 
@@ -496,27 +666,38 @@ impl Drop for Running {
 }
 
 impl Piper {
-    pub fn new(dir: PathBuf) -> Self {
+    pub fn new(root: PathBuf, cast: Cast) -> Self {
         Self {
-            dir,
+            root,
+            cast,
             running: HashMap::new(),
         }
     }
 
+    fn there(&self, language: Language) -> bool {
+        catalogue().installed(&self.root, self.cast.voice(language))
+    }
+
     fn start(&self, language: Language) -> Result<Running> {
+        let voice = self.cast.voice(language);
         ensure!(
-            installed(&self.dir),
-            "Nemo's voice is missing or damaged. Download it again in Settings → Voice."
+            self.there(language),
+            "{}, one of Nemo's voices, isn't on this computer. Download it in Settings.",
+            voice.name
         );
         // Names inside its own folder: Piper on Windows can't open a path with an accent in it.
-        let mut command = std::process::Command::new(self.dir.join("piper").join(PROGRAM));
+        let mut command = std::process::Command::new(
+            (self.root.join(&catalogue().program.id))
+                .join("piper")
+                .join(PROGRAM),
+        );
         command
-            .current_dir(&self.dir)
-            .args(["--quiet", "--json-input", "--output_file", "-"]);
-        match language {
-            Language::French => command.args(["--model", "fr.onnx", "--speaker", "1"]),
-            Language::English => command.args(["--model", "en.onnx"]),
-        };
+            .current_dir(self.root.join(&voice.recording))
+            .args(["--quiet", "--json-input", "--output_file", "-"])
+            .args(["--model", MODEL]);
+        if let Some(speaker) = voice.speaker {
+            command.args(["--speaker", &speaker.to_string()]);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -561,7 +742,7 @@ impl Synth for Piper {
     }
     fn say(&mut self, sentence: &str, language: Language) -> Result<Sound> {
         let first = self.ask(sentence, language);
-        if first.is_ok() || !installed(&self.dir) {
+        if first.is_ok() || !self.there(language) {
             return first;
         }
         // It may have been closed from outside since the last sentence.

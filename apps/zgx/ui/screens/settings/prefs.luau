@@ -19,6 +19,15 @@ end
 M.dictation_keep = ui.persist("settings_dictation_keep", 300)
 M.dictation_clean = ui.persist("settings_dictation_clean", false)
 -- One on each line (zeron_voice::words).
+-- The language spoken into the microphone, "" for the model to tell.
+M.voice_hears = ui.persist("settings_voice_hears", "")
+-- The one language Nemo speaks, "" for the person's.
+M.nemo_speaks = ui.persist("settings_nemo_speaks", "")
+-- Who speaks in each language, "" for the first one.
+M.nemo_voices = {
+	fr = ui.persist("settings_nemo_voice_fr", ""),
+	en = ui.persist("settings_nemo_voice_en", ""),
+}
 M.voice_words = ui.persist("settings_voice_words", "")
 M.escape_stops = ui.persist("settings_escape_stops", false)
 M.open_panel_with_task = ui.persist("settings_open_panel_with_task", true)

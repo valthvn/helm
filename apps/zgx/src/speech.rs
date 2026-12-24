@@ -9,7 +9,7 @@ use std::{
 };
 
 use serde_json::{Value as Json, json};
-use zeron_voice::speaking::{self, Language, Sentences, Speaker, State};
+use zeron_voice::speaking::{self, Cast, Language, Sentences, Speaker, State, Voice, catalogue};
 use zgx::task::LatestSender;
 use zgx_desktop::WindowContext;
 use zgx_script::{ScriptHost, Shared, Value};
@@ -27,10 +27,14 @@ struct Answer {
 static DOWNLOAD: Slot = Slot::new();
 
 struct Service {
-    dir: Option<PathBuf>,
+    /// The folder of every model.
+    models: Option<PathBuf>,
+    cast: Cast,
+    /// The one language Nemo speaks. None follows the talk.
+    only: Option<Language>,
     /// Made at the first word.
     speaker: Option<Speaker>,
-    speak: Box<dyn Fn(PathBuf) -> Speaker>,
+    speak: Box<dyn Fn(PathBuf, Cast) -> Speaker>,
     answer: Option<Answer>,
     /// How many times the person was told to wait, for the words to change.
     waits: usize,
@@ -50,9 +54,11 @@ const GREETING: (&str, &str) =
     ("Salut, moi c'est Nemo. On construit quoi ?", "Hi, I'm Nemo. What are we building?");
 
 impl Service {
-    fn new(dir: Option<PathBuf>, speak: impl Fn(PathBuf) -> Speaker + 'static) -> Self {
+    fn new(models: Option<PathBuf>, speak: impl Fn(PathBuf, Cast) -> Speaker + 'static) -> Self {
         Self {
-            dir,
+            models,
+            cast: Cast::of("", ""),
+            only: None,
             speaker: None,
             speak: Box::new(speak),
             answer: None,
@@ -62,39 +68,95 @@ impl Service {
         }
     }
 
-    fn dir(&self) -> Result<PathBuf, String> {
-        self.dir
+    fn models(&self) -> Result<PathBuf, String> {
+        self.models
             .clone()
             .ok_or_else(|| "Helm's data folder isn't known".into())
     }
 
+    /// The voices that speak, as things are set.
+    fn needed(&self) -> Vec<&Voice> {
+        (Language::ALL.into_iter())
+            .filter(|&l| self.only.is_none_or(|only| only == l))
+            .map(|l| self.cast.voice(l))
+            .collect()
+    }
+
+    fn others(&self, than: &Voice) -> Vec<&Voice> {
+        self.needed().into_iter().filter(|v| v.id != than.id).collect()
+    }
+
     fn status(&self) -> Result<Json, String> {
-        let dir = self.dir()?;
-        let voice = speaking::voice();
+        let (models, all) = (self.models()?, catalogue());
+        let needed = self.needed();
+        let credit = |voice: &Voice| format!("{} ({}) — {}", voice.name, voice.by, all.license(voice));
+        let voices: Vec<Json> = (all.voices.iter())
+            .map(|v| {
+                json!({
+                    "id": v.id, "name": v.name, "language": v.language.code(), "manner": v.manner, "accent": v.accent,
+                    "size": all.missing(&models, &[v]).max(all.size(&[v]) * u64::from(all.installed(&models, v))),
+                    "installed": all.installed(&models, v),
+                    "removable": all.installed(&models, v) && all.folder(&models, v, &self.others(v)).is_some(),
+                    "in_use": self.cast.voice(v.language).id == v.id,
+                    "credit": credit(v),
+                })
+            })
+            .collect();
         Ok(json!({
-            "supported": voice.is_some(),
-            "installed": speaking::installed(&dir),
-            "size": voice.map_or(0, |voice| voice.size()),
-            "credit": speaking::CREDIT,
+            "supported": all.supported(),
+            "installed": needed.iter().all(|v| all.installed(&models, v)),
+            "size": all.size(&needed),
+            "credit": needed.iter().map(|v| credit(v)).collect::<Vec<_>>().join(" · "),
+            "voices": voices,
         }))
     }
 
-    fn start_download(&mut self, wake: LatestSender<()>) -> Result<(), String> {
-        let dir = self.dir()?;
-        let total = speaking::voice()
-            .ok_or("Nemo's voice isn't made for this system yet")?
-            .size();
+    /// Takes up what the person chose: a voice for each language, and which language is spoken.
+    fn choose(&mut self, args: &Json) {
+        let id = |key: &str| args[key].as_str().unwrap_or_default();
+        self.only = Language::of_code(id("speaks"));
+        let cast = Cast::of(id("fr"), id("en"));
+        if Language::ALL.iter().any(|&l| cast.voice(l).id != self.cast.voice(l).id) {
+            self.stop();
+            self.speaker = None;
+            self.cast = cast;
+        }
+    }
+
+    /// A voice says its greeting, whether it is on this computer or not.
+    fn hear(&mut self, args: &Json) -> Result<(), String> {
+        let voice = known(args)?;
+        let sound = speaking::sample(voice).ok_or("This voice can't be heard yet")?;
+        self.stop();
+        self.speaker()?.play(sound);
+        Ok(())
+    }
+
+    /// One voice, or all that Nemo needs.
+    fn start_download(&mut self, args: &Json, wake: LatestSender<()>) -> Result<(), String> {
+        let (models, all) = (self.models()?, catalogue());
+        let (id, wanted): (Option<&str>, Vec<Voice>) = if args["voice"].is_string() {
+            let voice = known(args)?;
+            (Some(&voice.id), vec![voice.clone()])
+        } else {
+            (None, self.needed().into_iter().cloned().collect())
+        };
+        if !all.supported() {
+            return Err("Nemo's voice isn't made for this system yet".into());
+        }
+        let total = all.missing(&models, &wanted.iter().collect::<Vec<_>>());
         let job = DOWNLOAD
             .start(
-                json!({ "phase": "downloading", "bytes": 0, "total": total }),
+                json!({ "phase": "downloading", "voice": id, "bytes": 0, "total": total }),
                 move |cancel, progress| {
-                    speaking::download(&dir, cancel, progress).map_err(|error| error.to_string())
+                    (all.download(&models, &wanted.iter().collect::<Vec<_>>(), cancel, progress))
+                        .map_err(|error| error.to_string())
                 },
                 move || {
                     wake.send(());
                 },
             )
-            .ok_or("Nemo's voice is already downloading")?;
+            .ok_or("A voice is already downloading")?;
         self.adopt(job);
         Ok(())
     }
@@ -112,10 +174,11 @@ impl Service {
         let Some(result) = result else { return };
         let cancelled = job.cancelled();
         self.download = None;
+        let voice = &self.fetched["voice"];
         self.fetched = match result {
-            _ if cancelled => json!({ "phase": "cancelled" }),
-            Ok(()) => json!({ "phase": "ready" }),
-            Err(error) => json!({ "phase": "failed", "error": error }),
+            _ if cancelled => json!({ "phase": "cancelled", "voice": voice }),
+            Ok(()) => json!({ "phase": "ready", "voice": voice }),
+            Err(error) => json!({ "phase": "failed", "voice": voice, "error": error }),
         };
     }
 
@@ -137,7 +200,7 @@ impl Service {
         }
         let mut spoken = Vec::new();
         for sentence in sentences {
-            answer.language = speaking::language_of(&sentence, answer.language);
+            answer.language = (self.only).unwrap_or_else(|| speaking::language_of(&sentence, answer.language));
             spoken.push((sentence, answer.language));
         }
         let speaker = self.speaker()?;
@@ -148,6 +211,9 @@ impl Service {
     }
 
     fn language(&self, args: &Json) -> Language {
+        if let Some(only) = self.only {
+            return only;
+        }
         let before = self.answer.as_ref().map_or_else(speaking::system_language, |a| a.language);
         speaking::language_of(args["heard"].as_str().unwrap_or_default(), before)
     }
@@ -176,11 +242,9 @@ impl Service {
     /// Nemo's first words to someone who has just set Helm up, in the interface's language.
     fn greet(&mut self, args: &Json) -> Result<(), String> {
         self.stop();
-        let (language, words) = if args["language"] == "fr" {
-            (Language::French, GREETING.0)
-        } else {
-            (Language::English, GREETING.1)
-        };
+        let interface = if args["language"] == "fr" { Language::French } else { Language::English };
+        let language = self.only.unwrap_or(interface);
+        let words = if language == Language::French { GREETING.0 } else { GREETING.1 };
         self.answer = Some(Answer { id: "greeting".into(), sentences: Sentences::default(), language });
         self.speaker()?.say(words.into(), language);
         Ok(())
@@ -188,8 +252,8 @@ impl Service {
 
     /// The person is speaking: the voice gets ready to answer.
     fn warm(&mut self) -> Result<(), String> {
-        if speaking::installed(&self.dir()?) {
-            let language = self.language(&Json::Null);
+        let language = self.language(&Json::Null);
+        if catalogue().installed(&self.models()?, self.cast.voice(language)) {
             self.speaker()?.warm(language);
         }
         Ok(())
@@ -224,7 +288,7 @@ impl Service {
 
     fn speaker(&mut self) -> Result<&Speaker, String> {
         if self.speaker.is_none() {
-            self.speaker = Some((self.speak)(self.dir()?));
+            self.speaker = Some((self.speak)(self.models()?, self.cast.clone()));
         }
         self.speaker.as_ref().ok_or_else(|| "nothing to say with".into())
     }
@@ -235,13 +299,15 @@ impl Service {
         }
     }
 
-    fn remove(&mut self) -> Result<PathBuf, String> {
+    /// The folder to delete for this voice, which the others don't need. None when they do.
+    fn remove(&mut self, args: &Json) -> Result<Option<PathBuf>, String> {
+        let voice = known(args)?;
         if DOWNLOAD.running().is_some() {
-            return Err("Nemo's voice is still downloading".into());
+            return Err("A voice is still downloading".into());
         }
         self.stop();
         self.speaker = None;
-        self.dir()
+        Ok(catalogue().folder(&self.models()?, voice, &self.others(voice)))
     }
 
     fn state(&self) -> Json {
@@ -257,6 +323,11 @@ impl Service {
             State::Failed(error) => json!({ "phase": "failed", "error": error }),
         }
     }
+}
+
+fn known(args: &Json) -> Result<&'static Voice, String> {
+    let id = args["voice"].as_str().unwrap_or_default();
+    catalogue().voice(id).ok_or_else(|| "No such voice".into())
 }
 
 /// `what`: zeron_proto::nemo::Asking. Always one thing, that a yes or a no answers.
@@ -353,19 +424,16 @@ impl Speech {
 
 pub fn install(cx: &mut WindowContext, host: &ScriptHost) -> Rc<Speech> {
     let (wake, mut work) = zgx::task::latest::<()>();
-    let dir = crate::engine::data_dir()
-        .map(|data| data.join("models"))
-        .zip(speaking::voice())
-        .map(|(models, voice)| models.join(voice.id));
+    let models = crate::engine::data_dir().map(|data| data.join("models"));
     let (changed, again) = (wake.clone(), wake.clone());
-    let speak = move |dir| {
+    let speak = move |models, cast| {
         let changed = changed.clone();
-        Speaker::new(dir, move || {
+        Speaker::new(models, cast, move || {
             changed.send(());
         })
     };
     let me = Rc::new(Speech {
-        service: RefCell::new(Service::new(dir, speak)),
+        service: RefCell::new(Service::new(models, speak)),
         state: host.shared("speech", json_value(&json!({ "phase": "quiet" }))),
         fetched: host.shared("speech_download", json_value(&json!({ "phase": "idle" }))),
     });
@@ -378,23 +446,22 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) -> Rc<Speech> {
             let mut answer = Json::Null;
             match args["op"].as_str() {
                 Some("status") => answer = me.service.borrow().status()?,
-                Some("download") => me.service.borrow_mut().start_download(wake.clone())?,
+                Some("use") => me.service.borrow_mut().choose(&args),
+                Some("hear") => me.service.borrow_mut().hear(&args)?,
+                Some("download") => me.service.borrow_mut().start_download(&args, wake.clone())?,
                 Some("cancel_download") => {
                     if let Some(job) = &me.service.borrow().download {
                         job.cancel();
                     }
                 }
                 Some("remove") => {
-                    let dir = me.service.borrow_mut().remove()?;
-                    off_thread(move || {
-                        if dir.exists() {
-                            std::fs::remove_dir_all(dir)
-                        } else {
-                            Ok(())
-                        }
+                    let dir = me.service.borrow_mut().remove(&args)?;
+                    off_thread(move || match dir {
+                        Some(dir) if dir.exists() => std::fs::remove_dir_all(dir),
+                        _ => Ok(()),
                     })
                     .await
-                    .ok_or("Nemo's voice couldn't be removed")?
+                    .ok_or("The voice couldn't be removed")?
                     .map_err(|error| error.to_string())?;
                 }
                 Some("ask") => me.service.borrow_mut().ask(&args)?,
@@ -459,7 +526,7 @@ mod tests {
     fn an_answer_is_said_once_as_it_is_written_and_a_new_one_from_its_start() {
         let words: Arc<Mutex<Vec<String>>> = Arc::default();
         let made = words.clone();
-        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+        let mut s = Service::new(Some("/nowhere".into()), move |_, _| {
             let made = made.clone();
             Speaker::with(move || Words(made.clone()), || Silence, || {})
         });
@@ -512,7 +579,7 @@ mod tests {
     fn a_wait_is_covered_once_and_the_answer_follows_it() {
         let words: Arc<Mutex<Vec<String>>> = Arc::default();
         let made = words.clone();
-        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+        let mut s = Service::new(Some("/nowhere".into()), move |_, _| {
             let made = made.clone();
             Speaker::with(move || Words(made.clone()), || Silence, || {})
         });
@@ -534,7 +601,7 @@ mod tests {
     fn what_nemo_waits_for_is_asked_in_the_language_of_the_talk() {
         let words: Arc<Mutex<Vec<String>>> = Arc::default();
         let made = words.clone();
-        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+        let mut s = Service::new(Some("/nowhere".into()), move |_, _| {
             let made = made.clone();
             Speaker::with(move || Words(made.clone()), || Silence, || {})
         });
@@ -558,7 +625,7 @@ mod tests {
     fn nemo_greets_in_the_interface_s_language() {
         let words: Arc<Mutex<Vec<String>>> = Arc::default();
         let made = words.clone();
-        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+        let mut s = Service::new(Some("/nowhere".into()), move |_, _| {
             let made = made.clone();
             Speaker::with(move || Words(made.clone()), || Silence, || {})
         });
@@ -576,7 +643,7 @@ mod tests {
 
     #[test]
     fn a_download_says_how_far_it_is_and_how_it_ended() {
-        let mut s = Service::new(None, |_| unreachable!());
+        let mut s = Service::new(None, |_, _| unreachable!());
         assert!(s.status().is_err());
         for (cancelled, result, ends) in [
             (false, Ok(()), "ready"),
@@ -601,5 +668,32 @@ mod tests {
             assert!(s.download.is_none());
         }
         assert_eq!(s.fetched["error"], "offline");
+    }
+
+    #[test]
+    fn one_language_chosen_is_the_only_one_spoken_and_the_only_voice_needed() {
+        let words: Arc<Mutex<Vec<String>>> = Arc::default();
+        let made = words.clone();
+        let mut s = Service::new(Some("/nowhere".into()), move |_, cast| {
+            made.lock().unwrap().push(format!("{} and {}", cast.french.name, cast.english.name));
+            let made = made.clone();
+            Speaker::with(move || Words(made.clone()), || Silence, || {})
+        });
+        let names = |s: &Service| s.needed().iter().map(|v| v.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&s), ["Pierre", "John"]);
+        s.choose(&json!({ "fr": "siwis", "en": "cori", "speaks": "fr" }));
+        assert_eq!(names(&s), ["Siwis"]);
+        s.say(&json!({ "reply": "m1", "heard": "Start it", "text": "The build is ready.", "done": true })).unwrap();
+        let end = std::time::Instant::now() + Duration::from_secs(20);
+        while words.lock().unwrap().len() < 2 {
+            assert!(std::time::Instant::now() < end);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(*words.lock().unwrap(), ["Siwis and Cori", "French: The build is ready."]);
+        s.hear(&json!({ "voice": "alba" })).unwrap();
+        assert!(s.hear(&json!({ "voice": "../alba" })).is_err());
+        let status = s.status().unwrap();
+        assert_eq!((&status["installed"], &status["voices"][0]["in_use"]), (&json!(false), &json!(false)));
+        assert!(status["credit"].as_str().unwrap().contains("CC BY 4.0"));
     }
 }

@@ -248,11 +248,23 @@ Native runtime dependencies: transcribe.cpp 0.6.0 via transcribe-cpp/transcribe-
 
 ## Nemo's voice
 
-An optional download (Settings → Voice), never part of the application bundle, pinned by address, size and SHA-256 in `crates/voice/voice.json`:
+Optional downloads (Settings → Nemo and their voice), never part of the application bundle, pinned by address, size and SHA-256 in `crates/voice/voices.json`:
 
 - **Piper** 2023.11.14-2 (MIT, © Michael Hansen, https://github.com/rhasspy/piper), run as a separate program. Its release archive holds espeak-ng (GPL-3.0-or-later, https://github.com/espeak-ng/espeak-ng, through https://github.com/rhasspy/espeak-ng), piper-phonemize (MIT, https://github.com/rhasspy/piper-phonemize) and ONNX Runtime (MIT, © Microsoft Corporation).
-- **Pierre**, the French voice: the `fr_FR-upmc-medium` voice of https://huggingface.co/rhasspy/piper-voices, speaker 1, trained on the MaryTTS `upmc-pierre` recordings (https://github.com/marytts/upmc-pierre-data), under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/. Helm removes from the voice's settings file the sounds written with two signs, which this Piper can't read; the voice itself is unchanged.
-- **John**, the English voice: the `en_US-john-medium` voice of the same collection, by Bryce Beattie from LibriVox recordings, in the public domain.
+
+The voices, each a download of its own, come from https://huggingface.co/rhasspy/piper-voices at commit `97f2183611472245675bc257b5849a85ad0e853e`:
+
+- **Pierre and Jessica**: `fr_FR-upmc-medium`, UPMC, MaryTTS · Hi-Fi TTS, NVIDIA, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Recordings: https://github.com/marytts/upmc-pierre-data, https://github.com/marytts/upmc-jessica-data.
+- **Siwis**: `fr_FR-siwis-medium`, SIWIS, University of Edinburgh · Hi-Fi TTS, NVIDIA, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Recordings: https://datashare.is.ed.ac.uk/handle/10283/2353.
+- **John**: `en_US-john-medium`, Bryce Beattie, LibriVox, public domain. Recordings: https://librivox.org.
+- **Joe**: `en_US-joe-medium`, Open Home Foundation, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Recordings: https://github.com/OHF-Voice/voice-datasets.
+- **Norman**: `en_US-norman-medium`, Bryce Beattie, LibriVox, public domain. Recordings: https://librivox.org.
+- **Bryce**: `en_US-bryce-medium`, Bryce Beattie, public domain.
+- **Kristin**: `en_US-kristin-medium`, Bryce Beattie, LibriVox, public domain. Recordings: https://librivox.org.
+- **Cori**: `en_GB-cori-medium`, Cori Samuel, LibriVox · Hi-Fi TTS, NVIDIA, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Recordings: https://www.openslr.org/109/.
+- **Alba**: `en_GB-alba-medium`, CSTR, University of Edinburgh · Hi-Fi TTS, NVIDIA, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Recordings: https://datashare.ed.ac.uk/handle/10283/3270.
+
+“Hi-Fi TTS, NVIDIA” is the base several were trained from: Bakhturina et al., *Hi-Fi Multi-Speaker English TTS Dataset*, 2021, CC BY 4.0, https://www.openslr.org/109/. Helm removes from each voice's settings file the sounds written with two signs, which this Piper can't read; the voices themselves are unchanged. `crates/voice/samples` holds Nemo's greeting said once by each voice, made with it and shared under the same terms; these ship with the app.
 
 ## The open call with Nemo
 

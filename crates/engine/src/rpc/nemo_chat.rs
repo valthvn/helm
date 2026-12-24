@@ -19,6 +19,11 @@ struct ChooseParams {
     brain: Option<Brain>,
 }
 
+#[derive(Debug, serde::Deserialize)]
+struct LanguageParams {
+    language: Option<String>,
+}
+
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct MemoryParams {
@@ -87,6 +92,11 @@ impl EngineRpc {
                 let p: ChooseParams = parse_params(params)?;
                 self.nemo_settings()?.choose(p.brain).map_err(failed)?;
                 RpcReply::value(&self.brain_settings().await?)
+            }
+            methods::SET_NEMO_LANGUAGE => {
+                let p: LanguageParams = parse_params(params)?;
+                self.nemo_settings()?.speak(p.language).map_err(failed)?;
+                RpcReply::value(&serde_json::Value::Null)
             }
             methods::SHOW_PERSON => {
                 self.show_person(parse_params(params)?)?;

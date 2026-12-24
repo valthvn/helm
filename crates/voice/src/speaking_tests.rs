@@ -198,16 +198,62 @@ fn the_voice_is_offered_only_where_it_runs() {
         ),
         all(windows, target_arch = "x86_64")
     ));
-    assert_eq!(voice().is_some(), made);
-    let voice =
-        voice().unwrap_or_else(|| serde_json::from_str(include_str!("../voice.json")).unwrap());
-    assert!(
-        voice
-            .files
-            .iter()
-            .all(|f| f.sha256.len() == 64 && f.url.is_some() != f.path.is_some())
+    assert_eq!(catalogue().supported(), made);
+}
+
+#[test]
+fn each_language_has_several_voices_and_each_can_be_heard_first() {
+    let all = catalogue();
+    let pinned = all.recordings.iter().flat_map(|r| &r.files);
+    for file in pinned.chain(&all.program.files) {
+        assert!(file.sha256.len() == 64 && file.url.is_some() != file.path.is_some());
+    }
+    for language in Language::ALL {
+        assert!((all.voices.iter().filter(|v| v.language == language)).count() >= 3);
+    }
+    for voice in &all.voices {
+        let sound = sample(voice).unwrap_or_else(|| panic!("{} has no sample", voice.id));
+        let lasts = sound.samples.len() as f32 / sound.rate as f32;
+        assert!((1. ..8.).contains(&lasts), "{} lasts {lasts}", voice.id);
+        assert!(!voice.by.is_empty() && !all.license(voice).is_empty());
+        assert!(!all.license(voice).contains("NC"));
+        assert!(!all.installed(Path::new("/nowhere"), voice));
+    }
+}
+
+#[test]
+fn two_voices_of_one_recording_are_downloaded_once_and_removed_together() {
+    let all = catalogue();
+    let [pierre, jessica, siwis] = ["pierre", "jessica", "siwis"].map(|id| all.voice(id).unwrap());
+    assert_eq!(all.size(&[pierre, jessica]), all.size(&[pierre]));
+    assert!(all.size(&[pierre, siwis]) > all.size(&[pierre]));
+    let root = Path::new("models");
+    assert_eq!(all.folder(root, jessica, &[pierre]), None);
+    assert_eq!(
+        all.folder(root, jessica, &[siwis]),
+        Some(root.join("piper-fr-upmc"))
     );
-    assert!(!installed(Path::new("/nowhere")));
+}
+
+#[test]
+fn a_voice_that_isnt_known_gives_way_to_the_first_of_its_language() {
+    let cast = Cast::of("siwis", "gone");
+    assert_eq!((&*cast.french.id, &*cast.english.id), ("siwis", "john"));
+    assert_eq!(Cast::of("john", "alba").french.id, "pierre");
+}
+
+#[test]
+fn a_sample_plays_without_any_voice() {
+    let out = Captured::default();
+    let heard = out.heard.clone();
+    let none = || -> Letters { panic!("no voice is needed") };
+    let speaker = Speaker::with(none, move || out, || {});
+    speaker.play(Sound {
+        samples: vec![7.],
+        rate: 22_050,
+    });
+    until(&speaker, |state| *state == State::Quiet);
+    assert_eq!(*heard.lock().unwrap(), [7.]);
 }
 
 #[test]
@@ -228,11 +274,9 @@ fn a_recording_is_heard_and_the_answer_said_in_its_language() {
     let root = std::env::var_os("HELM_ADE_VOICE_MODELS")
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("zeron-voice"));
-    let voice = voice().expect("a voice for this system");
-    let dir = root.join(&voice.id);
-    if !installed(&dir) {
-        download(&dir, &AtomicBool::new(false), |_| {}).unwrap();
-    }
+    let cast = Cast::of("pierre", "john");
+    let both = [&cast.french, &cast.english];
+    (catalogue().download(&root, &both, &AtomicBool::new(false), |_| {})).unwrap();
     let ears = crate::manifest();
     if !ears.installed(&root.join(&ears.id)) {
         ears.download(&root.join(&ears.id), &AtomicBool::new(false), |_| {})
@@ -241,7 +285,14 @@ fn a_recording_is_heard_and_the_answer_said_in_its_language() {
     let mut ears = crate::Recognizer::load(&root.join(&ears.id)).unwrap();
     let out = Captured::default();
     let heard = out.heard.clone();
-    let speaker = Speaker::with(move || Piper::new(dir.clone()), move || out, || {});
+    let speaker = {
+        let root = root.clone();
+        Speaker::with(
+            move || Piper::new(root.clone(), cast.clone()),
+            move || out,
+            || {},
+        )
+    };
     for (microphone, hears, answer, tells) in [
         (
             &include_bytes!("../testdata/fr-fleurs-1570.wav")[..],
@@ -283,5 +334,40 @@ fn a_recording_is_heard_and_the_answer_said_in_its_language() {
             .unwrap();
         println!("first sound after {first:?}; heard {request:?}; said {said:?}");
         assert!(said.to_lowercase().contains(tells), "{said}");
+    }
+}
+
+/// Each voice, as Piper makes it here, says words that are recognised.
+#[test]
+#[ignore = "downloads the models"]
+fn every_voice_is_understood() {
+    let root = std::env::var_os("HELM_ADE_VOICE_MODELS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("zeron-voice"));
+    let ears = crate::manifest();
+    if !ears.installed(&root.join(&ears.id)) {
+        ears.download(&root.join(&ears.id), &AtomicBool::new(false), |_| {})
+            .unwrap();
+    }
+    let mut ears = crate::Recognizer::load(&root.join(&ears.id)).unwrap();
+    for voice in &catalogue().voices {
+        (catalogue().download(&root, &[voice], &AtomicBool::new(false), |_| {})).unwrap();
+        let (sentence, tells) = match voice.language {
+            Language::French => ("La page de réservation est prête.", "réservation"),
+            Language::English => ("The booking page is ready.", "booking page"),
+        };
+        let cast = Cast::of(&voice.id, &voice.id);
+        let started = Instant::now();
+        let sound = Piper::new(root.clone(), cast)
+            .say(sentence, voice.language)
+            .unwrap();
+        let took = started.elapsed();
+        let said = ears.transcribe(sound.samples, sound.rate).unwrap();
+        println!("{}: {took:?}, {said:?}", voice.name);
+        assert!(
+            said.to_lowercase().contains(tells),
+            "{}: {said}",
+            voice.name
+        );
     }
 }

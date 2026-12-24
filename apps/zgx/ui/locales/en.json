@@ -2055,9 +2055,28 @@
       },
       "nemo": {
         "title": "Nemo's voice",
-        "label": "Pierre and John",
-        "description": "What Nemo speaks with, in French and English. {size}, made on this computer.",
         "unsupported": "Nemo's voice isn't made for this system yet. Answers stay in writing.",
+        "speaks": {
+          "label": "Language Nemo speaks",
+          "description": "Nemo answers in the language you speak, or always in the one you choose.",
+          "auto": "Same as you"
+        },
+        "hears": {
+          "label": "Language you speak",
+          "description": "Said in advance, it helps with short sentences. For Nemo and for dictation.",
+          "tells": "{name} recognises the language by itself.",
+          "auto": "Recognised"
+        },
+        "french": "French",
+        "english": "English",
+        "voices_fr": "French voices",
+        "voices_en": "English voices",
+        "low": "Low voice",
+        "high": "High voice",
+        "british": "British accent",
+        "scottish": "Scottish accent",
+        "listen": "Listen",
+        "stop": "Stop",
         "shortcut": "Talk to Nemo",
         "shortcut_description": "Hold to talk, let go to send. The microphone on Nemo's card does the same."
       },
