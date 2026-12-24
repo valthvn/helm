@@ -32,6 +32,7 @@ for _, module in {
 	"@app/screens/panel",
 	"@app/screens/files",
 	"@app/screens/shell/shown",
+	"@app/screens/shell/call",
 } do
 	boundary.load(module)
 end
@@ -556,6 +557,9 @@ return function(): Node
 				exit = motion.transition({ opacity = 0, duration = 100 }),
 			}),
 		},
+		boundary.screen(boundary.named("shell.boundary.screen.call"), "@app/screens/shell/call", function(call): Node
+			return call.Host()
+		end, { pass = true }),
 		ds.toast.Host {},
 		MenuAt.Host {},
 		boundary.screen(boundary.named("shell.boundary.screen.update_watch"), "@app/screens/engine/update", function(update): Node

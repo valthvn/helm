@@ -1978,7 +1978,7 @@
     },
     "voice": {
       "title": "Voice",
-      "terms": "speech dictation microphone model parakeet cohere hesitations fillers",
+      "terms": "speech dictation microphone model parakeet cohere hesitations fillers nemo piper speak aloud",
       "description": "Speak into the composer. Transcription runs on this device; audio is never saved or sent.",
       "couldnt": "Voice couldn't do that",
       "microphone": "Microphone",
@@ -2021,6 +2021,14 @@
         "in_use": "In use",
         "remove": "Remove",
         "separator": ", "
+      },
+      "nemo": {
+        "title": "Nemo's voice",
+        "label": "Pierre and John",
+        "description": "What Nemo speaks with, in French and English. {size}, made on this computer.",
+        "unsupported": "Nemo's voice isn't made for this system yet. Answers stay in writing.",
+        "shortcut": "Talk to Nemo",
+        "shortcut_description": "Hold to talk, let go to send. The microphone on Nemo's card does the same."
       },
       "language": {
         "ar": "Arabic",
@@ -2396,7 +2404,8 @@
         "settings": "Settings",
         "update_watch": "The update watch",
         "search": "Search",
-        "new_project": "New project"
+        "new_project": "New project",
+        "call": "Talking to Nemo"
       }
     },
     "title_bar": {
@@ -2436,6 +2445,7 @@
         "shell_reload": "Reload Helm",
         "shell_reload_interface": "Reload interface",
         "shell_dictate": "Hold to dictate",
+        "shell_talk_to_nemo": "Hold to talk to Nemo",
         "shell_focus_composer": "Focus composer"
       },
       "group": {
@@ -2606,7 +2616,25 @@
       "waits": "Waiting for your OK",
       "listening": "Listening",
       "thinking": "Thinking",
-      "speaking": "Speaking"
+      "speaking": "Speaking",
+      "call": {
+        "hold": "Hold to talk to Nemo",
+        "hold_hint": "Hold it down while you speak, then let go.",
+        "listening": "I'm listening…",
+        "hearing": "Working out what you said…",
+        "send_now": "Send now",
+        "nothing_heard": "Nemo heard nothing",
+        "no_model": "Nemo can't hear you yet",
+        "no_model_body": "Download a speech model: it listens on this computer, and nothing you say leaves it.",
+        "no_microphone": "No microphone found",
+        "no_microphone_body": "Plug one in, or choose it in the settings.",
+        "couldnt_listen": "Nemo couldn't listen",
+        "couldnt_send": "Nemo didn't get your words",
+        "couldnt_speak": "Nemo couldn't speak",
+        "no_voice": "Nemo will answer in writing",
+        "no_voice_body": "Download their voice to hear them.",
+        "set_up": "Set up"
+      }
     },
     "quota": {
       "title": "What is left of your subscriptions",

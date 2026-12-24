@@ -12,6 +12,7 @@ use std::{
 };
 
 mod resample;
+pub mod speaking;
 
 pub const MAX_SECONDS: usize = 60;
 #[derive(serde::Deserialize, Clone)]
@@ -25,6 +26,15 @@ pub struct Artifact {
     pub repository: Option<String>,
     #[serde(default)]
     pub revision: Option<String>,
+    /// Where it lies in its repository, when not under its own name.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Where it comes from, when not from a repository of models.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The one system it is for, as `linux-x86_64`.
+    #[serde(default)]
+    pub on: Option<String>,
 }
 #[derive(serde::Deserialize, Clone)]
 pub struct Manifest {
@@ -151,12 +161,14 @@ impl Manifest {
                         bail!("Download cancelled")
                     }
                     let staging = dir.join(format!("{}.part", file.name));
-                    let url = format!(
-                        "https://huggingface.co/{}/resolve/{}/{}",
-                        file.repository.as_ref().unwrap_or(&self.repository),
-                        file.revision.as_ref().unwrap_or(&self.revision),
-                        file.name
-                    );
+                    let url = file.url.clone().unwrap_or_else(|| {
+                        format!(
+                            "https://huggingface.co/{}/resolve/{}/{}",
+                            file.repository.as_ref().unwrap_or(&self.repository),
+                            file.revision.as_ref().unwrap_or(&self.revision),
+                            file.path.as_ref().unwrap_or(&file.name)
+                        )
+                    });
                     let result = async {
                         let mut response = tokio::select! {
                             _ = cancelled(cancel) => bail!("Download cancelled"),
@@ -1033,6 +1045,9 @@ mod tests {
                 role: None,
                 repository: Some("nowhere/never".into()),
                 revision: None,
+                path: None,
+                url: None,
+                on: None,
             }],
             ..manifest()
         };

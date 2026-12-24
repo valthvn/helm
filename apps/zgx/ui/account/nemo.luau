@@ -30,6 +30,31 @@ function M.mood(): Mood
 	return M.call_mood:get() or (if M.busy:get() then "thinking" else "idle")
 end
 
+-- What Nemo answers to the message followed, as it is written (src/nemo_reply.rs).
+export type Reply = { message: string, text: string, done: boolean }
+M.reply = ui.shared("nemo.reply", nil :: Reply?)
+local CALL_LANE = "nemo-call"
+-- nil follows nothing any more.
+function M.follow(chat: string?, message: string?)
+	ui.invoke("nemo.follow", { chat = chat, message = message })
+	-- The conversation is kept up to date whatever page the person is on.
+	ui.invoke("chat.open_lane", { slot = CALL_LANE, id = chat })
+end
+
+-- The microphone, which writes to the draft or, for a call, to Nemo (src/dictation.rs).
+function M.listen(args: { [string]: any }): any
+	return ui.call("dictation.call", args)
+end
+
+-- Nemo's voice (src/speech.rs).
+M.speaking = ui.shared("speech", { phase = "quiet" } :: { phase: "quiet" | "preparing" | "speaking" | "failed", error: string? })
+M.voice_download = ui.shared("speech_download", { phase = "idle" } :: { phase: string, bytes: number?, total: number?, error: string? })
+function M.speech(op: string, args: { [string]: any }?): any
+	local asked = if args then table.clone(args) else {}
+	asked.op = op
+	return ui.call("speech.call", asked)
+end
+
 M.shown = ui.shared("nemo.shown", {} :: { Shown })
 M.asks = ui.shared("nemo.asks", {} :: { Ask })
 

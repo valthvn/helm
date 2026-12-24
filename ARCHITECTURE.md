@@ -99,7 +99,7 @@ zeron/
     zatex/          zatex          # OpenType MATH-table LaTeX layout engine
     visual/         zeron-visual   # sandboxed Luau runtime for agent `show_visual` scripts
     visual-gpu/     zeron-visual-gpu # offscreen wgpu renderer for agent visual shaders & 3D scenes
-    voice/          zeron-voice    # desktop-local optional Parakeet v3 speech-to-text dictation
+    voice/          zeron-voice    # on-device speech, both ways: dictation, and Nemo's voice (Piper)
     voice-session/  zeron-voice-session # voice call session state & protocol
     voice-media/    zeron-voice-media   # voice media transport
     audio/          zeron-audio    # WebRTC AEC3 audio stack

@@ -593,6 +593,67 @@ local function nemo_talks()
 		session = { id = "nemo-1", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/sonnet", model_label = "Sonnet" },
 	})
 end
+-- A call: the microphone hears "fixture.nemo_hears", and Nemo answers with "fixture.nemo_replies".
+local dictation = require("@app/screens/chat/dictation") :: any
+local ear = ui.state("fixture_ear", "ok")
+local spoke = ui.state("fixture_spoke", {} :: { string })
+local spoken_up = ui.state("fixture_voice", true)
+local listening, following = 0, nil :: string?
+local function failing(why: string): any
+	return {
+		after = function(_, _ok: any, bad: (any) -> ())
+			ui.after(0, function()
+				bad({ message = why })
+			end)
+		end,
+	}
+end
+nemo.listen = function(args: any): any
+	note(`nemo:microphone:{args.op}`)
+	if args.op == "start" then
+		if ear:peek() ~= "ok" then
+			return failing(ear:peek())
+		end
+		listening += 1
+		dictation.levels:set({ 0.2, 0.7, 0.4, 0.9, 0.3 })
+		dictation.state:set({ serial = listening, phase = "listening", target = args.target })
+		return settle({ serial = listening })
+	elseif args.op == "stop" then
+		dictation.state:set({ serial = listening, phase = "finalizing", target = "nemo" })
+	elseif args.op == "cancel" then
+		dictation.state:set({ phase = "idle" })
+	end
+	return settle(nil)
+end
+nemo.follow = function(chat: string?, message: string?)
+	following = message
+end
+nemo.speech = function(op: string, args: any?): any
+	if op == "status" then
+		return settle({ supported = true, installed = spoken_up:peek(), size = 167000000 })
+	elseif op == "say" then
+		spoke:push(`{args.heard}|{args.text}|{tostring(args.done)}`)
+		nemo.speaking:set({ phase = "speaking" })
+	else
+		nemo.speaking:set({ phase = "quiet" })
+	end
+	return settle(nil)
+end
+local function nemo_hears(text: string)
+	dictation.state:set({ serial = listening, phase = "final", target = "nemo", text = text })
+end
+local call = require("@app/screens/shell/call")
+ui.command { id = "fixture.nemo_hold", title = "Fixture: hold the microphone", run = function() call.hold(nil) end }
+ui.command { id = "fixture.nemo_let_go", title = "Fixture: let go of the microphone", run = call.let_go }
+ui.command { id = "fixture.nemo_hears", title = "Fixture: the microphone heard a request", run = function() nemo_hears(" Range le port. ") end }
+ui.command { id = "fixture.nemo_hears_nothing", title = "Fixture: the microphone heard nothing", run = function() nemo_hears(" ") end }
+ui.command { id = "fixture.nemo_begins", title = "Fixture: Nemo begins an answer", run = function()
+	nemo.reply:set({ message = following, text = "À vos ordres. Je", done = false })
+end }
+ui.command { id = "fixture.nemo_replies", title = "Fixture: Nemo's whole answer", run = function()
+	nemo.reply:set({ message = following, text = "À vos ordres. Je range le port.", done = true })
+end }
+ui.command { id = "fixture.nemo_spoke", title = "Fixture: Nemo has finished speaking", run = function() nemo.speaking:set({ phase = "quiet" }) end }
 ui.command { id = "fixture.nemo_talks", title = "Fixture: Nemo has started two tasks", run = nemo_talks }
 stub.link = function(id: string): any
 	note(`link:{id}`)

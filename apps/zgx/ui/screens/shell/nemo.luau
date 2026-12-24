@@ -30,47 +30,55 @@ function M.Card(): Node
 		return route.is_nemo(route.chat:get().session)
 	end
 	return ui.row {
-		id = "nemo-card",
-		role = "button",
-		label = ui.t("shell.nemo.open"),
-		focusable = true,
-		focus = control.ring,
 		w_full = true,
 		shrink = 0,
-		p = "$space.2",
-		gap = "$space.3",
+		pr = "$space.2",
 		items = "center",
 		rounded = "$radius.lg",
-		cursor = "pointer",
 		bg = function(): string
 			return if here() then "$zeron.selected.flat.bg" else "transparent"
 		end,
 		hover = { bg = "$hover" },
-		on_click = open,
-		on_key = function(e: any): boolean?
-			if (e.key == "Enter" or e.key == " ") and not (e.cmd or e.ctrl or e.alt) then
-				open()
-				return true
-			end
-			return nil
-		end,
-		M.Portrait { size = 52 },
-		ui.column {
+		ui.row {
+			id = "nemo-card",
+			role = "button",
+			label = ui.t("shell.nemo.open"),
+			focusable = true,
+			focus = control.ring,
 			grow = 1,
 			min_w = 0,
-			gap = "$zeron.space.hair",
-			ui.text { "Nemo", literal = true, text_size = "$font.size.md", weight = "$font.weight.semibold", color = "$text.primary" },
-			ui.text {
-				function(): string
-					return if waits() then locale.s("shell.nemo.waits") else locale.s(`shell.nemo.{MOODS[api.mood()]}`)
-				end,
-				truncate = true,
-				text_size = "$font.size.xs",
-				color = function(): string
-					return if waits() then "$zeron.status.approval" else "$text.tertiary"
-				end,
+			p = "$space.2",
+			gap = "$space.3",
+			items = "center",
+			rounded = "$radius.lg",
+			cursor = "pointer",
+			on_click = open,
+			on_key = function(e: any): boolean?
+				if (e.key == "Enter" or e.key == " ") and not (e.cmd or e.ctrl or e.alt) then
+					open()
+					return true
+				end
+				return nil
+			end,
+			M.Portrait { size = 52 },
+			ui.column {
+				grow = 1,
+				min_w = 0,
+				gap = "$zeron.space.hair",
+				ui.text { "Nemo", literal = true, text_size = "$font.size.md", weight = "$font.weight.semibold", color = "$text.primary" },
+				ui.text {
+					function(): string
+						return if waits() then locale.s("shell.nemo.waits") else locale.s(`shell.nemo.{MOODS[api.mood()]}`)
+					end,
+					truncate = true,
+					text_size = "$font.size.xs",
+					color = function(): string
+						return if waits() then "$zeron.status.approval" else "$text.tertiary"
+					end,
+				},
 			},
 		},
+		require("@app/screens/shell/call").Microphone(),
 	}
 end
 

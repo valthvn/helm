@@ -30,6 +30,7 @@ mod math;
 mod mcp;
 mod menu_bar;
 mod mermaid;
+mod nemo_reply;
 mod plugins;
 mod previews;
 mod projects;
@@ -38,6 +39,7 @@ mod relaunch;
 mod session_home;
 mod sessions;
 mod settings;
+mod speech;
 #[cfg(target_os = "macos")]
 mod system_sound;
 mod terminal;
@@ -624,6 +626,8 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
         engine_update::install(cx, &host);
         chat::install(cx, &host);
         dictation::install(cx, &host);
+        speech::install(cx, &host);
+        nemo_reply::install(cx, &host);
         visuals::install(cx, &host);
         settings::install(cx, &host);
         fonts::install(&host);

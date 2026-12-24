@@ -959,7 +959,11 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
         let (main, lanes) = (view.clone(), lanes.clone());
         move |args: &Value| -> Rc<View> {
             let id = args.field("session").or_else(|| args.field("id")).map(text).unwrap_or_default();
-            lanes.borrow().values().find(|l| l.open_id().as_deref() == Some(id.as_str())).cloned().unwrap_or_else(|| main.clone())
+            let shows = |view: &Rc<View>| view.open_id().as_deref() == Some(id.as_str());
+            if shows(&main) {
+                return main.clone();
+            }
+            lanes.borrow().values().find(|lane| shows(lane)).cloned().unwrap_or_else(|| main.clone())
         }
     };
     let compact = host.shared("chat.compact", Value::Bool(false)).signal();
@@ -3343,6 +3347,9 @@ impl View {
             }
         };
         self.draft.set(value);
+        if let Some(open) = self.open.borrow().as_ref() {
+            crate::nemo_reply::heard(&open.id, open.entries.iter().filter_map(|e| e.json.as_ref()));
+        }
     }
 
     fn long_to_build(&self, frame: &Json) -> bool {

@@ -246,6 +246,14 @@ Settings → Voice names each model's makers with their marks (referential use; 
 
 Native runtime dependencies: transcribe.cpp 0.6.0 via transcribe-cpp/transcribe-cpp-sys (MIT), with the ggml, miniz and Silero VAD code it vendors (MIT), cpal 0.17.3 (Apache-2.0), and rubato 0.16.2 (MIT). See `crates/voice/NOTICE.md` for conversion provenance, changes, runtime and supported languages. Models are not included in the application bundle.
 
+## Nemo's voice
+
+An optional download (Settings → Voice), never part of the application bundle, pinned by address, size and SHA-256 in `crates/voice/voice.json`:
+
+- **Piper** 2023.11.14-2 (MIT, © Michael Hansen, https://github.com/rhasspy/piper), run as a separate program. Its release archive holds espeak-ng (GPL-3.0-or-later, https://github.com/espeak-ng/espeak-ng, through https://github.com/rhasspy/espeak-ng), piper-phonemize (MIT, https://github.com/rhasspy/piper-phonemize) and ONNX Runtime (MIT, © Microsoft Corporation).
+- **Pierre**, the French voice: the `fr_FR-upmc-medium` voice of https://huggingface.co/rhasspy/piper-voices, speaker 1, trained on the MaryTTS `upmc-pierre` recordings (https://github.com/marytts/upmc-pierre-data), under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/. Helm removes from the voice's settings file the sounds written with two signs, which this Piper can't read; the voice itself is unchanged.
+- **John**, the English voice: the `en_US-john-medium` voice of the same collection, by Bryce Beattie from LibriVox recordings, in the public domain.
+
 ## Bezel thinking orbs
 
 `crates/orb/` and `crates/ui/src/orb/` were extracted from Bezel

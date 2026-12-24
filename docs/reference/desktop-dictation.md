@@ -37,3 +37,11 @@ See the task evidence under `/Users/gaelcado/zeron/evidence/voice/` for actual r
 ## ZGX
 
 ZGX has the same dictation as a feature of the app (`apps/zgx/src/dictation.rs`, `ui/screens/chat/dictation.luau`, Settings → Voice), with the same `zeron-voice` model cache. It runs in the window: the engine has no part in it.
+
+## Talking to Nemo
+
+Holding the microphone on Nemo's card, or its shortcut (Settings → Voice), records with the same capture and models as dictation, with `nemo` as its target (`ui/screens/shell/call.luau`). What was heard shows for 2.5 seconds and can be cancelled, then it goes to Nemo's conversation as a message. It works with dictation off, as long as a model is installed.
+
+`apps/zgx/src/nemo_reply.rs` follows the answer to that message as it is written, and `apps/zgx/src/speech.rs` gives it to `zeron_voice::speaking`, which says each sentence once it is complete. Piper runs as a separate program, kept open between sentences and closed after five minutes without any. Speaking to Nemo again stops them.
+
+The voice is a download apart (about 167 MB), offered in Settings → Voice; without it Nemo answers in writing. `cargo test -p zeron-voice` covers sentences, order, stopping and failures with a captured output; the ignored test `speaking` says recorded requests' answers with the real models and recognises what came out.

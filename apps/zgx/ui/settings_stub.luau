@@ -58,6 +58,7 @@ end
 
 local PARAKEET_LANGUAGES = { "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk" }
 local COHERE_LANGUAGES = { "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh" }
+local speaks = false
 local answers: { [string]: (arg: any) -> any } = {
 	["dictation.call"] = function(arg: any)
 		local v = voice:peek()
@@ -71,6 +72,15 @@ local answers: { [string]: (arg: any) -> any } = {
 				},
 			}
 			elseif arg.op == "inputs" then {}
+			else nil)
+	end,
+	["speech.call"] = function(arg: any)
+		log(`speech:{arg.op}`)
+		if arg.op == "download" or arg.op == "remove" then
+			speaks = arg.op == "download"
+		end
+		return settled(if arg.op == "status"
+			then { supported = voice:peek().supported, installed = speaks, size = 167000000, credit = "French: Pierre, UPMC, CC BY-SA 4.0. English: John, by Bryce Beattie, public domain. Spoken by Piper." }
 			else nil)
 	end,
 	["settings.engine"] = function(arg: any)

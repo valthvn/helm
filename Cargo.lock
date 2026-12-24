@@ -6648,6 +6648,7 @@ version = "0.3.39"
 dependencies = [
  "anyhow",
  "cpal 0.17.3",
+ "flate2",
  "hound",
  "reqwest",
  "rubato",
@@ -6655,9 +6656,11 @@ dependencies = [
  "serde_json",
  "sha2",
  "sys-locale",
+ "tar",
  "tempfile",
  "tokio",
  "transcribe-cpp",
+ "zip",
 ]
 
 [[package]]
