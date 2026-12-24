@@ -4,9 +4,7 @@ use std::{
     path::PathBuf,
     rc::Rc,
     sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-        mpsc,
+        Arc, mpsc,
     },
     time::{Duration, Instant},
 };
@@ -16,7 +14,11 @@ use zgx_script::{ScriptHost, Value};
 use crate::plugins::{json_value, off_thread, value_json};
 
 mod meter;
+use crate::fetching::{Fetching, Slot};
 use meter::Meter;
+
+/// How loud a voice at its usual distance is, on the meter: a quiet room stays under.
+const HEARD: f32 = 0.3;
 
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
@@ -88,20 +90,23 @@ impl Recording for zeron_voice::Session {
     }
 }
 
-static DOWNLOADING: AtomicBool = AtomicBool::new(false);
-enum Download {
-    Progress(u64),
-    Done(Result<(), String>),
+static DOWNLOAD: Slot = Slot::new();
+
+/// The microphone tried on its own, without a model: what it hears moves the levels and is forgotten.
+trait Trying {
+    fn take_level(&self) -> f32;
+    fn lost(&self) -> bool;
 }
-struct DownloadJob {
-    cancel: Arc<AtomicBool>,
-    events: mpsc::Receiver<Download>,
-}
-impl Drop for DownloadJob {
-    fn drop(&mut self) {
-        self.cancel.store(true, Ordering::Release);
+impl Trying for zeron_voice::Trial {
+    fn take_level(&self) -> f32 {
+        self.take_level()
+    }
+    fn lost(&self) -> bool {
+        self.lost()
     }
 }
+/// A microphone left open by mistake closes by itself.
+const TRIAL_MOST: Duration = Duration::from_secs(60);
 
 struct Service {
     models: Option<PathBuf>,
@@ -110,7 +115,10 @@ struct Service {
     waiting: Option<(PathBuf, Option<String>, Instant)>,
     access: Box<dyn Fn() -> Access>,
     asking: Option<(mpsc::Receiver<bool>, PathBuf, Option<String>)>,
-    download: Option<DownloadJob>,
+    download: Option<Arc<Fetching>>,
+    trial: Option<(Box<dyn Trying>, Instant)>,
+    try_out: Box<dyn Fn(Option<&str>) -> Result<Box<dyn Trying>, String>>,
+    trying: Json,
     deadline: Option<Instant>,
     listening: Option<Instant>,
     slow: bool,
@@ -136,6 +144,13 @@ impl Service {
             access: Box::new(access),
             asking: None,
             download: None,
+            trial: None,
+            try_out: Box::new(|device| {
+                zeron_voice::Trial::start(device)
+                    .map(|trial| Box::new(trial) as Box<dyn Trying>)
+                    .map_err(|e| e.to_string())
+            }),
+            trying: json!({"phase":"off"}),
             deadline: None,
             listening: None,
             slow: false,
@@ -155,7 +170,54 @@ impl Service {
         }
     }
     fn needs_poll(&self) -> bool {
-        self.dictating() || self.download.is_some()
+        self.dictating() || self.download.is_some() || self.trial.is_some()
+    }
+    /// Takes up the download another window began.
+    fn adopt(&mut self, job: Arc<Fetching>) {
+        self.fetched = job.about.clone();
+        self.fetched["bytes"] = json!(job.bytes());
+        self.download = Some(job);
+    }
+    fn try_microphone(&mut self, args: &Json) -> Result<Json, String> {
+        if self.dictating() || zeron_voice::busy() {
+            return Err("busy".into());
+        }
+        self.end_trial();
+        match (self.access)() {
+            Access::Granted => {}
+            // The system asks the person: they try again once they answered.
+            Access::Asked(_) => return Err("asked".into()),
+            Access::Refused(why) => return Err(why),
+        }
+        let device = args["device"].as_str().filter(|s| !s.is_empty());
+        let trial = (self.try_out)(device)?;
+        self.meter.start(Instant::now());
+        self.levels_changed = true;
+        self.trial = Some((trial, Instant::now()));
+        self.trying = json!({"phase":"listening", "heard":false});
+        Ok(self.trying.clone())
+    }
+    fn end_trial(&mut self) {
+        if self.trial.take().is_some() {
+            self.clear_levels();
+            self.trying["phase"] = json!("off");
+        }
+    }
+    fn follow_trial(&mut self) {
+        let Some((trial, since)) = &self.trial else { return };
+        let (level, lost, over) = (trial.take_level(), trial.lost(), since.elapsed() >= TRIAL_MOST);
+        if meter::normalize(level) >= HEARD {
+            self.trying["heard"] = json!(true);
+        }
+        if self.meter.record(Instant::now(), level) {
+            self.levels_changed = true;
+        }
+        if lost || over {
+            self.end_trial();
+        }
+        if lost {
+            self.trying["phase"] = json!("lost");
+        }
     }
     fn clear_levels(&mut self) {
         self.meter.reset();
@@ -180,7 +242,7 @@ impl Service {
     }
     fn cancel_download(&self) {
         if let Some(job) = &self.download {
-            job.cancel.store(true, Ordering::Release);
+            job.cancel();
         }
     }
     fn stop(&mut self) {
@@ -212,7 +274,7 @@ impl Service {
         model_dir(models_dir, args)
     }
     fn idle(&self) -> Result<(), String> {
-        if self.needs_poll() || zeron_voice::busy() || DOWNLOADING.load(Ordering::Acquire) {
+        if self.needs_poll() || zeron_voice::busy() || DOWNLOAD.running().is_some() {
             return Err("Dictation is busy; try again when it finishes".into());
         }
         Ok(())
@@ -244,6 +306,7 @@ impl Service {
         if self.dictating() {
             return Err("Dictation is busy; try again when it finishes".into());
         }
+        self.end_trial();
         if !zeron_voice::installed(&dir) {
             return Err("no_model".into());
         }
@@ -287,22 +350,17 @@ impl Service {
         if self.download.is_some() {
             return Err("A model is already downloading".into());
         }
-        if DOWNLOADING.swap(true, Ordering::AcqRel) {
-            return Err("Another window is downloading the model".into());
-        }
-        let cancel = Arc::new(AtomicBool::new(false));
-        let worker_cancel = cancel.clone();
-        let (tell, events) = mpsc::channel();
-        std::thread::spawn(move || {
-            let result = zeron_voice::download(&dir, &worker_cancel, |n| {
-                let _ = tell.send(Download::Progress(n));
-            })
-            .map_err(|e| e.to_string());
-            DOWNLOADING.store(false, Ordering::Release);
-            let _ = tell.send(Download::Done(result));
-        });
-        self.download = Some(DownloadJob { cancel, events });
-        self.fetched = json!({"phase":"downloading", "id":id, "upgrade":args["upgrade"] == true, "bytes":0, "total":total});
+        let about = json!({"phase":"downloading", "id":id, "upgrade":args["upgrade"] == true, "bytes":0, "total":total});
+        let job = DOWNLOAD
+            .start(
+                about,
+                move |cancel, progress| {
+                    zeron_voice::download(&dir, cancel, progress).map_err(|e| e.to_string())
+                },
+                || {},
+            )
+            .ok_or("Another window is downloading the model")?;
+        self.adopt(job);
         Ok(self.fetched.clone())
     }
     fn remove(&mut self, args: &Json) -> Result<(), String> {
@@ -316,6 +374,7 @@ impl Service {
         Ok(())
     }
     fn poll(&mut self) {
+        self.follow_trial();
         if let Some((answer, dir, device)) = self.asking.take() {
             match answer.try_recv() {
                 Ok(true) => {
@@ -346,18 +405,14 @@ impl Service {
         }
         let mut done = None;
         if let Some(job) = &self.download {
-            while let Ok(event) = job.events.try_recv() {
-                match event {
-                    Download::Progress(n) => self.fetched["bytes"] = json!(n),
-                    Download::Done(result) => done = Some(result),
-                }
-            }
+            done = job.done();
+            self.fetched["bytes"] = json!(job.bytes());
         }
         if let Some(result) = done {
             let cancelled = self
                 .download
                 .take()
-                .is_some_and(|job| job.cancel.load(Ordering::Acquire));
+                .is_some_and(|job| job.cancelled());
             match result {
                 _ if cancelled => self.fetched["phase"] = json!("cancelled"),
                 Ok(()) => self.fetched["phase"] = json!("ready"),
@@ -441,6 +496,7 @@ struct Dictation {
     shared: zgx_script::Shared,
     fetched: zgx_script::Shared,
     levels: zgx_script::Shared,
+    trying: zgx_script::Shared,
     wake: zgx::task::LatestSender<()>,
 }
 impl Dictation {
@@ -452,6 +508,10 @@ impl Dictation {
         let fetched = json_value(&self.service.borrow().fetched);
         if self.fetched.signal().with_untracked(Value::clone) != fetched {
             self.fetched.set(fetched);
+        }
+        let trying = json_value(&self.service.borrow().trying);
+        if self.trying.signal().with_untracked(Value::clone) != trying {
+            self.trying.set(trying);
         }
         let levels = self.service.borrow_mut().take_levels();
         if let Some(levels) = levels {
@@ -482,10 +542,16 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
         shared: host.shared("dictation", json_value(&json!({"phase":"idle"}))),
         fetched: host.shared("dictation_download", json_value(&json!({"phase":"idle"}))),
         levels: host.shared("dictation_levels", json_value(&json!([]))),
+        trying: host.shared("microphone_trial", json_value(&json!({"phase":"off"}))),
         service: RefCell::new(Service::new(models)),
         lease: RefCell::default(),
         wake,
     });
+    if let Some(job) = DOWNLOAD.running() {
+        me.service.borrow_mut().adopt(job);
+        me.publish();
+        me.wake.send(());
+    }
     let weak = Rc::downgrade(&me);
     host.async_action("dictation.call", move |asked: Value| {
         let weak = weak.clone();
@@ -505,6 +571,11 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
                 }
                 Some("status") => me.service.borrow().status()?,
                 Some("start") => me.service.borrow_mut().start(&args)?,
+                Some("try") => me.service.borrow_mut().try_microphone(&args)?,
+                Some("try_end") => {
+                    me.service.borrow_mut().end_trial();
+                    Json::Null
+                }
                 Some("download") => me.service.borrow_mut().download(&args)?,
                 Some("remove") => {
                     me.service.borrow_mut().remove(&args)?;
@@ -732,24 +803,19 @@ mod tests {
     #[test]
     fn dictation_download_cancelled_ends_once_its_files_are_gone() {
         let mut s = Service::new(None);
-        let cancel = Arc::new(AtomicBool::new(false));
-        let (tell, events) = mpsc::channel();
-        s.download = Some(DownloadJob {
-            cancel: cancel.clone(),
-            events,
-        });
+        let job = Arc::new(Fetching::new(Json::Null));
+        s.download = Some(job.clone());
         s.fetched = json!({"phase":"downloading", "bytes":0, "total":1});
         s.cancel();
         assert!(
-            !cancel.load(Ordering::Acquire),
+            !job.cancelled(),
             "cancelling a dictation leaves the download"
         );
         s.cancel_download();
-        assert!(cancel.load(Ordering::Acquire));
+        assert!(job.cancelled());
         s.poll();
         assert_eq!(s.fetched["phase"], "downloading");
-        tell.send(Download::Done(Err("Download cancelled".into())))
-            .unwrap();
+        job.finish(Err("Download cancelled".into()));
         s.poll();
         assert_eq!(s.fetched["phase"], "cancelled");
         assert!(s.download.is_none());
@@ -762,25 +828,72 @@ mod tests {
         let root = downloaded();
         let (mut s, _, events) = asked(&root, true, Duration::ZERO);
         s.access = Box::new(|| Access::Granted);
-        let (tell, progress) = mpsc::channel();
-        s.download = Some(DownloadJob {
-            cancel: Arc::default(),
-            events: progress,
-        });
+        let job = Arc::new(Fetching::new(Json::Null));
+        s.download = Some(job.clone());
         s.fetched = json!({"phase":"downloading", "bytes":0, "total":9});
         assert_eq!(s.start(&json!({})).unwrap()["phase"], "starting");
         assert!(s.download(&json!({})).is_err());
-        tell.send(Download::Progress(5)).unwrap();
+        job.progress(5);
         events.borrow_mut().push_back(Event::Listening);
         s.poll();
         assert_eq!(s.state["phase"], "listening");
         assert_eq!(s.fetched["bytes"], 5);
-        tell.send(Download::Done(Ok(()))).unwrap();
+        job.finish(Ok(()));
         events.borrow_mut().push_back(Event::Final("hola".into()));
         s.poll();
         assert_eq!(s.state["text"], "hola");
         assert_eq!(s.fetched["phase"], "ready");
         assert!(!s.needs_poll());
+    }
+    #[test]
+    fn dictation_download_begun_in_another_window_is_followed_here() {
+        let mut s = Service::new(None);
+        let job = Arc::new(Fetching::new(json!({"phase":"downloading", "id":"parakeet", "bytes":0, "total":9})));
+        job.progress(4);
+        s.adopt(job.clone());
+        assert_eq!(s.fetched, json!({"phase":"downloading", "id":"parakeet", "bytes":4, "total":9}));
+        assert!(s.needs_poll());
+        job.progress(9);
+        job.finish(Ok(()));
+        s.poll();
+        assert_eq!((&s.fetched["phase"], &s.fetched["bytes"]), (&json!("ready"), &json!(9)));
+        assert!(!s.needs_poll());
+    }
+    #[test]
+    fn microphone_is_tried_without_a_model_and_tells_a_voice_from_a_quiet_room() {
+        struct Mic(Rc<Cell<f32>>, Rc<Cell<bool>>);
+        impl Trying for Mic {
+            fn take_level(&self) -> f32 {
+                self.0.get()
+            }
+            fn lost(&self) -> bool {
+                self.1.get()
+            }
+        }
+        let (level, lost) = (Rc::new(Cell::new(0.002)), Rc::new(Cell::new(false)));
+        let mut s = Service::new(None);
+        s.access = Box::new(|| Access::Granted);
+        let (at, gone) = (level.clone(), lost.clone());
+        s.try_out = Box::new(move |device| {
+            assert_eq!(device, Some("usb"));
+            Ok(Box::new(Mic(at.clone(), gone.clone())) as Box<dyn Trying>)
+        });
+        s.try_microphone(&json!({"device":"usb"})).unwrap();
+        s.poll();
+        assert_eq!(s.trying, json!({"phase":"listening", "heard":false}));
+        assert!(s.take_levels().is_some());
+        level.set(0.1);
+        s.poll();
+        assert_eq!(s.trying["heard"], true);
+        s.end_trial();
+        assert_eq!(s.trying, json!({"phase":"off", "heard":true}));
+        assert!(!s.needs_poll());
+        s.try_microphone(&json!({"device":"usb"})).unwrap();
+        lost.set(true);
+        s.poll();
+        assert_eq!(s.trying["phase"], "lost");
+        s.try_out = Box::new(|_| Err("No microphone available".into()));
+        assert_eq!(s.try_microphone(&json!({})).unwrap_err(), "No microphone available");
     }
     fn downloaded() -> tempfile::TempDir {
         let root = tempfile::tempdir().unwrap();

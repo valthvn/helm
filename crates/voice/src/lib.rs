@@ -2,7 +2,6 @@ use anyhow::{Context, Result, bail};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use sha2::{Digest, Sha256};
 use std::{
-    io::Write,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -15,6 +14,7 @@ mod resample;
 pub mod call;
 mod draft;
 mod ear;
+mod fetch;
 pub mod speaking;
 pub mod words;
 
@@ -161,10 +161,6 @@ impl Manifest {
                     .connect_timeout(Duration::from_secs(20))
                     .build()?;
                 for file in wanted {
-                    if cancel.load(Ordering::Acquire) {
-                        bail!("Download cancelled")
-                    }
-                    let staging = dir.join(format!("{}.part", file.name));
                     let url = file.url.clone().unwrap_or_else(|| {
                         format!(
                             "https://huggingface.co/{}/resolve/{}/{}",
@@ -173,42 +169,8 @@ impl Manifest {
                             file.path.as_ref().unwrap_or(&file.name)
                         )
                     });
-                    let result = async {
-                        let mut response = tokio::select! {
-                            _ = cancelled(cancel) => bail!("Download cancelled"),
-                            response = tokio::time::timeout(Duration::from_secs(30), client.get(&url).send()) =>
-                                response??.error_for_status()?,
-                        };
-                        let mut out = std::fs::File::create(&staging)?;
-                        let mut hash = Sha256::new();
-                        let mut size = 0;
-                        loop {
-                            let chunk = tokio::select! {
-                                _ = cancelled(cancel) => bail!("Download cancelled"),
-                                chunk = tokio::time::timeout(Duration::from_secs(30), response.chunk()) => chunk??,
-                            };
-                            let Some(chunk) = chunk else { break };
-                            size += chunk.len() as u64;
-                            if size > file.size {
-                                bail!("Unexpected model size")
-                            }
-                            hash.update(&chunk);
-                            out.write_all(&chunk)?;
-                            total += chunk.len() as u64;
-                            progress(total);
-                        }
-                        if size != file.size || format!("{:x}", hash.finalize()) != file.sha256 {
-                            bail!("Model checksum verification failed")
-                        }
-                        out.sync_all()?;
-                        std::fs::rename(&staging, dir.join(&file.name))?;
-                        Ok::<_, anyhow::Error>(())
-                    }
-                    .await;
-                    if result.is_err() {
-                        let _ = std::fs::remove_file(staging);
-                    }
-                    result?;
+                    fetch::file(&client, &url, file, dir, cancel, |n| progress(total + n)).await?;
+                    total += file.size;
                 }
                 Ok::<_, anyhow::Error>(())
             })?;
@@ -219,12 +181,6 @@ impl Manifest {
         Ok(())
     }
 }
-async fn cancelled(cancel: &AtomicBool) {
-    while !cancel.load(Ordering::Acquire) {
-        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
-    }
-}
-
 pub struct Recognizer {
     session: transcribe_cpp::Session,
     language: Option<(transcribe_cpp::LangIdSession, Vec<String>)>,
@@ -581,6 +537,27 @@ impl Capture {
         }
         let mut samples = self.audio.samples.lock().unwrap_or_else(|e| e.into_inner());
         Ok((std::mem::take(&mut *samples), self.rate))
+    }
+}
+
+/// The microphone alone, to see that it hears: nothing is kept of what it takes.
+pub struct Trial {
+    capture: Capture,
+    level: Arc<AtomicU32>,
+}
+impl Trial {
+    pub fn start(device: Option<&str>) -> Result<Self> {
+        let level = Arc::new(AtomicU32::new(0));
+        let capture = Capture::start(device, level.clone())?;
+        Ok(Self { capture, level })
+    }
+    /// How loud it was since the last time.
+    pub fn take_level(&self) -> f32 {
+        self.capture.take();
+        f32::from_bits(self.level.swap(0, Ordering::Relaxed))
+    }
+    pub fn lost(&self) -> bool {
+        self.capture.audio.failed.load(Ordering::Acquire)
     }
 }
 

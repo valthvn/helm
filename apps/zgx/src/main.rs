@@ -24,6 +24,7 @@ mod haptics;
 mod heap;
 mod heavier_text;
 mod images;
+mod fetching;
 mod intro_handoff;
 mod links;
 mod pasted;
