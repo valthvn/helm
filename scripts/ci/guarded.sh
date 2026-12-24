@@ -12,6 +12,9 @@ run=$!
   for ((tick = 0; ; tick++)); do
     sleep 2
     free=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+    if ((tick % 10 == 9)); then
+      echo "[memory] $(for pid in $(pgrep "^$process"); do awk '/^VmRSS/ { print int($2 / 1024) }' "/proc/$pid/status" 2>/dev/null; done | xargs) MB used, $free MB left"
+    fi
     if ((free > 1500 && tick * 2 < minutes * 60)); then continue; fi
     echo "::error::stopped after $((tick * 2 / 60)) min with $free MB of memory left"
     for pid in $(pgrep "^$process"); do

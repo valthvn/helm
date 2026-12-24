@@ -78,6 +78,37 @@ M.Captain = ui.component(function(props: Props): Node
 		return SAYS[said:get()] or FACE[mood()]
 	end
 	local waves = if props.large then LARGE else SMALL
+	-- The clock is fixed when a node is made: running or not are two nodes.
+	local function water(running: boolean): Node
+		return ui.div {
+			absolute = true,
+			left = 0,
+			top = 0,
+			w = props.size,
+			h = props.size,
+			overflow = "hidden",
+			layer_shader = WAVES,
+			layer_clock = running,
+			layer_params = function(): any
+				local sea = SEA[if motion.reduced() then "idle" else mood()]
+				return { { waves[1], waves[2], waves[3], 0 }, { sea[1], sea[2], sea[3], 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }
+			end,
+			ui.image {
+				src = "assets/nemo/faces.png",
+				absolute = true,
+				top = 0,
+				left = function(): number
+					return -face() * side()
+				end,
+				w = function(): number
+					return side() * FACES
+				end,
+				h = props.size,
+				fit = "fill",
+				aria_hidden = true,
+			},
+		}
+	end
 	return ui.div {
 		id = props.id,
 		role = if props.decorative then nil else "img",
@@ -101,34 +132,11 @@ M.Captain = ui.component(function(props: Props): Node
 		on_visible = function(visible: boolean)
 			seen:set(visible)
 		end,
-		ui.div {
-			absolute = true,
-			left = 0,
-			top = 0,
-			w = props.size,
-			h = props.size,
-			overflow = "hidden",
-			layer_shader = WAVES,
-			layer_clock = moves,
-			layer_params = function(): any
-				local sea = SEA[if motion.reduced() then "idle" else mood()]
-				return { { waves[1], waves[2], waves[3], 0 }, { sea[1], sea[2], sea[3], 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }
-			end,
-			ui.image {
-				src = "assets/nemo/faces.png",
-				absolute = true,
-				top = 0,
-				left = function(): number
-					return -face() * side()
-				end,
-				w = function(): number
-					return side() * FACES
-				end,
-				h = props.size,
-				fit = "fill",
-				aria_hidden = true,
-			},
-		},
+		ui.show(moves, function(): Node
+			return water(true)
+		end, function(): Node
+			return water(false)
+		end),
 	}
 end)
 
