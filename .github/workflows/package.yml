@@ -60,7 +60,9 @@ jobs:
         run: ZGX_ENGINE="$PWD/target/release/helm-ade-engine" scripts/package-linux.sh
       - name: System libraries the app needs to start
         run: |
-          needed="$(readelf -d "target/package/helm-ade-$ZGX_VERSION-linux-x86_64/helm-ade" | grep NEEDED)"
+          name="helm-ade-$ZGX_VERSION-linux-x86_64"
+          tar -xzf "target/package/$name.tar.gz" -C "$RUNNER_TEMP" "$name/helm-ade"
+          needed="$(readelf -d "$RUNNER_TEMP/$name/helm-ade" | grep NEEDED)"
           echo "$needed"
           ! grep -vE 'lib(c|m|gcc_s|stdc\+\+|asound|z|xcb|xkbcommon|xkbcommon-x11)\.so|ld-linux' <<<"$needed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
