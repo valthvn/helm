@@ -730,12 +730,14 @@ mod tests {
         let texts = app.texts().join("|");
         assert!(texts.contains("Signing key revoked"), "{texts}");
         assert!(app.find("role:alert \"Signing key revoked\"").is_some(), "a warning is an alert");
-        assert_eq!(Notice::key("other", "The engine's words.").body, "The engine's words.");
+        notice(Notice::key("other", "The engine's words."));
+        app.frames(6);
+        assert!(app.texts().join("|").contains("The engine's words."), "a kind it doesn't know keeps the engine's words");
 
         notice(Notice::safe_at_launch(preview::SafeReason::Crashed));
         app.frames(6);
         let texts = app.texts().join("|");
-        assert!(texts.contains("Opened with the default interface") && !texts.contains("Switched to Ledger"), "{texts}");
+        assert!(texts.contains("Opened with the default interface") && !texts.contains("Switched to Ledger"), "the oldest of four goes: {texts}");
         assert!(texts.contains("Previewing Sleek"), "the preview's stays: {texts}");
 
         let before = app.texts().join("|");
