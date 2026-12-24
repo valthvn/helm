@@ -26,6 +26,7 @@ const CONTINUE_TASK: &str = "continue_task";
 const KEEP_TASK: &str = "keep_task";
 const DISCARD_TASK: &str = "discard_task";
 const PUSH_PROJECT: &str = "push_project";
+const SHOW: &str = "show";
 const READ_MEMORY: &str = "read_memory";
 const REMEMBER: &str = "remember";
 const FORGET: &str = "forget";
@@ -127,6 +128,18 @@ pub(super) fn catalog() -> Vec<ToolDef> {
             }, "required": ["project"] }),
         },
         ToolDef {
+            name: SHOW,
+            description: "Open something in the person's right panel. `preview`: the running preview of a task. `file`: one of a task's files. `changes`: what a task changed. `page`: a page you write, for something worth seeing rather than hearing.",
+            input_schema: json!({ "type": "object", "properties": {
+                "what": { "type": "string", "enum": ["preview", "file", "changes", "page"] },
+                "task": task,
+                "path": { "type": "string", "description": "For a file: its path in the task's folder." },
+                "line": { "type": "integer", "minimum": 1, "description": "For a file: the line to go to." },
+                "title": { "type": "string", "description": "For a page: a short name for its tab." },
+                "html": { "type": "string", "description": "For a page: a whole HTML document, readable in a narrow panel, with its styles and scripts inside. It has no network, so no address loads: draw with SVG or canvas, embed images as data URLs. It can't act on Helm or on files, nor send you anything." }
+            }, "required": ["what"] }),
+        },
+        ToolDef {
             name: READ_MEMORY,
             description: "All you remember, as it is now. You were given it when this conversation began: read it again only when the person says they changed it, or before you forget a line.",
             input_schema: json!({ "type": "object", "properties": {} }),
@@ -209,6 +222,17 @@ struct OneTaskArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ShowArgs {
+    what: String,
+    task: Option<String>,
+    path: Option<String>,
+    line: Option<u32>,
+    title: Option<String>,
+    html: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct MemoryArgs {
     text: String,
     project: Option<String>,
@@ -251,6 +275,7 @@ impl Tools {
             KEEP_TASK => self.nemo_settle(methods::KEEP_TASK, parse(args)?).await,
             DISCARD_TASK => self.nemo_settle(methods::DISCARD_TASK, parse(args)?).await,
             PUSH_PROJECT => self.nemo_push(parse(args)?).await,
+            SHOW => self.nemo_show(parse(args)?).await,
             READ_MEMORY => self.nemo_memory().await,
             REMEMBER => self.nemo_note(methods::REMEMBER, parse(args)?).await,
             FORGET => self.nemo_note(methods::FORGET, parse(args)?).await,
@@ -452,6 +477,23 @@ impl Tools {
         let task = self.task(&args.task).await?;
         self.zeron.call(method, json!({ "chatId": task.id })).await?;
         Ok(json!({ "task": task.id, "title": task.title, "done": false, "note": ASKED }))
+    }
+
+    async fn nemo_show(&self, args: ShowArgs) -> anyhow::Result<Value> {
+        let task = match args.task.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            Some(key) => Some(self.task(key).await?),
+            None => None,
+        };
+        let params = json!({
+            "what": args.what,
+            "chatId": task.as_ref().map(|t| &t.id),
+            "path": args.path,
+            "line": args.line,
+            "title": args.title,
+            "html": args.html,
+        });
+        self.zeron.call(methods::SHOW_PERSON, params).await?;
+        Ok(json!({ "shown": args.what, "task": task.map(|t| t.title) }))
     }
 
     async fn nemo_memory(&self) -> anyhow::Result<Value> {

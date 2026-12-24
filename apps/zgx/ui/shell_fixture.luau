@@ -475,6 +475,32 @@ nemo.open = function(fresh: boolean?): any
 	nemo_chat = if fresh then "nemo-2" else nemo_chat
 	return settle({ chatId = nemo_chat, brain = brains.next })
 end
+local shown_n = 0
+local function put(it: any)
+	shown_n += 1
+	it.n = shown_n
+	it.title = "Write the docs"
+	local list = table.clone(nemo.shown:peek())
+	table.insert(list, it)
+	nemo.shown:set(list)
+end
+for name, it in
+	{
+		page = { what = "page", url = "http://page-1.shown.localhost:7331/", byNemo = true },
+		preview = { what = "preview", task = "a2", url = "http://web.docs.localhost:7331/", byNemo = true },
+		file = { what = "file", task = "a2", path = "README.md", line = 3, byNemo = true },
+		changes = { what = "changes", task = "a2", byNemo = true },
+		finished = { what = "preview", task = "a2", url = "http://web.docs.localhost:7331/", byNemo = true, finished = true },
+	} :: { [string]: any }
+do
+	ui.command {
+		id = `fixture.shown_{name}`,
+		title = `Fixture: Nemo shows {name}`,
+		run = function()
+			put(table.clone(it))
+		end,
+	}
+end
 local function nemo_asks()
 	nemo.asks:set({
 		{ id = "k1", what = "keep", target = "a2", title = "Write the docs" },

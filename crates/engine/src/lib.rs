@@ -66,6 +66,7 @@ pub mod rpc;
 pub mod run_journal;
 pub mod self_schedule;
 pub mod sessions;
+mod showing;
 pub mod source_control;
 pub mod spaces;
 pub mod task_work;
@@ -385,6 +386,7 @@ impl EngineCore {
             },
         );
         quota.spawn();
+        showing::follow(sessions.watch_sessions(), workspace.downgrade(), previews.catalog().clone(), nemo.clone());
         Ok(Self {
             sessions,
             doc_host,

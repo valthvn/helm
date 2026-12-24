@@ -8,6 +8,20 @@ export type Brains = { chosen: Brain?, next: Brain? }
 -- Something Nemo can't do without the person's word (zeron_proto::nemo::Approval).
 export type Ask = { id: string, what: string, target: string, title: string, detail: string? }
 
+-- Something put before the person (zeron_proto::nemo::Shown), numbered in the order it came to this window's app.
+export type Shown = {
+	n: number,
+	what: "preview" | "file" | "changes" | "page",
+	task: string?,
+	title: string,
+	url: string?,
+	path: string?,
+	line: number?,
+	byNemo: boolean,
+	finished: boolean,
+}
+
+M.shown = ui.shared("nemo.shown", {} :: { Shown })
 M.asks = ui.shared("nemo.asks", {} :: { Ask })
 
 function M.answer(id: string, allow: boolean): any

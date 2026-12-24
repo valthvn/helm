@@ -184,10 +184,12 @@ async fn streaming_headers_websocket_cancellation_and_restart() {
         observe(&catalog, backend_port, 1);
         let connector = Arc::new(Backend(catalog.clone()));
         let local = mux::local(connector, stop.clone()).unwrap();
+        let pages = zeron_preview::pages::Pages::default();
         let (port, _listeners) = proxy::serve(
             Router {
                 catalog: catalog.clone(),
                 local,
+                pages: pages.clone(),
             },
             0,
             stop.clone(),
@@ -203,6 +205,18 @@ async fn streaming_headers_websocket_cancellation_and_restart() {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .unwrap();
+        let host = pages.add("Plan", "<p>drawn</p>".into()).unwrap();
+        for (path, holds, policy) in [("/", "<iframe sandbox", "frame-src 'self'"), ("/page", "<p>drawn</p>", "sandbox allow-scripts;")] {
+            let shown = client
+                .get(format!("http://127.0.0.1:{port}{path}"))
+                .header("host", format!("{host}:{port}"))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(shown.status(), 200, "{path}");
+            assert!(shown.headers()["content-security-policy"].to_str().unwrap().contains(policy), "{path}");
+            assert!(shown.text().await.unwrap().contains(holds), "{path}");
+        }
         let mut tunnel = TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
             .await
             .unwrap();

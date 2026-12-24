@@ -3192,7 +3192,7 @@ mod tests {
             names,
             [
                 "list_projects", "list_tasks", "read_task", "list_agents", "start_task", "message_task",
-                "answer_task", "stop_task", "continue_task", "keep_task", "discard_task", "push_project",
+                "answer_task", "stop_task", "continue_task", "keep_task", "discard_task", "push_project", "show",
                 "read_memory", "remember", "forget"
             ]
         );

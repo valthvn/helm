@@ -2605,6 +2605,13 @@
       "label": "{name}: {percent}% left",
       "left": "{percent}% left",
       "window": "{window}: {percent}% left"
+    },
+    "shown": {
+      "page": "Nemo has a page to show you: {title}",
+      "preview": "Nemo wants to show you the preview of “{title}”",
+      "file": "Nemo wants to show you a file of “{title}”",
+      "changes": "Nemo wants to show you the changes of “{title}”",
+      "see": "See it"
     }
   },
   "onboarding": {

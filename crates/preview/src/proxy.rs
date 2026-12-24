@@ -1,6 +1,7 @@
 use crate::{
     catalog::Catalog,
     mux::Mux,
+    pages::Pages,
 };
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, combinators::UnsyncBoxBody};
@@ -23,6 +24,7 @@ fn tunnel_slot() -> anyhow::Result<tokio::sync::SemaphorePermit<'static>> {
 pub struct Router {
     pub catalog: Catalog,
     pub local: Mux,
+    pub pages: Pages,
 }
 impl Router {
     async fn connect_loopback(
@@ -61,6 +63,27 @@ impl Router {
                 .boxed_unsync(),
         ))
     }
+    fn page(&self, host: &str, path: &str) -> anyhow::Result<Response<Body>> {
+        let (html, policy) = self
+            .pages
+            .read(host, path)
+            .ok_or_else(|| anyhow::anyhow!("This page isn't kept any more. Ask Nemo to show it again."))?;
+        let mut response = Response::new(
+            Full::new(Bytes::from(html))
+                .map_err(|never: Infallible| match never {})
+                .boxed_unsync(),
+        );
+        for (name, value) in [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CONTENT_SECURITY_POLICY, policy),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::REFERRER_POLICY, "no-referrer"),
+            (header::CACHE_CONTROL, "no-store"),
+        ] {
+            response.headers_mut().insert(name, HeaderValue::from_static(value));
+        }
+        Ok(response)
+    }
     async fn request(&self, mut request: Request<Incoming>) -> anyhow::Result<Response<Body>> {
         if request.method() == hyper::Method::CONNECT {
             return self.connect_loopback(request).await;
@@ -80,6 +103,9 @@ impl Router {
             authority.port_u16().unwrap_or(80) == self.catalog.snapshot().proxy_port,
             "incorrect preview proxy port"
         );
+        if Pages::is_page(authority.host()) {
+            return self.page(authority.host(), request.uri().path());
+        }
         let service = self.catalog.by_hostname(authority.host()).ok_or_else(|| {
             anyhow::anyhow!(
                 "This preview is not running. Start the project's dev server and try again."

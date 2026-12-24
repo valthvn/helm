@@ -261,9 +261,11 @@ M.project = steady(function(): Project?
 end)
 
 M.session = steady(function(): Session?
-	local c = chat_of(M.chat:get().session)
+	local id = M.chat:get().session
+	local c = chat_of(id)
 	if not c then
-		return nil
+		-- Nemo's conversation is in no list, and what Nemo shows opens beside it.
+		return if id and M.is_nemo(id) then { id = id } else nil
 	end
 	return { id = c.id, device = c.device, cwd = c.cwd, title = c.title, project = c.project }
 end)

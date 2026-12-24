@@ -84,6 +84,34 @@ pub struct Approval {
     pub asked_at: chrono::DateTime<chrono::Utc>,
 }
 
+/// What can be put before the person in the right panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Showing {
+    Preview,
+    File,
+    Changes,
+    /// A page Nemo wrote.
+    Page,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shown {
+    pub what: Showing,
+    /// The task it is about; none for a page.
+    pub task: Option<String>,
+    pub title: String,
+    pub url: Option<String>,
+    /// In the task's folder.
+    pub path: Option<String>,
+    pub line: Option<u32>,
+    /// It is Nemo's own page, or about a task Nemo started.
+    pub by_nemo: bool,
+    /// Shown because the task finished, not because Nemo was asked to.
+    pub finished: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
