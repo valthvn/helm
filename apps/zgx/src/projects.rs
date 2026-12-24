@@ -3,7 +3,31 @@ use zgx_script::{ScriptHost, Value};
 
 use crate::{auth::text, engine};
 
+/// Where an empty project goes, unless the person chooses a folder.
+const PROJECTS: &str = "~/Helm";
+
+/// The folder the person chose in the system's own dialog, or nothing.
+pub fn install_dialogs(cx: &zgx_desktop::WindowContext, host: &ScriptHost) {
+    let dialogs = cx.dialogs.clone();
+    host.async_action("projects.pick_folder", move |arg| {
+        let (allowed, dialogs) = (crate::plugins::preview::refuse("projects.pick_folder"), dialogs.clone());
+        async move {
+            allowed?;
+            let title = field(&arg, "title").unwrap_or_else(|| "Choose a Folder".into());
+            let chosen = dialogs.open_folder(zgx_desktop::FileDialogOptions::new(title)).await.map_err(|e| e.to_string())?;
+            Ok(chosen.map_or(Value::Nil, |path| {
+                value(&json!({ "path": path.to_string_lossy(), "git": path.join(".git").exists() }))
+            }))
+        }
+    });
+}
+
 pub fn install(host: &ScriptHost) {
+    host.async_action("projects.fresh", |arg| { let allowed = crate::plugins::preview::refuse("projects.fresh"); async move { allowed?;
+        let name = field(&arg, "name").ok_or("Name the project")?;
+        let repo = call("CreateRepo", json!({ "name": name, "parent": PROJECTS }), &arg).await?;
+        Ok(value(&json!({ "path": repo["path"], "name": repo["name"] })))
+    } });
     host.async_action("projects.folders", |arg| async move {
         let mut params = json!({});
         if let Some(path) = field(&arg, "path") {

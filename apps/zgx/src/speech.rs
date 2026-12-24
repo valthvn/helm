@@ -45,6 +45,10 @@ const WAITS: &[(&str, &str)] = &[
     ("Voyons voir.", "Let me see."),
 ];
 
+/// In French and in English.
+const GREETING: (&str, &str) =
+    ("Salut, moi c'est Nemo. On construit quoi ?", "Hi, I'm Nemo. What are we building?");
+
 impl Service {
     fn new(dir: Option<PathBuf>, speak: impl Fn(PathBuf) -> Speaker + 'static) -> Self {
         Self {
@@ -165,6 +169,19 @@ impl Service {
         self.waits += 1;
         let words = WAITS[self.waits % WAITS.len()];
         let words = if language == Language::French { words.0 } else { words.1 };
+        self.speaker()?.say(words.into(), language);
+        Ok(())
+    }
+
+    /// Nemo's first words to someone who has just set Helm up, in the interface's language.
+    fn greet(&mut self, args: &Json) -> Result<(), String> {
+        self.stop();
+        let (language, words) = if args["language"] == "fr" {
+            (Language::French, GREETING.0)
+        } else {
+            (Language::English, GREETING.1)
+        };
+        self.answer = Some(Answer { id: "greeting".into(), sentences: Sentences::default(), language });
         self.speaker()?.say(words.into(), language);
         Ok(())
     }
@@ -381,6 +398,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) -> Rc<Speech> {
                     .map_err(|error| error.to_string())?;
                 }
                 Some("ask") => me.service.borrow_mut().ask(&args)?,
+                Some("greet") => me.service.borrow_mut().greet(&args)?,
                 Some("tell") => me.service.borrow_mut().tell(&args)?,
                 Some("wait") => me.service.borrow_mut().wait(&args)?,
                 Some("warm") => me.service.borrow_mut().warm()?,
@@ -533,6 +551,26 @@ mod tests {
         assert!(ask("dance", "").is_err());
         for what in ["keep", "discard", "push", "start", "message", "answer", "stop", "rename"] {
             assert!(question(what, "Menu", Language::English).unwrap().ends_with("Yes or no?"));
+        }
+    }
+
+    #[test]
+    fn nemo_greets_in_the_interface_s_language() {
+        let words: Arc<Mutex<Vec<String>>> = Arc::default();
+        let made = words.clone();
+        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+            let made = made.clone();
+            Speaker::with(move || Words(made.clone()), || Silence, || {})
+        });
+        for (language, said) in [("fr", "French: Salut"), ("zh-Hans", "English: Hi")] {
+            words.lock().unwrap().clear();
+            s.greet(&json!({ "language": language })).unwrap();
+            let end = std::time::Instant::now() + Duration::from_secs(20);
+            while words.lock().unwrap().is_empty() {
+                assert!(std::time::Instant::now() < end);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            assert!(words.lock().unwrap()[0].starts_with(said));
         }
     }
 

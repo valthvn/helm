@@ -7,6 +7,7 @@ local route = require("@app/screens/shell/route")
 local store = require("@app/screens/chat/store")
 local prefs = require("@app/screens/settings/prefs")
 local Memory = require("@app/screens/chat/memory")
+local first_call = require("@app/screens/shell/first_call")
 
 local M = {}
 
@@ -399,8 +400,17 @@ function M.Welcome(): Node
 			ui.text { ui.t("chat.nemo.hello"), text_size = "$font.size.lg", weight = "$font.weight.semibold", color = "$text.primary", align = "center" },
 			ui.text { ui.t("chat.nemo.what"), text_size = "$font.size.sm", color = "$text.secondary", align = "center" },
 		},
+		ui.show(first_call.coming, ui.text {
+			function(): string
+				return ui.t("shell.nemo.first_call.coming", { percent = math.floor(first_call.part() * 100) }):get()
+			end,
+			id = "nemo-voice-coming",
+			text_size = "$font.size.sm",
+			color = "$text.tertiary",
+			align = "center",
+		}),
 		ui.show(function(): boolean
-			return not api.on_call()
+			return not api.on_call() and not first_call.coming()
 		end, ds.Button {
 			ds.Icon { name = "phone", size = 16 },
 			ui.t("shell.nemo.call.start"),

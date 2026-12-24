@@ -17,7 +17,7 @@ local LEAD = 12
 M.TITLE_TOP = M.TITLEBAR + HEADER + HEADER_GAP + LEAD
 
 export type FrameSteps = { count: () -> number, current: () -> number? }
-export type FrameProps = { opaque: (() -> boolean)?, steps: FrameSteps?, [number]: Child }
+export type FrameProps = { steps: FrameSteps?, [number]: Child }
 
 local function frame_steps(s: FrameSteps): Node
 	local shown = ui.computed(function(): number
@@ -47,10 +47,8 @@ function M.Frame(props: FrameProps): Node
 	for _, c in ipairs(props :: any) do
 		table.insert(kids, c)
 	end
-	local opaque = props.opaque
 	local frosted = ui.computed(function(): number
-		local held = if opaque then opaque() else false
-		return if material.see_through() and not held then 1 else 0
+		return if material.see_through() then 1 else 0
 	end)
 	return ui.column {
 		id = "onboarding",
@@ -486,44 +484,6 @@ function M.Forward(props: Forward): Node
 		on_click = props.on_click,
 		Icon { name = "arrow-right", size = 16 },
 	}
-end
-
-export type WayIn = Forward & { id: string?, size: ("md" | "lg")? }
-
-local FOCUS = table.clone(control.ring)
-FOCUS.border = nil
-
-local WayInPill = ui.component(function(props: WayIn): Node
-	local size: control.Size = props.size or "md"
-	local pressed = ui.use_state(0)
-	return Button {
-		props.label,
-		tone = "secondary",
-		size = size,
-		shape = "pill",
-		px = if size == "lg" then "$space.5" else "$space.4",
-		bg = "$zeron.scene.pill.tint",
-		color = "$zeron.scene.pill.ink",
-		hover = { bg = "$zeron.scene.pill.hover" },
-		active = { bg = "$zeron.scene.pill.active" },
-		border = 1,
-		border_color = "$zeron.scene.pill.edge",
-		focus = FOCUS,
-		scale = ui.spring(pressed, { from = 1, to = 0.98, stiffness = 520, damping = 30 }),
-		disabled = props.disabled,
-		on_click = props.on_click,
-		on_press = function()
-			pressed:set(1)
-			ui.after(140, function()
-				pressed:set(0)
-			end)
-		end,
-		Icon { name = "arrow-right", size = control.ICON[size] },
-	}
-end)
-
-function M.WayIn(props: WayIn): Node
-	return WayInPill(props)
 end
 
 export type Quiet = {

@@ -27,6 +27,6 @@ end
 return ui.column {
 	ui.text { id = "start", state.step:peek() :: string },
 	ui.text { id = "forward", walk("welcome", actions.next) },
-	ui.text { id = "back", walk("done", actions.back) },
+	ui.text { id = "back", walk("project", actions.back) },
 	ui.text { id = "dots", dots() },
 }

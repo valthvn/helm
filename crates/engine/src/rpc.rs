@@ -3588,13 +3588,15 @@ impl RpcService for EngineRpc {
                 #[derive(Deserialize)]
                 struct P {
                     name: String,
+                    #[serde(default)]
+                    parent: Option<String>,
                 }
                 let p: P = parse_params(params)?;
-                let repo = self
-                    .repos
-                    .create(&p.name)
-                    .await
-                    .map_err(|e| RpcError::Failed(e.to_string()))?;
+                let created = match p.parent.as_deref().filter(|parent| !parent.trim().is_empty()) {
+                    Some(parent) => self.repos.create_project(&p.name, parent).await,
+                    None => self.repos.create(&p.name).await,
+                };
+                let repo = created.map_err(|e| RpcError::Failed(e.to_string()))?;
                 RpcReply::value(&repo)
             }
             methods::LIST_BRANCHES => {

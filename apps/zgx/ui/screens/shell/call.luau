@@ -10,6 +10,7 @@ local locale = require("@ds/locale")
 local prefs = require("@app/screens/settings/prefs")
 local route = require("@app/screens/shell/route")
 local store = require("@app/screens/chat/store")
+local first_call = require("@app/screens/shell/first_call")
 
 local M = {}
 
@@ -236,6 +237,7 @@ function M.start()
 	api.call("start", { device = if device == "system" then nil else device, model = prefs.dictation_model:peek() }):after(function()
 		calling:set(false)
 		voiceless()
+		first_call.answered()
 		api.open(false):after(function(chat: any)
 			if api.on_call() then
 				api.hear_reports(chat.chatId)

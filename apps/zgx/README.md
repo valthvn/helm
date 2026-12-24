@@ -52,18 +52,16 @@ zgx collects the scripts' garbage itself as the window goes idle
 All the ways in:
 
 ```sh
-cargo run --release                 # the intro over the desktop, decoding into sign-in
-cargo run --release -- intro        # the same
-cargo run --release -- onboarding   # setup alone, in its window, from sign-in
+cargo run --release                 # setup the first time, the main window after
+cargo run --release -- onboarding   # setup, in its window
 cargo run --release -- main         # the main window: sessions, chats, files
 cargo run --release -- gallery      # the design system, dark and light side by side
-HELM_ADE_ZGX_STEP=agents cargo run --release -- onboarding
+HELM_ADE_ZGX_STEP=voice cargo run --release -- onboarding
 cargo run --release -- gallery --inspect   # devtools for `zgx inspect` / its MCP
 ```
 
-A launch signed in goes straight to setup, and once setup has been finished
-on this machine (its "Open Helm"), to the main window; finishing setup opens it
-too. Signed out, or new, it's the intro and setup again.
+Once setup has been finished on this computer, a launch opens the main window;
+finishing setup opens it too.
 
 ### The engine
 
@@ -109,8 +107,6 @@ ui/
   .luaurc            strict mode; aliases @ds, @screens
   app.luau           the main window: lint on, ds.setup(), the screen
   gallery.luau       every ds component in both themes: work on it here first
-  intro.luau         the onboarding intro (zgx's agents_intro): art, outside the ds;
-                     its exit decodes setup's first screen into the real window
   consent.luau       isolated plugin permission consent window
   template_consent.luau  isolated consent window for keeping/installing templates
   locales/           ICU MessageFormat catalogs (en.json, zh-Hans.json)
@@ -262,46 +258,6 @@ audit; each line names the mistake it keeps out):
   zgx-script --bin zgx --features inspect`.
 - **Checks:** `zgx lint ui` (performance rules) and `zgx check ui` (types, needs
   luau-lsp).
-
-## The intro's hand-off
-
-Taking "Get started" opens setup's window (680 by 500, fixed) under the
-scene, at a rect the intro picks (`prepare`, staged while only the drift
-moves). The scene is opaque there, so the window's first frame and macOS's
-open animation stay hidden. The intro draws setup's first screen, sign-in,
-over that rect: the same `@screens/onboarding` module in the same theme.
-The moment is built round sign-in's member card:
-
-- A still picture of the scene, taken at the click, closes onto the
-  window's rounded rect through characters from the screen's edges inward
-  (`decode.collapse`): the sunrise's light ends at the window's edge.
-- Sign-in decodes out of the same characters from its card outward
-  (`decode.shader`, opened off-centre, `decode.full`): the card's sky is
-  drawn in them, so the sea's glyphs settle into the card first.
-- "Your agents, anywhere.", "Get started" (ds.Onboarding.WayIn, the
-  forward pill in glass) and the agents are in that picture too (it is the
-  window as last shown, `snapshot`), so the live ones stop drawing as it
-  stands in, and they go with it: with the closing front, or under the
-  screen decoding over them. Kept live and moving, they left the picture's
-  copies doubled behind them.
-- The decoded screen fades onto the real window, which shows the same
-  pixels: while the host's `onboarding.arrived` is false, setup holds its
-  card wall at its start and its frame opaque, and the cards' art drifts by
-  the clock, so both copies are on one frame. The host sets it at `done`:
-  the card catches the light once, the wall starts drifting and a frosted
-  window clears to its glass.
-
-The collapse runs on a still picture, never on the live scene: a layer
-shader over the live scene would push it through an offscreen layer every
-frame, resampling its characters off their grid. While it waits, the scene
-keeps drifting: the camera, each cloud bank, and the breathing edge of
-characters. The intro window is capped at 60 fps. Tune the screen's decode
-in the gallery's DECODE section (scrub or Play).
-
-Devtools serve one window a process: the intro keeps them, so run
-`onboarding` to inspect setup. The intro overlay only draws on the Space
-it opened on. From a fullscreen app it is covered and waits; zgx's
-`covers_display` window doesn't join the active Space yet.
 
 ## Plugins and templates
 

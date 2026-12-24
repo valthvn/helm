@@ -339,17 +339,6 @@ function M.setup()
 				glow = 0.5,
 			},
 			mark = { bg = "#ffffff", border = "#ffffffcc" },
-			scene = {
-				words = "#ffffff",
-				pill = {
-					tint = "#ffffff",
-					hover = "#ededed",
-					active = "#e2e2e2",
-					edge = "#ffffff",
-					ink = "#0a0a0a",
-					blur = 18,
-				},
-			},
 			syntax = {
 				text = "{text.primary}",
 				keyword = "{accent}",

@@ -2605,7 +2605,7 @@ fn install_version_files_and_swap(
 }
 
 /// A version's folder has all it runs on: its engine, required UI entry
-/// scripts (including `intro.luau`), and complete built-in plugins. (An
+/// scripts (including `consent.luau`), and complete built-in plugins. (An
 /// engine alone or half-extracted ZIP can be what a cleanup or interrupted
 /// unpack left behind.)
 pub fn files_complete(files: &Path) -> bool {
@@ -4161,7 +4161,7 @@ mod tests {
         std::fs::write(install.path().join(CONFIG), "{}").unwrap();
         assert_eq!(incomplete_install(&exe, "0.2.139").as_deref(), Some(install.path()));
         // A folder without its engine, or its engine + app.luau alone (missing
-        // intro.luau or built-in plugins), is incomplete.
+        // consent.luau or built-in plugins), is incomplete.
         let files = version_files(install.path(), "0.2.139");
         std::fs::create_dir_all(files.join("ui")).unwrap();
         assert!(incomplete_install(&exe, "0.2.139").is_some());
@@ -4169,7 +4169,7 @@ mod tests {
         std::fs::write(files.join("engine").join("helm-ade.exe"), "engine").unwrap();
         assert!(incomplete_install(&exe, "0.2.139").is_some());
         std::fs::write(files.join("ui").join("app.luau"), "return {}").unwrap();
-        assert!(incomplete_install(&exe, "0.2.139").is_some(), "missing intro.luau and built-ins");
+        assert!(incomplete_install(&exe, "0.2.139").is_some(), "missing consent.luau and built-ins");
         for file in super::super::REQUIRED_UI_FILES {
             std::fs::write(files.join("ui").join(file), "return {}").unwrap();
         }
@@ -4189,7 +4189,7 @@ mod tests {
     }
 
     #[test]
-    fn same_version_repair_replaces_partial_install_missing_intro_luau() {
+    fn same_version_repair_replaces_partial_install_missing_consent_luau() {
         let install = tempfile::tempdir().unwrap();
         std::fs::write(install.path().join(CONFIG), "{}").unwrap();
         let exe = install.path().join("helm-ade.exe");
@@ -4207,7 +4207,7 @@ mod tests {
         install_version_files(&staged, install.path(), "0.3.23").unwrap();
 
         assert_eq!(incomplete_install(&exe, "0.3.23"), None);
-        assert!(damaged.join("ui").join("intro.luau").is_file());
+        assert!(damaged.join("ui").join("consent.luau").is_file());
         assert!(damaged.join("plugins-builtin").join("git").join("init.luau").is_file());
 
         // An existing target folder with a zero-byte OR mismatched `engine\zeron.exe`

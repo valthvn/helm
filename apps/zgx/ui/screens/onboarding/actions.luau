@@ -1,5 +1,7 @@
 local state = require("./state")
 local material = require("@ds/material")
+local host = require("@app/screens/settings/host")
+local setup = require("@app/screens/voice_setup")
 local palettes = require("@ds/palettes")
 
 local M = {}
@@ -38,7 +40,9 @@ end
 M.frosted = material.frosted
 
 function M.finish()
-	ui.invoke("app.open_main")
+	local phase = setup.phase:peek()
+	local voice = phase == "ready" or phase == "downloading" or (phase == "failed" and setup.wanted:peek())
+	host.invoke("app.open_main", if voice then "voice" else "text")
 end
 
 return M

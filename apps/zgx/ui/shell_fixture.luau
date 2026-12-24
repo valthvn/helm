@@ -676,6 +676,9 @@ nemo.speech = function(op: string, args: any?): any
 		spoke:push(`wait {args.heard}`)
 	elseif op == "warm" then
 		return settle(nil)
+	elseif op == "greet" then
+		spoke:push(`greet {args.language}`)
+		nemo.speaking:set({ phase = "speaking" })
 	elseif op == "tell" then
 		local told = {}
 		for _, it in args.tasks do

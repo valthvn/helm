@@ -86,7 +86,7 @@ local function shown(): { agents.Agent }
 			table.insert(out, a)
 		end
 	end
-	return out
+	return agents.vouched_first(out)
 end
 
 local function installed(): { agents.Agent }
@@ -230,7 +230,7 @@ local function card(row: State<agents.Agent>): Node
 		end
 	end)
 	return ds.ProviderCard.Card {
-		provider = { id = id, name = first.name, mark = first.mark, icon = (first :: any).icon },
+		provider = { id = id, name = first.name, mark = first.mark, icon = (first :: any).icon, experimental = agents.experimental(id) },
 		version = function()
 			return row:get().version
 		end,
@@ -442,7 +442,7 @@ local function more(): Node
 							ui.show(function()
 								return top() ~= a.id
 							end, settings_rule()),
-							ds.ProviderCard.InstallRow({ id = a.id, name = a.name, mark = a.mark, icon = a.icon, manual = not a.can_install }, function()
+							ds.ProviderCard.InstallRow({ id = a.id, name = a.name, mark = a.mark, icon = a.icon, manual = not a.can_install, experimental = agents.experimental(a.id) }, function()
 								return row:get().installing
 							end, function()
 								agents.install(a.id)

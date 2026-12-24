@@ -85,7 +85,7 @@ chmod 755 "$WORK/mismatch-engine-pkg/$PKG/helm-ade-engine"
 echo "$VERSION" >"$WORK/mismatch-engine-site/releases/latest.txt"
 tar -czf "$WORK/mismatch-engine-site/releases/$PKG.tar.gz" -C "$WORK/mismatch-engine-pkg" "$PKG"
 
-# Pre-PR legacy desktop archive: ships ui/intro.luau, plugins-builtin/, and helm-ade-engine,
+# Pre-PR legacy desktop archive: ships ui/app.luau, plugins-builtin/, and helm-ade-engine,
 # WITHOUT package-manifest.json, zgx-package, or verifier flag support.
 mkdir -p "$WORK/prepr-site/releases" "$WORK/prepr-pkg/$PKG/ui" "$WORK/prepr-pkg/$PKG/plugins-builtin/sample"
 cat >"$WORK/prepr-pkg/$PKG/helm-ade" <<'SHIM'
@@ -100,7 +100,7 @@ printf '#!/bin/sh\necho "helm-ade-engine 9.9.9"\n' >"$WORK/prepr-pkg/$PKG/helm-a
 chmod 755 "$WORK/prepr-pkg/$PKG/helm-ade-engine"
 cp "$ROOT/dist/helm-ade.desktop" "$WORK/prepr-pkg/$PKG/helm-ade.desktop"
 printf 'not-really-a-png' >"$WORK/prepr-pkg/$PKG/helm-ade.png"
-printf 'return "intro"\n' >"$WORK/prepr-pkg/$PKG/ui/intro.luau"
+printf 'return "app"\n' >"$WORK/prepr-pkg/$PKG/ui/app.luau"
 printf 'return "builtin"\n' >"$WORK/prepr-pkg/$PKG/plugins-builtin/sample/init.luau"
 cp "$WORK/pkg/$PKG/install.sh" "$WORK/prepr-pkg/$PKG/install.sh"
 echo "$VERSION" >"$WORK/prepr-site/releases/latest.txt"

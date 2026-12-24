@@ -1018,7 +1018,8 @@
       "rename": "Renommer",
       "rename_title": "Renommer la clé API",
       "rename_hint": "Laisse vide pour garder son nom par défaut.",
-      "key_name_optional": "Nom (facultatif)"
+      "key_name_optional": "Nom (facultatif)",
+      "experimental": "Expérimental"
     },
     "command_palette": {
       "scope": {
@@ -2663,6 +2664,14 @@
         "busy": "Le microphone est occupé",
         "busy_body": "Une dictée ou une autre fenêtre l’utilise. Réessaie quand ce sera fini.",
         "offer": "En parler avec Nemo ?"
+      },
+      "first_call": {
+        "rings": "Nemo t’appelle",
+        "rings_body": "Parle-lui comme à n’importe qui.",
+        "answer": "Décrocher",
+        "stopped": "La voix de Nemo n’est pas encore là",
+        "stopped_body": "Le téléchargement s’est arrêté. Il reprendra là où il en était.",
+        "coming": "La voix de Nemo arrive ({percent} %). Il t’appellera dès qu’elle est là."
       }
     },
     "quota": {
@@ -2681,18 +2690,15 @@
   },
   "onboarding": {
     "skip_for_now": "Passer pour l’instant",
-    "appearance": {
-      "title": "Mets-le à ton goût",
-      "body": "Choisis une apparence. Tu peux en changer quand tu veux dans les réglages."
-    },
-    "done": {
-      "local": {
-        "label": "Les tâches restent sur cet ordinateur",
-        "description": "Rien n’est envoyé à un serveur de Helm : il n’y en a pas."
+    "welcome": {
+      "title": "Bienvenue\nà bord",
+      "language": "Langue",
+      "lines": {
+        "nemo": "Nemo est ton capitaine : dis-lui ce que tu veux construire, il met des agents de code au travail.",
+        "agents": "Chaque agent et chaque ligne de code restent à portée de main.",
+        "account": "Pas de compte à créer : tu utilises les abonnements que tu as déjà."
       },
-      "open_zeron": "Ouvrir Helm",
-      "title": "Tout est prêt",
-      "body": "Voici ce qui est en place."
+      "start": "C’est parti"
     },
     "providers": {
       "title_install": "Installe un agent",
@@ -2703,23 +2709,50 @@
       "found": "{n, plural, one {# agent trouvé sur cet ordinateur. Connecte-toi à ceux que tu veux utiliser.} other {# agents trouvés sur cet ordinateur. Connecte-toi à ceux que tu veux utiliser.}}",
       "this_mac": "cet ordinateur"
     },
-    "welcome": {
-      "title": "Bienvenue\ndans Helm",
-      "lines": {
-        "agents": "Fais travailler plusieurs agents de code côte à côte.",
-        "local": "Tes tâches et ton code restent sur cet ordinateur.",
-        "account": "Pas de compte à créer : utilise les abonnements que tu as."
+    "voice": {
+      "title": "Parle à Nemo",
+      "body": "Maintiens une touche ou lance un appel : Nemo t’écoute et te répond à voix haute. Ta voix est comprise ici, elle ne quitte jamais cet ordinateur.",
+      "skip": "Continuer sans la voix",
+      "download": {
+        "label": "La voix de Nemo",
+        "looking": "Je regarde ce qu’il y a sur cet ordinateur…",
+        "unsupported": "Le processeur de cet ordinateur ne peut pas faire tourner la voix. Tu peux toujours écrire à Nemo.",
+        "ready": "Prête.",
+        "failed": "Le téléchargement s’est arrêté. Il reprendra là où il en était.",
+        "downloading": "{done} sur {total}. Tu peux continuer pendant ce temps.",
+        "off": "À télécharger une seule fois, {total} : de quoi t’écouter et de quoi te parler.",
+        "again": "Réessayer"
       },
-      "start": "Commencer"
-    }
-  },
-  "intro": {
-    "headline": {
-      "your": "Tes",
-      "agents": "agents,",
-      "anywhere": "partout."
+      "try": {
+        "label": "Essaie ton micro",
+        "hint": "Dis quelques mots et regarde les vagues bouger.",
+        "speak": "Dis quelque chose…",
+        "heard": "Je t’entends cinq sur cinq.",
+        "lost": "Le micro a été débranché.",
+        "none": "Aucun micro trouvé. Branches-en un, puis réessaie.",
+        "asked": "Autorise le micro, puis réessaie.",
+        "start": "Essayer",
+        "stop": "Arrêter"
+      }
     },
-    "get_started": "Commencer"
+    "project": {
+      "title": "Ton premier projet",
+      "body": "Un projet est un dossier où travaillent tes agents. Tu peux en ajouter d’autres après.",
+      "finish": "Rencontrer Nemo",
+      "folder": {
+        "label": "Ouvrir un dossier",
+        "description": "Du code que tu as déjà sur cet ordinateur.",
+        "choose": "Choisir…",
+        "dialog": "Choisis le dossier de ton projet"
+      },
+      "fresh": {
+        "label": "Partir de rien",
+        "description": "Un dossier vide, créé dans Helm, dans ton dossier personnel.",
+        "name": "Nom du projet",
+        "make": "Créer",
+        "taken": "Ce nom est déjà pris"
+      }
+    }
   },
   "chat": {
     "init": {

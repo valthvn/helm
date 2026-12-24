@@ -29,6 +29,14 @@ end
 function M.clone(device: string, url: string, parent: string): any
 	return ui.call("projects.clone", with(device, { url = url, parent = parent }))
 end
+-- An empty project of this name, in a folder of its own.
+function M.fresh(name: string): any
+	return ui.call("projects.fresh", { name = name })
+end
+-- The folder chosen in the system's dialog; nil when it was closed.
+function M.pick_folder(title: string): any
+	return ui.call("projects.pick_folder", { title = title })
+end
 function M.create(device: string, path: string, git: boolean, repo: string?): any
 	return ui.call("projects.create", { device = device, path = path, git = git, repo = repo })
 end

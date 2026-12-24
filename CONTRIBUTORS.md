@@ -43,7 +43,7 @@ Cargo workspace) and talks to `helm-ade-engine` built from the root workspace:
 ```sh
 cargo build -p zeron --bin helm-ade-engine
 cd apps/zgx
-cargo run --release              # intro / onboarding / main window
+cargo run --release              # onboarding / main window
 cargo run --release -- main      # straight to the main window
 cargo run --release -- gallery   # design-system workbench (light + dark)
 ```

@@ -3,26 +3,24 @@ local Onboarding = ds.Onboarding
 local state = require("@self/state")
 local actions = require("@self/actions")
 local welcome = require("@self/welcome")
-local appearance = require("@self/appearance")
 local providers = require("@self/providers")
-local done = require("@self/done")
+local voice = require("@self/voice")
+local project = require("@self/project")
 
 local NAV = { on_back = actions.back, on_continue = actions.next }
-
-local arrived = ui.shared("onboarding.arrived", true)
 
 local STEPS: { [state.Step]: () -> Node } = {
 	welcome = function()
 		return welcome.screen { on_start = actions.next }
 	end,
-	appearance = function()
-		return appearance(NAV)
-	end,
 	providers = function()
 		return providers(NAV :: any)
 	end,
-	done = function()
-		return done(NAV)
+	voice = function()
+		return voice(NAV)
+	end,
+	project = function()
+		return project { on_back = actions.back, on_continue = actions.finish }
 	end,
 }
 
@@ -31,9 +29,6 @@ return function(): Node
 		actions.apply_scheme(state.appearance:get())
 	end)
 	return Onboarding.Frame {
-		opaque = function()
-			return not arrived:get()
-		end,
 		steps = {
 			count = function(): number
 				local _, count = state.position(state.step:get())

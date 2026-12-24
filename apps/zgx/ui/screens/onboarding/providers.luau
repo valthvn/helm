@@ -17,7 +17,7 @@ local function shown(): { agents.Agent }
 			table.insert(out, a)
 		end
 	end
-	return out
+	return agents.vouched_first(out)
 end
 
 local function installed(): { agents.Agent }
@@ -64,7 +64,7 @@ local function card(row: State<agents.Agent>): Node
 		end
 	end)
 	return ds.ProviderCard.Card {
-		provider = { id = id, name = first.name, mark = first.mark :: string },
+		provider = { id = id, name = first.name, mark = first.mark :: string, experimental = agents.experimental(id) },
 		version = function()
 			return row:get().version
 		end,
@@ -154,22 +154,34 @@ local function cards(): Node
 	}
 end
 
+-- What Nemo can run on and isn't here, beside the agents that are.
+local function offered(): { agents.Agent }
+	local out = {}
+	local some = #installed() > 0
+	for _, a in shown() do
+		if not some or (not a.installed and not agents.experimental(a.id)) then
+			table.insert(out, a)
+		end
+	end
+	return out
+end
+
 local function install(): Node
 	local function top(): string?
-		local list = shown()
+		local list = offered()
 		return if list[1] then list[1].id else nil
 	end
 	return ds.Settings.Group {
 		ui.column {
 			w_full = true,
-			ui.each(ui.computed(shown), function(_a: agents.Agent, _i: number, row: State<agents.Agent>): Node
+			ui.each(ui.computed(offered), function(_a: agents.Agent, _i: number, row: State<agents.Agent>): Node
 				local a = row:peek()
 				return ui.column {
 					w_full = true,
 					ui.show(function()
 						return top() ~= a.id
 					end, ds.Settings.Rule()),
-					ds.ProviderCard.InstallRow({ id = a.id, name = a.name, mark = a.mark, icon = a.icon, manual = not a.can_install }, function()
+					ds.ProviderCard.InstallRow({ id = a.id, name = a.name, mark = a.mark, icon = a.icon, manual = not a.can_install, experimental = agents.experimental(a.id) }, function()
 						return row:get().installing
 					end, function()
 						agents.install(a.id)
@@ -190,7 +202,26 @@ local function body(k: string): Node
 	elseif k == "install" then
 		return install()
 	end
-	return cards()
+	-- Without one of them Nemo has nothing to think with: they are asked for before the rest.
+	local function brainless(): boolean
+		for _, a in installed() do
+			if not agents.experimental(a.id) then
+				return false
+			end
+		end
+		return true
+	end
+	return ui.column {
+		w_full = true,
+		gap = "$space.4",
+		ui.show(function(): boolean
+			return #offered() > 0 and brainless()
+		end, install),
+		cards(),
+		ui.show(function(): boolean
+			return #offered() > 0 and not brainless()
+		end, install),
+	}
 end
 
 return function(props: Props): Node
