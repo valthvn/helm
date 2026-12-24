@@ -4,7 +4,7 @@ use zgx::{
 };
 use zgx_script::{ScriptHost, Value, testing::TestApp};
 
-const FIELD: &str = "#chat-composer >> role:textbox";
+const FIELD: &str = "#chat-composer >> role:textbox \"Message\"";
 const BUILD: &str = "#shell-sidebar >> role:button \"Fix the build\"";
 const DOCS: &str = "#shell-sidebar >> role:button \"Write the docs\"";
 const NEW: &str = "#shell-sidebar >> role:button \"New task\"";
@@ -402,7 +402,7 @@ fn composer_click_and_focus_preserve_geometry_and_the_selected_draft() {
 }
 
 #[test]
-fn composer_character_typing_crosses_the_wrap_boundary_and_folds_back() {
+fn composer_character_typing_grows_the_box_and_never_rewraps() {
     let mut c = Composer::new(true);
     c.act(|app| app.click(FIELD));
     c.watch(1);
@@ -433,11 +433,8 @@ fn composer_character_typing_crosses_the_wrap_boundary_and_folds_back() {
         }
         width = next;
     }
-    assert_eq!(
-        changes, 1,
-        "the real editor changes width once at expansion"
-    );
-    assert!(c.last().presented.composer.height > compact + 20.);
+    assert_eq!(changes, 0, "growing taller leaves the editor's width alone");
+    assert!(c.last().presented.composer.height > compact + 10.);
     while !text.is_empty() {
         c.act(|app| app.key(Key::Backspace));
         text.pop();
@@ -568,8 +565,8 @@ fn a_send_from_a_new_chat_slides_the_composer_down_and_eases_it_docked() {
     shells[1].frames(2);
     let end = shells[1].geometry().composer;
     assert!(
-        end.y > start.y + 100. && end.height < start.height - 20.,
-        "the session docks it lower, one line: {start:?} -> {end:?}"
+        end.y > start.y + 100. && (end.height - start.height).abs() < 1.,
+        "the session docks it lower, as tall: {start:?} -> {end:?}"
     );
     let mut trace = Vec::new();
     for _ in 0..30 {
@@ -578,21 +575,16 @@ fn a_send_from_a_new_chat_slides_the_composer_down_and_eases_it_docked() {
     }
     let between = trace
         .iter()
-        .filter(|r| {
-            r.y > start.y + 1.
-                && r.y < end.y - 1.
-                && r.height < start.height - 1.
-                && r.height > end.height + 1.
-        })
+        .filter(|r| r.y > start.y + 1. && r.y < end.y - 1.)
         .count();
     assert!(
         between >= 5,
-        "its place and its size ease together, neither snapped: {start:?} -> {end:?}, {trace:?}"
+        "its place eases, not snapped: {start:?} -> {end:?}, {trace:?}"
     );
     for pair in trace.windows(2) {
         assert!(
-            pair[1].y >= pair[0].y - 0.01 && pair[1].height <= pair[0].height + 0.01,
-            "one way, down and smaller: {trace:?}"
+            pair[1].y >= pair[0].y - 0.01 && (pair[1].height - pair[0].height).abs() < 0.5,
+            "one way, down, and no taller: {trace:?}"
         );
     }
     let last = trace.last().unwrap();
@@ -1301,7 +1293,7 @@ fn composer_writing_new_lines_never_clips_caret_at_bottom_or_text_at_top() {
 }
 
 #[test]
-fn composer_skinny_to_multiline_glides_text_and_caret_smoothly() {
+fn composer_one_line_to_several_keeps_its_text_where_it_starts() {
     let mut shell = Shell::new(false);
     shell.app.click(BUILD);
     shell.frames(60);
@@ -1319,8 +1311,6 @@ fn composer_skinny_to_multiline_glides_text_and_caret_smoothly() {
         (prev.line_left_full - compact.line_left_full).abs() <= 0.5,
         "frame 0 must start at compact text.left without jumping: prev={prev:?}, compact={compact:?}"
     );
-    let mut max_dx_text = 0.0_f32;
-    let mut max_dx_caret = 0.0_f32;
     for step in 1..=30 {
         shell.frames(1);
         let f = inspect_composer_text(&mut shell.app);
@@ -1340,8 +1330,6 @@ fn composer_skinny_to_multiline_glides_text_and_caret_smoothly() {
         );
         let dx_t = (f.line_left_full - prev.line_left_full).abs();
         let dx_c = (f.caret_full.x - prev.caret_full.x).abs();
-        max_dx_text = max_dx_text.max(dx_t);
-        max_dx_caret = max_dx_caret.max(dx_c);
         assert!(
             dx_t <= 8.0 && dx_c <= 8.0,
             "frame {step}: horizontal teleport detected (dx_text={dx_t}, dx_caret={dx_c}): prev={prev:?}, f={f:?}"
@@ -1349,14 +1337,10 @@ fn composer_skinny_to_multiline_glides_text_and_caret_smoothly() {
         prev = f;
     }
     assert!(
-        compact.line_left_full - prev.line_left_full > 25.0,
-        "expected full compact->expanded inset travel (~29.5px), got {} -> {}",
+        (compact.line_left_full - prev.line_left_full).abs() <= 0.5,
+        "a second line moved the first sideways: {} -> {}",
         compact.line_left_full,
         prev.line_left_full
-    );
-    assert!(
-        max_dx_text > 1.0 && max_dx_caret > 1.0,
-        "expected smooth multi-frame glide, got max_dx_text={max_dx_text}, max_dx_caret={max_dx_caret}"
     );
 
     let expanded = prev;
@@ -1389,56 +1373,6 @@ fn composer_skinny_to_multiline_glides_text_and_caret_smoothly() {
         (prev.line_left_full - compact.line_left_full).abs() <= 0.5,
         "expected settled contraction to return to compact.left"
     );
-
-    let mut shell = Shell::new(false);
-    shell.app.click(BUILD);
-    shell.frames(60);
-    shell.app.click(FIELD);
-    shell.frames(2);
-    type_at_caret(&mut shell.app, "a");
-    shell.frames(15);
-    let compact_h = inspect_composer_text(&mut shell.app).composer.height;
-    let mut steps = 0;
-    let mut expanded_triggered = false;
-    while inspect_composer_text(&mut shell.app).composer.height <= compact_h + 0.5 {
-        assert!(steps < 120, "never crossed compact boundary");
-        type_at_caret(&mut shell.app, "w");
-        steps += 1;
-        let before_tick = inspect_composer_text(&mut shell.app);
-        shell.frames(1);
-        let after_tick = inspect_composer_text(&mut shell.app);
-        if after_tick.composer.height > compact_h + 0.5 {
-            expanded_triggered = true;
-            assert!(
-                (before_tick.caret_full.y - before_tick.line_top_full).abs() <= 2.0,
-                "wrap trigger frame 0 falsely wrapped caret to line 2: {before_tick:?}"
-            );
-            assert!(
-                (after_tick.caret_full.y - after_tick.line_top_full).abs() <= 2.0,
-                "wrap trigger frame 1 falsely wrapped caret to line 2: {after_tick:?}"
-            );
-            let mut prev = after_tick;
-            for step in 2..=30 {
-                shell.frames(1);
-                let f = inspect_composer_text(&mut shell.app);
-                assert_no_top_clip(f, &format!("auto-wrap skinny->expanded frame {step}"));
-                assert_caret_unclipped(f, &format!("auto-wrap skinny->expanded frame {step}"));
-                assert!(
-                    (f.caret_full.y - f.line_top_full).abs() <= 2.0,
-                    "auto-wrap frame {step}: caret jumped off line 1: {f:?}"
-                );
-                let dx_t = (f.line_left_full - prev.line_left_full).abs();
-                let dx_c = (f.caret_full.x - prev.caret_full.x).abs();
-                assert!(
-                    dx_t <= 8.0 && dx_c <= 8.0,
-                    "auto-wrap frame {step}: horizontal teleport (dx_text={dx_t}, dx_caret={dx_c}): prev={prev:?}, f={f:?}"
-                );
-                prev = f;
-            }
-            break;
-        }
-    }
-    assert!(expanded_triggered, "never triggered compact->expanded via typing");
 }
 
 

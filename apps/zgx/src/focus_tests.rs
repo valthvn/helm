@@ -122,7 +122,7 @@ fn escape_gives_focus_back_without_a_ring() {
         &mut f,
     );
     for (what, button, item, opener) in [
-        ("the model picker", "Model", "role:option", true),
+        ("the model picker", "Model", "#model-picker-more", true),
         ("the access picker", "Access", "role:listbox \"Access\"", true),
         ("Work in", "Branch", "\"Work in\"", true),
     ] {
