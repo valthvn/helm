@@ -19,7 +19,10 @@ use anyhow::{Context, bail, ensure};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::json;
 
-use crate::Manifest;
+use crate::{
+    Manifest,
+    cloud::{Guest, Here, Voices},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 pub enum Language {
@@ -205,6 +208,8 @@ pub fn sample(voice: &Voice) -> Option<Sound> {
 pub struct Cast {
     pub french: Voice,
     pub english: Voice,
+    /// Speaks instead of them, from a service the person has a key for.
+    pub guest: Option<Guest>,
 }
 
 impl Cast {
@@ -220,6 +225,7 @@ impl Cast {
         Self {
             french: find(french, Language::French),
             english: find(english, Language::English),
+            guest: None,
         }
     }
     pub fn voice(&self, language: Language) -> &Voice {
@@ -504,7 +510,7 @@ impl Speaker {
     /// the state did.
     pub fn new(root: PathBuf, cast: Cast, changed: impl Fn() + Send + Sync + 'static) -> Self {
         Self::with(
-            move || Piper::new(root.clone(), cast.clone()),
+            move || Voices::new(cast.guest.clone(), Piper::new(root.clone(), cast.clone())),
             Loudspeaker::default,
             changed,
         )
@@ -674,10 +680,6 @@ impl Piper {
         }
     }
 
-    fn there(&self, language: Language) -> bool {
-        catalogue().installed(&self.root, self.cast.voice(language))
-    }
-
     fn start(&self, language: Language) -> Result<Running> {
         let voice = self.cast.voice(language);
         ensure!(
@@ -734,6 +736,11 @@ impl Piper {
     }
 }
 
+impl Here for Piper {
+    fn there(&self, language: Language) -> bool {
+        catalogue().installed(&self.root, self.cast.voice(language))
+    }
+}
 impl Synth for Piper {
     fn warm(&mut self, language: Language) {
         if !self.running.contains_key(&language) && self.ask("Oui.", language).is_err() {
@@ -756,7 +763,7 @@ impl Synth for Piper {
 }
 
 /// One wave file of 16-bit mono, as Piper writes one after the other.
-fn read_wave(from: &mut impl Read) -> Result<Sound> {
+pub(crate) fn read_wave(from: &mut impl Read) -> Result<Sound> {
     let mut head = [0; 44];
     from.read_exact(&mut head)?;
     let number =

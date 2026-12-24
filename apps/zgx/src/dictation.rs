@@ -301,14 +301,15 @@ impl Service {
     }
     fn start(&mut self, args: &Json) -> Result<Json, String> {
         let dir = self.dir(args)?;
-        if !zeron_voice::cpu_supported() {
+        let away = zeron_voice::cloud::listens();
+        if !away && !zeron_voice::cpu_supported() {
             return Err(zeron_voice::CPU_UNSUPPORTED.into());
         }
         if self.dictating() {
             return Err("Dictation is busy; try again when it finishes".into());
         }
         self.end_trial();
-        if !zeron_voice::installed(&dir) {
+        if !away && !zeron_voice::installed(&dir) {
             return Err("no_model".into());
         }
         let device = args["device"]

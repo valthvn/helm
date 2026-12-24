@@ -2009,7 +2009,7 @@
     },
     "voice": {
       "title": "Voice",
-      "terms": "speech dictation microphone model parakeet cohere hesitations fillers nemo piper speak aloud",
+      "terms": "speech dictation microphone model parakeet cohere hesitations fillers nemo piper speak aloud gemini xai grok openai elevenlabs api",
       "description": "Speak into the composer. Transcription runs on this device; audio is never saved or sent.",
       "couldnt": "Voice couldn't do that",
       "microphone": "Microphone",
@@ -2118,6 +2118,40 @@
         "label": "Words, one per line",
         "placeholder": "Helm\nZeron = zero rond",
         "hint": "After an equals sign, what is written instead when it’s misheard."
+      },
+      "description_away": "Speak into the composer. {name} listens, on its own computers: what you say leaves this one.",
+      "services": {
+        "title": "Voice services",
+        "description": "Listen or speak through another company, with your own key. It costs money on your account there, and what is said leaves this computer. Without one, everything stays here.",
+        "here": "This computer",
+        "usual": "Usual voice",
+        "voice": "Nemo's voice at {name}",
+        "both": "Listens and speaks",
+        "listens": "Only listens",
+        "listen": {
+          "label": "Who listens",
+          "description": "For Nemo and for dictation. A service is sent your recordings."
+        },
+        "speak": {
+          "label": "Who speaks",
+          "description": "A service is sent the text of Nemo's answers."
+        },
+        "key": {
+          "title": "Your key for {name}",
+          "body": "It is tried first, then kept in a file only you can read on this computer.",
+          "label": "Key",
+          "add": "Add a key",
+          "replace": "Change the key",
+          "forget": "Forget the key",
+          "get": "Where to get one"
+        },
+        "why": {
+          "key": "{name} doesn't recognise this key. Check that it is whole.",
+          "right": "{name} knows this key, but it isn't allowed to do this. Give it the rights to listen, to speak and to read voices.",
+          "quota": "{name} refuses for now: no credit left, or too many requests.",
+          "down": "{name} has a problem at the moment. Try again later.",
+          "unreachable": "{name} can't be reached. Check your connection."
+        }
       }
     },
     "mcp": {

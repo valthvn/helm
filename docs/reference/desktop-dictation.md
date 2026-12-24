@@ -6,7 +6,7 @@ Dictation is hold to talk: hold the microphone (or Enter/Space while it is focus
 
 No model translates. Parakeet Ultra detects the spoken language itself among Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. The Cohere models speak Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese; from four seconds of speech they detect the language themselves, and below that the language-ID model picks among the system's preferred languages they speak (English when there is none), so a short clip never comes out in a language its speaker doesn't use. With a Cohere model, Settings → Voice offers to leave out hesitations (fillers, repeated words, false starts); off by default. Technical names may need correction, especially in mixed-language speech.
 
-No audio files are created by production dictation. Audio stays in a bounded, transient buffer on the desktop running the UI; it is not attached, logged, synchronized or sent to the coding-agent host. Dictated text is an ordinary editable draft and is handled like typed text. Model downloads contact Hugging Face; transcription does not use the network.
+No audio files are created by production dictation. Audio stays in a bounded, transient buffer on the desktop running the UI; it is not attached, logged, synchronized or sent to the coding-agent host. Dictated text is an ordinary editable draft and is handled like typed text. Model downloads contact Hugging Face; transcription does not use the network unless a voice service was chosen to listen (see below).
 
 ## Implementation and limits
 
@@ -45,6 +45,21 @@ Holding the microphone on Nemo's card, or its shortcut (Settings → Voice), rec
 `apps/zgx/src/nemo_reply.rs` follows the answer to that message as it is written, and `apps/zgx/src/speech.rs` gives it to `zeron_voice::speaking`, which says each sentence once it is complete. Piper runs as a separate program, kept open between sentences and closed after five minutes without any. Speaking to Nemo again stops them.
 
 French and English each have several voices (`crates/voice/voices.json`), about 65 MB each, with Piper once (about 25 MB). Settings → Nemo and their voice plays a short clip of each before any download, and keeps Nemo to one language if the person wants (`SetNemoLanguage` tells the agent they run on too); without a voice Nemo answers in writing. `cargo test -p zeron-voice` covers sentences, order, stopping and failures with a captured output; the ignored test `speaking` says recorded requests' answers with the real models and recognises what came out.
+
+## Voice services
+
+Settings → Nemo and their voice → Voice services lets a service listen, speak, or both, in place of this computer, with the person's own key (`crates/voice/src/cloud.rs`, `apps/zgx/src/voice_services.rs`). Recordings then leave the computer for the one that listens, for Nemo and for dictation; the text of Nemo's answers leaves it for the one that speaks.
+
+| | Listens | Speaks |
+|---|---|---|
+| Gemini | `gemini-transcribe-1` | `gemini-3.8-flash-lite-tts` |
+| xAI | `grok-voice-transcribe-2.0` | `/v1/tts` |
+| OpenAI | `gpt-transcribe` | no: its endpoint shuts down on 6 January 2027 |
+| ElevenLabs | `scribe_v3` | `eleven_flash_v2_5` |
+
+A key is tried with a request that costs nothing before it is kept, in `voice-keys.json` in Helm's data folder, readable by this person only. It is never given back to the interface or logged. Gemini is asked not to store what it receives (`store: false`); the other services follow the settings of the person's account there.
+
+When a service that listens doesn't answer, the installed model hears the same recording; when one that speaks doesn't, the installed voice says the same sentence. Nemo says so once, and the service is asked again after two minutes. Without a model or a voice installed, the reason is shown. `cargo test -p zeron-voice` checks the requests and the failures against a service played by the test; no test calls a real one.
 
 ## The open call with Nemo
 

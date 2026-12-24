@@ -2009,7 +2009,7 @@
     },
     "voice": {
       "title": "Voix",
-      "terms": "voix parole dictée microphone modèle hésitations speech dictation microphone model parakeet cohere hesitations fillers nemo piper speak aloud",
+      "terms": "voix parole dictée microphone modèle hésitations speech dictation microphone model parakeet cohere hesitations fillers nemo piper speak aloud gemini xai grok openai elevenlabs api",
       "description": "Parle dans la zone de saisie. La transcription se fait sur cet appareil ; le son n’est ni gardé ni envoyé.",
       "couldnt": "La voix n’a pas pu faire ça",
       "microphone": "Microphone",
@@ -2118,6 +2118,40 @@
         "label": "Des mots, un par ligne",
         "placeholder": "Helm\nZeron = zéro rond",
         "hint": "Après un signe égal, ce qui est écrit à la place quand c’est mal entendu."
+      },
+      "description_away": "Parle dans la zone de saisie. {name} écoute, sur ses propres ordinateurs : ce que tu dis quitte le tien.",
+      "services": {
+        "title": "Services de voix",
+        "description": "Écouter ou parler en passant par une autre entreprise, avec ta propre clé. C’est payé sur ton compte chez elle, et ce qui est dit quitte ton ordinateur. Sans service, tout reste ici.",
+        "here": "Cet ordinateur",
+        "usual": "Voix habituelle",
+        "voice": "Voix de Nemo chez {name}",
+        "both": "Écoute et parle",
+        "listens": "Écoute seulement",
+        "listen": {
+          "label": "Qui écoute",
+          "description": "Pour Nemo et pour la dictée. Un service reçoit tes enregistrements."
+        },
+        "speak": {
+          "label": "Qui parle",
+          "description": "Un service reçoit le texte des réponses de Nemo."
+        },
+        "key": {
+          "title": "Ta clé pour {name}",
+          "body": "Elle est d’abord essayée, puis gardée dans un fichier que personne d’autre ne peut lire sur cet ordinateur.",
+          "label": "Clé",
+          "add": "Ajouter une clé",
+          "replace": "Changer la clé",
+          "forget": "Oublier la clé",
+          "get": "Où en trouver une"
+        },
+        "why": {
+          "key": "{name} ne reconnaît pas cette clé. Vérifie qu’elle est entière.",
+          "right": "{name} connaît cette clé, mais elle n’a pas le droit de faire ça. Donne-lui le droit d’écouter, de parler et de lire les voix.",
+          "quota": "{name} refuse pour l’instant : plus de crédit, ou trop de demandes.",
+          "down": "{name} a un problème en ce moment. Réessaie plus tard.",
+          "unreachable": "{name} est injoignable. Vérifie ta connexion."
+        }
       }
     },
     "mcp": {

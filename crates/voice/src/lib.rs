@@ -12,6 +12,7 @@ use std::{
 
 mod resample;
 pub mod call;
+pub mod cloud;
 mod draft;
 mod ear;
 mod fetch;
@@ -252,13 +253,7 @@ impl Recognizer {
         if let Some((detect, _)) = &mut self.language {
             detect.set_cancel_token(cancel);
         }
-        if !(8_000..=192_000).contains(&rate) {
-            bail!("Unsupported microphone sample rate")
-        }
-        if samples.len() > rate as usize * MAX_SECONDS {
-            bail!("Recording exceeds one minute")
-        }
-        if samples.len() < rate as usize / 5 || samples.iter().all(|s| s.abs() < SILENT) {
+        if !audible(&samples, rate)? {
             return Ok(Words::default());
         }
         let samples = resample::for_model(samples, rate)?;
@@ -332,6 +327,17 @@ fn spoken(locales: impl IntoIterator<Item = String>, supported: &[String]) -> Ve
         out.push("en".into());
     }
     out
+}
+
+/// Whether there is anything to recognise.
+fn audible(samples: &[f32], rate: u32) -> Result<bool> {
+    if !(8_000..=192_000).contains(&rate) {
+        bail!("Unsupported microphone sample rate")
+    }
+    if samples.len() > rate as usize * MAX_SECONDS {
+        bail!("Recording exceeds one minute")
+    }
+    Ok(samples.len() >= rate as usize / 5 && samples.iter().any(|s| s.abs() >= SILENT))
 }
 
 const HEARS_FROM: usize = 16_000 * 4;
@@ -782,6 +788,71 @@ impl Model for Recognizer {
     }
 }
 
+/// The service chosen to listen, and the model in `dir` when there is none or it doesn't answer.
+struct Listener<M, L> {
+    dir: PathBuf,
+    here: Option<M>,
+    load: L,
+    ear: &'static cloud::Ear,
+}
+impl<M: Model, L: Fn(&Path) -> Result<M>> Listener<M, L> {
+    fn new(dir: &Path, load: L, ear: &'static cloud::Ear) -> Result<Self> {
+        let here = if ear.listener().is_some() {
+            None
+        } else {
+            Some(load(dir)?)
+        };
+        Ok(Self {
+            dir: dir.to_owned(),
+            here,
+            load,
+            ear,
+        })
+    }
+    fn here(&mut self) -> Result<&mut M> {
+        if self.here.is_none() {
+            self.here = Some((self.load)(&self.dir)?);
+        }
+        self.here.as_mut().context("no model")
+    }
+    /// None when it is for the model of this computer to do.
+    fn away(&self, samples: &[f32], rate: u32, cancel: &Cancel) -> Result<Option<String>> {
+        let Some(account) = self.ear.listener() else {
+            return Ok(None);
+        };
+        if !audible(samples, rate)? {
+            return Ok(Some(String::new()));
+        }
+        let sound = resample::for_model(samples.to_vec(), rate)?;
+        match account.hear(&sound, heard_only().as_deref(), cancel) {
+            Ok(text) => Ok(Some(text)),
+            Err(cloud::Trouble::Stopped) => Ok(Some(String::new())),
+            Err(_) if cpu_supported() && installed(&self.dir) => {
+                self.ear.gave_way(&account);
+                Ok(None)
+            }
+            Err(trouble) => Err(anyhow::anyhow!(account.explain(&trouble))),
+        }
+    }
+}
+impl<M: Model, L: Fn(&Path) -> Result<M>> Model for Listener<M, L> {
+    fn transcribe(&mut self, samples: Vec<f32>, rate: u32, cancel: &Cancel) -> Result<String> {
+        match self.away(&samples, rate, cancel)? {
+            Some(text) => Ok(text),
+            None => self.here()?.transcribe(samples, rate, cancel),
+        }
+    }
+    fn hear(&mut self, samples: Vec<f32>, cancel: &Cancel) -> Result<Words> {
+        match self.away(&samples, resample::MODEL_RATE, cancel)? {
+            Some(text) => Ok(Words {
+                text,
+                ends: Vec::new(),
+            }),
+            None => self.here()?.hear(samples, cancel),
+        }
+    }
+}
+
 /// The model in `dir`, loaded unless it already is.
 fn ready<'a, M>(
     cached: &'a mut Option<(PathBuf, M)>,
@@ -908,7 +979,7 @@ fn worker() -> &'static std::sync::mpsc::SyncSender<Command> {
                 &KEEP_MS,
                 &RUNNING,
                 |job| Capture::start(job.device.as_deref(), job.level.clone()),
-                |dir| Recognizer::load(dir),
+                |dir| Listener::new(dir, Recognizer::load, &cloud::EAR),
             )
         });
         tx
@@ -1009,6 +1080,13 @@ pub fn unload(dir: &Path) {
         {
             let _ = unloaded.recv_timeout(Duration::from_secs(2));
         }
+    }
+}
+
+fn unload_all() {
+    if let Some(worker) = WORKER.get() {
+        let (done, _) = std::sync::mpsc::sync_channel(1);
+        let _ = worker.try_send(Command::Unload(done, Which::Any));
     }
 }
 

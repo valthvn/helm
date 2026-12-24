@@ -48,6 +48,40 @@ function M.refresh_voice()
 		refused:set(words_of(err))
 	end)
 end
+-- The services one may have a key for (src/voice_services.rs).
+M.services = ui.state("voice_setup_services", {} :: { any })
+function M.service(id: string): any?
+	for _, s in M.services:get() do
+		if s.id == id then
+			return s
+		end
+	end
+	return nil
+end
+local function use_services(listen: string, speak: string, who: string)
+	host.call("voice_services.use", { listen = listen, speak = speak, voice = who }):after(function()
+		if voice:peek() then
+			M.refresh_voice()
+		end
+	end, function() end)
+end
+function M.refresh_services()
+	host.call("voice_services.status"):after(function(list: any)
+		M.services:set(if type(list) == "table" then list else {})
+		-- A key that is gone gives the voice back to this computer.
+		for _, s in M.services:peek() do
+			for _, chosen in { prefs.voice_listen, prefs.voice_speak } do
+				if not s.key and chosen:peek() == s.id then
+					chosen:set("")
+				end
+			end
+		end
+		-- A new key is taken up at once.
+		local speak = prefs.voice_speak:peek()
+		local voices = prefs.service_voices[speak]
+		use_services(prefs.voice_listen:peek(), speak, if voices then voices:peek() else "")
+	end, function() end)
+end
 function M.refresh()
 	host.call("dictation.call", { op = "status" }):after(function(s: any)
 		if type(s) == "table" then
@@ -64,7 +98,7 @@ end
 
 local function has_model(): boolean
 	local m, d = model:get(), hearing:get()
-	return m ~= nil and (m.installed or (d.phase == "ready" and d.id == m.id))
+	return prefs.voice_listen:get() ~= "" or m ~= nil and (m.installed or (d.phase == "ready" and d.id == m.id))
 end
 local function has_voice(): boolean
 	local v = voice:get()
@@ -75,7 +109,7 @@ M.phase = ui.computed(function(): Phase
 	local m, v = model:get(), voice:get()
 	if not m or not v then
 		return if refused:get() then "failed" else "looking"
-	elseif not supported:get() or not v.supported then
+	elseif (not supported:get() and prefs.voice_listen:get() == "") or not v.supported then
 		return "unsupported"
 	end
 	local heard, said = has_model(), has_voice()
@@ -123,7 +157,7 @@ function M.begin()
 	local function no(err: any)
 		refused:set(words_of(err))
 	end
-	if not m.installed and hearing:peek().phase ~= "downloading" then
+	if not m.installed and prefs.voice_listen:peek() == "" and hearing:peek().phase ~= "downloading" then
 		host.call("dictation.call", { op = "download", model = m.id }):after(function() end, no)
 	end
 	if not v.installed and speaking:peek().phase ~= "downloading" then
@@ -164,6 +198,12 @@ ui.effect(function()
 			end
 		end, function() end)
 	end)
+end)
+
+ui.effect(function()
+	local listen, speak = prefs.voice_listen:get(), prefs.voice_speak:get()
+	local voices = prefs.service_voices[speak]
+	pcall(use_services, listen, speak, if voices then voices:get() else "")
 end)
 
 -- The microphones, the one chosen kept in the list when it is unplugged.
