@@ -100,16 +100,24 @@ return ui.component(function(props: Props): Node
 	-- What springs is which segment the thumb is on, not its size: it follows a track resized under it at once.
 	local bound = index:peek()
 	local at = ui.use_state(bound)
+	local stop: (() -> number)? = nil
 	ui.effect(function()
 		local to = index:get()
 		if to == bound then
 			return
 		end
 		bound = to
+		local speed = if stop then stop() else 0
+		stop = nil
 		if motion.reduced_now() then
 			at:set(to)
 		else
-			ui.spring_to(at, to, { stiffness = 380, damping = 30 })
+			stop = ui.spring_to(at, to, { stiffness = 380, damping = 30, velocity = speed })
+		end
+	end)
+	ui.on_cleanup(function()
+		if stop then
+			stop()
 		end
 	end)
 	local function between(of: (number) -> number): number
