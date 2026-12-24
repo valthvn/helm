@@ -56,9 +56,9 @@ function Get-ZeronVersion([string]$Path) {
             $process.Kill()
             throw 'Executable version probe timed out'
         }
-        $versionMatch = [regex]::Match($stdout.Result.Trim(), '\Azeron (\d+\.\d+\.\d+(?:-beta\.\d+)?)\z')
+        $versionMatch = [regex]::Match($stdout.Result.Trim(), '\Ahelm-ade (\d+\.\d+\.\d+(?:-beta\.\d+)?)\z')
         if ($process.ExitCode -ne 0 -or -not $versionMatch.Success) {
-            throw "Cannot read executable version: $($stderr.Result)"
+            throw "Cannot read executable version (exit $($process.ExitCode), said '$($stdout.Result.Trim())'): $($stderr.Result)"
         }
         $versionMatch.Groups[1].Value
     } finally { $process.Dispose() }

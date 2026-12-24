@@ -4038,7 +4038,7 @@ mod tests {
         assert!(!is_managed(&exe));
         std::fs::write(dir.path().join(CONFIG), "{}").unwrap();
         assert!(is_managed(&exe));
-        assert!(is_managed(&dir.path().join("Helm.EXE")));
+        assert!(is_managed(&dir.path().join("Helm-ADE.EXE")));
         assert!(!is_managed(&dir.path().join("another.exe")));
     }
 

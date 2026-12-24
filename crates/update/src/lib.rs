@@ -406,7 +406,7 @@ fn release_base(edge_url: &str) -> anyhow::Result<String> {
         return Ok(url.trim_end_matches('/').to_owned());
     }
     // Tests serve a feed on this machine; every other build only reads Helm's own releases.
-    if cfg!(debug_assertions) && edge_url.starts_with("http://127.0.0.1") {
+    if cfg!(any(test, debug_assertions)) && edge_url.starts_with("http://127.0.0.1") {
         return Ok(format!("{}/releases", edge_url.trim_end_matches('/')));
     }
     Ok(LATEST_DOWNLOADS.to_owned())
