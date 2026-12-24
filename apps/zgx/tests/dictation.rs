@@ -81,6 +81,11 @@ fn kept_at(fixture: &str, installed: Rc<RefCell<Vec<String>>>, kept: Option<Path
         let host = ScriptHost::new(r, PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui").join(&fixture));
         *keep.borrow_mut() = Some(played(&host, installed.clone()));
         host.action("dictation.guard", |_| {});
+        host.async_action("speech.call", |_: Value| async {
+            Ok::<_, String>(
+                Value::from_json(r#"{"supported":true, "installed":false, "size":167000000, "credit":"Pierre"}"#).unwrap(),
+            )
+        });
         match &kept {
             Some(dir) => host.storage(dir),
             None => host,
