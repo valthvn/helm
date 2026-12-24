@@ -10,18 +10,22 @@ local search = require("@app/screens/settings/search")
 local visits = require("@app/screens/settings/visits")
 local keys = require("@app/screens/shell/keys")
 local dictation = require("@app/screens/chat/dictation")
+local nemo = require("@account/nemo")
 
 local M = {}
 
 M.ID = "voice"
 M.TITLE = "Voice"
 local SHORTCUT = "shell.dictate"
+local NEMO_SHORTCUT = "shell.talk_to_nemo"
 
 search.index(M.ID, ui.t("settings.voice.title"), ui.t("settings.voice.terms"), {
 	{ key = "dictation", title = ui.t("settings.voice.dictation.label") },
 	{ key = "microphone", title = ui.t("settings.voice.microphone") },
 	{ key = "shortcut", title = ui.t("settings.voice.shortcut.label") },
+	{ key = "nemo_shortcut", title = ui.t("settings.voice.nemo.shortcut") },
 	{ key = "model", title = ui.t("settings.voice.model.title") },
+	{ key = "nemo_voice", title = ui.t("settings.voice.nemo.title") },
 })
 
 local models = ui.state("settings_voice_models", {} :: { any })
@@ -44,7 +48,15 @@ end)
 local inputs = ui.state("settings_voice_inputs", {} :: { any })
 local on = ui.state("settings_voice_on", false)
 
+-- Nemo's voice as src/speech.rs has it: what they speak with, fetched apart from the models that listen.
+local nemo_voice_now = ui.state("settings_nemo_voice", { supported = true, installed = false, size = 0, credit = "" } :: any)
+local function refresh_nemo()
+	host.call("speech.call", { op = "status" }):after(function(s: any)
+		nemo_voice_now:set(s)
+	end, function() end)
+end
 local function refresh()
+	refresh_nemo()
 	host.call("dictation.call", { op = "status" }):after(function(s: any)
 		ui.batch(function()
 			models:set(s.models or {})
@@ -358,6 +370,86 @@ local function model_rows(): Node
 	})
 end
 
+local function shortcut_row(key: string, id: string, label: string, description: string): Node
+	return row(key, {
+		label = ui.t(label),
+		description = ui.t(description),
+		control = Shortcut.Recorder {
+			value = function(): string
+				return keys.combo(id)
+			end,
+			label = ui.t(label) :: any,
+			on_change = function(combo: string)
+				local owner = keys.owner(combo, id)
+				local taken = if owner then keys.get(owner) else nil
+				if owner then
+					refused({ message = ui.t("settings.shortcuts.taken", { keys = Shortcut.shown(combo), name = if taken then keys.title(taken) else owner }):get() })
+					return
+				end
+				keys.bind(id, combo)
+			end,
+		},
+	})
+end
+
+local function getting_nemo(): boolean
+	return nemo.voice_download:get().phase == "downloading"
+end
+local nemo_was = nemo.voice_download:peek().phase
+ui.effect(function()
+	local d = nemo.voice_download:get()
+	local was = nemo_was
+	nemo_was = d.phase
+	if was == "downloading" and d.phase ~= was then
+		refresh_nemo()
+		if d.phase == "failed" then
+			refused({ message = d.error })
+		end
+	end
+end)
+local function speech(op: string)
+	host.call("speech.call", { op = op }):after(refresh_nemo, refused)
+end
+local function nemo_voice(): Node
+	local function action(label: string, op: string, shown: () -> boolean): Node
+		return ui.show(shown, ds.Button {
+			ui.t(label), tone = "secondary", size = "sm",
+			on_click = function() speech(op) end,
+		})
+	end
+	return search.anchor("nemo_voice", ds.Settings.Section {
+		title = ui.t("settings.voice.nemo.title"),
+		ds.Settings.Group {
+			ds.Settings.Row {
+				label = ui.t("settings.voice.nemo.label"),
+				description = function(): string
+					local v, d = nemo_voice_now:get(), nemo.voice_download:get()
+					if not v.supported then
+						return ui.t("settings.voice.nemo.unsupported"):get()
+					elseif getting_nemo() then
+						return ui.t("settings.voice.model.downloading", { done = weight(d.bytes or 0), total = weight(d.total or v.size) }):get()
+					end
+					return ui.t("settings.voice.nemo.description", { size = weight(v.size) }):get()
+				end,
+				detail = function(): string?
+					return nemo_voice_now:get().credit
+				end,
+				control = ui.row {
+					gap = "$space.2",
+					action("common.cancel", "cancel_download", getting_nemo),
+					action("settings.voice.model.download", "download", function(): boolean
+						local v = nemo_voice_now:get()
+						return v.supported and not v.installed and not getting_nemo()
+					end),
+					action("settings.voice.model.remove", "remove", function(): boolean
+						return nemo_voice_now:get().installed and not getting_nemo()
+					end),
+				},
+			},
+		},
+	})
+end
+
 function M.view(): Node
 	visits.once(M.ID, refresh)
 	return ds.Settings.Page {
@@ -381,11 +473,12 @@ function M.view(): Node
 					"microphone",
 					ui.div {
 						w_full = true,
+						-- Nemo listens with it too, dictation on or off.
 						opacity = function()
-							return if on:get() then 1 else "$zeron.disabled"
+							return if on:get() or usable:get() then 1 else "$zeron.disabled"
 						end,
 						disabled = function()
-							return not on:get()
+							return not (on:get() or usable:get())
 						end,
 						ds.Settings.Row {
 							label = ui.t("settings.voice.microphone"),
@@ -393,28 +486,12 @@ function M.view(): Node
 						},
 					}
 				),
-				row("shortcut", {
-					label = ui.t("settings.voice.shortcut.label"),
-					description = ui.t("settings.voice.shortcut.description"),
-					control = Shortcut.Recorder {
-						value = function(): string
-							return keys.combo(SHORTCUT)
-						end,
-						label = ui.t("settings.voice.shortcut.label") :: any,
-						on_change = function(combo: string)
-							local owner = keys.owner(combo, SHORTCUT)
-							local taken = if owner then keys.get(owner) else nil
-							if owner then
-								refused({ message = ui.t("settings.shortcuts.taken", { keys = Shortcut.shown(combo), name = if taken then keys.title(taken) else owner }):get() })
-								return
-							end
-							keys.bind(SHORTCUT, combo)
-						end,
-					},
-				}),
+				shortcut_row("shortcut", SHORTCUT, "settings.voice.shortcut.label", "settings.voice.shortcut.description"),
+				shortcut_row("nemo_shortcut", NEMO_SHORTCUT, "settings.voice.nemo.shortcut", "settings.voice.nemo.shortcut_description"),
 			},
 		},
 		model_rows(),
+		nemo_voice(),
 	}
 end
 

@@ -1,0 +1,46 @@
+{
+  "id": "nemo-voice-1",
+  "name": "Pierre / John",
+  "repository": "rhasspy/piper-voices",
+  "revision": "97f2183611472245675bc257b5849a85ad0e853e",
+  "source": "https://huggingface.co/rhasspy/piper-voices",
+  "license": "CC BY-SA 4.0",
+  "languages": ["fr", "en"],
+  "files": [
+    {
+      "name": "piper.tar.gz", "on": "linux-x86_64", "size": 26460462,
+      "sha256": "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992",
+      "url": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz"
+    },
+    {
+      "name": "piper.tar.gz", "on": "linux-aarch64", "size": 26004717,
+      "sha256": "fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb",
+      "url": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_aarch64.tar.gz"
+    },
+    {
+      "name": "piper.zip", "on": "windows-x86_64", "size": 22477236,
+      "sha256": "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",
+      "url": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
+    },
+    {
+      "name": "fr.onnx", "size": 76753841,
+      "sha256": "5fb1f33170653efe62f5d209d7c89743c5402e24e6010cb0b66cd39ec836e315",
+      "path": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx"
+    },
+    {
+      "name": "fr.onnx.json", "size": 6307,
+      "sha256": "ee6df9a4ee72b042c0f8dc666bf3045c8a0c126c71b7bc5e45d2c61bcbdf8954",
+      "path": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx.json"
+    },
+    {
+      "name": "en.onnx", "size": 63531379,
+      "sha256": "789c6c875726e627ddee93d51d8727859abe9c091c3d141591f4b83c2072e988",
+      "path": "en/en_US/john/medium/en_US-john-medium.onnx"
+    },
+    {
+      "name": "en.onnx.json", "size": 4965,
+      "sha256": "af60f177b6b550f3d7a302720c0fb89e7f94a82b5dca464775ef63b1c69ba09a",
+      "path": "en/en_US/john/medium/en_US-john-medium.onnx.json"
+    }
+  ]
+}

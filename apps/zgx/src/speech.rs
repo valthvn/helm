@@ -1,0 +1,372 @@
+//! Nemo's voice (zeron_voice::speaking) for the interface: `speech.call` downloads it and says an answer as it is written.
+
+use std::{
+    cell::RefCell,
+    path::PathBuf,
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc,
+    },
+    time::Duration,
+};
+
+use serde_json::{Value as Json, json};
+use zeron_voice::speaking::{self, Language, Sentences, Speaker, State};
+use zgx::task::LatestSender;
+use zgx_desktop::WindowContext;
+use zgx_script::{ScriptHost, Shared, Value};
+
+use crate::plugins::{json_value, off_thread, value_json};
+
+/// The answer being said.
+struct Answer {
+    id: String,
+    sentences: Sentences,
+    language: Language,
+}
+
+struct Download {
+    cancel: Arc<AtomicBool>,
+    bytes: Arc<AtomicU64>,
+    done: mpsc::Receiver<Result<(), String>>,
+}
+impl Drop for Download {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Release);
+    }
+}
+/// One at a time, whatever the window.
+static DOWNLOADING: AtomicBool = AtomicBool::new(false);
+
+struct Service {
+    dir: Option<PathBuf>,
+    /// Made at the first word.
+    speaker: Option<Speaker>,
+    speak: Box<dyn Fn(PathBuf) -> Speaker>,
+    answer: Option<Answer>,
+    download: Option<Download>,
+    fetched: Json,
+}
+
+impl Service {
+    fn new(dir: Option<PathBuf>, speak: impl Fn(PathBuf) -> Speaker + 'static) -> Self {
+        Self {
+            dir,
+            speaker: None,
+            speak: Box::new(speak),
+            answer: None,
+            download: None,
+            fetched: json!({ "phase": "idle" }),
+        }
+    }
+
+    fn dir(&self) -> Result<PathBuf, String> {
+        self.dir
+            .clone()
+            .ok_or_else(|| "Helm's data folder isn't known".into())
+    }
+
+    fn status(&self) -> Result<Json, String> {
+        let dir = self.dir()?;
+        let voice = speaking::voice();
+        Ok(json!({
+            "supported": voice.is_some(),
+            "installed": speaking::installed(&dir),
+            "size": voice.map_or(0, |voice| voice.size()),
+            "credit": speaking::CREDIT,
+        }))
+    }
+
+    fn start_download(&mut self, wake: LatestSender<()>) -> Result<(), String> {
+        let dir = self.dir()?;
+        let total = speaking::voice()
+            .ok_or("Nemo's voice isn't made for this system yet")?
+            .size();
+        if self.download.is_some() || DOWNLOADING.swap(true, Ordering::AcqRel) {
+            return Err("Nemo's voice is already downloading".into());
+        }
+        let (cancel, bytes) = (
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicU64::new(0)),
+        );
+        let (tell, done) = mpsc::channel();
+        let (stop, count) = (cancel.clone(), bytes.clone());
+        std::thread::spawn(move || {
+            let result = speaking::download(&dir, &stop, |n| count.store(n, Ordering::Release));
+            DOWNLOADING.store(false, Ordering::Release);
+            let _ = tell.send(result.map_err(|error| error.to_string()));
+            wake.send(());
+        });
+        self.download = Some(Download {
+            cancel,
+            bytes,
+            done,
+        });
+        self.fetched = json!({ "phase": "downloading", "bytes": 0, "total": total });
+        Ok(())
+    }
+
+    fn follow_download(&mut self) {
+        let Some(job) = &self.download else { return };
+        self.fetched["bytes"] = json!(job.bytes.load(Ordering::Acquire));
+        let result = match job.done.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => Err("The download stopped".into()),
+        };
+        let cancelled = job.cancel.load(Ordering::Acquire);
+        self.download = None;
+        self.fetched = match result {
+            _ if cancelled => json!({ "phase": "cancelled" }),
+            Ok(()) => json!({ "phase": "ready" }),
+            Err(error) => json!({ "phase": "failed", "error": error }),
+        };
+    }
+
+    /// Says what is new and whole in an answer, given as far as it is written.
+    fn say(&mut self, args: &Json) -> Result<(), String> {
+        let id = args["reply"].as_str().unwrap_or_default();
+        if self.answer.as_ref().is_none_or(|answer| answer.id != id) {
+            self.stop();
+            // Until a sentence tells, the answer is taken to be in the language of the request.
+            let language = speaking::language_of(
+                args["heard"].as_str().unwrap_or_default(),
+                Language::English,
+            );
+            self.answer = Some(Answer {
+                id: id.into(),
+                sentences: Sentences::default(),
+                language,
+            });
+        }
+        let answer = self.answer.as_mut().ok_or("nothing to say")?;
+        let sentences = answer.sentences.take(
+            args["text"].as_str().unwrap_or_default(),
+            args["done"] == true,
+        );
+        if sentences.is_empty() {
+            return Ok(());
+        }
+        if self.speaker.is_none() {
+            self.speaker = Some((self.speak)(
+                self.dir.clone().ok_or("Helm's data folder isn't known")?,
+            ));
+        }
+        let speaker = self.speaker.as_ref().ok_or("nothing to say with")?;
+        for sentence in sentences {
+            answer.language = speaking::language_of(&sentence, answer.language);
+            speaker.say(sentence, answer.language);
+        }
+        Ok(())
+    }
+
+    fn stop(&mut self) {
+        if let Some(speaker) = &self.speaker {
+            speaker.stop();
+        }
+    }
+
+    fn remove(&mut self) -> Result<PathBuf, String> {
+        if self.download.is_some() || DOWNLOADING.load(Ordering::Acquire) {
+            return Err("Nemo's voice is still downloading".into());
+        }
+        self.stop();
+        self.speaker = None;
+        self.dir()
+    }
+
+    fn state(&self) -> Json {
+        match self
+            .speaker
+            .as_ref()
+            .map(Speaker::state)
+            .unwrap_or_default()
+        {
+            State::Quiet => json!({ "phase": "quiet" }),
+            State::Preparing => json!({ "phase": "preparing" }),
+            State::Speaking => json!({ "phase": "speaking" }),
+            State::Failed(error) => json!({ "phase": "failed", "error": error }),
+        }
+    }
+}
+
+struct Speech {
+    service: RefCell<Service>,
+    state: Shared,
+    fetched: Shared,
+}
+impl Speech {
+    fn publish(&self) {
+        let service = self.service.borrow();
+        for (shared, now) in [
+            (&self.state, service.state()),
+            (&self.fetched, service.fetched.clone()),
+        ] {
+            let now = json_value(&now);
+            if shared.signal().with_untracked(Value::clone) != now {
+                shared.set(now);
+            }
+        }
+    }
+}
+
+pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
+    let (wake, mut work) = zgx::task::latest::<()>();
+    let dir = crate::engine::data_dir()
+        .map(|data| data.join("models"))
+        .zip(speaking::voice())
+        .map(|(models, voice)| models.join(voice.id));
+    let changed = wake.clone();
+    let speak = move |dir| {
+        let changed = changed.clone();
+        Speaker::new(dir, move || {
+            changed.send(());
+        })
+    };
+    let me = Rc::new(Speech {
+        service: RefCell::new(Service::new(dir, speak)),
+        state: host.shared("speech", json_value(&json!({ "phase": "quiet" }))),
+        fetched: host.shared("speech_download", json_value(&json!({ "phase": "idle" }))),
+    });
+    let weak = Rc::downgrade(&me);
+    host.async_action("speech.call", move |asked: Value| {
+        let (weak, wake) = (weak.clone(), wake.clone());
+        async move {
+            let me = weak.upgrade().ok_or("The window closed")?;
+            let args = value_json(&asked);
+            let mut answer = Json::Null;
+            match args["op"].as_str() {
+                Some("status") => answer = me.service.borrow().status()?,
+                Some("download") => me.service.borrow_mut().start_download(wake.clone())?,
+                Some("cancel_download") => {
+                    if let Some(job) = &me.service.borrow().download {
+                        job.cancel.store(true, Ordering::Release);
+                    }
+                }
+                Some("remove") => {
+                    let dir = me.service.borrow_mut().remove()?;
+                    off_thread(move || {
+                        if dir.exists() {
+                            std::fs::remove_dir_all(dir)
+                        } else {
+                            Ok(())
+                        }
+                    })
+                    .await
+                    .ok_or("Nemo's voice couldn't be removed")?
+                    .map_err(|error| error.to_string())?;
+                }
+                Some("say") => me.service.borrow_mut().say(&args)?,
+                Some("stop") => me.service.borrow_mut().stop(),
+                _ => return Err("Unknown speech operation".to_string()),
+            }
+            wake.send(());
+            me.publish();
+            Ok(json_value(&answer))
+        }
+    });
+    cx.tasks.spawn(async move {
+        while work.recv().await.is_some() {
+            me.publish();
+            while me.service.borrow().download.is_some() {
+                me.service.borrow_mut().follow_download();
+                me.publish();
+                zgx::timer::sleep(Duration::from_millis(100)).await;
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+    use zeron_voice::speaking::{Output, Sound, Synth};
+
+    struct Words(Arc<Mutex<Vec<String>>>);
+    impl Synth for Words {
+        fn say(&mut self, sentence: &str, language: Language) -> speaking::Result<Sound> {
+            self.0
+                .lock()
+                .unwrap()
+                .push(format!("{language:?}: {sentence}"));
+            Ok(Sound {
+                samples: vec![0.],
+                rate: 22_050,
+            })
+        }
+    }
+    struct Silence;
+    impl Output for Silence {
+        fn play(&mut self, _: &Sound, _: &dyn Fn() -> bool) -> speaking::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn an_answer_is_said_once_as_it_is_written_and_a_new_one_from_its_start() {
+        let words: Arc<Mutex<Vec<String>>> = Arc::default();
+        let made = words.clone();
+        let mut s = Service::new(Some("/nowhere".into()), move |_| {
+            let made = made.clone();
+            Speaker::with(move || Words(made.clone()), || Silence, || {})
+        });
+        let quiet = |s: &Service| {
+            let end = std::time::Instant::now() + Duration::from_secs(20);
+            while s.state()["phase"] != "quiet" {
+                assert!(std::time::Instant::now() < end, "{}", s.state());
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        };
+        let say = |s: &mut Service, reply: &str, text: &str, done: bool| {
+            s.say(&json!({ "reply": reply, "heard": "Lance le menu, et vite", "text": text, "done": done })).unwrap();
+            quiet(s);
+        };
+        say(&mut s, "m1", "Ok", false);
+        assert!(words.lock().unwrap().is_empty());
+        say(&mut s, "m1", "Ok. Claude a le", false);
+        say(&mut s, "m1", "Ok. Claude a le menu", true);
+        say(&mut s, "m1", "Ok. Claude a le menu", true);
+        say(&mut s, "m2", "Fini. The build is ready.", true);
+        assert_eq!(
+            *words.lock().unwrap(),
+            [
+                "French: Ok.",
+                "French: Claude a le menu",
+                "French: Fini.",
+                "English: The build is ready."
+            ]
+        );
+    }
+
+    #[test]
+    fn a_download_says_how_far_it_is_and_how_it_ended() {
+        let mut s = Service::new(None, |_| unreachable!());
+        assert!(s.status().is_err());
+        for (cancelled, result, ends) in [
+            (false, Ok(()), "ready"),
+            (true, Err("stopped".into()), "cancelled"),
+            (false, Err("offline".to_string()), "failed"),
+        ] {
+            let (tell, done) = mpsc::channel();
+            s.download = Some(Download {
+                cancel: Arc::new(AtomicBool::new(cancelled)),
+                bytes: Arc::new(AtomicU64::new(7)),
+                done,
+            });
+            s.fetched = json!({ "phase": "downloading", "bytes": 0, "total": 9 });
+            s.follow_download();
+            assert_eq!(
+                (&s.fetched["phase"], &s.fetched["bytes"]),
+                (&json!("downloading"), &json!(7))
+            );
+            tell.send(result).unwrap();
+            s.follow_download();
+            assert_eq!(s.fetched["phase"], ends);
+            assert!(s.download.is_none());
+        }
+        assert_eq!(s.fetched["error"], "offline");
+    }
+}

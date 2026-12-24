@@ -44,7 +44,8 @@ local function valid(p: any): boolean
 	return binding.editor:peek() ~= nil
 end
 function M.cancel()
-	local capturing = pending ~= nil or M.active:peek()
+	-- What the person says to Nemo isn't a draft's to stop.
+	local capturing = pending ~= nil or (M.active:peek() and M.state:peek().target ~= "nemo")
 	pending = nil
 	if capturing then op("cancel") end
 end
@@ -240,17 +241,8 @@ local function start(combo: string?, target: string?)
 	end
 	ask(prefs.dictation_model:peek(), false)
 end
-local held_keys = ui.modifiers
 ui.effect(function()
-	if not from_shortcut:get() then return end
-	local m = held_keys
-	local cmd = if string.find(ui.shortcut_text("cmd"), "⌘", 1, true) then m.meta:get() else m.control:get()
-	local ctrl, alt, shift = m.control:get(), m.alt:get(), m.shift:get()
-	local combo = keys.combo("shell.dictate")
-	if (string.find(combo, "cmd+", 1, true) and not cmd)
-		or (string.find(combo, "ctrl+", 1, true) and not ctrl)
-		or (string.find(combo, "alt+", 1, true) and not alt)
-		or (string.find(combo, "shift+", 1, true) and not shift) then finish() end
+	if from_shortcut:get() and keys.let_go(keys.combo("shell.dictate")) then finish() end
 end)
 local command = keys.get("shell.dictate") :: any
 ui.command {

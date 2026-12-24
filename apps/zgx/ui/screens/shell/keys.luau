@@ -40,6 +40,7 @@ for _, k in
 		{ id = "shell.check_updates", title = "Check for Updates…", key = "", group = "App", menu = "Application", rule = true },
 		{ id = "shell.settings", title = "Settings", key = "cmd+,", group = "App", menu = "Application", reserved = true },
 		{ id = "shell.find", title = "Find", key = "cmd+f", group = "App", menu = "Edit" },
+		{ id = "shell.talk_to_nemo", title = "Hold to talk to Nemo", key = "cmd+shift+d", group = "App", menu = "Edit", elsewhere = true },
 		{ id = "shell.dictate", title = "Hold to dictate", key = "cmd+d", group = "App", menu = "Edit", elsewhere = true },
 		{ id = "shell.close", title = "Close", key = "cmd+w", group = "App", menu = "File", reserved = true },
 		{ id = "shell.reload", title = "Reload Helm", key = "", group = "App", menu = "View" },
@@ -71,6 +72,18 @@ function M.key(id: string): () -> string
 	return function(): string
 		return M.combo(id)
 	end
+end
+-- Whether a combo that was held down no longer is: one of its modifiers was let go.
+function M.let_go(combo: string): boolean
+	local m = ui.modifiers
+	local cmd = if string.find(ui.shortcut_text("cmd"), "⌘", 1, true) then m.meta:get() else m.control:get()
+	local down = { ["cmd+"] = cmd, ["ctrl+"] = m.control:get(), ["alt+"] = m.alt:get(), ["shift+"] = m.shift:get() }
+	for modifier, on in down do
+		if not on and string.find(combo, modifier, 1, true) then
+			return true
+		end
+	end
+	return false
 end
 function M.customized(id: string): boolean
 	return M.bound:get()[id] ~= nil

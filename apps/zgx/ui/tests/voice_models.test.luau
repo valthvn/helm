@@ -41,7 +41,8 @@ test("removing the model in use turns dictation off, nothing in use", function()
 	app:frames(10)
 	expect(app:state("settings_dictation")).to_be(false)
 	expect(shows(app, "In use")).to_be(false)
-	expect(app:count(`{PAGE} >> role:button "Download"`)).to_be(3)
+	-- Three models, and Nemo's voice.
+	expect(app:count(`{PAGE} >> role:button "Download"`)).to_be(4)
 	expect(app:error()).to_be(nil)
 end)
 

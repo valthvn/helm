@@ -1978,7 +1978,7 @@
     },
     "voice": {
       "title": "语音",
-      "terms": "语音 听写 麦克风 模型 speech dictation microphone model parakeet cohere",
+      "terms": "语音 听写 麦克风 模型 speech dictation microphone model parakeet cohere nemo piper",
       "description": "对着输入框说话。转写在本设备上完成,音频不会被保存或发送。",
       "couldnt": "语音无法完成此操作",
       "microphone": "麦克风",
@@ -2021,6 +2021,14 @@
         "in_use": "使用中",
         "remove": "移除",
         "separator": "、"
+      },
+      "nemo": {
+        "title": "Nemo 的语音",
+        "label": "Pierre 与 John",
+        "description": "Nemo 用它说法语和英语。{size}，在本机上生成。",
+        "unsupported": "Nemo 的语音暂不支持此系统，回答仍为文字。",
+        "shortcut": "与 Nemo 说话",
+        "shortcut_description": "按住说话，松开发送。Nemo 卡片上的麦克风作用相同。"
       },
       "language": {
         "ar": "阿拉伯语",
@@ -2396,7 +2404,8 @@
         "settings": "设置",
         "update_watch": "更新监视器",
         "search": "搜索",
-        "new_project": "新建项目"
+        "new_project": "新建项目",
+        "call": "与 Nemo 说话"
       }
     },
     "title_bar": {
@@ -2436,6 +2445,7 @@
         "shell_reload": "重新启动 Helm",
         "shell_reload_interface": "重新加载界面",
         "shell_dictate": "按住听写",
+        "shell_talk_to_nemo": "按住与 Nemo 说话",
         "shell_focus_composer": "聚焦输入框"
       },
       "group": {
@@ -2606,7 +2616,25 @@
       "waits": "等待你的同意",
       "listening": "正在聆听",
       "thinking": "正在思考",
-      "speaking": "正在说话"
+      "speaking": "正在说话",
+      "call": {
+        "hold": "按住与 Nemo 说话",
+        "hold_hint": "说话时请按住，说完再松开。",
+        "listening": "我在听…",
+        "hearing": "正在识别你说的话…",
+        "send_now": "立即发送",
+        "nothing_heard": "Nemo 没有听到声音",
+        "no_model": "Nemo 还听不到你",
+        "no_model_body": "请下载语音模型：它在本机上聆听，你说的话不会离开这台电脑。",
+        "no_microphone": "未找到麦克风",
+        "no_microphone_body": "请接入麦克风，或在设置中选择。",
+        "couldnt_listen": "Nemo 无法聆听",
+        "couldnt_send": "Nemo 没有收到你的话",
+        "couldnt_speak": "Nemo 无法说话",
+        "no_voice": "Nemo 将以文字回答",
+        "no_voice_body": "下载 Nemo 的语音即可听到回答。",
+        "set_up": "设置"
+      }
     },
     "quota": {
       "title": "订阅剩余额度",

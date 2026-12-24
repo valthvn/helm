@@ -53,6 +53,21 @@ Sample-rate conversion: rubato 0.16.2 (MIT), its anti-aliasing FFT resampler, fr
 All are offline models: Helm records at most 60 seconds and decodes once on Stop. Model weights are an
 optional download, never bundled. No cloud provider, Apple Speech or engine-host audio transport is used.
 
+## Nemo's voice
+
+What Nemo speaks with is a download of its own, pinned in `voice.json` by address, size and SHA-256.
+
+- Piper 2023.11.14-2, https://github.com/rhasspy/piper (MIT), run as a separate program and never linked. Its archive
+  holds espeak-ng (GPL-3.0-or-later), piper-phonemize (MIT) and ONNX Runtime (MIT).
+- Pierre, in French: `fr_FR-upmc-medium`, speaker 1, of https://huggingface.co/rhasspy/piper-voices at commit
+  `97f2183611472245675bc257b5849a85ad0e853e`, trained on MaryTTS's `upmc-pierre` recordings. CC BY-SA 4.0:
+  https://creativecommons.org/licenses/by-sa/4.0/. Changes: the sounds written with two signs are taken out of its
+  settings file as it is installed, since this Piper refuses them. The weights are not changed.
+- John, in English: `en_US-john-medium`, same collection and commit, by Bryce Beattie from LibriVox recordings. Public
+  domain.
+
+The app shows this credit in Settings → Voice.
+
 ## Test clips
 
 `testdata/` holds two FLEURS clips (English, French), CC BY 4.0; see `testdata/README.md`.
