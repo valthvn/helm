@@ -72,6 +72,45 @@ function M.speech(op: string, args: { [string]: any }?): any
 	return ui.call("speech.call", asked)
 end
 
+-- Whether Nemo's voice is on this computer.
+M.voice_ready = ui.state("nemo_voice_ready", true)
+
+-- What Nemo says by themselves during a call: what came of tasks, or of what the person allowed (src/nemo_reply.rs).
+export type Report = { id: string, text: string }
+M.reports = ui.shared("nemo.reports", {} :: { Report })
+local REPORTS_LANE = "nemo-reports"
+-- nil when the call is over.
+function M.hear_reports(chat: string?)
+	ui.invoke("nemo.hear_reports", { chat = chat })
+	ui.invoke("chat.open_lane", { slot = REPORTS_LANE, id = chat })
+end
+
+-- What just happened to a task. During a call it waits here to be said aloud.
+export type News = { id: string, title: string, kind: "done" | "input" | "failed" | "limited" }
+M.news = ui.state("nemo_news", {} :: { News })
+-- Of these tasks, those Nemo tells about themselves.
+function M.tells(ids: { string }): any
+	return ui.call("nemo.tells", ids)
+end
+function M.hear_of(news: { News })
+	local ids = {}
+	for _, it in news do
+		table.insert(ids, it.id)
+	end
+	local function keep(told: { string }?)
+		local all = table.clone(M.news:peek())
+		for _, it in news do
+			if not (told and table.find(told, it.id)) then
+				table.insert(all, it)
+			end
+		end
+		M.news:set(all)
+	end
+	M.tells(ids):after(keep, function()
+		keep(nil)
+	end)
+end
+
 M.shown = ui.shared("nemo.shown", {} :: { Shown })
 M.asks = ui.shared("nemo.asks", {} :: { Ask })
 

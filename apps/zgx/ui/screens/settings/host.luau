@@ -10,6 +10,10 @@ function M.invoke(name: string, arg: any?)
 	ui.invoke(name, arg)
 end
 
+function M.notify(opts: { title: string, body: string?, tag: string?, on_click: (() -> ())? }): any
+	return ui.notify(opts)
+end
+
 function M.open_files(opts: FilePickerOptions): Promise<{ File }>
 	return ui.open_files(opts)
 end

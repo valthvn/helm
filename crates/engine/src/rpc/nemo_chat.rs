@@ -39,6 +39,12 @@ struct ShowParams {
     html: Option<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TellsParams {
+    chat_ids: Vec<String>,
+}
+
 fn failed(error: impl std::fmt::Display) -> RpcError {
     RpcError::Failed(error.to_string())
 }
@@ -98,6 +104,15 @@ impl EngineRpc {
                     }
                 });
                 Ok(RpcReply::Stream(stream.boxed()))
+            }
+            methods::NEMO_TELLS => {
+                let p: TellsParams = parse_params(params)?;
+                let nemo = self.current_nemo()?;
+                let tells = |task: &String| {
+                    nemo.as_ref().is_some_and(|nemo| self.sessions.delegations().tells(&nemo.id, task))
+                        && !crate::delegation::asks_leave(&self.doc_host, task)
+                };
+                RpcReply::value(&p.chat_ids.into_iter().filter(tells).collect::<Vec<_>>())
             }
             methods::NEMO_MEMORY => RpcReply::value(&self.memory()?.list().map_err(failed)?),
             methods::DELETE_NEMO_MEMORY => {

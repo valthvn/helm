@@ -29,8 +29,16 @@ fn open_in_app(app: Option<&Path>, target: &str) {
             tracing::warn!(error = %err, "couldn't open the app for a clicked banner");
         }
     }
+    // The app that is open takes the link over from this one.
     #[cfg(not(target_os = "macos"))]
-    let _ = (app, link);
+    if let Some(app) = app {
+        let mut command = std::process::Command::new(app);
+        command.arg(&link).env_remove(zeron_engine::managed::APP_ENV).env_remove(zeron_engine::managed::MANAGED_ENV);
+        match zeron_engine::managed::spawn_detached(&mut command) {
+            Ok(child) => zeron_engine::managed::reap(child),
+            Err(err) => tracing::warn!(error = %err, "couldn't open the app for a clicked notification"),
+        }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]

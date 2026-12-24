@@ -5,6 +5,8 @@ use zgx_script::{ScriptHost, Shared, Value};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     Chat(String),
+    /// A notification's chat: what happened there is news.
+    News(String),
     Settings(&'static str),
 }
 
@@ -13,7 +15,7 @@ pub fn parse(url: &str) -> Option<(Target, Option<String>)> {
         return Some(if target == zeron_notify::AGENT_UPDATES_TARGET {
             (Target::Settings("providers"), None)
         } else {
-            (Target::Chat(target.to_owned()), None)
+            (Target::News(target.to_owned()), None)
         });
     }
     let link = zeron_notify::links::parse_conversation_link(url).ok()?;
@@ -82,6 +84,7 @@ fn tell(target: Target) {
     let mut fields = vec![("seq", Value::from(seq as f64))];
     match target {
         Target::Chat(id) => fields.push(("chat", Value::from(id.as_str()))),
+        Target::News(id) => fields.extend([("chat", Value::from(id.as_str())), ("news", Value::Bool(true))]),
         Target::Settings(page) => fields.push(("settings", Value::from(page))),
     }
     let value = Value::record(fields);
@@ -119,7 +122,7 @@ mod tests {
 
     #[test]
     fn banners_and_chat_links_open_where_zeron_s_do() {
-        assert_eq!(parse(&zeron_notify::link("chat-1")), Some((Target::Chat("chat-1".into()), None)));
+        assert_eq!(parse(&zeron_notify::link("chat-1")), Some((Target::News("chat-1".into()), None)));
         assert_eq!(
             parse(&zeron_notify::link(zeron_notify::AGENT_UPDATES_TARGET)),
             Some((Target::Settings("providers"), None))

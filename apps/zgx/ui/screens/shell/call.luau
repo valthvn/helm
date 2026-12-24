@@ -25,6 +25,8 @@ local CALL_GRACE = 0
 local SILENCE = 1600
 -- What Nemo waits for is asked aloud, and once more if the talk went elsewhere.
 local TIMES = 2
+-- What happened to tasks is told once nobody has spoken for this long, and longer when a question waits for its answer.
+local PAUSE, ANSWER_PAUSE = 1200, 8000
 -- A conversation just opened isn't in the app's list at once.
 local TRIES, AGAIN = 10, 300
 
@@ -44,7 +46,9 @@ local answering: string? = nil
 -- The question that was begun aloud: a yes from before it answers something else.
 local put: string? = nil
 local told: { [string]: number } = {}
-local voice_ready = ui.state("nemo_voice_ready", true)
+local voice_ready = api.voice_ready
+local telling = ui.state("nemo_telling", false)
+local reported = ui.state("nemo_reported", {} :: { [string]: boolean })
 local since, held, tap = 0, false, false
 -- The capture this waits for; its end can come before the answer to its start.
 local serial = ui.state("nemo_call_serial", nil :: number?)
@@ -169,6 +173,9 @@ local function send(text: string)
 			asked:set(now)
 		end
 		api.follow(chat.chatId, message)
+		if api.on_call() then
+			api.hear_reports(chat.chatId)
+		end
 		local function try(left: number)
 			store.send({ session = chat.chatId, text = text, message_id = message, now = true }):after(voiceless, function(err: any)
 				if left > 0 and words_of(err) == "missing" then
@@ -220,12 +227,20 @@ function M.start()
 	end
 	told, answering, put = {}, nil, nil
 	asking:set(nil)
+	telling:set(false)
+	reported:set({})
+	api.news:set({})
 	calling:set(true)
 	get_ready()
 	local device = prefs.dictation_input:peek()
 	api.call("start", { device = if device == "system" then nil else device, model = prefs.dictation_model:peek() }):after(function()
 		calling:set(false)
 		voiceless()
+		api.open(false):after(function(chat: any)
+			if api.on_call() then
+				api.hear_reports(chat.chatId)
+			end
+		end, function() end)
 	end, function(err: any)
 		calling:set(false)
 		couldnt_listen(err)
@@ -237,6 +252,16 @@ function M.hang_up()
 	asking:set(nil)
 	unfollow()
 	api.call("hang_up"):after(function() end, function() end)
+end
+-- After a click on a notification.
+function M.offer()
+	if not M.on:peek() then
+		ds.toast.show {
+			key = "nemo-call",
+			title = locale.s("shell.nemo.call.offer"),
+			action = { label = locale.s("shell.nemo.call.start"), run = M.start },
+		}
+	end
 end
 function M.mute(on: boolean)
 	api.call("mute", { on = on }):after(function() end, function() end)
@@ -363,6 +388,7 @@ ui.effect(function()
 	if line.phase == "off" and before ~= "off" then
 		heard:set(nil)
 		asking:set(nil)
+		api.hear_reports(nil)
 		if line.error then
 			unfollow()
 			couldnt_listen(line.error)
@@ -389,11 +415,57 @@ ui.effect(function()
 	heard:set({ text = if had then `{had.text} {it.text}` else it.text })
 end)
 
+-- What happened to tasks, or what Nemo says of it, never over the person nor over Nemo.
+ui.effect(function()
+	local line, speaking = api.line:get(), api.speaking:get().phase
+	local news, report = api.news:get(), nil :: api.Report?
+	for _, it in api.reports:get() do
+		if not reported:get()[it.id] then
+			report = it
+			break
+		end
+	end
+	if line.phase ~= "listening" or not voice_ready:get() or telling:get() then
+		return
+	elseif speaking == "speaking" or speaking == "preparing" or heard:get() or asked:get() then
+		return
+	elseif #news == 0 and (not report or api.busy:get()) then
+		return
+	end
+	ui.after(if asking:get() then ANSWER_PAUSE else PAUSE, function()
+		local id = asking:peek()
+		if id then
+			-- A yes said after this could be about it: the question is asked again.
+			told[id] = math.max(0, (told[id] or 1) - 1)
+			put = nil
+			asking:set(nil)
+		end
+		telling:set(true)
+		local last = if line.heard then line.heard.text else ""
+		local saying
+		if #news > 0 then
+			api.news:set({})
+			saying = api.speech("tell", { tasks = news, heard = last })
+		else
+			local it = report :: api.Report
+			local all = table.clone(reported:peek())
+			all[it.id] = true
+			reported:set(all)
+			saying = api.speech("say", { reply = it.id, heard = last, text = it.text, done = true })
+		end
+		saying:after(function()
+			telling:set(false)
+		end, function()
+			telling:set(false)
+		end)
+	end)
+end)
+
 -- One question at a time, once Nemo and the person are done talking.
 ui.effect(function()
 	local line, speaking = api.line:get(), api.speaking:get().phase
 	local asks = api.asks:get()
-	if line.phase ~= "listening" or line.muted or not voice_ready:get() then
+	if line.phase ~= "listening" or line.muted or not voice_ready:get() or telling:get() then
 		return
 	end
 	if speaking == "speaking" or speaking == "preparing" or heard:get() or asked:get() or asking:get() then

@@ -635,6 +635,37 @@ end
 nemo.follow = function(chat: string?, message: string?)
 	following = message
 end
+nemo.hear_reports = function(chat: string?)
+	note(`nemo:reports:{chat or "none"}`)
+end
+-- Nemo tells about the tasks they started: "a1" here.
+nemo.tells = function(ids: { string }): any
+	return settle(if table.find(ids, "a1") then { "a1" } else {})
+end
+ui.command {
+	id = "fixture.nemo_reports",
+	title = "Fixture: Nemo says what came of a task",
+	run = function()
+		local all = table.clone(nemo.reports:peek())
+		table.insert(all, { id = `delegated-{#all + 1}`, text = "Le port est rangé." })
+		nemo.reports:set(all)
+	end,
+}
+for id, news in
+	{
+		theirs = { { id = "a1", title = "Fix the build", kind = "done" } },
+		mine = { { id = "b1", title = "Ship the release", kind = "done" } },
+		more = { { id = "a2", title = "Write the docs", kind = "input" } },
+	}
+do
+	ui.command {
+		id = `fixture.news_{id}`,
+		title = `Fixture: something happened to a task, {id}`,
+		run = function()
+			nemo.hear_of(news)
+		end,
+	}
+end
 nemo.speech = function(op: string, args: any?): any
 	if op == "status" then
 		return settle({ supported = true, installed = spoken_up:peek(), size = 167000000 })
@@ -645,6 +676,13 @@ nemo.speech = function(op: string, args: any?): any
 		spoke:push(`wait {args.heard}`)
 	elseif op == "warm" then
 		return settle(nil)
+	elseif op == "tell" then
+		local told = {}
+		for _, it in args.tasks do
+			table.insert(told, `{it.title}={it.kind}`)
+		end
+		spoke:push(`tell {table.concat(told, "+")}`)
+		nemo.speaking:set({ phase = "speaking" })
 	elseif op == "say" then
 		spoke:push(`{args.heard}|{args.text}|{tostring(args.done)}`)
 		nemo.speaking:set({ phase = "speaking" })

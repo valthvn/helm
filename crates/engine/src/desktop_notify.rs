@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use zeron_proto::nemo::Approval;
 use zeron_proto::view::{Indicator, effective_indicator};
 use zeron_proto::{Chat, HarnessUpdatePhase, HarnessUpdateStatus, Session};
 
@@ -226,24 +227,30 @@ fn update_key(device: &str, status: &HarnessUpdateStatus) -> Option<String> {
 }
 
 type Post = Box<dyn Fn(&str, &str, Option<&str>) + Send>;
+/// Whether a window of the app is there: it posts what happens to tasks itself, and hears the clicks.
+type Window = Box<dyn Fn() -> bool + Send>;
 
 struct Notifier {
     data_dir: PathBuf,
     device: String,
     focus: ViewportFocus,
     post: Post,
+    window: Window,
+    asked: HashSet<String>,
     baselines: HashMap<String, SessionNotificationState>,
     settling: HashMap<String, (String, chrono::DateTime<chrono::Utc>)>,
     updates_seen: HashSet<String>,
 }
 
 impl Notifier {
-    fn new(data_dir: PathBuf, device: String, focus: ViewportFocus, post: Post) -> Self {
+    fn new(data_dir: PathBuf, device: String, focus: ViewportFocus, post: Post, window: Window) -> Self {
         Self {
             data_dir,
             device,
             focus,
             post,
+            window,
+            asked: HashSet::new(),
             baselines: HashMap::new(),
             settling: HashMap::new(),
             updates_seen: HashSet::new(),
@@ -286,6 +293,9 @@ impl Notifier {
                         self.settling
                             .insert(session.chat_id.clone(), (title, now + DONE_SETTLE));
                     }
+                    _ if session.paused_for_quota() => {
+                        self.tell(&title, "Paused: no quota left", &session.chat_id);
+                    }
                     _ => due.push((title, ping, session.chat_id.clone())),
                 }
             }
@@ -315,18 +325,34 @@ impl Notifier {
     }
 
     fn post_due(&mut self, due: Vec<(String, Ping, String)>) {
-        if due.is_empty() || self.allowed().is_none() {
-            return;
-        }
         for (title, ping, chat_id) in due {
             let body = match ping {
-                Ping::Done => "Run finished",
-                Ping::Request => "Waiting on your input",
-                Ping::Attention => "Run failed",
+                Ping::Done => "Finished",
+                Ping::Request => "Waiting for you",
+                Ping::Attention => "Stopped by an error",
             };
-            tracing::info!(chat = %chat_id, body, "desktop banner");
-            (self.post)(&title, body, Some(&chat_id));
+            self.tell(&title, body, &chat_id);
         }
+    }
+
+    fn tell(&self, title: &str, body: &str, chat: &str) {
+        if (self.window)() || self.allowed().is_none() {
+            return;
+        }
+        tracing::info!(%chat, body, "desktop banner");
+        (self.post)(title, body, Some(chat));
+    }
+
+    /// Nemo waits for the person's word: `chat` is their conversation.
+    fn asks(&mut self, asks: &[Approval], chat: Option<&str>) {
+        for ask in asks {
+            if self.asked.insert(ask.id.clone())
+                && let Some(chat) = chat
+            {
+                self.tell("Nemo needs your word", &ask.title, chat);
+            }
+        }
+        self.asked.retain(|id| asks.iter().any(|ask| ask.id == *id));
     }
 
     fn unseen_updates(&mut self, statuses: &[HarnessUpdateStatus]) -> Vec<String> {
@@ -378,13 +404,18 @@ pub(crate) fn spawn(core: &crate::EngineCore, data_dir: PathBuf) -> tokio::task:
         .merged_sessions_watch(core.sessions.watch_sessions());
     let mut chats = core.workspace.watch_chats();
     let mut updates = core.harness_updates.watch();
+    let mut asks = core.nemo.watch_approvals();
+    let (nemo, workspace, device) = (core.nemo.clone(), core.workspace.clone(), core.device_id.clone());
     let mut notifier = Notifier::new(
         data_dir,
         core.device_id.clone(),
         core.viewport_focus.clone(),
         Box::new(zeron_notify::post),
+        Box::new(move || nemo.has_window()),
     );
     tokio::spawn(async move {
+        // What was already waiting when Helm started was told then.
+        notifier.asks(&asks.borrow_and_update(), None);
         const UPDATE_DEBOUNCE: Duration = Duration::from_secs(1);
         notifier.sessions(
             &sessions.borrow_and_update(),
@@ -405,6 +436,12 @@ pub(crate) fn spawn(core: &crate::EngineCore, data_dir: PathBuf) -> tokio::task:
                     if changed.is_err() { break; }
                     let chats = chats.borrow_and_update().clone();
                     notifier.sessions(&sessions.borrow(), &chats, chrono::Utc::now());
+                }
+                changed = asks.changed() => {
+                    if changed.is_err() { break; }
+                    let asks = asks.borrow_and_update().clone();
+                    let chat = crate::nemo::conversation(&workspace, &device).ok().flatten();
+                    notifier.asks(&asks, chat.as_ref().map(|chat| chat.id.as_str()));
                 }
                 changed = updates.changed() => {
                     if changed.is_err() { break; }
@@ -591,6 +628,10 @@ mod tests {
                     .unwrap()
                     .push((title.into(), body.into(), target.map(str::to_owned)));
             }),
+            Box::new({
+                let window = dir.join("window");
+                move || window.exists()
+            }),
         );
         (notifier, posted, focus)
     }
@@ -656,7 +697,7 @@ mod tests {
             *posted.lock().unwrap(),
             vec![(
                 "Fix the build".into(),
-                "Run finished".into(),
+                "Finished".into(),
                 Some("a".into())
             )]
         );
@@ -721,7 +762,35 @@ mod tests {
         asking.status = zeron_proto::SessionStatus::AwaitingInput;
         notifier.sessions(&[asking], &chats, now);
         assert_eq!(posted.lock().unwrap().len(), 1);
-        assert_eq!(posted.lock().unwrap()[0].1, "Waiting on your input");
+        assert_eq!(posted.lock().unwrap()[0].1, "Waiting for you");
+    }
+
+    #[test]
+    fn a_window_tells_for_itself_and_nemo_s_questions_are_told_once_without_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut notifier, posted, _) = notifier(dir.path());
+        let ask = |id: &str| -> Approval {
+            serde_json::from_value(serde_json::json!({
+                "id": id, "what": "keep", "target": "a", "title": "Fix the build", "askedAt": chrono::Utc::now(),
+            }))
+            .unwrap()
+        };
+        std::fs::write(dir.path().join("window"), "").unwrap();
+        notifier.asks(&[ask("1")], Some("nemo-1"));
+        let chats = [chat("a", "Fix the build", None)];
+        let now = chrono::Utc::now();
+        notifier.sessions(&[session("a", Some("t1"), now)], &chats, now);
+        notifier.sessions(&[session("a", Some("t2"), now)], &chats, now);
+        notifier.flush(now + DONE_SETTLE);
+        assert!(posted.lock().unwrap().is_empty());
+
+        std::fs::remove_file(dir.path().join("window")).unwrap();
+        notifier.asks(&[ask("1"), ask("2")], Some("nemo-1"));
+        notifier.asks(&[ask("2")], Some("nemo-1"));
+        assert_eq!(
+            *posted.lock().unwrap(),
+            vec![("Nemo needs your word".into(), "Fix the build".into(), Some("nemo-1".into()))]
+        );
     }
 
     #[test]

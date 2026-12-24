@@ -4007,6 +4007,7 @@ impl RpcService for EngineRpc {
             | methods::SET_NEMO_BRAIN
             | methods::SHOW_PERSON
             | methods::WATCH_SHOWN
+            | methods::NEMO_TELLS
             | methods::NEMO_MEMORY
             | methods::DELETE_NEMO_MEMORY
             | methods::REMEMBER

@@ -47,6 +47,7 @@ const CALLS: &[&str] = &[
     "nemo.delete_memory",
     "nemo.memory",
     "nemo.open",
+    "nemo.tells",
     "nemo.wake",
     "nemo.open_memory",
     "nemo.set_brain",

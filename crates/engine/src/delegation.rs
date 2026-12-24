@@ -19,6 +19,7 @@ use crate::workspace_host::WorkspaceHost;
 const RESULT_LIMIT: usize = 12_000;
 const KEEP_SETTLED: chrono::Duration = chrono::Duration::days(3);
 const KEEP_PER_PARENT: usize = 100;
+const JUST_TOLD: chrono::Duration = chrono::Duration::seconds(60);
 const QUESTION_RETRY: Duration = Duration::from_millis(500);
 const MAX_WAKE_TRIES: u32 = 8;
 /// Tasks that end within a few seconds of each other are announced by Nemo together.
@@ -212,6 +213,14 @@ impl Delegations {
             .filter(|t| t.parent_chat_id == parent)
             .cloned()
             .collect()
+    }
+
+    /// Whether `parent` is about to be told, or just was, what became of its task in `child`.
+    pub fn tells(&self, parent: &str, child: &str) -> bool {
+        let lately = Utc::now() - JUST_TOLD;
+        self.of_parent(parent)
+            .iter()
+            .any(|t| t.child_chat_id == child && (t.is_open() || t.settled_at.is_some_and(|at| at > lately)))
     }
 
     pub fn views(&self, parent: &str, sessions: &[Session]) -> Vec<DelegatedTaskView> {
@@ -1027,6 +1036,11 @@ fn open_question(doc_host: &DocHost, chat: &str) -> Option<(String, Vec<zeron_pr
     })
 }
 
+/// Asks for something only the person can allow: its parent isn't told.
+pub(crate) fn asks_leave(doc_host: &DocHost, chat: &str) -> bool {
+    open_question(doc_host, chat).is_some_and(|(_, questions)| zeron_proto::is_approval(&questions))
+}
+
 pub(crate) fn current_turn(doc_host: &DocHost, chat: &str) -> String {
     doc_host
         .open(chat)
@@ -1139,6 +1153,23 @@ mod tests {
         assert!(store.waiting_on("parent").is_some());
         assert!(store.cancel("parent", &task.task_id).is_some());
         assert!(store.waiting_on("parent").is_none());
+    }
+
+    #[test]
+    fn a_task_is_told_by_its_parent_until_shortly_after_it_ends() {
+        let (_dir, store) = store();
+        let task = store.register(new_task("a", "t1")).unwrap();
+        assert!(store.tells("parent", "a"));
+        assert!(!store.tells("parent", "b") && !store.tells("other", "a"));
+        let ended = |ago: i64| {
+            store.update_task(&task.task_id, |t| {
+                t.status = DelegatedStatus::Completed;
+                t.settled_at = Some(Utc::now() - chrono::Duration::seconds(ago));
+            });
+            store.tells("parent", "a")
+        };
+        assert!(ended(5));
+        assert!(!ended(120), "what the person has it do since is theirs");
     }
 
     #[test]
