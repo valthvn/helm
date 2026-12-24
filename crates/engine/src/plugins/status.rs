@@ -448,12 +448,6 @@ impl State {
 pub enum Author {
     You,
     Zeron,
-    Verified {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        username: Option<String>,
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        mine: bool,
-    },
     Unknown {
         #[serde(skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
@@ -467,12 +461,6 @@ impl Author {
         }
     }
 
-    pub fn verified(username: &str) -> Self {
-        Author::Verified {
-            username: Some(username.to_owned()),
-            mine: false,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -590,10 +578,6 @@ pub fn decide(facts: &Facts<'_>, decision: Option<&Decision>) -> Verdict {
             None if asked.is_empty() => verdict(Status::On, Vec::new(), Vec::new()),
             None => verdict(Status::Pending, Vec::new(), all()),
         },
-        Author::Verified { .. } => match decision {
-            Some(d) if d.author_key.as_deref() == facts.key => settled(d),
-            Some(_) | None => verdict(Status::Pending, Vec::new(), all()),
-        },
         Author::Unknown { .. } => match decision {
             Some(d) if d.author_key.is_none() && d.content_hash.as_deref() == Some(facts.hash) => {
                 settled(d)
@@ -610,10 +594,6 @@ mod tests {
 
     fn perms(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
-    }
-
-    fn verified() -> Author {
-        Author::verified("ada")
     }
 
     fn rec(asked: &[String]) -> &'static serde_json::Value {
@@ -756,10 +736,10 @@ mod tests {
     }
 
     #[test]
-    fn plugins_status_verified_same_author_new_version_loads_silently() {
+    fn plugins_status_your_new_version_loads_silently() {
         let asked = perms(&["ui.add"]);
         let decision = allowed(&["ui.add", "tools"], Some("K"), None);
-        let a = verified();
+        let a = Author::You;
         assert_eq!(
             decide(&facts(&asked, &a, Some("K"), "v2"), Some(&decision)).status,
             Status::On
@@ -773,29 +753,14 @@ mod tests {
     }
 
     #[test]
-    fn plugins_status_verified_new_permission_asks() {
+    fn plugins_status_your_new_permission_asks() {
         let asked = perms(&["ui.add", "network"]);
-        let a = verified();
+        let a = Author::You;
         let v = decide(
             &facts(&asked, &a, Some("K"), "v2"),
             Some(&allowed(&["ui.add"], Some("K"), None)),
         );
         assert_eq!((v.status, v.ask), (Status::Pending, perms(&["network"])));
-    }
-
-    #[test]
-    fn plugins_status_different_author_asks() {
-        let asked = perms(&["ui.add"]);
-        let a = verified();
-        let v = decide(
-            &facts(&asked, &a, Some("OTHER"), "v2"),
-            Some(&allowed(&["ui.add"], Some("K"), None)),
-        );
-        assert_eq!((v.status, v.ask), (Status::Pending, perms(&["ui.add"])));
-        assert_eq!(
-            decide(&facts(&asked, &a, Some("K"), "v2"), None).status,
-            Status::Pending
-        );
     }
 
     #[test]
@@ -824,7 +789,7 @@ mod tests {
     #[test]
     fn plugins_status_declined_stays_off_until_anything_changes() {
         let asked = perms(&["ui.add"]);
-        let a = verified();
+        let a = Author::You;
         let f = facts(&asked, &a, Some("K"), "h");
         let declined = f.record(false);
         assert!(!declined.allowed);
@@ -854,7 +819,7 @@ mod tests {
     #[test]
     fn plugins_status_record_shapes() {
         let asked = perms(&["tools", "ui.add"]);
-        let a = verified();
+        let a = Author::You;
         let d = facts(&asked, &a, Some("K"), "h").record(true);
         assert_eq!(d.author_key.as_deref(), Some("K"));
         assert_eq!(d.content_hash, None);
@@ -880,7 +845,8 @@ mod tests {
         let v1 = manifest(serde_json::json!({}));
         let v1_record = capability::record(&v1);
         let asked = v1.permissions.clone();
-        for author in [Author::You, verified()] {
+        {
+            let author = Author::You;
             let f1 = Facts { broken: false, asked: &asked, author: &author, key: Some("K"), hash: "h1", record: &v1_record };
             let decision = f1.record(true);
             assert_eq!(decide(&f1, Some(&decision)).status, Status::On);

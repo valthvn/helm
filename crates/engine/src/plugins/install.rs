@@ -266,10 +266,10 @@ fn installed(dir: &Path) -> Result<(String, Replaced), String> {
     ))
 }
 
-pub fn install(plugins_dir: &Path, package: &Package, source: &Source, rotated_from: Option<&str>) -> Result<Option<Replaced>, String> {
+pub fn install(plugins_dir: &Path, package: &Package, source: &Source) -> Result<Option<Replaced>, String> {
     let pinned_root = super::snapshot::PinnedRoot::open_existing(plugins_dir)
         .map_err(|_| super::PLUGINS_ROOT_UNAVAILABLE_ERROR.to_string())?;
-    install_in_pinned(plugins_dir, &pinned_root, package, source, rotated_from)
+    install_in_pinned(plugins_dir, &pinned_root, package, source)
 }
 
 pub fn install_in_pinned(
@@ -277,9 +277,8 @@ pub fn install_in_pinned(
     pinned_root: &super::snapshot::PinnedRoot,
     package: &Package,
     source: &Source,
-    rotated_from: Option<&str>,
 ) -> Result<Option<Replaced>, String> {
-    install_in_pinned_with_identity(plugins_dir, pinned_root, package, source, rotated_from)
+    install_in_pinned_with_identity(plugins_dir, pinned_root, package, source)
         .map(|(replaced, _)| replaced)
 }
 
@@ -288,7 +287,6 @@ pub fn install_in_pinned_with_identity(
     pinned_root: &super::snapshot::PinnedRoot,
     package: &Package,
     source: &Source,
-    rotated_from: Option<&str>,
 ) -> Result<(Option<Replaced>, super::snapshot::DirIdentity), String> {
     if !pinned_root.root_matches_path(plugins_dir) {
         return Err(super::PLUGINS_ROOT_UNAVAILABLE_ERROR.to_string());
@@ -297,7 +295,7 @@ pub fn install_in_pinned_with_identity(
     let dir = plugins_dir.join(&id);
     let replaced = if std::fs::symlink_metadata(&dir).is_ok() {
         let (key, replaced) = installed(&dir)?;
-        if key != package.key && rotated_from != Some(key.as_str()) {
+        if key != package.key {
             return Err(failure(
                 reason::OTHER_SIGNER,
                 format!("A plugin called {id} is installed already, signed by someone else. Remove it first to install this one."),
@@ -903,8 +901,6 @@ pub struct Found {
     pub source: Option<Source>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub digest_diff: Option<Value>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub new_key: bool,
 }
 
 impl Found {
@@ -915,9 +911,6 @@ impl Found {
         }
         if let Some(diff) = &self.digest_diff {
             value["digest_diff"] = diff.clone();
-        }
-        if self.new_key {
-            value["new_key"] = json!(true);
         }
         value
     }
@@ -1008,7 +1001,7 @@ pub struct Installed<'a> {
     pub allowed: &'a Value,
 }
 
-pub fn compare(installed: &Installed<'_>, fetched: &Package, source: Source, same_account: bool) -> Option<Found> {
+pub fn compare(installed: &Installed<'_>, fetched: &Package, source: Source) -> Option<Found> {
     let Installed { id, key, version, permissions, hash, allowed } = *installed;
     if fetched.hash == hash {
         return None;
@@ -1016,7 +1009,7 @@ pub fn compare(installed: &Installed<'_>, fetched: &Package, source: Source, sam
     let change = grant_change(permissions, &fetched.manifest.permissions);
     let refused = if fetched.id() != id {
         Some(failure(reason::DIFFERENT_PLUGIN, format!("The new version is a different plugin ({})", fetched.id())))
-    } else if fetched.key != key && !same_account {
+    } else if fetched.key != key {
         Some(failure(reason::NEW_SIGNER, "The new version is signed by someone else, so it won't be installed"))
     } else if !newer(&fetched.manifest.version, version) {
         Some(not_newer(&fetched.manifest.version, version))
@@ -1033,7 +1026,6 @@ pub fn compare(installed: &Installed<'_>, fetched: &Package, source: Source, sam
         refused,
         source: Some(source),
         digest_diff: diff.grew().then(|| diff.to_value()),
-        new_key: fetched.key != key,
     })
 }
 
@@ -1061,7 +1053,7 @@ pub(crate) mod tests {
         let package = parse(raw.clone()).unwrap();
         assert_eq!((package.id(), package.key.as_str()), ("focus", key.public().as_str()));
         let source = Source { kind: "file".into(), url: None, path: Some("/x.zeron-plugin".into()), git_ref: None, commit: None, version: "1.0.0".into(), installed_at: 1 };
-        assert!(install(dir.path(), &package, &source, None).unwrap().is_none());
+        assert!(install(dir.path(), &package, &source).unwrap().is_none());
         let installed = scan::inspect(&dir.path().join("focus"), true);
         assert_eq!(installed.sig, SigCheck::Valid(key.public()));
         assert_eq!(installed.hash, package.hash);
@@ -1071,12 +1063,12 @@ pub(crate) mod tests {
         assert_eq!(again.hash, package.hash);
 
         let newer = parse(signed_package(&key, "focus", "1.1.0", &["ui.add", "links.open"], "return 2")).unwrap();
-        let replaced = install(dir.path(), &newer, &source, None).unwrap().unwrap();
+        let replaced = install(dir.path(), &newer, &source).unwrap().unwrap();
         assert_eq!((replaced.version.as_str(), replaced.hash.as_str()), ("1.0.0", package.hash.as_str()));
         assert_eq!(grant_change(&replaced.permissions, &newer.manifest.permissions), GrantChange { added: vec!["links.open".into()], removed: vec![] });
         let (eve, _) = SigningKey::generate().unwrap();
         let theirs = parse(signed_package(&eve, "focus", "9.0.0", &[], "return 3")).unwrap();
-        assert!(install(dir.path(), &theirs, &source, None).unwrap_err().contains("signed by someone else"));
+        assert!(install(dir.path(), &theirs, &source).unwrap_err().contains("signed by someone else"));
         assert_eq!(scan::inspect(&dir.path().join("focus"), true).hash, newer.hash);
 
         let mut files = BTreeMap::new();
@@ -1128,13 +1120,13 @@ pub(crate) mod tests {
         let record = crate::plugins::capability::record(&installed.manifest);
         let key_public = key.public();
         let was = Installed { id: "focus", key: &key_public, version: "1.0.0", permissions: &perms, hash: &installed.hash, allowed: &record };
-        assert_eq!(compare(&was, &installed, source.clone(), false), None);
+        assert_eq!(compare(&was, &installed, source.clone()), None);
         let later = parse(signed_package(&key, "focus", "1.1.0", &["github"], "return 2")).unwrap();
-        let found = compare(&was, &later, source.clone(), false).unwrap();
+        let found = compare(&was, &later, source.clone()).unwrap();
         assert_eq!((found.version.as_str(), found.added.clone(), found.removed.clone(), found.refused.clone()), ("1.1.0", vec!["github".to_string()], vec!["ui.add".to_string()], None));
         assert_eq!(found.digest_diff.unwrap()["permissions_added"], json!(["github"]));
         let theirs = parse(signed_package(&eve, "focus", "2.0.0", &[], "return 3")).unwrap();
-        assert!(compare(&was, &theirs, source, false).unwrap().refused.is_some());
+        assert!(compare(&was, &theirs, source).unwrap().refused.is_some());
     }
 
     #[cfg(unix)]
@@ -1195,17 +1187,17 @@ pub(crate) mod tests {
         let (key, _) = SigningKey::generate().unwrap();
         let source = Source { kind: "file".into(), url: None, path: None, git_ref: None, commit: None, version: String::new(), installed_at: 0 };
         let v2 = parse(signed_package(&key, "focus", "2.0.0", &[], "return 2")).unwrap();
-        install(dir.path(), &v2, &source, None).unwrap();
+        install(dir.path(), &v2, &source).unwrap();
         let v1 = parse(signed_package(&key, "focus", "1.0.0", &[], "return 1")).unwrap();
-        assert!(install(dir.path(), &v1, &source, None).unwrap_err().contains("isn't later"));
+        assert!(install(dir.path(), &v1, &source).unwrap_err().contains("isn't later"));
         let same_version = parse(signed_package(&key, "focus", "2.0.0", &[], "return 666")).unwrap();
-        assert!(install(dir.path(), &same_version, &source, None).unwrap_err().contains("isn't later"));
-        assert!(install(dir.path(), &v2, &source, None).is_ok());
+        assert!(install(dir.path(), &same_version, &source).unwrap_err().contains("isn't later"));
+        assert!(install(dir.path(), &v2, &source).is_ok());
         let perms = Vec::new();
         let record = crate::plugins::capability::record(&v2.manifest);
         let key_public = key.public();
         let was = Installed { id: "focus", key: &key_public, version: "2.0.0", permissions: &perms, hash: &v2.hash, allowed: &record };
-        assert!(compare(&was, &v1, source, false).unwrap().refused.unwrap().contains("isn't later"));
+        assert!(compare(&was, &v1, source).unwrap().refused.unwrap().contains("isn't later"));
         assert_eq!(scan::inspect(&dir.path().join("focus"), true).hash, v2.hash);
     }
 
@@ -1225,7 +1217,7 @@ pub(crate) mod tests {
         let pkg = parse(signed_package(&key, "focus", "1.0.0", &[], "return 1")).unwrap();
         let missing_plugins = dir.path().join("missing-plugins");
         assert_eq!(
-            install(&missing_plugins, &pkg, &source, None).unwrap_err(),
+            install(&missing_plugins, &pkg, &source).unwrap_err(),
             crate::plugins::PLUGINS_ROOT_UNAVAILABLE_ERROR
         );
         assert!(

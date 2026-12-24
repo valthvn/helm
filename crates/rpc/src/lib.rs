@@ -224,7 +224,6 @@ pub mod methods {
     pub const PLUGIN_AGENTS: &str = "PluginAgents";
     pub const WATCH_PLUGIN_CHANNEL: &str = "WatchPluginChannel";
     pub const PLUGIN_SIGNING_KEY: &str = "PluginSigningKey";
-    pub const CHECK_PLUGIN_KEY: &str = "CheckPluginKey";
     pub const LIST_TEMPLATES: &str = "ListTemplates";
     pub const CREATE_TEMPLATE: &str = "CreateTemplate";
     pub const USE_TEMPLATE: &str = "UseTemplate";

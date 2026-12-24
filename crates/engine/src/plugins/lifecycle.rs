@@ -180,13 +180,7 @@ impl Plugins {
         self.rescan().await;
         self.ensure_state_readable()?;
         let id = package.id().to_owned();
-        let mut rotated_from = None;
         if let Some(entry) = self.entry(&id) {
-            if let Some(key) = entry.key().filter(|k| *k != package.key)
-                && self.same_account(key, &package.key).await
-            {
-                rotated_from = Some(key.to_owned());
-            }
             if entry.item.builtin {
                 return Err(failed(super::manifest::RESERVED_ID_ERROR));
             }
@@ -199,7 +193,11 @@ impl Plugins {
         source.version = package.manifest.version.clone();
         source.installed_at = now_secs();
         let local = zeron_rpc::caller().is_local();
-        let author = self.resolve_now(&package.key).await;
+        let author = self.author_of(&package.key);
+        #[cfg(test)]
+        if let Some(hook) = super::lock(&self.inner.install_before_lock_hook).take() {
+            hook();
+        }
         if self.inner.shut_down.load(Ordering::SeqCst) {
             return Err(failed("Helm is shutting down"));
         }
@@ -244,7 +242,6 @@ impl Plugins {
                     &pinned_root,
                     &staged,
                     &source,
-                    rotated_from.as_deref(),
                 );
                 #[cfg(test)]
                 if res.is_ok()
@@ -286,15 +283,6 @@ impl Plugins {
                                     reask: false,
                                 },
                             );
-                        }
-                    }
-                    Some(old) if old.key != package_for_task.key => {
-                        if let Some(d) = state.decisions.get_mut(&id_for_task)
-                            && d.allowed
-                        {
-                            d.author_key = Some(package_for_task.key.clone());
-                            d.content_hash = None;
-                            d.reask = true;
                         }
                     }
                     Some(old) => {
@@ -399,12 +387,7 @@ impl Plugins {
                 allowed: &c.allowed,
             };
             match install::fetch_again(&source, scratch.path()).await {
-                Ok(Some((fetched, source))) => match install::compare(
-                    &installed,
-                    &fetched,
-                    source,
-                    fetched.key != c.key && self.same_account(&c.key, &fetched.key).await,
-                ) {
+                Ok(Some((fetched, source))) => match install::compare(&installed, &fetched, source) {
                     Some(found) => {
                         let keep = found.refused.is_none().then_some(&fetched);
                         if let Err(error) = install::keep_found(&plugins_dir, &id, &found, keep) {
@@ -564,7 +547,7 @@ impl Plugins {
         fresh.version = package.manifest.version.clone();
         fresh.installed_at = now_secs();
         let local = zeron_rpc::caller().is_local();
-        let author = self.resolve_now(&package.key).await;
+        let author = self.author_of(&package.key);
         if self.inner.shut_down.load(Ordering::SeqCst) {
             return Err(failed("Helm is shutting down"));
         }
@@ -700,7 +683,6 @@ impl Plugins {
                     &pinned_root,
                     &staged,
                     &fresh,
-                    None,
                 );
                 if res.is_ok() {
                     #[cfg(test)]
