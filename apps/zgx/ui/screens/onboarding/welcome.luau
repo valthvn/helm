@@ -30,7 +30,7 @@ function M.screen(props: { on_start: () -> () }): Node
 			items = "center",
 			justify = "center",
 			gap = "$space.8",
-			Captain { id = "welcome-nemo", size = PORTRAIT, large = true, decorative = true },
+			Captain { id = "welcome-nemo", size = PORTRAIT, decorative = true },
 			ui.column {
 				id = "copy",
 				max_w = MEASURE,

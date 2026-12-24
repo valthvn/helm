@@ -28,6 +28,9 @@ export type Fix = { role: string, from: string, to: string, min: number }
 
 local OWN = { ["zeron-dark"] = true, ["zeron-light"] = true }
 
+-- Helm's own colours: their way on is the accent, not the text's ink.
+local BOLD = { midnight = true, coral = true }
+
 local library: State<any>? = nil
 function M.library(): State<any>
 	if library == nil then
@@ -313,6 +316,12 @@ function M.tokens(p: Palette): ({ [string]: any }?, { Fix })
 		["zeron.syntax.inserted"] = ink.success,
 		["zeron.syntax.deleted"] = ink.danger,
 	}
+	if BOLD[p.id] then
+		out["zeron.primary.bg"] = fill.accent
+		out["zeron.primary.hover"] = M.mix(fill.accent, WHITE, 0.2)
+		out["zeron.primary.active"] = M.mix(fill.accent, BLACK, 0.15)
+		out["zeron.primary.text"] = M.on(fill.accent)
+	end
 	if not dark then
 		out["zeron.field.bg"] = a(card, 0.6)
 		out["zeron.field.hover"] = a(card, 0.8)

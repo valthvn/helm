@@ -4,21 +4,20 @@
 	// Dark reads depth by light, not shadow: what is nearer is lighter, its
 	// edge a faint white hairline, even all round (no highlight along its
 	// top); shadows sit under it soft and dark, felt more than seen.
-	// The window is glass: a deep scrim over the blur, dark but letting the
-	// desktop's colour through.
+	// The window is black glass: a deep scrim over the blur, with no hue of
+	// its own, letting the desktop's colour through.
 	"name": "zeron-dark",
 	"type": "dark",
 	"extends": "zgx-dark",
 	"tokens": {
 		// The window's scrim over the under-window blur.
-		"background": "#0b0b0dcc",
-		// The window's frost (Helm's theme.rs `glass`: its shell #0d0d0d at
-		// GLASS_ALPHA 0.80); `background`, the same scrim as it was, stays
-		// what opaque reads (a button's ink, the dims).
-		"glass.tint": "#0d0d0dcc",
+		"background": "#0c0d0ecc",
+		// The window's frost; `background`, the same scrim, stays what opaque
+		// reads (a button's ink, the dims).
+		"glass.tint": "#0c0d0ecc",
 		// Blur carries the separation; a light tint keeps the window's colour.
-		"zeron.diff.sticky.tint": "#0b0b0d1f",
-		"zeron.diff.sticky.solid": "#0b0b0d",
+		"zeron.diff.sticky.tint": "#0c0d0e1f",
+		"zeron.diff.sticky.solid": "#0c0d0e",
 		// zgx's own surfaces (its tooltips): lifted above the menus it shows over (a deep charcoal), opaque, so a tooltip reads as one.
 		"popover.bg": "#2a2a2f",
 		"surface": {
@@ -29,22 +28,21 @@
 			"overlay": "#1b1b1ee0"
 		},
 		"text": {
-			"primary": "#ededef",
+			"primary": "#f4f5f6",
 			// Muted text is the primary at less opacity, not a grey: it takes
 			// the colour of whatever is behind it, glass or opaque.
-			"secondary": "alpha({text.primary}, 0.6)",
-			"tertiary": "alpha({text.primary}, 0.42)",
+			"secondary": "alpha({text.primary}, 0.74)",
+			"tertiary": "alpha({text.primary}, 0.52)",
 			"disabled": "alpha({text.primary}, 0.28)"
 		},
 		"border": "#ffffff12",
 		"border.subtle": "#ffffff0a",
 		"border.strong": "#ffffff2e",
-		// The accent: the intro's dusk violet, dusty in the dark (low
-		// saturation, a touch warm toward mauve) as the light theme's is on
-		// paper; a saturated violet on dark glass reads as plain purple.
-		"accent": "#9277b0",
-		"accent.hover": "#9e85bb",
-		"accent.text": "#ffffff",
+		// The accent: white, with near-black ink on it. Hue is left to what
+		// means something: a status, a diff, code.
+		"accent": "#ffffff",
+		"accent.hover": "#e4e6e8",
+		"accent.text": "#111213",
 		"danger": "#f87171",
 		"warning": "#facc15",
 		"success": "#34d399",
@@ -98,12 +96,12 @@
 		"control.height": 32,
 
 		"zeron": {
-			"window": "#0e0e10",
+			"window": "#0c0d0e",
 			// The title bar's controls' wash, shipping's (theme.rs
 			// `element_hover` hsla(0, 0, 0.92, 0.11), `element_active` 0.16),
 			// and its glyph solid: the secondary over the window, as Helm's
 			// strip reads (148, 148, 150).
-			"bar": { "hover": "#ebebeb1c", "pressed": "#ebebeb29", "ink": "#949496" },
+			"bar": { "hover": "#ebebeb1c", "pressed": "#ebebeb29", "ink": "#a6a8aa" },
 			// The sidebar's card, frosted: shipping's sidebar tone (shell.rs
 			// `sidebar_tone`, theme.rs `wash(0.05)`: hsla(0, 0, 0.92, 0.05)).
 			"sidebar": { "tint": "#ebebeb0d" },
@@ -179,14 +177,13 @@
 				// Flat, as Helm's sidebar rows: the shared wash alone.
 				"flat": { "bg": "#ebebeb24" }
 			},
-			// The way on: near-white, brighter under the pointer, sinking
-			// when pressed.
-			"primary": { "bg": "#ececee", "hover": "#ffffff", "active": "#d2d2d7", "text": "#0b0b0c" },
+			// The way on: white, sinking as it is touched.
+			"primary": { "bg": "#ffffff", "hover": "#e4e6e8", "active": "#cbcfd2", "text": "#111213" },
 			// Beside it: a fill of white, firmer as it is touched.
 			"secondary": { "bg": "#ffffff14", "hover": "#ffffff1f", "active": "#ffffff29" },
 			// Destructive: red filled; lighter under the pointer in dark, deeper in light.
 			"destructive": { "bg": "{palette.red.600}", "hover": "{palette.red.500}", "active": "{palette.red.700}" },
-			"accent.active": "#83699f",
+			"accent.active": "#cbcfd2",
 			// Menus and dropdowns: a deep charcoal over macOS's popover material
 			// (a light grey frost in dark), so it reads as our dark glass.
 			"menu": { "tint": "#08080826", "solid": "#1c1c1f", "shadow": "0 20 56 0 #00000052", "selected": "#ebebeb17" },
@@ -211,7 +208,7 @@
 				"success": { "ink": "{palette.emerald.300}", "wash": "alpha({palette.emerald.400}, 0.14)", "edge": "alpha({palette.emerald.400}, 0.3)" },
 				"warning": { "ink": "{palette.amber.300}", "wash": "alpha({palette.amber.400}, 0.14)", "edge": "alpha({palette.amber.400}, 0.3)" },
 				"danger": { "ink": "{palette.red.300}", "wash": "alpha({palette.red.400}, 0.15)", "edge": "alpha({palette.red.400}, 0.32)" },
-				"accent": { "ink": "{palette.violet.300}", "wash": "alpha({accent}, 0.2)", "edge": "alpha({accent}, 0.4)" }
+				"accent": { "ink": "{accent}", "wash": "alpha({accent}, 0.2)", "edge": "alpha({accent}, 0.4)" }
 			},
 			"badge": { "wash": 0.14, "ink": 0.9 },
 			"review": { "approved": "{palette.emerald.400}", "changes": "{palette.red.400}", "pending": "{palette.amber.400}" },
@@ -219,7 +216,7 @@
 			"diff": { "added": "{palette.emerald.400}", "removed": "{palette.red.400}" },
 			// The accent presets a person can choose (crates/theme AccentPreset),
 			// each at this theme's step: lighter on dark.
-			"accents": { "default": "#9277b0", "zeron": "{palette.violet.400}", "orange": "{palette.orange.400}", "amber": "{palette.amber.400}", "green": "{palette.green.400}", "cyan": "{palette.cyan.400}", "blue": "{palette.blue.400}", "pink": "{palette.pink.400}" },
+			"accents": { "default": "#ffffff", "zeron": "{palette.violet.400}", "orange": "{palette.orange.400}", "amber": "{palette.amber.400}", "green": "{palette.green.400}", "cyan": "{palette.cyan.400}", "blue": "{palette.blue.400}", "pink": "{palette.pink.400}" },
 			// A dialog: the menu's glass, over a deep dim.
 			"dialog": { "tint": "{zeron.menu.tint}", "shadow": "0 24 64 0 #00000080" },
 			// The composer: a darker wash than the window under it (the pill

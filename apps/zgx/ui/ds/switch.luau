@@ -45,7 +45,8 @@ return function(props: Props): Node
 			w = KNOB,
 			h = KNOB,
 			rounded = "$radius.full",
-			bg = "$zeron.switch.knob",
+			-- On, in the ink meant for the accent: a white knob is lost on a white track.
+			bg = ui.tween(value, { from = "$zeron.switch.knob", to = "$accent.text", duration = 180 }),
 			shadow = "$zeron.switch.knob_lift",
 			x = motion.spring(value, { from = 0, to = W - KNOB - INSET * 2, stiffness = 420, damping = 30 }),
 		},

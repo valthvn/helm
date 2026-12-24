@@ -242,6 +242,7 @@ return {
 	["ds.look.accent.cyan"] = "Cyan",
 	["ds.look.accent.blue"] = "Blue",
 	["ds.look.accent.pink"] = "Pink",
+	["ds.look.accent.violet"] = "Violet",
 	["ds.shortcut_recorder.none"] = "None",
 	["ds.shortcut_recorder.name"] = "Shortcut",
 	["ds.shortcut_recorder.press"] = "Press a shortcut",

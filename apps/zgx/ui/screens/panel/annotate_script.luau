@@ -156,7 +156,7 @@ return [==[
   // The design system's look, handed over by the tab: its accent, the
   // popover's surface and edge, its inks and its face.
   const vars = () => {
-    const t = theme, on = t.on_accent || contrast(t.accent || '#9277b0');
+    const t = theme, on = t.on_accent || contrast(t.accent || '#2563eb');
     return `:host{all:initial;--accent:${t.accent};--on-accent:${on};--surface:${t.surface};--border:${t.border};` +
       `--text:${t.text};--muted:${t.muted};--faint:${t.faint};` +
       `--shadow:${t.dark ? '0 6px 20px rgba(0,0,0,.4),0 1px 2px rgba(0,0,0,.3)' : '0 6px 20px rgba(15,20,30,.12),0 1px 2px rgba(15,20,30,.1)'};` +

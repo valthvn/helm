@@ -262,6 +262,15 @@ local function js(value: { [string]: any }): string
 	return `\{{table.concat(parts, ",")}}`
 end
 
+local function grey(c: string): boolean
+	local r, g, b = string.match(c, "^#(%x%x)(%x%x)(%x%x)")
+	if not r then
+		return false
+	end
+	local x, y, z = tonumber(r, 16) :: number, tonumber(g :: string, 16) :: number, tonumber(b :: string, 16) :: number
+	return math.max(x, y, z) - math.min(x, y, z) < 24
+end
+
 local function page_theme(): { [string]: any }
 	local function colour(name: string): string?
 		local v = ui.theme.get(name)
@@ -269,9 +278,14 @@ local function page_theme(): { [string]: any }
 	end
 	local kind = ui.theme.kind()
 	local font = ui.theme.get("font.sans")
+	local accent, on_accent = colour("accent"), colour("accent.text")
+	-- A mark must show on any page: a black or white accent is lost on some.
+	if accent and grey(accent) then
+		accent, on_accent = "#2563eb", "#ffffff"
+	end
 	return {
-		accent = colour("accent"),
-		on_accent = colour("accent.text"),
+		accent = accent,
+		on_accent = on_accent,
 		surface = colour("popover.bg"),
 		border = colour("border"),
 		text = colour("text.primary"),
@@ -968,7 +982,7 @@ Page = ui.component(function(props: Props): Node
 	end
 	local function find_theme(): string
 		local t = page_theme()
-		return js({ wash = "rgba(146,119,176,.35)", accent = t.accent or "#9277b0", ink = t.on_accent or "#ffffff" })
+		return js({ wash = "rgba(255,211,79,.45)", accent = t.accent or "#2563eb", ink = t.on_accent or "#ffffff" })
 	end
 	local function took(value: any)
 		if type(value) == "table" and type(value.count) == "number" then

@@ -9,8 +9,8 @@ local route = require("@app/screens/shell/route")
 local M = {}
 
 -- Their face, which shows what they are doing.
-function M.Portrait(props: { size: number | () -> number, large: boolean?, id: string? }): Node
-	return Captain { id = props.id, size = props.size, large = props.large, mood = api.mood }
+function M.Portrait(props: { size: number | () -> number, id: string? }): Node
+	return Captain { id = props.id, size = props.size, mood = api.mood }
 end
 
 -- Loaded when pressed: the conversation's page needs this portrait.
@@ -48,7 +48,7 @@ function M.Card(): Node
 			grow = 1,
 			min_w = 0,
 			p = "$space.2",
-			gap = "$space.3",
+			gap = "$space.2",
 			items = "center",
 			rounded = "$radius.lg",
 			cursor = "pointer",
@@ -60,7 +60,7 @@ function M.Card(): Node
 				end
 				return nil
 			end,
-			M.Portrait { size = 52 },
+			M.Portrait { size = 72 },
 			ui.column {
 				grow = 1,
 				min_w = 0,
