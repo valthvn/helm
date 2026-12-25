@@ -32,7 +32,7 @@ mod tests {
     const ROLES: &[&str] = &[
         "zeron.window", "background", "glass.tint", "popover.bg", "surface.sunken", "surface.base", "surface.raised", "surface.overlay",
         "text.primary", "text.secondary", "text.tertiary", "text.disabled", "border", "border.subtle", "border.strong", "zeron.edge",
-        "hover", "pressed", "selection", "selection.item", "focus.ring", "accent", "accent.hover", "accent.text", "zeron.accents.default",
+        "hover", "pressed", "selection", "selection.item", "focus.ring", "accent", "accent.hover", "accent.text",
         "danger", "warning", "success", "info", "zeron.selected.flat.bg", "zeron.selected.bg", "zeron.menu.tint", "zeron.menu.solid",
         "zeron.composer.tint", "zeron.composer.solid", "zeron.composer.edge", "zeron.island.tint", "zeron.panel.tint", "zeron.field.glass",
         "zeron.field.glass_hover",

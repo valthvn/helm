@@ -214,9 +214,6 @@
 			"review": { "approved": "{palette.emerald.400}", "changes": "{palette.red.400}", "pending": "{palette.amber.400}" },
 			"checks": { "passing": "{palette.emerald.400}", "failing": "{palette.red.400}", "running": "{palette.amber.400}" },
 			"diff": { "added": "{palette.emerald.400}", "removed": "{palette.red.400}" },
-			// The accent presets a person can choose (crates/theme AccentPreset),
-			// each at this theme's step: lighter on dark.
-			"accents": { "default": "#ffffff", "zeron": "{palette.violet.400}", "orange": "{palette.orange.400}", "amber": "{palette.amber.400}", "green": "{palette.green.400}", "cyan": "{palette.cyan.400}", "blue": "{palette.blue.400}", "pink": "{palette.pink.400}", "yellow": "{palette.yellow.400}", "lime": "{palette.lime.400}", "teal": "{palette.teal.400}", "indigo": "{palette.indigo.400}", "fuchsia": "{palette.fuchsia.400}", "red": "{palette.red.400}" },
 			// A dialog: the menu's glass, over a deep dim.
 			"dialog": { "tint": "{zeron.menu.tint}", "shadow": "0 24 64 0 #00000080" },
 			// The composer: a darker wash than the window under it (the pill

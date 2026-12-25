@@ -131,18 +131,16 @@ local function box(app: any, target: string): (number, number, number, number)
 	return tonumber(x) or 0, tonumber(y) or 0, tonumber(w) or 0, tonumber(h) or 0
 end
 
-test("an accent chosen in Appearance is the one the window wears, kept as chosen", function()
+test("Appearance offers no accent choice and keeps the theme's own accent", function()
 	local app = open("Appearance")
-	expect(app:has(`{PAGE} >> role:radio "Helm’s own"`)).to_be(true)
-	app:click(`{PAGE} >> role:radio "Orange"`)
-	app:frames(10)
-	expect(app:state("accent")).to_be("orange")
-	expect(app:tree(`{PAGE} >> role:radio "Orange"`)).to_contain("checked")
-	expect(app:tree(`{PAGE} >> role:radio "Helm’s own"`)).to_contain("unchecked")
-	expect(shows(app, PAGE, "Orange")).to_be(true)
-	app:click(`{PAGE} >> role:radio "Helm’s own"`)
-	app:frames(10)
-	expect(app:state("accent")).to_be("default")
+	expect(app:has(`{PAGE} >> role:radiogroup "Accent"`)).to_be(false)
+	expect(app:has(`{PAGE} >> role:radio "Orange"`)).to_be(false)
+	expect(app:has("#accent-own")).to_be(false)
+	expect(app:has(`{PAGE} >> role:switch "Accent color throughout"`)).to_be(false)
+	app:command("settings_stub.read_theme")
+	app:frames(2)
+	local t = app:state("settings_stub_window_theme")
+	expect(t.accented_ink).to_be(t.accent_ink)
 end)
 
 test("Files: the autosave delay shows while Autosave is on, each kept as set", function()
@@ -217,7 +215,7 @@ end)
 test("the interface text size scales the window's text and lines, at once and back", function()
 	local app = open("Appearance")
 	local function height(): number
-		local _, _, _, h = box(app, `{PAGE} >> "Accent color"`)
+		local _, _, _, h = box(app, `{PAGE} >> role:text "Mode"`)
 		return h
 	end
 	expect(app:state("text_size")).to_be(13)

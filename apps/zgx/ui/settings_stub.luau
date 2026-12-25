@@ -363,9 +363,12 @@ ui.command {
 			working_dot = t["zeron.status.dot.working"],
 			working = t["zeron.status.working"],
 			find = t["zeron.editor.match"],
+			find_current = t["zeron.editor.match_current"],
 			file_token = t["zeron.composer.token.file"],
 			marker = t["zeron.prose.marker"],
-			link = require("@ds/look").accented_ink(nil)(),
+			quote_rail = t["zeron.prose.quote_rail"],
+			code_wash = t["zeron.prose.code_wash"],
+			link = require("@ds/look").accented_ink,
 			accented_ink = ui.theme.get("zeron.accented.ink"),
 			accent_ink = ui.theme.get("accent"),
 		})

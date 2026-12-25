@@ -306,30 +306,7 @@
       "frosted": "Givrée",
       "opaque": "Opaque",
       "frosted_hint": "Le bureau transparaît, doucement.",
-      "opaque_hint": "Des surfaces pleines partout.",
-      "accent": "Couleur d’accent",
-      "hue": "Teinte",
-      "hex": "Couleur en #RRVVBB",
-      "hex_wrong": "Six chiffres ou lettres de A à F"
-    },
-    "look": {
-      "accent": {
-        "default": "Celle de Helm",
-        "orange": "Orange",
-        "amber": "Ambre",
-        "green": "Vert",
-        "cyan": "Cyan",
-        "blue": "Bleu",
-        "pink": "Rose",
-        "violet": "Violet",
-        "yellow": "Jaune",
-        "lime": "Citron vert",
-        "teal": "Sarcelle",
-        "indigo": "Indigo",
-        "fuchsia": "Fuchsia",
-        "red": "Rouge",
-        "own": "La tienne"
-      }
+      "opaque_hint": "Des surfaces pleines partout."
     },
     "shortcut_recorder": {
       "none": "Aucun",
@@ -1302,23 +1279,11 @@
         "light": "Clair",
         "dark": "Sombre"
       },
-      "accent": {
-        "label": "Couleur d’accent",
-        "terms": "teinte couleur tint highlight swatch colour",
-        "own": "Ta couleur",
-        "own_description": "Fais glisser la teinte, ou écris une couleur en #RRVVBB.",
-        "own_adjusted": "Affichée en {color} ici, pour rester lisible."
-      },
       "reduce_motion": {
         "label": "Réduire les animations",
         "terms": "animation accessibilité mouvement animation accessibility movement fade spring",
         "system_on": "Activé tant que ton ordinateur réduit les animations : les déplacements sont immédiats et les fondus, courts.",
         "description": "Les déplacements sont immédiats et les fondus, courts. Toujours activé quand ton ordinateur réduit les animations."
-      },
-      "accented": {
-        "label": "Couleur d’accent partout",
-        "terms": "accent couleur liens points listes accent colour color links dots highlights colorful tint",
-        "description": "Les liens, le point d’activité, les résultats de recherche, les @fichiers, les puces, les citations et le code dans le texte prennent ta couleur d’accent."
       },
       "glass": {
         "label": "Verre givré",

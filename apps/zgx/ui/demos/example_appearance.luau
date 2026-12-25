@@ -5,7 +5,6 @@ local setup = require("@demos/setup_parts")
 local shown = ui.state("ex_ap_state", "default")
 local scheme = ui.state("ex_ap_scheme", "system")
 local frosted = ui.state("ex_ap_frosted", true)
-local accent = ui.state("ex_ap_accent", "default")
 
 local DESKTOP = "assets/cards/violet-dusk/sky.webp"
 local DESKTOP_BLUR = 48
@@ -50,22 +49,19 @@ end
 return {
 	id = "ex_appearance",
 	title = "Make it yours",
-	about = "This device's first setup step: the colour scheme as three small windows in their schemes, the window's material and the accent, each taken by the window as it's chosen, so the step is its own preview. Everything here is in Settings → Appearance too.",
+	about = "This device's first setup step: the colour scheme as three small windows in their schemes, and the window's material, each taken by the window as it's chosen, so the step is its own preview. Everything here is in Settings → Appearance too.",
 	demo = function()
 		ui.effect(function()
 			local s = shown:get()
 			if s == "default" then
 				scheme:set("system")
 				frosted:set(true)
-				accent:set("default")
 			elseif s == "dark" then
 				scheme:set("dark")
 				frosted:set(false)
-				accent:set("orange")
 			elseif s == "light" then
 				scheme:set("light")
 				frosted:set(true)
-				accent:set("blue")
 			end
 		end)
 		local function step(count: number): Node
@@ -78,7 +74,7 @@ return {
 					wide = true,
 					title = "Make it yours",
 					body = "Pick a look. You can change it any time in Settings.",
-					ds.AppearancePicker { scheme = scheme, frosted = frosted, accent = accent },
+					ds.AppearancePicker { scheme = scheme, frosted = frosted },
 				},
 			}
 		end
