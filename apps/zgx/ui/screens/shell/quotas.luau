@@ -1,4 +1,4 @@
--- What is left of each subscription, on one line at the foot of the left column, by the window that will run out first.
+-- What is left of each subscription, a line each at the foot of the left column, by the window that will run out first.
 
 local agents = require("@account/agents")
 local control = require("@ds/control")
@@ -53,6 +53,25 @@ local function percent(v: number): number
 	return math.floor(v * 100 + 0.5)
 end
 
+local DOTS, LINE = 12, 20
+
+local function gauge(left: () -> number): Node
+	local dots: { [any]: any } = { shrink = 0, gap = "$space.1", items = "center", aria_hidden = true }
+	for i = 1, DOTS do
+		table.insert(dots, ui.div {
+			w = 5,
+			h = 5,
+			shrink = 0,
+			rounded = "$radius.full",
+			bg = "$text.primary",
+			opacity = function(): number
+				return if i <= math.floor(left() * DOTS + 0.5) then 1 else 0.24
+			end,
+		})
+	end
+	return ui.row(dots)
+end
+
 local function row(id: string, list: () -> { Quota }): Node
 	local function now(): Quota?
 		for _, q in list() do
@@ -81,12 +100,14 @@ local function row(id: string, list: () -> { Quota }): Node
 		end,
 		focusable = true,
 		focus = control.ring,
+		w_full = true,
 		shrink = 0,
-		h = 24,
-		px = "$space.1",
-		gap = "$space.1",
+		h = LINE,
+		pl = "$space.1",
+		pr = "$space.2",
+		gap = "$space.2",
 		items = "center",
-		rounded = "$radius.lg",
+		rounded = "$radius.sm",
 		cursor = "pointer",
 		hover = { bg = "$hover" },
 		tooltip = Tooltip {
@@ -107,7 +128,9 @@ local function row(id: string, list: () -> { Quota }): Node
 			end
 			return nil
 		end,
-		ui.text { name, literal = true, truncate = true, max_w = 110, font = "$font.mono", text_size = "$font.size.sm", color = "$text.secondary" },
+		ui.text { name, literal = true, truncate = true, min_w = 44, font = "$font.mono", text_size = "$font.size.sm", color = "$text.secondary" },
+		gauge(left),
+		ui.div { grow = 1 },
 		ui.text {
 			function(): string
 				return locale.s("shell.quota.left", { percent = percent(left()) })
@@ -143,15 +166,16 @@ function M.Quotas(): Node
 		function(): boolean
 			return #ids:get() > 0
 		end,
-		ui.scroll_x {
+		ui.scroll {
 			id = "quotas",
 			role = "group",
 			label = ui.t("shell.quota.title"),
 			w_full = true,
-			h = 24,
-			fade_x = { 12, 12 },
+			-- Past three, the rest scroll.
+			max_h = LINE * 3,
+			mb = "$space.1",
+			fade = { 6, 6 },
 			fade_overflow = true,
-			wheel_across = true,
 			ui.each(ids, function(id: string): Node
 				return row(id, function(): { Quota }
 					return list:get()
@@ -160,8 +184,8 @@ function M.Quotas(): Node
 				key = function(id: string): string
 					return id
 				end,
-				direction = "row",
-				gap = "$space.1",
+				w_full = true,
+				gap = 0,
 			}),
 		}
 	)

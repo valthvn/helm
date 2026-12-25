@@ -1420,6 +1420,10 @@ return function(props: Props): Node
 			end
 			return page_w:get() >= 640
 		end
+		-- In settings the rows go across the page's foot: a wave would lie behind their words.
+		local function wave(): boolean
+			return appearance.backdrop:get() == "wave" and not away()
+		end
 		return ui.div {
 			id = "page-shades",
 			absolute = true,
@@ -1435,7 +1439,14 @@ return function(props: Props): Node
 					page_w:set(size.w)
 				end
 			end,
-			ui.show(on, function(): Node
+			ui.show(function(): boolean
+				return on() and wave()
+			end, function(): Node
+				return dots.Wave { id = "page-wave", absolute = true, left = 0, right = 0, bottom = 0, h = 250, ink = "$zeron.shade.wave" }
+			end),
+			ui.show(function(): boolean
+				return on() and not wave()
+			end, function(): Node
 				return ui.div {
 					w_full = true,
 					h_full = true,

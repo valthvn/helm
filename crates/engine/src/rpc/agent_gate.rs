@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use zeron_proto::{AccessMode, Chat, SandboxLevel, agent_messages, cap_access};
+use zeron_proto::{AccessMode, Chat, ChatConfig, SandboxLevel, agent_messages, cap_access};
 use zeron_rpc::{Caller, RpcError, methods};
 
 use super::EngineRpc;
@@ -46,8 +46,12 @@ fn nemo_may(method: &str, params: &Value) -> bool {
         | methods::CONTINUE_TASK
         | methods::KEEP_TASK
         | methods::DISCARD_TASK
-        | methods::PUSH_PROJECT => true,
-        methods::MUTATE => matches!(params["op"].as_str(), Some("createChat" | "renameChat")),
+        | methods::PUSH_PROJECT
+        | methods::QUEUE_MESSAGE => true,
+        methods::MUTATE => matches!(
+            params["op"].as_str(),
+            Some("createChat" | "renameChat" | "setChatConfig")
+        ),
         methods::QUEUE_COMMAND => matches!(
             params["command"]["kind"].as_str(),
             Some("run" | "steer" | "respondInput" | "interrupt")
@@ -168,6 +172,32 @@ impl EngineRpc {
                         }
                         config["sandbox"] = json!(sandbox);
                         config["access"] = json!(access);
+                    }
+                    Ok(params)
+                }
+                "setChatConfig" if nemo => {
+                    let target_id = params["chatId"].as_str().unwrap_or_default();
+                    let Some(current) = chats
+                        .iter()
+                        .find(|chat| chat.id == target_id)
+                        .and_then(|chat| chat.config.as_ref())
+                    else {
+                        return Err(refused("That task has no model configuration"));
+                    };
+                    let config: ChatConfig = serde_json::from_value(params["config"].clone())
+                        .map_err(|_| refused("A model change names the task's full config"))?;
+                    if config.harness != current.harness {
+                        return Err(refused(
+                            "Nemo keeps a task on its own agent: use continue_task to switch this task's agent, or start_task for a new task",
+                        ));
+                    }
+                    if config.sandbox != current.sandbox
+                        || config.unrecognized_sandbox != current.unrecognized_sandbox
+                        || config.access != current.access
+                        || config.plan != current.plan
+                        || config.model_options != current.model_options
+                    {
+                        return Err(refused("Nemo changes a task's model and effort only"));
                     }
                     Ok(params)
                 }

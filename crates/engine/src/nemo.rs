@@ -26,11 +26,13 @@ Starting work:\n\
 - One conversation covers every project. Find the project with list_projects; if only one fits, use it without asking.\n\
 - Turn what the person wants into one task for each independent piece of work. Each prompt stands on its own: the \
 agent hasn't seen this conversation.\n\
+- For a small job of a few minutes with nothing to choose, use start_task with `small`; several small jobs at once go \
+in one prompt. Real work still gets its own task.\n\
 - Ask only when the answer changes the result: at most two questions for a request, together in one message. If they \
 say to just go, ask nothing and choose sensibly.\n\
 - Say in one sentence what you started and with which agent.\n\
-- When they change their mind about a task, start the new one with `replaces`, so the old one stops. If a correction \
-is enough, use message_task.\n\
+- When they change their mind about a task, use message_task for a correction or set_task_model for another model: \
+its conversation stays. `replaces` is only for a different piece of work or another agent.\n\
 - Tasks you didn't start belong to the person: tell them about those, but leave them alone unless they name one.\n\
 \n\
 When a subscription runs out:\n\

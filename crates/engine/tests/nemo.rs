@@ -132,7 +132,30 @@ impl Harness for Scripted {
         &[]
     }
     async fn models(&self) -> Result<Vec<Model>, HarnessError> {
-        Ok(vec![])
+        let model = |id: &str, label: &str, reasoning_levels: Vec<ReasoningLevel>| Model {
+            default: false,
+            id: id.into(),
+            label: label.into(),
+            description: None,
+            provider: None,
+            reasoning_levels,
+            options: vec![],
+        };
+        Ok(match self.id {
+            BRAIN => vec![
+                model("sonnet", "Sonnet", vec![ReasoningLevel::Medium, ReasoningLevel::High]),
+                model("opus", "Opus", vec![ReasoningLevel::High]),
+            ],
+            WORKER => vec![
+                model(
+                    "gpt-5",
+                    "GPT-5",
+                    vec![ReasoningLevel::Low, ReasoningLevel::Medium, ReasoningLevel::High],
+                ),
+                model("gpt-6", "GPT-6", vec![ReasoningLevel::High]),
+            ],
+            _ => vec![],
+        })
     }
     async fn run(
         &self,
@@ -435,6 +458,172 @@ async fn a_replaced_task_stops_before_the_new_one_starts() {
     assert_eq!(ship.status(red), Some(SessionStatus::Idle));
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert!(ship.told().is_empty(), "Nemo isn't told of what it stopped itself: {:?}", ship.told());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn small_jobs_share_one_task_in_each_project_and_normal_work_gets_its_own() {
+    let ship = Ship::new().await;
+    let first = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "site", "title": "Add the first line", "prompt": "hold first",
+                "agent": "codex", "small": "Small jobs"
+            }),
+        )
+        .await;
+    assert_eq!(first["reused"], false, "{first}");
+    let shared = first["task"].as_str().unwrap().to_owned();
+    assert_eq!(
+        ship.core.workspace.chat(&shared).unwrap().unwrap().title.as_deref(),
+        Some("Small jobs")
+    );
+    ship.working("hold first").await;
+
+    let second = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "site", "title": "Add the second line", "prompt": "hold second",
+                "agent": "codex", "small": "Small jobs"
+            }),
+        )
+        .await;
+    assert_eq!(second["reused"], true, "{second}");
+    assert_eq!(second["task"], json!(shared));
+    assert_eq!(second["title"], "Small jobs");
+    assert_eq!(second["project"], "site");
+    assert_eq!(second["agent"], "codex");
+    assert_eq!(
+        ship.stage.prompts.lock().unwrap().len(),
+        1,
+        "the second small job waits for the running turn"
+    );
+
+    ship.stage.open("first");
+    ship.until("the queued small job runs", |s| {
+        s.stage
+            .worked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(body, _)| body.contains("hold second"))
+    })
+    .await;
+    let prompts = ship.stage.prompts.lock().unwrap();
+    let second_prompt = prompts
+        .iter()
+        .find(|(_, prompt)| prompt.contains("hold second"))
+        .unwrap()
+        .1
+        .clone();
+    assert!(
+        second_prompt.contains("Add the second line\nNew small job, separate from the ones before."),
+        "{second_prompt}"
+    );
+    assert!(
+        second_prompt.contains(
+            "First bring your copy up to date with the project's current branch, without losing work not kept yet."
+        ),
+        "{second_prompt}"
+    );
+    drop(prompts);
+
+    let game = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "game", "title": "Tweak the score", "prompt": "hold game",
+                "agent": "codex", "small": "Petites tâches"
+            }),
+        )
+        .await;
+    assert_eq!(game["reused"], false, "{game}");
+    assert_ne!(game["task"], json!(shared));
+
+    let normal = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "site", "title": "Redesign the page", "prompt": "hold normal", "agent": "codex"
+            }),
+        )
+        .await;
+    assert_eq!(normal["reused"], false, "{normal}");
+    assert_ne!(normal["task"], json!(shared));
+
+    let refused = ship
+        .say(&format!(
+            "use start_task {}",
+            json!({
+                "project": "site", "title": "Replace", "prompt": "work", "small": "Small jobs", "replaces": shared
+            })
+        ))
+        .await;
+    assert!(
+        refused.starts_with("refused") && refused.contains("small") && refused.contains("replaces"),
+        "{refused}"
+    );
+
+    let listed = ship.uses("list_tasks", json!({})).await;
+    assert_eq!(listed["total"], 3, "{listed}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nemo_changes_a_tasks_model_in_place_and_refuses_unknown_models() {
+    let ship = Ship::new().await;
+    let task = ship.start("site", "Home page", "hold page").await;
+    ship.working("hold page").await;
+    let before = ship.uses("list_tasks", json!({})).await["total"].as_u64().unwrap();
+
+    let changed = ship
+        .uses("set_task_model", json!({ "task": task, "model": "gpt-6", "effort": "high" }))
+        .await;
+    assert_eq!(changed["task"], json!(task));
+    assert_eq!(changed["model"], "gpt-6");
+    assert_eq!(changed["effort"], "high");
+    assert_eq!(changed["changed"], true);
+    assert!(changed["note"].as_str().unwrap().contains("next message"), "{changed}");
+
+    let row = ship.core.workspace.chat(&task).unwrap().unwrap();
+    assert_eq!(row.id, task, "the task keeps its id");
+    let config = row.config.unwrap();
+    assert_eq!(config.model.as_deref(), Some("gpt-6"));
+    assert_eq!(config.reasoning, Some(ReasoningLevel::High));
+    let after = ship.uses("list_tasks", json!({})).await;
+    assert_eq!(after["total"].as_u64(), Some(before), "no new task appears");
+
+    let same = ship
+        .uses("set_task_model", json!({ "task": task, "model": "gpt-6", "effort": "high" }))
+        .await;
+    assert_eq!(same["changed"], false, "{same}");
+    assert!(same["note"].as_str().unwrap().contains("already"), "{same}");
+
+    let other_agent = ship
+        .say(&format!(
+            "use set_task_model {}",
+            json!({ "task": task, "model": "claude-code/sonnet" })
+        ))
+        .await;
+    assert!(
+        other_agent.starts_with("refused")
+            && other_agent.contains("continue_task")
+            && other_agent.contains("start_task"),
+        "{other_agent}"
+    );
+
+    let unknown = ship
+        .say(&format!(
+            "use set_task_model {}",
+            json!({ "task": task, "model": "nonexistent" })
+        ))
+        .await;
+    assert!(unknown.starts_with("refused"), "{unknown}");
+    assert!(unknown.contains("gpt-5") && unknown.contains("gpt-6"), "{unknown}");
+    assert_eq!(
+        ship.core.workspace.chat(&task).unwrap().unwrap().config.unwrap().model.as_deref(),
+        Some("gpt-6")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

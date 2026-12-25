@@ -732,13 +732,16 @@
         "write": "{n, plural, one {wrote 1 file} other {wrote # files}}",
         "web": "{n, plural, one {searched the web} other {searched the web # times}}",
         "todo": "{n, plural, one {updated the plan} other {updated the plan # times}}",
-        "agent": "{n, plural, one {ran a subagent} other {ran # subagents}}"
+        "agent": "{n, plural, one {ran a subagent} other {ran # subagents}}",
+        "called": "{n, plural, one {called 1 tool} other {called # tools}}",
+        "tools": "{n, plural, one {1 tool} other {# tools}}"
       },
       "failed": "{n} failed",
       "show_fewer_lines": "Show fewer lines",
       "show_all_lines": "Show all {n} lines",
       "open_subagent": "Open subagent {title}",
       "subagent": "Subagent",
+      "thought_process": "Thought process",
       "worked_for": "Worked for {time} · {summary}",
       "review": {
         "reviewing": "Reviewing…",
@@ -1284,6 +1287,13 @@
       "new_chat_description": "What a new task opens on.",
       "pt": "{n} pt",
       "pt_default": "{n} pt (default)",
+      "backdrop": {
+        "label": "Backdrop",
+        "terms": "background dots corners wave shade compare",
+        "description": "To compare: dots in the corners, or a wave behind where you write.",
+        "corners": "Corners",
+        "wave": "Wave"
+      },
       "scheme": {
         "label": "Mode",
         "terms": "color scheme system light dark mode",
@@ -3052,6 +3062,7 @@
         "discard": "Discard the work of “{title}” for good?",
         "push": "Push the project {title}?",
         "start": "Five agents are at work. Start another for “{title}”?",
+        "model": "Change the model of your task “{title}”?",
         "message": "Write to your task “{title}”?",
         "answer": "Answer your task “{title}”?",
         "stop": "Stop your task “{title}”?",

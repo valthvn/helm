@@ -36,6 +36,7 @@ fn asking(what: Asking) -> &'static str {
         Asking::Discard => "discard the work of",
         Asking::Push => "push",
         Asking::Start => "start",
+        Asking::Model => "change the model of",
         Asking::Message => "send a message to",
         Asking::Answer => "answer",
         Asking::Stop => "stop",
@@ -134,7 +135,7 @@ impl EngineRpc {
             return Ok(None);
         }
         if !matches!(method, 
-            methods::KEEP_TASK | methods::DISCARD_TASK | methods::CONTINUE_TASK | methods::MUTATE | methods::QUEUE_COMMAND) {
+            methods::KEEP_TASK | methods::DISCARD_TASK | methods::CONTINUE_TASK | methods::MUTATE | methods::QUEUE_COMMAND | methods::QUEUE_MESSAGE) {
             return Ok(None);
         }
         let Some(task) = self.workspace.chat(&target).map_err(failed)?.filter(|c| !is_lead_chat(&c.id)) else {
@@ -148,6 +149,18 @@ impl EngineRpc {
         }
         let own = store.started(&target) || names(&self.persons_request(&nemo), &target, task.title.as_deref());
         if method == methods::MUTATE {
+            if params["op"] == "setChatConfig" {
+                if own {
+                    return Ok(None);
+                }
+                let config = &params["config"];
+                let detail = match (config["model"].as_str(), config["reasoning"].as_str()) {
+                    (Some(model), Some(effort)) => Some(format!("{model}, {effort} effort")),
+                    (Some(model), None) => Some(model.to_owned()),
+                    _ => None,
+                };
+                return ask(Asking::Model, &target, title, detail);
+            }
             return if own { Ok(None) } else { ask(Asking::Rename, &target, title, params["title"].as_str().map(str::to_owned)) };
         }
         if method == methods::CONTINUE_TASK {
@@ -158,6 +171,17 @@ impl EngineRpc {
                 return Ok(None);
             }
             return ask(Asking::Start, &target, title, None);
+        }
+        if method == methods::QUEUE_MESSAGE {
+            let text = params["text"].as_str().unwrap_or_default();
+            let words = agent_messages::agent_message_sender(text).map_or(text, |(_, body)| body).to_owned();
+            if !own {
+                return ask(Asking::Message, &target, title, Some(words));
+            }
+            if self.sessions.turn_in_flight(&target) || store.takes_on(&target, |task| self.sessions.turn_in_flight(task)) {
+                return Ok(None);
+            }
+            return ask(Asking::Start, &target, title, Some(words));
         }
         let command = &params["command"];
         let kind = command["kind"].as_str().unwrap_or_default();

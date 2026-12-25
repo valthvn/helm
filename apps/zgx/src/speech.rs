@@ -366,6 +366,7 @@ fn question(what: &str, title: &str, language: Language) -> Option<String> {
         "discard" => format!("Je jette pour de bon le travail de « {title} » ? Oui ou non ?"),
         "push" => format!("Je publie le projet {title} ? Oui ou non ?"),
         "start" => format!("Cinq agents travaillent déjà. J'en lance un autre pour « {title} » ? Oui ou non ?"),
+        "model" => format!("Je change le modèle de ta tâche « {title} » ? Oui ou non ?"),
         "message" => format!("J'écris à ta tâche « {title} » ? Oui ou non ?"),
         "answer" => format!("Je réponds à ta tâche « {title} » ? Oui ou non ?"),
         "stop" => format!("J'arrête ta tâche « {title} » ? Oui ou non ?"),
@@ -377,6 +378,7 @@ fn question(what: &str, title: &str, language: Language) -> Option<String> {
         "discard" => format!("Discard the work of {title} for good? Yes or no?"),
         "push" => format!("Push the project {title}? Yes or no?"),
         "start" => format!("Five agents are at work. Start another for {title}? Yes or no?"),
+        "model" => format!("Change the model of your task {title}? Yes or no?"),
         "message" => format!("Write to your task {title}? Yes or no?"),
         "answer" => format!("Answer your task {title}? Yes or no?"),
         "stop" => format!("Stop your task {title}? Yes or no?"),
@@ -659,7 +661,7 @@ mod tests {
         }
         assert_eq!(words.lock().unwrap()[0], "French: Je garde le travail de « Menu » ? Oui ou non ?");
         assert!(ask("dance", "").is_err());
-        for what in ["keep", "discard", "push", "start", "message", "answer", "stop", "rename"] {
+        for what in ["keep", "discard", "push", "start", "model", "message", "answer", "stop", "rename"] {
             assert!(question(what, "Menu", Language::English).unwrap().ends_with("Yes or no?"));
         }
     }

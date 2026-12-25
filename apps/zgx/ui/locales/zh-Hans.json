@@ -732,13 +732,16 @@
         "write": "{n, plural, other {写入了 # 个文件}}",
         "web": "{n, plural, =1 {搜索了网页} other {搜索了 # 次网页}}",
         "todo": "{n, plural, =1 {更新了计划} other {更新了 # 次计划}}",
-        "agent": "{n, plural, other {运行了 # 个子智能体}}"
+        "agent": "{n, plural, other {运行了 # 个子智能体}}",
+        "called": "{n, plural, =1 {调用了 1 个工具} other {调用了 # 个工具}}",
+        "tools": "{n, plural, =1 {1 个工具} other {# 个工具}}"
       },
       "failed": "{n} 个失败",
       "show_fewer_lines": "显示更少行",
       "show_all_lines": "显示全部 {n} 行",
       "open_subagent": "打开子智能体 {title}",
       "subagent": "子智能体",
+      "thought_process": "思考过程",
       "worked_for": "用时 {time} · {summary}",
       "review": {
         "reviewing": "审查中…",
@@ -1284,6 +1287,13 @@
       "new_chat_description": "新建任务时显示的内容。",
       "pt": "{n} 磅",
       "pt_default": "{n} 磅（默认）",
+      "backdrop": {
+        "label": "背景",
+        "terms": "背景 圆点 角落 波浪 background wave corners",
+        "description": "用于比较：角落的圆点，或输入框后面的波浪。",
+        "corners": "角落",
+        "wave": "波浪"
+      },
       "scheme": {
         "label": "模式",
         "terms": "配色方案 系统 浅色 深色 模式 color scheme system light dark mode",
@@ -3052,6 +3062,7 @@
         "discard": "永久丢弃“{title}”的工作？",
         "push": "推送项目 {title}？",
         "start": "已有五个智能体在工作。要为“{title}”再启动一个吗？",
+        "model": "更改你的任务“{title}”的模型？",
         "message": "向你的任务“{title}”发送消息？",
         "answer": "回答你的任务“{title}”？",
         "stop": "停止你的任务“{title}”？",

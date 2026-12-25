@@ -19,6 +19,7 @@ M.TITLE = "Appearance"
 
 search.index(M.ID, ui.t("settings.appearance.title"), ui.t("settings.appearance.terms"), {
 	{ key = "scheme", title = ui.t("settings.appearance.scheme.label"), about = ui.t("settings.appearance.scheme.description"), terms = ui.t("settings.appearance.scheme.terms") },
+	{ key = "backdrop", title = ui.t("settings.appearance.backdrop.label"), about = ui.t("settings.appearance.backdrop.description"), terms = ui.t("settings.appearance.backdrop.terms") },
 	{ key = "accent", title = ui.t("settings.appearance.accent.label"), terms = ui.t("settings.appearance.accent.terms") },
 	{ key = "accent_own", title = ui.t("settings.appearance.accent.own"), about = ui.t("settings.appearance.accent.own_description"), terms = ui.t("settings.appearance.accent.terms") },
 	{ key = "reduce_motion", title = ui.t("settings.appearance.reduce_motion.label"), about = ui.t("settings.appearance.reduce_motion.description"), section = ui.t("settings.appearance.motion"), terms = ui.t("settings.appearance.reduce_motion.terms") },
@@ -275,6 +276,18 @@ function M.view(): Node
 							{ value = "system", label = ui.t("settings.appearance.scheme.system") },
 							{ value = "light", label = ui.t("settings.appearance.scheme.light") },
 							{ value = "dark", label = ui.t("settings.appearance.scheme.dark") },
+						} :: any,
+					},
+				}),
+				row("backdrop", {
+					label = ui.t("settings.appearance.backdrop.label"),
+					description = ui.t("settings.appearance.backdrop.description"),
+					control = ds.Segmented {
+						value = appearance.backdrop,
+						label = ui.t("settings.appearance.backdrop.label"),
+						options = {
+							{ value = "corners", label = ui.t("settings.appearance.backdrop.corners") },
+							{ value = "wave", label = ui.t("settings.appearance.backdrop.wave") },
 						} :: any,
 					},
 				}),

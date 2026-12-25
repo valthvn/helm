@@ -732,13 +732,16 @@
         "write": "{n, plural, one {a écrit 1 fichier} other {a écrit # fichiers}}",
         "web": "{n, plural, one {a cherché sur le web} other {a cherché sur le web # fois}}",
         "todo": "{n, plural, one {a mis le plan à jour} other {a mis le plan à jour # fois}}",
-        "agent": "{n, plural, one {a lancé un sous-agent} other {a lancé # sous-agents}}"
+        "agent": "{n, plural, one {a lancé un sous-agent} other {a lancé # sous-agents}}",
+        "called": "{n, plural, one {a utilisé 1 outil} other {a utilisé # outils}}",
+        "tools": "{n, plural, one {1 outil} other {# outils}}"
       },
       "failed": "{n} en échec",
       "show_fewer_lines": "Afficher moins de lignes",
       "show_all_lines": "Afficher les {n} lignes",
       "open_subagent": "Ouvrir le sous-agent {title}",
       "subagent": "Sous-agent",
+      "thought_process": "Réflexion",
       "worked_for": "A travaillé {time} · {summary}",
       "review": {
         "reviewing": "Relecture…",
@@ -1284,6 +1287,13 @@
       "new_chat_description": "Ce qu’une nouvelle tâche affiche en s’ouvrant.",
       "pt": "{n} pt",
       "pt_default": "{n} pt (par défaut)",
+      "backdrop": {
+        "label": "Fond",
+        "terms": "arrière-plan points coins ombre vague comparer background",
+        "description": "À comparer : des points dans les coins, ou une vague derrière la zone où tu écris.",
+        "corners": "Coins",
+        "wave": "Vague"
+      },
       "scheme": {
         "label": "Mode",
         "terms": "couleurs système clair sombre color scheme system light dark mode",
@@ -3052,6 +3062,7 @@
         "discard": "Jeter définitivement le travail de « {title} » ?",
         "push": "Pousser le projet {title} ?",
         "start": "Cinq agents sont au travail. En lancer un autre pour « {title} » ?",
+        "model": "Changer le modèle de ta tâche « {title} » ?",
         "message": "Écrire à ta tâche « {title} » ?",
         "answer": "Répondre à ta tâche « {title} » ?",
         "stop": "Arrêter ta tâche « {title} » ?",

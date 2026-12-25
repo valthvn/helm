@@ -20,6 +20,28 @@ fn fill(input:FillInput)->vec4<f32> {
 }
 ]])
 
+-- Three crests, one over the other, thinning out downward.
+local WAVE = ui.shader([[
+fn dots_step(c:vec2<f32>)->f32 {
+ var steps=array<f32,16>(0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+ return (steps[u32(c.y)%4u*4u+u32(c.x)%4u]+.7)/16.;
+}
+fn crest(shade:f32,at:vec2<f32>,rise:f32,often:f32,shift:f32,base:f32)->f32 {
+ let deep=at.y-(base+rise*sin(at.x*often+shift)+.03*sin(at.x*31.+shift));
+ return select(shade,max(.06,.62-deep*2.6),deep>0.);
+}
+fn fill(input:FillInput)->vec4<f32> {
+ let ink=input.params[0];
+ let cell=floor(input.p/5.);
+ let at=cell*5./input.size;
+ let far=crest(0.,at,.09,9.,0.,.32);
+ let mid=crest(far,at,.07,14.,2.,.52);
+ let shade=crest(mid,at,.06,20.,4.,.74);
+ let near=length(input.p-(cell+.5)*5.)-1.5;
+ return vec4(ink.rgb,ink.a*select(0.,clamp(.5-near*input.scale,0.,1.),shade>dots_step(cell)));
+}
+]])
+
 local LINE = ui.shader([[
 fn fill(input:FillInput)->vec4<f32> {
  let ink=input.params[0];
@@ -44,6 +66,19 @@ function M.Dots(props: Props): Node
 		{ props.pitch or 4, props.most or 1, 0, 0 },
 		{ 0, 0, 0, 0 },
 	}
+	return ui.div(box)
+end
+
+-- A swell drawn in dots, filling its box from the crests down.
+function M.Wave(props: { [string]: any }): Node
+	local box: { [string]: any } = { pointer_events = "none", aria_hidden = true }
+	for k, v in props do
+		if k ~= "ink" then
+			box[k] = v
+		end
+	end
+	box.bg_shader = WAVE
+	box.shader_params = { props.ink or "$text.primary", { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }
 	return ui.div(box)
 end
 

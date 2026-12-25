@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use zeron_proto::{AgentAccountsSnapshot, Chat, SessionStatus};
+use zeron_proto::{AgentAccountsSnapshot, Chat, HarnessId, ReasoningLevel, SessionStatus};
 use zeron_rpc::methods;
 
 use super::{
@@ -20,6 +20,7 @@ const READ_TASK: &str = "read_task";
 const LIST_AGENTS: &str = "list_agents";
 const START_TASK: &str = "start_task";
 const MESSAGE_TASK: &str = "message_task";
+const SET_TASK_MODEL: &str = "set_task_model";
 const ANSWER_TASK: &str = "answer_task";
 const STOP_TASK: &str = "stop_task";
 const CONTINUE_TASK: &str = "continue_task";
@@ -32,6 +33,8 @@ const REMEMBER: &str = "remember";
 const FORGET: &str = "forget";
 
 const ASKED: &str = "Helm asks the person: this isn't done yet. Tell them in one sentence what waits for them, then end your turn: you're told what they decided.";
+const SMALL_TASK_TITLES: [&str; 3] = ["Petites tâches", "Small jobs", "小任务"];
+const SMALL_JOB_REUSE_NOTE: &str = "New small job, separate from the ones before. First bring your copy up to date with the project's current branch, without losing work not kept yet.";
 
 pub(super) fn catalog() -> Vec<ToolDef> {
     let task = json!({ "type": "string", "description": "The task's id, or its exact title." });
@@ -72,7 +75,8 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "prompt": { "type": "string", "description": "The whole request for the agent, which hasn't seen this conversation: the goal, what matters to the person, and how to tell it is done." },
                 "agent": { "type": "string", "description": "An agent's id (list_agents). Omit it unless the person asked for one, or its quota matters." },
                 "model": { "type": "string", "description": "Only when the person asked for one." },
-                "replaces": { "type": "string", "description": "A task this one takes the place of." }
+                "replaces": { "type": "string", "description": "A task this one takes the place of." },
+                "small": { "type": "string", "enum": SMALL_TASK_TITLES, "description": "For a job of a few minutes with nothing to choose, such as adding a line to a document: it goes to the project's shared task of that name instead of a new one." }
             }, "required": ["project", "title", "prompt"] }),
         },
         ToolDef {
@@ -82,6 +86,15 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "task": task,
                 "text": { "type": "string" }
             }, "required": ["task", "text"] }),
+        },
+        ToolDef {
+            name: SET_TASK_MODEL,
+            description: "Change a task's model or reasoning effort on its current agent, keeping its conversation.",
+            input_schema: json!({ "type": "object", "properties": {
+                "task": task,
+                "model": { "type": "string", "description": "A model id offered by the task's current agent." },
+                "effort": { "type": "string", "description": "Only when the person asked for one." }
+            }, "required": ["task", "model"] }),
         },
         ToolDef {
             name: ANSWER_TASK,
@@ -188,6 +201,7 @@ struct StartTaskArgs {
     agent: Option<String>,
     model: Option<String>,
     replaces: Option<String>,
+    small: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -195,6 +209,14 @@ struct StartTaskArgs {
 struct MessageTaskArgs {
     task: String,
     text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetTaskModelArgs {
+    task: String,
+    model: String,
+    effort: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -269,6 +291,7 @@ impl Tools {
             LIST_AGENTS => self.nemo_agents().await,
             START_TASK => Box::pin(self.nemo_start(parse(args)?)).await,
             MESSAGE_TASK => Box::pin(self.nemo_message(parse(args)?)).await,
+            SET_TASK_MODEL => self.nemo_set_model(parse(args)?).await,
             ANSWER_TASK => self.nemo_answer(parse(args)?).await,
             STOP_TASK => self.nemo_stop(parse(args)?).await,
             CONTINUE_TASK => self.nemo_continue(parse(args)?).await,
@@ -372,11 +395,90 @@ impl Tools {
 
     async fn nemo_start(&self, args: StartTaskArgs) -> anyhow::Result<Value> {
         anyhow::ensure!(!args.prompt.trim().is_empty(), "prompt is empty");
+        if let Some(small) = args.small.as_deref() {
+            anyhow::ensure!(
+                args.replaces.is_none(),
+                "start_task can't use `small` with `replaces`: small jobs reuse their project's shared task; use `replaces` only for a normal new task"
+            );
+            anyhow::ensure!(
+                SMALL_TASK_TITLES.contains(&small),
+                "small must be one of: {}",
+                SMALL_TASK_TITLES.join(", ")
+            );
+            let space = self.zeron.resolve_space(&args.project).await?;
+            let (chats, sessions) = tokio::try_join!(self.zeron.chats(), self.zeron.sessions())?;
+            let shared = chats
+                .into_iter()
+                .filter(|chat| {
+                    chat.is_top_level()
+                        && !chat.archived
+                        && chat.space_id.as_deref() == Some(space.id.as_str())
+                        && chat
+                            .title
+                            .as_deref()
+                            .is_some_and(|title| SMALL_TASK_TITLES.contains(&title))
+                })
+                .filter(|chat| {
+                    args.agent.as_deref().is_none_or(|agent| {
+                        chat.config
+                            .as_ref()
+                            .is_some_and(|config| config.harness.as_str() == agent.trim())
+                    })
+                })
+                .filter(|chat| {
+                    args.model.as_deref().is_none_or(|model| {
+                        chat.config
+                            .as_ref()
+                            .and_then(|config| config.model.as_deref())
+                            == Some(model)
+                    })
+                })
+                .filter(|chat| {
+                    !session_for(&sessions, chat)
+                        .is_some_and(|session| session.paused_for_quota())
+                })
+                .max_by_key(|chat| chat.last_message_at.unwrap_or(chat.created_at));
+            if let Some(task) = shared {
+                let text = format!(
+                    "{}\n{}\n\n{}",
+                    args.title.trim(),
+                    SMALL_JOB_REUSE_NOTE,
+                    args.prompt.trim()
+                );
+                let sent = self
+                    .send_message(
+                        SendArgs {
+                            chat: task.id.clone(),
+                            text,
+                            mode: Some("queue".into()),
+                            wait: false,
+                            wake: Default::default(),
+                            peer: true,
+                            timeout_secs: None,
+                        },
+                        0,
+                    )
+                    .await?;
+                let waits = asked(&sent["sent"]["id"]);
+                return Ok(json!({
+                    "task": task.id,
+                    "title": task.title,
+                    "project": space.display_name(),
+                    "agent": task.config.as_ref().map(|config| config.harness),
+                    "state": if waits { "waits for the person" } else { "working" },
+                    "stopped": null,
+                    "warning": null,
+                    "note": if waits { ASKED } else { "Under way. Tell the person in one sentence, then end your turn: you're told when it ends." },
+                    "reused": true,
+                }));
+            }
+        }
         let replaces = match args.replaces.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
             Some(key) => Some(self.task(key).await?),
             None => None,
         };
         let replaced = replaces.as_ref().map(|c| c.id.clone());
+        let title = args.small.unwrap_or(args.title);
         let created = self
             .create_chat(
                 CreateChatArgs {
@@ -384,7 +486,7 @@ impl Tools {
                     project: Some(args.project),
                     harness: args.agent,
                     model: args.model,
-                    title: Some(args.title),
+                    title: Some(title),
                     prompt: Some(args.prompt),
                     replaces,
                     ..Default::default()
@@ -402,6 +504,7 @@ impl Tools {
             "stopped": replaced,
             "warning": created["warning"],
             "note": if waits { ASKED } else { "Under way. Tell the person in one sentence, then end your turn: you're told when it ends." },
+            "reused": false,
         }))
     }
 
@@ -425,6 +528,143 @@ impl Tools {
             return Ok(json!({ "task": task.id, "title": task.title, "delivery": "waits for the person", "note": ASKED }));
         }
         Ok(json!({ "task": task.id, "title": task.title, "delivery": sent["sent"]["delivery"] }))
+    }
+
+    async fn nemo_set_model(&self, args: SetTaskModelArgs) -> anyhow::Result<Value> {
+        let task = self.task(&args.task).await?;
+        let current = task.config.clone().ok_or_else(|| {
+            anyhow::anyhow!(
+                "task {:?} has no agent or model to change",
+                task.title.as_deref().unwrap_or(&task.id)
+            )
+        })?;
+        let harness = current.harness;
+        let models = self.zeron.models(harness).await?;
+        let asked_model = args.model.trim();
+        anyhow::ensure!(!asked_model.is_empty(), "model is empty");
+        let model = if let Some(model) = models.iter().find(|m| m.id == asked_model) {
+            model
+        } else if let Some((prefix, _)) = asked_model.split_once('/')
+            && let Some(agent) = HarnessId::from_slug(prefix)
+            && agent != harness
+        {
+            anyhow::bail!(
+                "model {asked_model:?} belongs to {}, but this task runs on {}. set_task_model keeps a task on its agent: use continue_task to switch this task's agent, or start_task for a new task",
+                agent.as_str(),
+                harness.as_str()
+            )
+        } else {
+            let candidate = asked_model
+                .split_once('/')
+                .and_then(|(prefix, rest)| (prefix == harness.as_str()).then_some(rest))
+                .unwrap_or(asked_model);
+            models.iter().find(|m| m.id == candidate).ok_or_else(|| {
+                let available = models
+                    .iter()
+                    .map(|m| m.id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                anyhow::anyhow!(
+                    "model {asked_model:?} is not offered by {}; available: {}. If it belongs to another agent, use continue_task to switch this task's agent or start_task for a new task",
+                    harness.as_str(),
+                    if available.is_empty() { "none" } else { &available }
+                )
+            })?
+        };
+        let requested_effort = args
+            .effort
+            .as_deref()
+            .map(str::trim)
+            .filter(|effort| !effort.is_empty());
+        let effort = match requested_effort {
+            Some(word) => Some(
+                model
+                    .reasoning_levels
+                    .iter()
+                    .copied()
+                    .find(|level| reasoning_word(*level).as_str() == word)
+                    .ok_or_else(|| {
+                        let available = model
+                            .reasoning_levels
+                            .iter()
+                            .map(|level| reasoning_word(*level))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        anyhow::anyhow!(
+                            "model {:?} has no effort {word:?}; available: {}",
+                            model.id,
+                            if available.is_empty() { "none" } else { &available }
+                        )
+                    })?,
+            ),
+            None => None,
+        };
+
+        let mut config = current.clone();
+        let model_changed = current.model.as_deref() != Some(model.id.as_str());
+        config.model = Some(model.id.clone());
+        if let Some(level) = effort {
+            config.reasoning = Some(level);
+            config.unrecognized_reasoning = None;
+        } else if model_changed {
+            if config
+                .reasoning
+                .is_some_and(|level| !model.reasoning_levels.contains(&level))
+            {
+                config.reasoning = None;
+            }
+            config.unrecognized_reasoning = None;
+        }
+        let model_id = config.model.clone();
+        let changed_effort = config.reasoning;
+        if config == current {
+            let note = if config.reasoning.is_some() {
+                "That task already uses that model and effort."
+            } else {
+                "That task already uses that model."
+            };
+            return Ok(json!({
+                "task": task.id,
+                "title": task.title,
+                "model": model_id,
+                "effort": changed_effort,
+                "changed": false,
+                "note": note,
+            }));
+        }
+
+        let sessions = self.zeron.sessions().await?;
+        let working = session_for(&sessions, &task).is_some_and(|s| s.status == SessionStatus::Working);
+        let said = self
+            .zeron
+            .mutate(json!({
+                "op": "setChatConfig",
+                "chatId": task.id,
+                "config": config,
+            }))
+            .await?;
+        if asked(&said["commandId"]) {
+            return Ok(json!({
+                "task": task.id,
+                "title": task.title,
+                "model": model_id,
+                "effort": changed_effort,
+                "changed": false,
+                "note": ASKED,
+            }));
+        }
+        Ok(json!({
+            "task": task.id,
+            "title": task.title,
+            "model": model_id,
+            "effort": changed_effort,
+            "changed": true,
+            "note": if working {
+                "The task is working: the change applies to its next message."
+            } else {
+                "The task's next message will use it."
+            },
+        }))
     }
 
     async fn nemo_answer(&self, args: AnswerTaskArgs) -> anyhow::Result<Value> {
@@ -558,4 +798,11 @@ fn percent(fraction: f32) -> i64 {
 /// What is left of a subscription: its tightest window. None when no window is known.
 fn left_percent(account: &zeron_proto::AgentAccount) -> Option<i64> {
     account.left_fraction().map(percent)
+}
+
+fn reasoning_word(level: ReasoningLevel) -> String {
+    serde_json::to_value(level)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
 }
