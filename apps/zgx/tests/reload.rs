@@ -1010,7 +1010,7 @@ const TWO_SESSIONS: &str = r#"{"state":"ready","here":"mac",
         {"id":"c2","title":"Write the docs","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
     "archived":[],"places":{"pinned":[],"sections":[]},"places_ready":true}"#;
 
-fn place(app: &TestApp) -> String {
+fn route(app: &TestApp) -> String {
     let (_, at) = app.host.states().into_iter().find(|(n, _)| n.ends_with("::shell_route_path")).expect("the route");
     match at {
         Value::Str(s) => s.to_string(),
@@ -1032,15 +1032,15 @@ fn a_reload_keeps_the_history_behind_and_ahead() {
     assert!(app.host.run_command("shell.back"));
     app.settle();
     app.frames(30);
-    let docs = place(&app);
+    let docs = route(&app);
     let _ = app.host.reload();
     app.frames(30);
     assert_eq!(app.error(), None, "the reload failed");
-    assert_eq!(place(&app), docs, "the same task after the reload");
+    assert_eq!(route(&app), docs, "the same task after the reload");
     let mut go = |command: &str| {
         app.host.run_command(command);
         app.frames(30);
-        place(&app)
+        route(&app)
     };
     let build = go("shell.forward");
     assert_ne!(build, docs, "the build is ahead");

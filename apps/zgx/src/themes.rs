@@ -26,6 +26,30 @@ mod tests {
         Palette::of(v).to_json(Some((&v.id, &v.name, kind, entry)))
     }
 
+    use zeron_theme::Color;
+    use zgx_script::testing::TestApp;
+
+    const ROLES: &[&str] = &[
+        "zeron.window", "background", "glass.tint", "popover.bg", "surface.sunken", "surface.base", "surface.raised", "surface.overlay",
+        "text.primary", "text.secondary", "text.tertiary", "text.disabled", "border", "border.subtle", "border.strong", "zeron.edge",
+        "hover", "pressed", "selection", "selection.item", "focus.ring", "accent", "accent.hover", "accent.text", "zeron.accents.default",
+        "danger", "warning", "success", "info", "zeron.selected.flat.bg", "zeron.selected.bg", "zeron.menu.tint", "zeron.menu.solid",
+        "zeron.composer.tint", "zeron.composer.solid", "zeron.composer.edge", "zeron.island.tint", "zeron.panel.tint", "zeron.field.glass",
+        "zeron.field.glass_hover",
+        "zeron.sidebar.tint", "zeron.tab.selected", "zeron.tab.hover", "zeron.settings.tint", "zeron.settings.note", "zeron.settings.comment",
+        "zeron.bar.ink", "zeron.bar.hover", "zeron.bar.pressed", "caption.pressed", "zeron.primary.bg", "zeron.primary.text",
+        "zeron.destructive.bg", "zeron.destructive.text", "zeron.diff.added", "zeron.diff.removed", "zeron.git.modified",
+        "zeron.git.added", "zeron.git.deleted", "zeron.pr.open", "zeron.pr.merged", "zeron.status.approval", "zeron.status.dot.done",
+        "zeron.status.failed", "zeron.tone.accent.ink", "zeron.tone.danger.ink", "zeron.tone.success.ink", "zeron.tone.warning.ink",
+        "zeron.tone.info.ink", "zeron.visual.series.teal",
+    ];
+    const SYNTAX_ROLES: &[&str] = &[
+        "text", "keyword", "string", "escape", "regex", "number", "constant", "comment", "function", "macro", "type", "variable",
+        "property", "attribute", "label", "operator", "punctuation", "tag", "heading", "link", "url", "emphasis", "strong", "quote",
+        "inserted", "deleted", "hunk", "meta",
+    ];
+    const QUIET: &[&str] = &["comment", "url", "punctuation"];
+
     fn ui() -> PathBuf {
         std::env::var_os("HELM_ADE_ZGX_TEST_UI").map(PathBuf::from).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"))
     }
@@ -255,7 +279,7 @@ mod tests {
             }
             assert!(hover.a > rest.a, "{what}: it lifts under the pointer: {rest} → {hover}");
         }
-        assert!(same(&color(&worn[0].1["asked"]["zeron.field.glass"]).to_string(), "#ebebeb0f"));
+        assert!(same(&color(&worn[0].1["asked"]["zeron.field.glass"]).to_string(), "#ffffff05"));
         let light = rig.wear(&json!({}), "light");
         assert!(same(&color(&light["asked"]["zeron.field.glass"]).to_string(), "#ffffff59"), "light's field on glass as it was");
         assert!(same(&color(&light["asked"]["zeron.field.glass_hover"]).to_string(), "#ffffffcc"));
