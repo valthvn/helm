@@ -710,7 +710,7 @@ local function runs_now(list: { MarkdownRun }, style: { [string]: any }?, ctx: C
 		if r.c then
 			span.font = look.code_family()
 			span.bg = "$zeron.prose.code_wash"
-			span.color = accented_ink(span.color)
+			span.color = accented_ink
 			span.padding = { 4, 1 }
 			span.radius = ui.raw(4.5, "Helm's inline code corner")
 			span.text_size = inline
@@ -732,10 +732,10 @@ local function runs_now(list: { MarkdownRun }, style: { [string]: any }?, ctx: C
 		elseif chip and chip.skill then
 			invocation_chip(span, "$" .. chip.skill)
 		elseif r.a then
-			span.color = accented_ink(span.color)
+			span.color = accented_ink
 			span.underline = true
 			span.underline_offset = 4
-			span.hover = { underline = true, color = "$accent" }
+			span.hover = { underline = true, color = accented_ink }
 			if not pending then
 				if
 					string.match(r.a, "^zeron%-file:")

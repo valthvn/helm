@@ -246,9 +246,6 @@
 			"review": { "approved": "{palette.emerald.600}", "changes": "{palette.red.600}", "pending": "{palette.amber.600}" },
 			"checks": { "passing": "{palette.emerald.600}", "failing": "{palette.red.600}", "running": "{palette.amber.600}" },
 			"diff": { "added": "{palette.emerald.700}", "removed": "{palette.red.700}" },
-			// The accent presets a person can choose (crates/theme AccentPreset),
-			// each at this theme's step: deeper on light.
-			"accents": { "default": "#1b1b1d", "zeron": "{palette.violet.600}", "orange": "{palette.orange.600}", "amber": "{palette.amber.600}", "green": "{palette.green.600}", "cyan": "{palette.cyan.600}", "blue": "{palette.blue.600}", "pink": "{palette.pink.600}", "yellow": "{palette.yellow.600}", "lime": "{palette.lime.600}", "teal": "{palette.teal.600}", "indigo": "{palette.indigo.600}", "fuchsia": "{palette.fuchsia.600}", "red": "{palette.red.600}" },
 			// A dialog: the menu's frost over a light dim (a dark one turns a
 			// pale window muddy).
 			"dialog": { "tint": "{zeron.menu.tint}", "shadow": "0 24 64 0 #00000029" }

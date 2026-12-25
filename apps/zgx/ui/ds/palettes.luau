@@ -245,7 +245,6 @@ function M.tokens(p: Palette): ({ [string]: any }?, { Fix })
 		["accent.hover"] = M.mix(fill.accent, pick(WHITE, BLACK), pick(0.12, 0.1)),
 		["accent.text"] = M.on(fill.accent),
 		["zeron.accent.active"] = M.mix(fill.accent, BLACK, 0.15),
-		["zeron.accents.default"] = fill.accent,
 		selection = pick("alpha({accent}, 0.35)", "alpha({accent}, 0.24)"),
 		["focus.ring"] = "alpha({accent}, 0.6)",
 		danger = fill.danger,

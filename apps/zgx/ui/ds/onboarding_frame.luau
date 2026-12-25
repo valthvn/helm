@@ -5,7 +5,6 @@ local Steps = require("@self/steps")
 local Text = require("@self/text")
 local FadeText = require("@self/fade_text")
 local material = require("@self/material")
-local look = require("@self/look")
 local locale = require("@self/locale")
 
 local M = {}
@@ -55,9 +54,6 @@ function M.Frame(props: FrameProps): Node
 		w_full = true,
 		h_full = true,
 		relative = true,
-		theme = function()
-			return look.theme()
-		end,
 		bg = ui.tween(frosted, { from = "$zeron.window", to = "$background", duration = 320, ease = "outQuad" }),
 		table.unpack(kids),
 		ui.div {
