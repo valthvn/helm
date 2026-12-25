@@ -261,15 +261,34 @@ return function(props: Props): Node
 			ui.column {
 				w = column_w,
 				pointer_events = "auto",
-				ds.Segmented {
-					id = "bot-tabs",
-					value = bot_screen.tab,
-					label = ui.t("bots.tabs"),
-					options = {
-						{ value = "conversation", label = ui.t("bots.tab.conversation") },
-						{ value = "routines", label = ui.t("bots.tab.routines") },
-						{ value = "memory", label = ui.t("bots.tab.memory") },
-					} :: any,
+				ui.row {
+					w_full = true,
+					items = "center",
+					gap = "$space.2",
+					ds.Segmented {
+						id = "bot-tabs",
+						value = bot_screen.tab,
+						label = ui.t("bots.tabs"),
+						options = {
+							{ value = "conversation", label = ui.t("bots.tab.conversation") },
+							{ value = "routines", label = ui.t("bots.tab.routines") },
+							{ value = "memory", label = ui.t("bots.tab.memory") },
+						} :: any,
+					},
+					ui.div { grow = 1 },
+					ds.IconButton {
+						id = "bot-edit",
+						icon = "pen",
+						label = ui.t("bots.edit"),
+						size = "sm",
+						tone = "quiet",
+						on_click = function()
+							local bot = active_bot()
+							if bot then
+								bot_screen.edit(bot)
+							end
+						end,
+					},
 				},
 			},
 		}

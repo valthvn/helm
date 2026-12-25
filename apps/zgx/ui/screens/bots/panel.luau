@@ -134,6 +134,31 @@ function M.Panel(bot_id: string): Node
 				pb = "$space.6",
 				gap = "$space.4",
 				items = "center",
+				ui.row {
+					id = "bot-panel-top",
+					w_full = true,
+					h = 24,
+					shrink = 0,
+					items = "center",
+					justify = "end",
+					ds.IconButton {
+						id = "bot-panel-edit",
+						icon = "pen",
+						label = ui.t("bots.edit"),
+						size = "sm",
+						tone = "quiet",
+						on_click = function()
+							local now = bot:peek()
+							if not now then
+								return
+							end
+							local ok, form = pcall(require, "@app/screens/bots/form")
+							if ok and form and form.edit then
+								form.edit(now)
+							end
+						end,
+					},
+				},
 				ds.BotFace {
 					face = b.face,
 					size = 112,
