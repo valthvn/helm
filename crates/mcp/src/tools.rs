@@ -19,6 +19,7 @@ mod bot;
 mod delegation;
 mod mcp_servers;
 mod nemo;
+mod nemo_bots;
 mod plugins;
 mod themes;
 pub use plugins::ListedTool;
@@ -3078,10 +3079,28 @@ mod tests {
             [
                 "list_projects", "list_tasks", "read_task", "list_agents", "start_task", "message_task", "set_task_model",
                 "answer_task", "stop_task", "continue_task", "keep_task", "discard_task", "push_project", "show",
-                "read_memory", "remember", "forget"
+                "read_memory", "remember", "forget", "list_bots", "create_bot", "read_bot", "change_bot",
+                "pause_bot", "delete_bot", "message_bot", "run_routine", "add_routine", "change_routine",
+                "remove_routine"
             ]
         );
+        for tool in nemo.list() {
+            assert_eq!(tool.input_schema["type"], "object", "{}", tool.name);
+            assert!(!tool.description.is_empty(), "{}", tool.name);
+        }
+        let mut unique = names.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len(), "Nemo tool names must be unique");
         assert!(!nemo.has(ZERON_CALL) && !nemo.has("run_command"));
+
+        let ordinary = tools(
+            Arc::new(World::default()),
+            Origin { chat_id: Some("task-1".into()), ..Default::default() },
+        );
+        for name in names.into_iter().filter(|name| name.ends_with("_bot") || name.ends_with("_routine") || name.ends_with("_bots")) {
+            assert!(!ordinary.has(name), "a task's agent has {name}");
+        }
     }
 
     #[tokio::test]

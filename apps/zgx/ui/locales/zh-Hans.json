@@ -3155,7 +3155,9 @@
         "message": "向你的任务“{title}”发送消息？",
         "answer": "回答你的任务“{title}”？",
         "stop": "停止你的任务“{title}”？",
-        "rename": "重命名你的任务“{title}”？"
+        "rename": "重命名你的任务“{title}”？",
+        "deleteBot": "删除 Bot“{title}”？",
+        "frequentRoutine": "让“{title}”的 Routine 运行得比每 30 分钟更频繁？"
       },
       "memory": {
         "button": "记忆",

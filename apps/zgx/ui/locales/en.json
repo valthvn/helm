@@ -3155,7 +3155,9 @@
         "message": "Write to your task “{title}”?",
         "answer": "Answer your task “{title}”?",
         "stop": "Stop your task “{title}”?",
-        "rename": "Rename your task “{title}”?"
+        "rename": "Rename your task “{title}”?",
+        "deleteBot": "Delete the Bot “{title}”?",
+        "frequentRoutine": "Run a Routine on “{title}” more often than every 30 minutes?"
       },
       "memory": {
         "button": "Memory",

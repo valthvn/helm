@@ -70,6 +70,10 @@ pub enum Asking {
     Answer,
     Stop,
     Rename,
+    /// Delete a Bot.
+    DeleteBot,
+    /// Run a Routine more often than every 30 minutes.
+    FrequentRoutine,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,7 +81,7 @@ pub enum Asking {
 pub struct Approval {
     pub id: String,
     pub what: Asking,
-    /// The task's id, or for a push the project's.
+    /// The task's or Bot's id, or for a push the project's.
     pub target: String,
     pub title: String,
     /// The change or words that would be used.
