@@ -361,9 +361,10 @@ function M.Section(): Node
 				literal = true,
 				w_full = true,
 				wrap = true,
-				px = "$space.2",
-				text_size = "$font.size.md",
-				line_height = "$font.line.md",
+				shrink = 0,
+				px = "$space.1",
+				text_size = "$font.size.sm",
+				line_height = "$font.line.sm",
 				color = "$text.tertiary",
 			}
 		end
@@ -373,11 +374,11 @@ function M.Section(): Node
 		id = "bots-section",
 		w_full = true,
 		shrink = 0,
-		gap = "$space.2",
+		gap = "$space.1",
 		ui.row {
 			id = "bots-head",
 			w_full = true,
-			h = 28,
+			h = 24,
 			shrink = 0,
 			px = "$space.2",
 			gap = "$space.2",

@@ -186,6 +186,8 @@ fn engine(app: &mut TestApp, frame: usize) {
 #[test]
 fn a_dropped_session_lands_in_one_motion() {
     let mut app = mount();
+    app.ui.scene.borrow_mut().resize(1200., 900.);
+    app.frames(30);
     assert!(app.host.run_command("hold_echo"));
     let mut faulty = Vec::new();
     let pin = |app: &mut TestApp| middle(app, "#shell-sidebar >> \"Drop here to pin\"");

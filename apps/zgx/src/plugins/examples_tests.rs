@@ -576,7 +576,10 @@ fn github_asks_many_repositories_at_once_and_only_as_often_as_they_matter() {
 }
 
 fn sidebar_backsteps(steps: usize) -> (Vec<(usize, f32)>, TestApp) {
+    const WINDOW_H: f32 = 900.;
     let (mut app, _heard, github) = github_at_scale(json!({ "viewer": "ada", "repos_by_cwd": true, "branches": {} }));
+    app.ui.scene.borrow_mut().resize(1200., WINDOW_H);
+    app.frames(30);
     let engine = app.host.shared("plugin.github.github", json_value(&json!({})));
     let mut told = serde_json::Map::new();
     for n in 1..=500usize {
@@ -612,7 +615,7 @@ fn sidebar_backsteps(steps: usize) -> (Vec<(usize, f32)>, TestApp) {
                 let t = format!("#shell-sidebar >> role:button \"Session {n}\"");
                 app.find(&t)?;
                 let b = app.bounds(&t);
-                (b.y > 0. && b.y < 800.).then(|| (format!("Session {n}"), b.y))
+                (b.y > 0. && b.y < WINDOW_H).then(|| (format!("Session {n}"), b.y))
             })
             .collect()
     };
