@@ -132,7 +132,30 @@ impl Harness for Scripted {
         &[]
     }
     async fn models(&self) -> Result<Vec<Model>, HarnessError> {
-        Ok(vec![])
+        let model = |id: &str, label: &str, reasoning_levels: Vec<ReasoningLevel>| Model {
+            default: false,
+            id: id.into(),
+            label: label.into(),
+            description: None,
+            provider: None,
+            reasoning_levels,
+            options: vec![],
+        };
+        Ok(match self.id {
+            BRAIN => vec![
+                model("sonnet", "Sonnet", vec![ReasoningLevel::Medium, ReasoningLevel::High]),
+                model("opus", "Opus", vec![ReasoningLevel::High]),
+            ],
+            WORKER => vec![
+                model(
+                    "gpt-5",
+                    "GPT-5",
+                    vec![ReasoningLevel::Low, ReasoningLevel::Medium, ReasoningLevel::High],
+                ),
+                model("gpt-6", "GPT-6", vec![ReasoningLevel::High]),
+            ],
+            _ => vec![],
+        })
     }
     async fn run(
         &self,
@@ -435,6 +458,63 @@ async fn a_replaced_task_stops_before_the_new_one_starts() {
     assert_eq!(ship.status(red), Some(SessionStatus::Idle));
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert!(ship.told().is_empty(), "Nemo isn't told of what it stopped itself: {:?}", ship.told());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nemo_changes_a_tasks_model_in_place_and_refuses_unknown_models() {
+    let ship = Ship::new().await;
+    let task = ship.start("site", "Home page", "hold page").await;
+    ship.working("hold page").await;
+    let before = ship.uses("list_tasks", json!({})).await["total"].as_u64().unwrap();
+
+    let changed = ship
+        .uses("set_task_model", json!({ "task": task, "model": "gpt-6", "effort": "high" }))
+        .await;
+    assert_eq!(changed["task"], json!(task));
+    assert_eq!(changed["model"], "gpt-6");
+    assert_eq!(changed["effort"], "high");
+    assert_eq!(changed["changed"], true);
+    assert!(changed["note"].as_str().unwrap().contains("next message"), "{changed}");
+
+    let row = ship.core.workspace.chat(&task).unwrap().unwrap();
+    assert_eq!(row.id, task, "the task keeps its id");
+    let config = row.config.unwrap();
+    assert_eq!(config.model.as_deref(), Some("gpt-6"));
+    assert_eq!(config.reasoning, Some(ReasoningLevel::High));
+    let after = ship.uses("list_tasks", json!({})).await;
+    assert_eq!(after["total"].as_u64(), Some(before), "no new task appears");
+
+    let same = ship
+        .uses("set_task_model", json!({ "task": task, "model": "gpt-6", "effort": "high" }))
+        .await;
+    assert_eq!(same["changed"], false, "{same}");
+    assert!(same["note"].as_str().unwrap().contains("already"), "{same}");
+
+    let other_agent = ship
+        .say(&format!(
+            "use set_task_model {}",
+            json!({ "task": task, "model": "claude-code/sonnet" })
+        ))
+        .await;
+    assert!(
+        other_agent.starts_with("refused")
+            && other_agent.contains("continue_task")
+            && other_agent.contains("start_task"),
+        "{other_agent}"
+    );
+
+    let unknown = ship
+        .say(&format!(
+            "use set_task_model {}",
+            json!({ "task": task, "model": "nonexistent" })
+        ))
+        .await;
+    assert!(unknown.starts_with("refused"), "{unknown}");
+    assert!(unknown.contains("gpt-5") && unknown.contains("gpt-6"), "{unknown}");
+    assert_eq!(
+        ship.core.workspace.chat(&task).unwrap().unwrap().config.unwrap().model.as_deref(),
+        Some("gpt-6")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

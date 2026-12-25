@@ -36,6 +36,7 @@ fn asking(what: Asking) -> &'static str {
         Asking::Discard => "discard the work of",
         Asking::Push => "push",
         Asking::Start => "start",
+        Asking::Model => "change the model of",
         Asking::Message => "send a message to",
         Asking::Answer => "answer",
         Asking::Stop => "stop",
@@ -148,6 +149,18 @@ impl EngineRpc {
         }
         let own = store.started(&target) || names(&self.persons_request(&nemo), &target, task.title.as_deref());
         if method == methods::MUTATE {
+            if params["op"] == "setChatConfig" {
+                if own {
+                    return Ok(None);
+                }
+                let config = &params["config"];
+                let detail = match (config["model"].as_str(), config["reasoning"].as_str()) {
+                    (Some(model), Some(effort)) => Some(format!("{model}, {effort} effort")),
+                    (Some(model), None) => Some(model.to_owned()),
+                    _ => None,
+                };
+                return ask(Asking::Model, &target, title, detail);
+            }
             return if own { Ok(None) } else { ask(Asking::Rename, &target, title, params["title"].as_str().map(str::to_owned)) };
         }
         if method == methods::CONTINUE_TASK {

@@ -63,6 +63,8 @@ pub enum Asking {
     Push,
     /// Have one more agent at work than Nemo may on its own.
     Start,
+    /// Change a task's model on its own agent.
+    Model,
     /// The rest are about a task the person started and didn't name in their request.
     Message,
     Answer,
@@ -78,7 +80,7 @@ pub struct Approval {
     /// The task's id, or for a push the project's.
     pub target: String,
     pub title: String,
-    /// The words that would be sent.
+    /// The change or words that would be used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     pub asked_at: chrono::DateTime<chrono::Utc>,

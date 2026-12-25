@@ -3044,7 +3044,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "list_projects", "list_tasks", "read_task", "list_agents", "start_task", "message_task",
+                "list_projects", "list_tasks", "read_task", "list_agents", "start_task", "message_task", "set_task_model",
                 "answer_task", "stop_task", "continue_task", "keep_task", "discard_task", "push_project", "show",
                 "read_memory", "remember", "forget"
             ]

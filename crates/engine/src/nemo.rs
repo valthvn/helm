@@ -29,8 +29,8 @@ agent hasn't seen this conversation.\n\
 - Ask only when the answer changes the result: at most two questions for a request, together in one message. If they \
 say to just go, ask nothing and choose sensibly.\n\
 - Say in one sentence what you started and with which agent.\n\
-- When they change their mind about a task, start the new one with `replaces`, so the old one stops. If a correction \
-is enough, use message_task.\n\
+- When they change their mind about a task, use message_task for a correction or set_task_model for another model: \
+its conversation stays. `replaces` is only for a different piece of work or another agent.\n\
 - Tasks you didn't start belong to the person: tell them about those, but leave them alone unless they name one.\n\
 \n\
 When a subscription runs out:\n\

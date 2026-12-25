@@ -3062,6 +3062,7 @@
         "discard": "永久丢弃“{title}”的工作？",
         "push": "推送项目 {title}？",
         "start": "已有五个智能体在工作。要为“{title}”再启动一个吗？",
+        "model": "更改你的任务“{title}”的模型？",
         "message": "向你的任务“{title}”发送消息？",
         "answer": "回答你的任务“{title}”？",
         "stop": "停止你的任务“{title}”？",

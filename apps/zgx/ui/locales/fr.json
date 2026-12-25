@@ -3062,6 +3062,7 @@
         "discard": "Jeter définitivement le travail de « {title} » ?",
         "push": "Pousser le projet {title} ?",
         "start": "Cinq agents sont au travail. En lancer un autre pour « {title} » ?",
+        "model": "Changer le modèle de ta tâche « {title} » ?",
         "message": "Écrire à ta tâche « {title} » ?",
         "answer": "Répondre à ta tâche « {title} » ?",
         "stop": "Arrêter ta tâche « {title} » ?",

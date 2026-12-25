@@ -3062,6 +3062,7 @@
         "discard": "Discard the work of “{title}” for good?",
         "push": "Push the project {title}?",
         "start": "Five agents are at work. Start another for “{title}”?",
+        "model": "Change the model of your task “{title}”?",
         "message": "Write to your task “{title}”?",
         "answer": "Answer your task “{title}”?",
         "stop": "Stop your task “{title}”?",
