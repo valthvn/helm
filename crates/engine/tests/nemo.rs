@@ -692,6 +692,355 @@ async fn a_new_brain_waits_for_the_next_conversation_which_keeps_the_tasks() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nemo_creates_lists_and_looks_after_bots_with_routines() {
+    let ship = Ship::new().await;
+    let created = ship
+        .uses(
+            "create_bot",
+            json!({
+                "name": "Scout",
+                "mission": "Watch the site for changes.",
+                "project": "site",
+                "agent": "codex",
+                "model": "gpt-5",
+                "effort": "low",
+                "face": "scout",
+                "routines": [{
+                    "instruction": "Check the homepage.",
+                    "when": { "days": "weekdays", "at": "08:00" }
+                }]
+            }),
+        )
+        .await;
+    let bot_id = created["id"].as_str().unwrap().to_owned();
+    assert_eq!(created["name"], "Scout");
+    assert_eq!(created["mission"], "Watch the site for changes.");
+    assert_eq!(created["project"], "site");
+    assert_eq!(created["agent"], "codex");
+    assert_eq!(created["model"], "gpt-5");
+    assert_eq!(created["effort"], "low");
+    assert_eq!(created["paused"], false);
+    assert_eq!(created["busy"], false);
+    assert_eq!(created["routines"][0]["when"], "weekdays at 08:00");
+    assert_eq!(created["routines"][0]["enabled"], true);
+    assert!(created["routines"][0]["nextTime"].is_string(), "{created}");
+    assert!(created["routines"][0]["lastOutcome"].is_null(), "{created}");
+
+    let defaults = ship
+        .uses(
+            "create_bot",
+            json!({ "name": "Deckhand", "mission": "Keep a watch on the notes." }),
+        )
+        .await;
+    assert_eq!(defaults["agent"], "claude-code", "the same default as start_task");
+    assert!(defaults["model"].is_null(), "the harness chooses its own default model");
+
+    let listed = ship.uses("list_bots", json!({})).await;
+    assert_eq!(listed["total"], 2, "{listed}");
+    let scout = listed["bots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|bot| bot["id"] == bot_id.as_str())
+        .unwrap();
+    assert_eq!(scout["name"], "Scout");
+    assert_eq!(scout["mission"], "Watch the site for changes.");
+    assert_eq!(scout["project"], "site");
+    assert_eq!(scout["agent"], "codex");
+    assert_eq!(scout["model"], "gpt-5");
+    assert_eq!(scout["routines"][0]["instruction"], "Check the homepage.");
+
+    let changed = ship
+        .uses(
+            "change_bot",
+            json!({ "bot": "sCoUt", "mission": "Watch releases and report them." }),
+        )
+        .await;
+    assert_eq!(changed["mission"], "Watch releases and report them.");
+    assert_eq!(changed["name"], "Scout");
+    assert_eq!(changed["agent"], "codex");
+
+    let paused = ship
+        .uses("pause_bot", json!({ "bot": bot_id, "paused": true }))
+        .await;
+    assert_eq!(paused["paused"], true);
+    let listed = ship.uses("list_bots", json!({})).await;
+    let scout = listed["bots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|bot| bot["id"] == bot_id.as_str())
+        .unwrap();
+    assert_eq!(scout["paused"], true);
+    ship.uses("pause_bot", json!({ "bot": bot_id, "paused": false })).await;
+
+    let sent = ship
+        .uses(
+            "message_bot",
+            json!({ "bot": "scout", "text": "Please watch the changelog too." }),
+        )
+        .await;
+    assert_eq!(sent["delivery"], "sent", "{sent}");
+    ship.working("Please watch the changelog too.").await;
+    let prompt = ship
+        .stage
+        .prompts
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(_, prompt)| prompt.contains("Please watch the changelog too."))
+        .unwrap()
+        .1
+        .clone();
+    assert!(prompt.contains("Message from Helm chat Nemo"), "the Bot can tell it came through Nemo: {prompt}");
+
+    ship.until("the Bot message ends", |s| {
+        s.core
+            .sessions
+            .session_status(&created["chatId"].as_str().unwrap().to_owned())
+            .is_some_and(|session| session.status == SessionStatus::Idle)
+    })
+    .await;
+    ship.uses(
+        "run_routine",
+        json!({ "bot": bot_id, "routine": "Check the homepage." }),
+    )
+    .await;
+    ship.until("the Routine records its outcome", |s| {
+        s.core
+            .bots
+            .list_routines(Some(&bot_id))
+            .into_iter()
+            .any(|routine| routine.last_run.is_some())
+    })
+    .await;
+    let listed = ship.uses("list_bots", json!({})).await;
+    let scout = listed["bots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|bot| bot["id"] == bot_id.as_str())
+        .unwrap();
+    assert_eq!(scout["routines"][0]["lastOutcome"], "foundSomething", "{scout}");
+
+    let routine_id = scout["routines"][0]["id"].as_str().unwrap().to_owned();
+    let changed = ship
+        .uses(
+            "change_routine",
+            json!({ "bot": bot_id, "routine": routine_id, "enabled": false }),
+        )
+        .await;
+    assert_eq!(changed["routine"]["enabled"], false);
+    ship.uses(
+        "remove_routine",
+        json!({ "bot": bot_id, "routine": routine_id }),
+    )
+    .await;
+    assert!(ship.core.bots.list_routines(Some(&bot_id)).is_empty());
+
+    let read = ship.uses("read_bot", json!({ "bot": "scout", "limit": 4 })).await;
+    assert_eq!(read["bot"], bot_id.as_str());
+    assert_eq!(read["name"], "Scout");
+    assert!(read["messages"].as_array().is_some_and(|messages| !messages.is_empty()), "{read}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_routine_leaves_no_bot_behind() {
+    let ship = Ship::new().await;
+    let refused = ship
+        .say(&format!(
+            "use create_bot {}",
+            json!({
+                "name": "Scout",
+                "mission": "Watch the site.",
+                "routines": [{
+                    "instruction": "Check too often.",
+                    "when": { "every_minutes": 4 }
+                }]
+            })
+        ))
+        .await;
+    assert!(
+        refused.starts_with("refused") && refused.contains("at least every 5 minutes"),
+        "{refused}"
+    );
+    assert!(ship.asked().is_empty(), "an invalid Routine asks nobody");
+    let listed = ship.uses("list_bots", json!({})).await;
+    assert_eq!(listed["total"], 0, "no half-made Bot stays behind: {listed}");
+
+    let malformed = ship
+        .say(&format!(
+            "use create_bot {}",
+            json!({
+                "name": "Scout",
+                "mission": "Watch the site.",
+                "routines": [{
+                    "instruction": "Check weekly.",
+                    "when": { "days": "weekends", "at": "08:00" }
+                }]
+            })
+        ))
+        .await;
+    assert!(
+        malformed.starts_with("refused")
+            && malformed.contains("days")
+            && malformed.contains("weekdays"),
+        "{malformed}"
+    );
+    assert_eq!(ship.uses("list_bots", json!({})).await["total"], 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_ambiguous_bot_name_is_refused_with_its_candidates() {
+    let ship = Ship::new().await;
+    let first = ship
+        .uses("create_bot", json!({ "name": "Scout", "mission": "Watch one project." }))
+        .await;
+    let second = ship
+        .uses("create_bot", json!({ "name": "scout", "mission": "Watch another project." }))
+        .await;
+    let first_id = first["id"].as_str().unwrap();
+    let second_id = second["id"].as_str().unwrap();
+    let refused = ship
+        .say(r#"use pause_bot {"bot":"sCoUt","paused":true}"#)
+        .await;
+    assert!(refused.starts_with("refused"), "{refused}");
+    assert!(refused.contains(first_id) && refused.contains(second_id), "candidates missing: {refused}");
+
+    let paused = ship
+        .uses("pause_bot", json!({ "bot": first_id, "paused": true }))
+        .await;
+    assert_eq!(paused["paused"], true, "an id still resolves unambiguously");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn deleting_a_bot_waits_for_the_person_and_obeys_them() {
+    let ship = Ship::new().await;
+    let created = ship
+        .uses("create_bot", json!({ "name": "Scout", "mission": "Watch the site." }))
+        .await;
+    let bot_id = created["id"].as_str().unwrap().to_owned();
+    let chat_id = created["chatId"].as_str().unwrap().to_owned();
+
+    let asked = ship.uses("delete_bot", json!({ "bot": bot_id })).await;
+    assert_eq!(asked["deleted"], false, "{asked}");
+    assert!(ship.core.bots.bot(&bot_id).is_some(), "nothing happens before the answer");
+    let approval = ship.asked().pop().unwrap();
+    assert_eq!(
+        (approval.what, approval.target.as_str(), approval.title.as_str()),
+        (Asking::DeleteBot, bot_id.as_str(), "Scout")
+    );
+    ship.answer(&approval.id, false).await.unwrap();
+    assert!(ship.core.bots.bot(&bot_id).is_some(), "a refusal leaves the Bot");
+    ship.until("Nemo is told no", |s| {
+        s.told()
+            .iter()
+            .any(|(_, _, body)| body.contains("may not delete the Bot"))
+    })
+    .await;
+
+    ship.uses("delete_bot", json!({ "bot": "scout" })).await;
+    let approval = ship.asked().pop().unwrap();
+    assert_eq!(approval.what, Asking::DeleteBot);
+    let answered = ship.answer(&approval.id, true).await.unwrap();
+    assert_eq!(answered["done"], true, "{answered}");
+    assert!(ship.core.bots.bot(&bot_id).is_none());
+    assert!(ship.core.workspace.chat(&chat_id).unwrap().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_frequent_routine_waits_for_the_person() {
+    let ship = Ship::new().await;
+    let frequent = json!({
+        "name": "Scout",
+        "mission": "Watch the site.",
+        "routines": [{
+            "instruction": "Check every ten minutes.",
+            "when": { "every_minutes": 10 }
+        }]
+    });
+    let asked = ship.uses("create_bot", frequent.clone()).await;
+    assert_eq!(asked["created"], false, "{asked}");
+    assert_eq!(ship.uses("list_bots", json!({})).await["total"], 0);
+    let approval = ship.asked().pop().unwrap();
+    assert_eq!(approval.what, Asking::FrequentRoutine);
+    assert_eq!(approval.title, "Scout");
+    assert!(approval.detail.as_deref().unwrap().contains("Every 10 minutes"), "{approval:?}");
+    ship.answer(&approval.id, false).await.unwrap();
+    assert_eq!(ship.uses("list_bots", json!({})).await["total"], 0);
+
+    ship.uses("create_bot", frequent).await;
+    let approval = ship.asked().pop().unwrap();
+    assert_eq!(approval.what, Asking::FrequentRoutine);
+    ship.answer(&approval.id, true).await.unwrap();
+    let listed = ship.uses("list_bots", json!({})).await;
+    assert_eq!(listed["total"], 1, "{listed}");
+    let bot_id = listed["bots"][0]["id"].as_str().unwrap().to_owned();
+    assert_eq!(listed["bots"][0]["routines"][0]["when"], "every 10 minutes");
+
+    let thirty = ship
+        .uses(
+            "add_routine",
+            json!({ "bot": bot_id, "instruction": "Check every half hour.", "when": { "every_minutes": 30 } }),
+        )
+        .await;
+    assert_eq!(thirty["routine"]["when"], "every 30 minutes", "{thirty}");
+    assert!(ship.asked().is_empty(), "every 30 minutes needs no approval");
+
+    let too_often = ship
+        .uses(
+            "add_routine",
+            json!({ "bot": bot_id, "instruction": "Check every five minutes.", "when": { "every_minutes": 5 } }),
+        )
+        .await;
+    assert!(too_often.get("note").is_some(), "{too_often}");
+    assert_eq!(ship.core.bots.list_routines(Some(&bot_id)).len(), 2);
+    let approval = ship.asked().pop().unwrap();
+    assert_eq!(approval.what, Asking::FrequentRoutine);
+    ship.answer(&approval.id, false).await.unwrap();
+    assert_eq!(ship.core.bots.list_routines(Some(&bot_id)).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tasks_agent_cannot_manage_bots_or_routines() {
+    let ship = Ship::new().await;
+    let created = ship
+        .uses(
+            "create_bot",
+            json!({
+                "name": "Scout",
+                "mission": "Watch the site.",
+                "routines": [{ "instruction": "Check.", "when": { "every_minutes": 30 } }]
+            }),
+        )
+        .await;
+    let bot_id = created["id"].as_str().unwrap();
+    let routine_id = created["routines"][0]["id"].as_str().unwrap();
+    let task = zeron_rpc::memory_client(zeron_rpc::agent_service(
+        ship.core.rpc_service(),
+        "task-1".into(),
+    ));
+    for (method, params) in [
+        (methods::LIST_BOTS, json!({})),
+        (methods::WATCH_BOTS, json!({})),
+        (methods::CREATE_BOT, json!({})),
+        (methods::CHANGE_BOT, json!({})),
+        (methods::SET_BOT_PAUSED, json!({})),
+        (methods::DELETE_BOT, json!({ "botId": bot_id })),
+        (methods::LIST_ROUTINES, json!({})),
+        (methods::ADD_ROUTINE, json!({})),
+        (methods::CHANGE_ROUTINE, json!({ "routineId": routine_id })),
+        (methods::SET_ROUTINE_ENABLED, json!({ "routineId": routine_id, "enabled": false })),
+        (methods::DELETE_ROUTINE, json!({ "routineId": routine_id })),
+        (methods::RUN_ROUTINE_NOW, json!({ "routineId": routine_id })),
+    ] {
+        assert!(task.call(method, params).await.is_err(), "a task's agent used {method}");
+    }
+    assert!(ship.core.bots.bot(bot_id).is_some());
+    assert_eq!(ship.core.bots.list_routines(Some(bot_id)).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_conversation_survives_a_restart() {
     let ship = Ship::new().await;
     ship.say("hello").await;
