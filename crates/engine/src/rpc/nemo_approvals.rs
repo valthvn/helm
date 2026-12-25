@@ -135,7 +135,7 @@ impl EngineRpc {
             return Ok(None);
         }
         if !matches!(method, 
-            methods::KEEP_TASK | methods::DISCARD_TASK | methods::CONTINUE_TASK | methods::MUTATE | methods::QUEUE_COMMAND) {
+            methods::KEEP_TASK | methods::DISCARD_TASK | methods::CONTINUE_TASK | methods::MUTATE | methods::QUEUE_COMMAND | methods::QUEUE_MESSAGE) {
             return Ok(None);
         }
         let Some(task) = self.workspace.chat(&target).map_err(failed)?.filter(|c| !is_lead_chat(&c.id)) else {
@@ -171,6 +171,17 @@ impl EngineRpc {
                 return Ok(None);
             }
             return ask(Asking::Start, &target, title, None);
+        }
+        if method == methods::QUEUE_MESSAGE {
+            let text = params["text"].as_str().unwrap_or_default();
+            let words = agent_messages::agent_message_sender(text).map_or(text, |(_, body)| body).to_owned();
+            if !own {
+                return ask(Asking::Message, &target, title, Some(words));
+            }
+            if self.sessions.turn_in_flight(&target) || store.takes_on(&target, |task| self.sessions.turn_in_flight(task)) {
+                return Ok(None);
+            }
+            return ask(Asking::Start, &target, title, Some(words));
         }
         let command = &params["command"];
         let kind = command["kind"].as_str().unwrap_or_default();

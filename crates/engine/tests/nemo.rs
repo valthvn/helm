@@ -461,6 +461,115 @@ async fn a_replaced_task_stops_before_the_new_one_starts() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn small_jobs_share_one_task_in_each_project_and_normal_work_gets_its_own() {
+    let ship = Ship::new().await;
+    let first = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "site", "title": "Add the first line", "prompt": "hold first",
+                "agent": "codex", "small": "Small jobs"
+            }),
+        )
+        .await;
+    assert_eq!(first["reused"], false, "{first}");
+    let shared = first["task"].as_str().unwrap().to_owned();
+    assert_eq!(
+        ship.core.workspace.chat(&shared).unwrap().unwrap().title.as_deref(),
+        Some("Small jobs")
+    );
+    ship.working("hold first").await;
+
+    let second = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "site", "title": "Add the second line", "prompt": "hold second",
+                "agent": "codex", "small": "Small jobs"
+            }),
+        )
+        .await;
+    assert_eq!(second["reused"], true, "{second}");
+    assert_eq!(second["task"], json!(shared));
+    assert_eq!(second["title"], "Small jobs");
+    assert_eq!(second["project"], "site");
+    assert_eq!(second["agent"], "codex");
+    assert_eq!(
+        ship.stage.prompts.lock().unwrap().len(),
+        1,
+        "the second small job waits for the running turn"
+    );
+
+    ship.stage.open("first");
+    ship.until("the queued small job runs", |s| {
+        s.stage
+            .worked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(body, _)| body.contains("hold second"))
+    })
+    .await;
+    let prompts = ship.stage.prompts.lock().unwrap();
+    let second_prompt = prompts
+        .iter()
+        .find(|(_, prompt)| prompt.contains("hold second"))
+        .unwrap()
+        .1
+        .clone();
+    assert!(
+        second_prompt.contains("Add the second line\nNew small job, separate from the ones before."),
+        "{second_prompt}"
+    );
+    assert!(
+        second_prompt.contains(
+            "First bring your copy up to date with the project's current branch, without losing work not kept yet."
+        ),
+        "{second_prompt}"
+    );
+    drop(prompts);
+
+    let game = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "game", "title": "Tweak the score", "prompt": "hold game",
+                "agent": "codex", "small": "Petites tâches"
+            }),
+        )
+        .await;
+    assert_eq!(game["reused"], false, "{game}");
+    assert_ne!(game["task"], json!(shared));
+
+    let normal = ship
+        .uses(
+            "start_task",
+            json!({
+                "project": "site", "title": "Redesign the page", "prompt": "hold normal", "agent": "codex"
+            }),
+        )
+        .await;
+    assert_eq!(normal["reused"], false, "{normal}");
+    assert_ne!(normal["task"], json!(shared));
+
+    let refused = ship
+        .say(&format!(
+            "use start_task {}",
+            json!({
+                "project": "site", "title": "Replace", "prompt": "work", "small": "Small jobs", "replaces": shared
+            })
+        ))
+        .await;
+    assert!(
+        refused.starts_with("refused") && refused.contains("small") && refused.contains("replaces"),
+        "{refused}"
+    );
+
+    let listed = ship.uses("list_tasks", json!({})).await;
+    assert_eq!(listed["total"], 3, "{listed}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn nemo_changes_a_tasks_model_in_place_and_refuses_unknown_models() {
     let ship = Ship::new().await;
     let task = ship.start("site", "Home page", "hold page").await;

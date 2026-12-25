@@ -440,6 +440,7 @@ impl Zeron {
         Ok(reply
             .get("id")
             .and_then(Value::as_str)
+            .or_else(|| reply.get("commandId").and_then(Value::as_str))
             .unwrap_or_default()
             .to_owned())
     }

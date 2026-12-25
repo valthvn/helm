@@ -33,6 +33,8 @@ const REMEMBER: &str = "remember";
 const FORGET: &str = "forget";
 
 const ASKED: &str = "Helm asks the person: this isn't done yet. Tell them in one sentence what waits for them, then end your turn: you're told what they decided.";
+const SMALL_TASK_TITLES: [&str; 3] = ["Petites tâches", "Small jobs", "小任务"];
+const SMALL_JOB_REUSE_NOTE: &str = "New small job, separate from the ones before. First bring your copy up to date with the project's current branch, without losing work not kept yet.";
 
 pub(super) fn catalog() -> Vec<ToolDef> {
     let task = json!({ "type": "string", "description": "The task's id, or its exact title." });
@@ -73,7 +75,8 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "prompt": { "type": "string", "description": "The whole request for the agent, which hasn't seen this conversation: the goal, what matters to the person, and how to tell it is done." },
                 "agent": { "type": "string", "description": "An agent's id (list_agents). Omit it unless the person asked for one, or its quota matters." },
                 "model": { "type": "string", "description": "Only when the person asked for one." },
-                "replaces": { "type": "string", "description": "A task this one takes the place of." }
+                "replaces": { "type": "string", "description": "A task this one takes the place of." },
+                "small": { "type": "string", "enum": SMALL_TASK_TITLES, "description": "For a job of a few minutes with nothing to choose, such as adding a line to a document: it goes to the project's shared task of that name instead of a new one." }
             }, "required": ["project", "title", "prompt"] }),
         },
         ToolDef {
@@ -198,6 +201,7 @@ struct StartTaskArgs {
     agent: Option<String>,
     model: Option<String>,
     replaces: Option<String>,
+    small: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -391,11 +395,90 @@ impl Tools {
 
     async fn nemo_start(&self, args: StartTaskArgs) -> anyhow::Result<Value> {
         anyhow::ensure!(!args.prompt.trim().is_empty(), "prompt is empty");
+        if let Some(small) = args.small.as_deref() {
+            anyhow::ensure!(
+                args.replaces.is_none(),
+                "start_task can't use `small` with `replaces`: small jobs reuse their project's shared task; use `replaces` only for a normal new task"
+            );
+            anyhow::ensure!(
+                SMALL_TASK_TITLES.contains(&small),
+                "small must be one of: {}",
+                SMALL_TASK_TITLES.join(", ")
+            );
+            let space = self.zeron.resolve_space(&args.project).await?;
+            let (chats, sessions) = tokio::try_join!(self.zeron.chats(), self.zeron.sessions())?;
+            let shared = chats
+                .into_iter()
+                .filter(|chat| {
+                    chat.is_top_level()
+                        && !chat.archived
+                        && chat.space_id.as_deref() == Some(space.id.as_str())
+                        && chat
+                            .title
+                            .as_deref()
+                            .is_some_and(|title| SMALL_TASK_TITLES.contains(&title))
+                })
+                .filter(|chat| {
+                    args.agent.as_deref().is_none_or(|agent| {
+                        chat.config
+                            .as_ref()
+                            .is_some_and(|config| config.harness.as_str() == agent.trim())
+                    })
+                })
+                .filter(|chat| {
+                    args.model.as_deref().is_none_or(|model| {
+                        chat.config
+                            .as_ref()
+                            .and_then(|config| config.model.as_deref())
+                            == Some(model)
+                    })
+                })
+                .filter(|chat| {
+                    !session_for(&sessions, chat)
+                        .is_some_and(|session| session.paused_for_quota())
+                })
+                .max_by_key(|chat| chat.last_message_at.unwrap_or(chat.created_at));
+            if let Some(task) = shared {
+                let text = format!(
+                    "{}\n{}\n\n{}",
+                    args.title.trim(),
+                    SMALL_JOB_REUSE_NOTE,
+                    args.prompt.trim()
+                );
+                let sent = self
+                    .send_message(
+                        SendArgs {
+                            chat: task.id.clone(),
+                            text,
+                            mode: Some("queue".into()),
+                            wait: false,
+                            wake: Default::default(),
+                            peer: true,
+                            timeout_secs: None,
+                        },
+                        0,
+                    )
+                    .await?;
+                let waits = asked(&sent["sent"]["id"]);
+                return Ok(json!({
+                    "task": task.id,
+                    "title": task.title,
+                    "project": space.display_name(),
+                    "agent": task.config.as_ref().map(|config| config.harness),
+                    "state": if waits { "waits for the person" } else { "working" },
+                    "stopped": null,
+                    "warning": null,
+                    "note": if waits { ASKED } else { "Under way. Tell the person in one sentence, then end your turn: you're told when it ends." },
+                    "reused": true,
+                }));
+            }
+        }
         let replaces = match args.replaces.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
             Some(key) => Some(self.task(key).await?),
             None => None,
         };
         let replaced = replaces.as_ref().map(|c| c.id.clone());
+        let title = args.small.unwrap_or(args.title);
         let created = self
             .create_chat(
                 CreateChatArgs {
@@ -403,7 +486,7 @@ impl Tools {
                     project: Some(args.project),
                     harness: args.agent,
                     model: args.model,
-                    title: Some(args.title),
+                    title: Some(title),
                     prompt: Some(args.prompt),
                     replaces,
                     ..Default::default()
@@ -421,6 +504,7 @@ impl Tools {
             "stopped": replaced,
             "warning": created["warning"],
             "note": if waits { ASKED } else { "Under way. Tell the person in one sentence, then end your turn: you're told when it ends." },
+            "reused": false,
         }))
     }
 

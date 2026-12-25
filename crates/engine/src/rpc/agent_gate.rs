@@ -46,7 +46,8 @@ fn nemo_may(method: &str, params: &Value) -> bool {
         | methods::CONTINUE_TASK
         | methods::KEEP_TASK
         | methods::DISCARD_TASK
-        | methods::PUSH_PROJECT => true,
+        | methods::PUSH_PROJECT
+        | methods::QUEUE_MESSAGE => true,
         methods::MUTATE => matches!(
             params["op"].as_str(),
             Some("createChat" | "renameChat" | "setChatConfig")
