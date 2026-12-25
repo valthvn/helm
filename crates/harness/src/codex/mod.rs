@@ -440,6 +440,15 @@ fn run_access(request: &RunRequest) -> AccessMode {
     }
 }
 
+/// Supervised Bots get live web search without changing their sandbox or command approvals.
+fn bot_web_search(request: &RunRequest, title_only: bool) -> Option<&'static str> {
+    (!title_only
+        && !request.orchestrates()
+        && request.is_bot_run()
+        && request.effective_access() == AccessMode::Supervised)
+        .then_some("live")
+}
+
 fn permissions(access: AccessMode, title_only: bool) -> (&'static str, SandboxLevel) {
     match access {
         _ if title_only => ("never", SandboxLevel::ReadOnly),
@@ -1449,6 +1458,13 @@ async fn run_session(session: Session) {
                 .expect("thread/start config overrides are an object")
                 .insert("features.code_mode".into(), true.into());
         }
+        if let Some(web_search) = bot_web_search(&request, title_only) {
+            p.entry("config")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("thread/start config overrides are an object")
+                .insert("web_search".into(), web_search.into());
+        }
         p.insert("approvalPolicy".into(), approval_policy.into());
         p.insert("sandbox".into(), sandbox_mode(sandbox).into());
         if let Some(reviewer) = reviewer(&request) {
@@ -2241,6 +2257,7 @@ async fn run_session(session: Session) {
                         &method,
                         &params,
                         run_access(&live),
+                        run_access(&live) == AccessMode::Supervised && live.is_bot_run(),
                         &request_input,
                         &request_slots,
                     );
@@ -2691,12 +2708,190 @@ fn approval_action(method: &str) -> crate::approval::Action {
     }
 }
 
+fn literal_command_words(command: &str) -> Option<Vec<String>> {
+    if command.is_empty() || command.len() > 4096 {
+        return None;
+    }
+    const UNQUOTED: &str = "_-./:@%+=,";
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut in_word = false;
+    let mut quote: Option<char> = None;
+    for ch in command.chars() {
+        match quote {
+            Some('\'') => {
+                if ch == '\'' {
+                    quote = None;
+                } else if ch.is_control() {
+                    return None;
+                } else {
+                    word.push(ch);
+                }
+            }
+            Some('"') => {
+                if ch == '"' {
+                    quote = None;
+                } else if matches!(ch, '$' | '`' | '\\') || ch.is_control() {
+                    return None;
+                } else {
+                    word.push(ch);
+                }
+            }
+            _ => match ch {
+                '\'' | '"' => {
+                    in_word = true;
+                    quote = Some(ch);
+                }
+                ' ' | '\t' => {
+                    if in_word {
+                        words.push(std::mem::take(&mut word));
+                        in_word = false;
+                    }
+                }
+                c if c.is_ascii_alphanumeric() || UNQUOTED.contains(c) => {
+                    in_word = true;
+                    word.push(c);
+                }
+                _ => return None,
+            },
+        }
+    }
+    if quote.is_some() {
+        return None;
+    }
+    if in_word {
+        words.push(word);
+    }
+    (!words.is_empty()).then_some(words)
+}
+
+fn sed_print_script(script: &str) -> bool {
+    script.contains('p')
+        && script
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '$' | ',' | ';' | 'p' | ' ' | '\t'))
+}
+
+fn is_sed_print_only(args: &[String]) -> bool {
+    let mut quiet = false;
+    let mut expressions = 0usize;
+    let mut i = 0usize;
+    while let Some(arg) = args.get(i) {
+        if !arg.starts_with('-') || arg == "-" {
+            break;
+        }
+        match arg.as_str() {
+            "--" => {
+                i += 1;
+                break;
+            }
+            "-n" | "--quiet" | "--silent" => {
+                quiet = true;
+                i += 1;
+            }
+            "-E" | "-r" | "-s" | "-u" | "--regexp-extended" | "--separate" | "--unbuffered" => {
+                i += 1;
+            }
+            "-e" | "--expression" => {
+                let Some(expression) = args.get(i + 1) else {
+                    return false;
+                };
+                if !sed_print_script(expression) {
+                    return false;
+                }
+                expressions += 1;
+                i += 2;
+            }
+            _ if !arg.starts_with("--")
+                && arg.len() > 1
+                && arg[1..].chars().all(|c| "nErsu".contains(c)) =>
+            {
+                quiet |= arg.contains('n');
+                i += 1;
+            }
+            _ => return false,
+        }
+    }
+    if expressions == 0 {
+        let Some(script) = args.get(i) else {
+            return false;
+        };
+        if !sed_print_script(script) {
+            return false;
+        }
+        expressions = 1;
+        i += 1;
+    }
+    let files = &args[i..];
+    quiet
+        && expressions > 0
+        && !files.is_empty()
+        && files.iter().all(|file| !file.is_empty() && !file.starts_with('-'))
+}
+
+/// The fixed literal read-only commands a Bot may run without a prompt. Shell syntax, writes,
+/// network commands and anything outside this list still asks the person.
+fn is_bot_read_command(command: &str) -> bool {
+    let Some(words) = literal_command_words(command) else {
+        return false;
+    };
+    let args = &words[1..];
+    let at = |index: usize| words.get(index).map(String::as_str);
+    match at(0) {
+        Some("cat" | "head" | "tail" | "ls" | "wc" | "grep") => true,
+        Some("sed") => is_sed_print_only(args),
+        Some("rg") => !args.iter().any(|arg| {
+            arg.as_str() == "-z"
+                || arg.as_str() == "--search-zip"
+                || arg.starts_with("--pre")
+                || arg.starts_with("--hostname-bin")
+        }),
+        Some("git") if at(1) == Some("log") => !words[2..].iter().any(|arg| {
+            matches!(
+                arg.as_str(),
+                "-c"
+                    | "--config"
+                    | "--ext-diff"
+                    | "--textconv"
+                    | "--no-textconv"
+                    | "--output"
+                    | "--show-signature"
+            ) || arg.starts_with("--config=")
+                || arg.starts_with("--ext-diff=")
+                || arg.starts_with("--output=")
+        }),
+        Some("gh") if at(1) == Some("pr") && at(2) == Some("list") => {
+            !words[3..]
+                .iter()
+                .any(|arg| {
+                    matches!(arg.as_str(), "--web" | "-w")
+                        || arg.starts_with("--web=")
+                        || arg.starts_with("-w=")
+                })
+        }
+        _ => false,
+    }
+}
+
+fn bot_read_approval(params: &Value) -> bool {
+    let plain = |key: &str| params.get(key).is_none_or(Value::is_null);
+    params.get("kind").and_then(Value::as_str).unwrap_or("command") == "command"
+        && plain("approvalId")
+        && plain("networkApprovalContext")
+        && plain("environmentId")
+        && params
+            .get("command")
+            .and_then(Value::as_str)
+            .is_some_and(is_bot_read_command)
+}
+
 fn handle_server_request(
     client: &RpcClient,
     id: Value,
     method: &str,
     params: &Value,
     access: AccessMode,
+    bot_reads: bool,
     request_input: &Arc<RequestInputFn>,
     slots: &Arc<tokio::sync::Semaphore>,
 ) {
@@ -2778,6 +2973,13 @@ fn handle_server_request(
             return;
         }
     };
+    if bot_reads
+        && method == "item/commandExecution/requestApproval"
+        && bot_read_approval(params)
+    {
+        client.respond(&id, reply(params, true));
+        return;
+    }
     if crate::approval::allowed_without_asking(access, approval_action(method)) {
         client.respond(&id, reply(params, true));
         return;
@@ -3042,6 +3244,104 @@ mod tests {
         assert_eq!(run_access(&request), AccessMode::Supervised);
         request.auto_approve = true;
         assert_eq!(run_access(&request), AccessMode::FullAccess);
+    }
+
+    #[test]
+    fn bot_runs_enable_live_web_search_without_raising_access() {
+        let mut request = run_request(AccessMode::Supervised, false);
+        assert_eq!(bot_web_search(&request, false), None);
+        request
+            .env
+            .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
+        assert_eq!(bot_web_search(&request, false), Some("live"));
+        assert_eq!(bot_web_search(&request, true), None, "titles keep web search off");
+
+        let mut full = request.clone();
+        full.access = AccessMode::FullAccess;
+        assert_eq!(bot_web_search(&full, false), None);
+
+        let mut nemo = request.clone();
+        nemo.env
+            .insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+        assert_eq!(bot_web_search(&nemo, false), None);
+    }
+
+    #[test]
+    fn bot_reads_allow_only_fixed_literal_commands() {
+        for command in [
+            "cat src/lib.rs",
+            "cat \"src/lib.rs\"",
+            "cat 'src/lib.rs'",
+            "head -n 40 README.md",
+            "tail -n 20 Cargo.lock",
+            "ls -la crates",
+            "wc -l crates/engine/src/bots.rs",
+            "grep -R routines crates/engine/src",
+            "rg routines crates/engine/src",
+            "rg -n \"fn main\" crates/engine/src",
+            "sed -n '1,200p' crates/engine/src/bots.rs",
+            "sed -nE '1,$p' crates/engine/src/bots.rs",
+            "git log --oneline -n 10",
+            "git log --format='%h %s' -n 5",
+            "gh pr list --limit 5 --json number,title",
+            "gh pr list --search \"author:@me\"",
+        ] {
+            assert!(is_bot_read_command(command), "{command}");
+        }
+        for command in [
+            "",
+            "rm -rf /tmp/x",
+            "git push",
+            "gh pr create",
+            "curl https://example.com",
+            "git log --output=/tmp/leak",
+            "git log --ext-diff -p",
+            "git log --show-signature -n 1",
+            "git log && rm -rf /tmp/x",
+            "git log; curl https://example.com",
+            "cat src/lib.rs > /tmp/x",
+            "cat $(rm -rf /tmp/x)",
+            "cat \"$(rm -rf /tmp/x)\"",
+            "cat \"`rm -rf /tmp/x`\"",
+            "sed -n '1p;e rm -rf /tmp/x' file",
+            "sed -n '1w /tmp/x' file",
+            "sed -i 's/a/b/' file",
+            "sed '1,200p' file",
+            "sed -n '1p' file -e 'e rm'",
+            "rg --pre rm pattern",
+            "rg --hostname-bin=rm pattern",
+            "rg --search-zip pattern",
+            "gh pr list --web",
+            "gh pr list -w",
+        ] {
+            assert!(!is_bot_read_command(command), "{command}");
+        }
+    }
+
+    #[test]
+    fn bot_read_approval_is_limited_to_plain_command_requests() {
+        let plain = json!({
+            "itemId": "c1",
+            "kind": "command",
+            "command": "git log --oneline -n 10",
+            "approvalId": null,
+            "networkApprovalContext": null,
+            "environmentId": null,
+        });
+        assert!(bot_read_approval(&plain));
+        for (key, value) in [
+            ("approvalId", json!("sandbox-retry")),
+            ("networkApprovalContext", json!({"host": "example.com"})),
+            ("environmentId", json!("remote")),
+            ("kind", json!("writeStdin")),
+        ] {
+            let mut changed = plain.clone();
+            changed[key] = value;
+            assert!(!bot_read_approval(&changed), "{key}");
+        }
+        let mut write = plain;
+        write["command"] = json!("rm -rf /tmp/x");
+        assert!(!bot_read_approval(&write));
     }
 
     #[test]

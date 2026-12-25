@@ -199,10 +199,16 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
     assert!(request.prompt.starts_with("[Helm routine]"));
     assert!(request.prompt.contains("This is Helm, not the person."));
     assert!(request.prompt.contains("Check for new pull requests."));
+    assert_eq!(
+        request.env.get(zeron_proto::bots::BOT_ENV).map(String::as_str),
+        Some("1"),
+        "a Bot's run is marked for its harness"
+    );
     let instructions = request.system_instructions.as_deref().unwrap();
     assert!(instructions.contains("You are Scout"));
     assert!(instructions.contains("Watch changes and tell the person what matters."));
     assert!(instructions.contains("exactly `(nothing new)`"));
+    assert!(instructions.contains("exactly `(waiting for you)`"));
     assert!(instructions.contains("You remember nothing yet."));
 
     let entries = core
