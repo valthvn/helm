@@ -54,7 +54,6 @@ fn nemo_may(method: &str, params: &Value) -> bool {
         | methods::CREATE_BOT
         | methods::CHANGE_BOT
         | methods::SET_BOT_PAUSED
-        | methods::DELETE_BOT
         | methods::LIST_ROUTINES
         | methods::ADD_ROUTINE
         | methods::CHANGE_ROUTINE
@@ -100,6 +99,9 @@ impl EngineRpc {
         };
         let nemo = chat.as_deref().is_some_and(zeron_proto::nemo::is_nemo_chat);
         let bot = chat.as_deref().is_some_and(is_bot_chat);
+        if method == methods::DELETE_BOT {
+            return Err(refused("Deleting a Bot is the person's decision"));
+        }
         if nemo && !nemo_may(method, &params) {
             return Err(refused("Nemo starts and follows tasks: it can't do this itself"));
         }
@@ -724,6 +726,11 @@ mod tests {
         with_caller(agent("nemo-1"), async { rpc.agent_gate(methods::LIST_BOTS, json!({})) })
             .await
             .unwrap();
+        assert!(with_caller(agent("nemo-1"), async {
+            rpc.agent_gate(methods::DELETE_BOT, json!({ "botId": "bot-1" }))
+        })
+        .await
+        .is_err());
         core.sessions.shutdown().await;
     }
 }

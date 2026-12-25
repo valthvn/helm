@@ -300,6 +300,11 @@ impl SessionsEngine {
                     .env
                     .insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
             }
+            if zeron_proto::bots::is_bot_chat(chat_id) {
+                request
+                    .env
+                    .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
+            }
             if let Some(path) = run_file.as_ref() {
                 request.env.insert(
                     zeron_proto::McpServer::RUN_FILE_ENV.into(),

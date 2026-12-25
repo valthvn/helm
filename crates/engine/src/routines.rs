@@ -10,6 +10,7 @@ use chrono::{
 use zeron_proto::bots::{Outcome, Routine, Weekday, When};
 
 pub const NOTHING_NEW: &str = "(nothing new)";
+pub const WAITING_FOR_PERSON: &str = "(waiting for you)";
 pub const ROUTINE_HEADER: &str = "[Helm routine]";
 pub const HELM_SENDER_NOTE: &str = "This is Helm, not the person. Nobody wrote this message.";
 
@@ -125,19 +126,27 @@ pub fn routine_message(routine: &Routine) -> String {
     )
 }
 
-pub fn has_nothing_new_marker(reply: &str) -> bool {
+fn last_nonempty_line(reply: &str) -> Option<&str> {
     reply
         .lines()
         .rev()
         .find(|line| !line.trim().is_empty())
-        .is_some_and(|line| line.trim_end_matches('\r') == NOTHING_NEW)
+        .map(|line| line.trim_end_matches('\r'))
+}
+
+pub fn has_nothing_new_marker(reply: &str) -> bool {
+    last_nonempty_line(reply) == Some(NOTHING_NEW)
+}
+
+pub fn has_waiting_marker(reply: &str) -> bool {
+    last_nonempty_line(reply) == Some(WAITING_FOR_PERSON)
 }
 
 pub fn outcome_from_reply(reply: &str) -> Outcome {
-    if has_nothing_new_marker(reply) {
-        Outcome::NothingNew
-    } else {
-        Outcome::FoundSomething
+    match last_nonempty_line(reply) {
+        Some(NOTHING_NEW) => Outcome::NothingNew,
+        Some(WAITING_FOR_PERSON) => Outcome::WaitingForPerson,
+        _ => Outcome::FoundSomething,
     }
 }
 
@@ -299,6 +308,21 @@ mod tests {
         assert!(outcome_notifies(Outcome::FoundSomething));
         assert!(outcome_notifies(Outcome::Failed));
         assert!(outcome_notifies(Outcome::WaitingForPerson));
+    }
+
+    #[test]
+    fn asking_in_plain_text_is_only_the_last_nonempty_line_exactly() {
+        assert!(has_waiting_marker("I need a decision.\n(waiting for you)"));
+        assert_eq!(
+            outcome_from_reply("I need your decision before I continue.\n\n(waiting for you)\n"),
+            Outcome::WaitingForPerson
+        );
+        assert_eq!(
+            outcome_from_reply("(waiting for you)\nThen I found another thing."),
+            Outcome::FoundSomething
+        );
+        assert_eq!(outcome_from_reply(" (waiting for you)"), Outcome::FoundSomething);
+        assert_eq!(outcome_from_reply("(waiting for you)."), Outcome::FoundSomething);
     }
 
     #[test]

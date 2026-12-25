@@ -299,6 +299,8 @@ impl EngineCore {
         let nemo = nemo::Nemo::open(profile.store_root());
         sessions.set_nemo(nemo.clone());
         sessions.set_doc_host(doc_host.clone());
+        let bot_post_data = data_dir.to_path_buf();
+        let bot_post_focus = viewport_focus.clone();
         let bots = bots::Bots::open(
             profile.store_root(),
             bots::Parts {
@@ -307,9 +309,18 @@ impl EngineCore {
                 workspace: workspace.clone(),
                 memory: memory.clone(),
                 data_dir: data_dir.to_path_buf(),
-                viewport_focus: viewport_focus.clone(),
+                post: Arc::new(move |title, body, session| {
+                    desktop_notify::post_for(
+                        &bot_post_data,
+                        &bot_post_focus,
+                        "bots",
+                        title,
+                        body,
+                        session,
+                    );
+                }),
             },
-        )?;
+        );
         sessions.set_bots(bots.clone());
         if !holds_work {
             match sessions.recover_stale() {

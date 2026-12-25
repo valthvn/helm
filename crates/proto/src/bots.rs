@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use crate::{HarnessId, ReasoningLevel};
 
 pub const BOT_CHAT_PREFIX: &str = "bot-";
+/// Marks a run as belonging to a Bot's own conversation.
+pub const BOT_ENV: &str = "HELM_ADE_BOT";
 pub const MIN_EVERY_MINUTES: u32 = 5;
 
 pub fn chat_id_for_bot(bot_id: &str) -> String {

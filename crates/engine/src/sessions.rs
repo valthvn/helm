@@ -888,6 +888,27 @@ impl SessionsEngine {
         self.inner.set_status(chat_id, status, true);
     }
 
+    #[cfg(test)]
+    pub(crate) fn seed_turn_result(
+        &self,
+        chat_id: &str,
+        completed_turn: Option<&str>,
+        status: SessionStatus,
+        outcome: Option<DoneStatus>,
+        out_of_quota: bool,
+    ) {
+        if out_of_quota {
+            lock(&self.inner.ran_out).insert(chat_id.to_owned());
+        }
+        self.inner.set_status_with_completion(
+            chat_id,
+            status,
+            false,
+            completed_turn.map(str::to_owned),
+            outcome,
+        );
+    }
+
     pub fn session_status(&self, chat_id: &str) -> Option<Session> {
         lock(&self.inner.statuses).get(chat_id).cloned()
     }
@@ -6293,6 +6314,11 @@ async fn drive_run(
                     wire_request
                         .env
                         .insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+                }
+                if is_bot_chat(&chat_id) {
+                    wire_request
+                        .env
+                        .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
                 }
                 if let Some(path) = verified_run_file.as_ref() {
                     wire_request.env.insert(
