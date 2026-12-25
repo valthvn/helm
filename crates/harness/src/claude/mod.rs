@@ -309,8 +309,9 @@ fn strictness(mode: &str) -> u8 {
 }
 
 const EDIT_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-/// Fixed read-only tools a Bot may use without a prompt in its Supervised run. Everything else still asks.
-const BOT_READ_TOOLS: &str = "Read,Glob,Grep,WebFetch,WebSearch";
+/// Web tools a Bot may use without a prompt in its Supervised run. File reads stay within the
+/// working directory by Claude Code's default, and outside it they ask.
+const BOT_READ_TOOLS: &str = "WebSearch,WebFetch";
 
 fn bot_read_tools(request: &RunRequest) -> Option<&'static str> {
     (request.is_bot_run()
@@ -454,8 +455,26 @@ impl ClaudeHarness {
             args.extend(["--effort".into(), effort.into()]);
         }
         args.extend(["--permission-mode".into(), permission_mode(request).into()]);
+        let mut denied = Vec::new();
         if let Some(tools) = bot_read_tools(request) {
             args.push(format!("--allowedTools={tools}"));
+            denied.extend([
+                "Read(.env)",
+                "Read(.env.*)",
+                "Read(*.pem)",
+                "Read(*.key)",
+            ]);
+        }
+        if request.disable_native_subagents
+            || request
+                .mcp
+                .as_ref()
+                .is_some_and(zeron_proto::McpServer::side_chats_only)
+        {
+            denied.extend(["Agent", "Task", "Workflow"]);
+        }
+        if !denied.is_empty() {
+            args.push(format!("--disallowedTools={}", denied.join(",")));
         }
         if request.auto_approve {
             args.push(if request.plan {
@@ -554,14 +573,6 @@ impl ClaudeHarness {
                     .is_some_and(McpServer::waits_on_background)
             {
                 cmd.args(["--append-system-prompt", WAIT_ON_BACKGROUND_NOTE]);
-            }
-            if request.disable_native_subagents
-                || request
-                    .mcp
-                    .as_ref()
-                    .is_some_and(|mcp| mcp.side_chats_only())
-            {
-                cmd.arg("--disallowedTools=Agent,Task,Workflow");
             }
         }
         if !request.cwd.is_empty() {
@@ -2670,7 +2681,15 @@ mod access_tests {
             .env
             .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
         let args = ClaudeHarness::launch_args(&supervised);
-        assert!(args.contains(&format!("--allowedTools={BOT_READ_TOOLS}")));
+        assert!(args.contains(&"--allowedTools=WebSearch,WebFetch".to_string()));
+        assert!(args.contains(
+            &"--disallowedTools=Read(.env),Read(.env.*),Read(*.pem),Read(*.key)".to_string()
+        ));
+        let allowed = args
+            .iter()
+            .find(|arg| arg.starts_with("--allowedTools"))
+            .unwrap();
+        assert!(!allowed.contains("Read") && !allowed.contains("Glob") && !allowed.contains("Grep"));
         assert!(args.windows(2).any(|pair| {
             pair[0] == "--permission-mode" && pair[1] == "default"
         }));
@@ -2685,7 +2704,7 @@ mod access_tests {
         assert!(
             !ClaudeHarness::launch_args(&full)
                 .iter()
-                .any(|arg| arg.starts_with("--allowedTools"))
+                .any(|arg| arg.starts_with("--allowedTools") || arg.contains("Read(."))
         );
     }
 

@@ -6319,6 +6319,14 @@ async fn drive_run(
                     wire_request
                         .env
                         .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
+                    if let Some(config) =
+                        inner.bots.get().and_then(crate::bots::Bots::ripgrep_config)
+                    {
+                        wire_request.env.insert(
+                            crate::bots::RIPGREP_CONFIG_ENV.into(),
+                            config.to_string_lossy().into_owned(),
+                        );
+                    }
                 }
                 if let Some(path) = verified_run_file.as_ref() {
                     wire_request.env.insert(

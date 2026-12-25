@@ -24,6 +24,10 @@ const MOST_FACE: usize = 64;
 const MOST_MISSION: usize = 8_000;
 const MOST_INSTRUCTION: usize = 16_000;
 const ROUTINE_MESSAGE_PREFIX: &str = "routine-";
+pub(crate) const RIPGREP_CONFIG_ENV: &str = "RIPGREP_CONFIG_PATH";
+const RIPGREP_CONFIG_FILE: &str = "bot-ripgrep.conf";
+const RIPGREP_EXCLUDES: &str =
+    "--iglob=!.env\n--iglob=!.env.*\n--iglob=!*.pem\n--iglob=!*.key\n";
 
 #[derive(Clone)]
 pub struct Parts {
@@ -66,6 +70,7 @@ impl State {
 pub struct Bots {
     inner: Arc<Inner>,
     scheduler: Arc<Mutex<Option<JoinHandle<()>>>>,
+    ripgrep_config: Option<PathBuf>,
 }
 
 struct Inner {
@@ -133,6 +138,21 @@ fn load(path: &Path) -> Result<State, EngineError> {
             let aside = set_aside(path)?;
             tracing::error!(%error, path = %aside.display(), "the Bots file couldn't be read; set aside");
             Ok(State::default())
+        }
+    }
+}
+
+fn write_ripgrep_config(store_root: &Path) -> Option<PathBuf> {
+    let path = store_root.join(RIPGREP_CONFIG_FILE);
+    let wanted = RIPGREP_EXCLUDES.as_bytes();
+    if std::fs::read(&path).ok().as_deref() == Some(wanted) {
+        return Some(path);
+    }
+    match crate::private_file::write_private_atomic(&path, wanted) {
+        Ok(()) => Some(path),
+        Err(error) => {
+            tracing::warn!(%error, path = %path.display(), "a Bot ripgrep config couldn't be written");
+            None
         }
     }
 }
@@ -239,6 +259,7 @@ impl Bots {
             }
         };
         let changed = watch::channel(state.snapshot()).0;
+        let ripgrep_config = write_ripgrep_config(store_root);
         Self {
             inner: Arc::new(Inner {
                 path,
@@ -249,7 +270,12 @@ impl Bots {
                 running: Mutex::default(),
             }),
             scheduler: Arc::new(Mutex::new(None)),
+            ripgrep_config,
         }
+    }
+
+    pub(crate) fn ripgrep_config(&self) -> Option<&Path> {
+        self.ripgrep_config.as_deref()
     }
 
     pub fn snapshot(&self) -> BotsSnapshot {
@@ -900,18 +926,14 @@ impl Inner {
         }
         let instruction: String = routine.instruction.chars().take(180).collect();
         let (key, english) = match outcome {
-            Outcome::FoundSomething => (
-                "bot_found_title",
-                format!("{} found something", bot.name),
-            ),
-            Outcome::Failed => ("bot_failed_title", format!("{} couldn't finish", bot.name)),
-            Outcome::WaitingForPerson => (
-                "bot_waiting_title",
-                format!("{} needs your answer", bot.name),
-            ),
+            Outcome::FoundSomething => ("bot_found_title", "{name} found something"),
+            Outcome::Failed => ("bot_failed_title", "{name} couldn't finish"),
+            Outcome::WaitingForPerson => ("bot_waiting_title", "{name} needs your answer"),
             Outcome::NothingNew => return,
         };
-        let title = crate::desktop_notify::Words::read(&self.parts.data_dir).say(key, &english);
+        let title = crate::desktop_notify::Words::read(&self.parts.data_dir)
+            .say(key, english)
+            .replace("{name}", &bot.name);
         (self.parts.post)(&title, &instruction, Some(&bot.chat_id));
     }
 
@@ -2374,7 +2396,7 @@ mod tests {
         let data = temp.path().join("data");
         std::fs::write(
             data.join("ui-settings.json"),
-            r#"{"notificationWords":{"bot_found_title":"Routine found it","bot_failed_title":"Routine failed","bot_waiting_title":"Routine needs you"}}"#,
+            r#"{"notificationWords":{"bot_found_title":"{name} a trouvé quelque chose","bot_failed_title":"{name} n'a pas pu finir","bot_waiting_title":"{name} attend votre réponse"}}"#,
         )
         .unwrap();
         let posted: Arc<Mutex<Vec<(String, String, Option<String>)>>> = Arc::default();
@@ -2418,7 +2440,11 @@ mod tests {
             .collect();
         assert_eq!(
             titles,
-            ["Routine found it", "Routine failed", "Routine needs you"]
+            [
+                "Scout a trouvé quelque chose",
+                "Scout n'a pas pu finir",
+                "Scout attend votre réponse"
+            ]
         );
         core.shutdown().await;
     }

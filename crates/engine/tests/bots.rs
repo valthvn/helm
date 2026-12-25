@@ -254,3 +254,98 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
 
     core.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_projectless_bot_runs_in_its_scratch_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let stage = Arc::new(Stage::default());
+    let registry = HarnessRegistry::new();
+    registry.register(Arc::new(Scripted {
+        stage: Arc::clone(&stage),
+    }));
+    let core = EngineCore::assemble(
+        &temp.path().join("data"),
+        Arc::new(registry),
+        HarnessId::Codex,
+    )
+    .unwrap();
+    core.sessions.set_no_ipc_port();
+    let rpc = core.rpc_service();
+    let bot = value(
+        rpc.handle(
+            methods::CREATE_BOT,
+            json!({
+                "name": "Scout",
+                "face": "scout",
+                "mission": "Watch changes and tell the person what matters.",
+                "harness": "codex"
+            }),
+        )
+        .await
+        .unwrap(),
+    );
+    let bot_id = bot["id"].as_str().unwrap();
+    let chat_id = bot["chatId"].as_str().unwrap();
+    let routine = value(
+        rpc.handle(
+            methods::ADD_ROUTINE,
+            json!({
+                "botId": bot_id,
+                "instruction": "Check.",
+                "when": { "kind": "every", "minutes": 5 },
+                "enabled": true
+            }),
+        )
+        .await
+        .unwrap(),
+    );
+    let routine_id = routine["id"].as_str().unwrap();
+    let mut changes = core.bots.watch();
+    changes.borrow_and_update();
+    value(
+        rpc.handle(methods::RUN_ROUTINE_NOW, json!({ "routineId": routine_id }))
+            .await
+            .unwrap(),
+    );
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let snapshot = changes.borrow_and_update().clone();
+            if snapshot.routines.iter().any(|routine| routine.last_run.is_some()) {
+                return snapshot;
+            }
+            changes.changed().await.unwrap();
+        }
+    })
+    .await
+    .expect("the projectless Routine runs");
+
+    let requests = stage.requests.lock().unwrap();
+    let request = &requests[0];
+    let cwd = std::path::Path::new(&request.cwd);
+    let scratch_root = temp.path().join("data").join("scratch");
+    assert!(
+        cwd.starts_with(&scratch_root),
+        "{} isn't in {}",
+        cwd.display(),
+        scratch_root.display()
+    );
+    assert!(cwd.is_dir(), "the scratch folder exists");
+    let excludes = std::fs::read_to_string(
+        request
+            .env
+            .get("RIPGREP_CONFIG_PATH")
+            .expect("Bot ripgrep exclusions"),
+    )
+    .unwrap();
+    for rule in ["--iglob=!.env", "--iglob=!.env.*", "--iglob=!*.pem", "--iglob=!*.key"] {
+        assert!(excludes.lines().any(|line| line == rule), "{rule}: {excludes}");
+    }
+    let chat = core.workspace.chat(chat_id).unwrap().unwrap();
+    let virtual_cwd = chat.cwd.as_deref().unwrap();
+    assert!(zeron_proto::projectless::is_scratch_cwd(virtual_cwd), "{virtual_cwd}");
+    assert_eq!(
+        virtual_cwd.rsplit('/').next(),
+        cwd.file_name().and_then(|name| name.to_str())
+    );
+    core.shutdown().await;
+}
