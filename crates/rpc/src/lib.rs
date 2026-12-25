@@ -317,6 +317,20 @@ pub fn agent_allowed(method: &str) -> bool {
             | methods::KEEP_TASK
             | methods::DISCARD_TASK
             | methods::PUSH_PROJECT
+            | methods::LIST_BOTS
+            | methods::WATCH_BOTS
+            | methods::CREATE_BOT
+            | methods::CHANGE_BOT
+            | methods::SET_BOT_PAUSED
+            | methods::DELETE_BOT
+            | methods::LIST_ROUTINES
+            | methods::ADD_ROUTINE
+            | methods::CHANGE_ROUTINE
+            | methods::SET_ROUTINE_ENABLED
+            | methods::DELETE_ROUTINE
+            | methods::RUN_ROUTINE_NOW
+            | methods::BOT_REMEMBER
+            | methods::BOT_FORGET
             | methods::RUN_COMMAND
             | methods::READ_COMMAND_OUTPUT
             | methods::STOP_COMMAND

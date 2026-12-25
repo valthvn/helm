@@ -713,6 +713,7 @@ async fn nemo_creates_lists_and_looks_after_bots_with_routines() {
         )
         .await;
     let bot_id = created["id"].as_str().unwrap().to_owned();
+    let bot_chat_id = ship.core.bots.bot(&bot_id).unwrap().chat_id;
     assert_eq!(created["name"], "Scout");
     assert_eq!(created["mission"], "Watch the site for changes.");
     assert_eq!(created["project"], "site");
@@ -797,7 +798,7 @@ async fn nemo_creates_lists_and_looks_after_bots_with_routines() {
     ship.until("the Bot message ends", |s| {
         s.core
             .sessions
-            .session_status(&created["chatId"].as_str().unwrap().to_owned())
+            .session_status(&bot_chat_id)
             .is_some_and(|session| session.status == SessionStatus::Idle)
     })
     .await;
@@ -920,7 +921,7 @@ async fn deleting_a_bot_waits_for_the_person_and_obeys_them() {
         .uses("create_bot", json!({ "name": "Scout", "mission": "Watch the site." }))
         .await;
     let bot_id = created["id"].as_str().unwrap().to_owned();
-    let chat_id = created["chatId"].as_str().unwrap().to_owned();
+    let chat_id = ship.core.bots.bot(&bot_id).unwrap().chat_id;
 
     let asked = ship.uses("delete_bot", json!({ "bot": bot_id })).await;
     assert_eq!(asked["deleted"], false, "{asked}");
@@ -967,12 +968,24 @@ async fn a_frequent_routine_waits_for_the_person() {
     assert_eq!(approval.title, "Scout");
     assert!(approval.detail.as_deref().unwrap().contains("Every 10 minutes"), "{approval:?}");
     ship.answer(&approval.id, false).await.unwrap();
+    ship.until("Nemo is told the frequent Routine was refused", |s| {
+        s.told()
+            .iter()
+            .any(|(_, _, body)| body.contains("may not run a Routine more often than every 30 minutes"))
+    })
+    .await;
     assert_eq!(ship.uses("list_bots", json!({})).await["total"], 0);
 
     ship.uses("create_bot", frequent).await;
     let approval = ship.asked().pop().unwrap();
     assert_eq!(approval.what, Asking::FrequentRoutine);
     ship.answer(&approval.id, true).await.unwrap();
+    ship.until("Nemo is told the frequent Routine was allowed", |s| {
+        s.told()
+            .iter()
+            .any(|(_, _, body)| body.contains("agreed to run a Routine more often than every 30 minutes"))
+    })
+    .await;
     let listed = ship.uses("list_bots", json!({})).await;
     assert_eq!(listed["total"], 1, "{listed}");
     let bot_id = listed["bots"][0]["id"].as_str().unwrap().to_owned();
