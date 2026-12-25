@@ -20,8 +20,6 @@ M.TITLE = "Appearance"
 search.index(M.ID, ui.t("settings.appearance.title"), ui.t("settings.appearance.terms"), {
 	{ key = "scheme", title = ui.t("settings.appearance.scheme.label"), about = ui.t("settings.appearance.scheme.description"), terms = ui.t("settings.appearance.scheme.terms") },
 	{ key = "backdrop", title = ui.t("settings.appearance.backdrop.label"), about = ui.t("settings.appearance.backdrop.description"), terms = ui.t("settings.appearance.backdrop.terms") },
-	{ key = "accent", title = ui.t("settings.appearance.accent.label"), terms = ui.t("settings.appearance.accent.terms") },
-	{ key = "accent_own", title = ui.t("settings.appearance.accent.own"), about = ui.t("settings.appearance.accent.own_description"), terms = ui.t("settings.appearance.accent.terms") },
 	{ key = "reduce_motion", title = ui.t("settings.appearance.reduce_motion.label"), about = ui.t("settings.appearance.reduce_motion.description"), section = ui.t("settings.appearance.motion"), terms = ui.t("settings.appearance.reduce_motion.terms") },
 	{ key = "glass", title = ui.t("settings.appearance.glass.label"), about = ui.t("settings.appearance.glass.description"), terms = ui.t("settings.appearance.glass.terms") },
 	{ key = "interface_font", title = ui.t("settings.appearance.interface_font.label"), about = ui.t("settings.appearance.interface_font.description"), section = ui.t("settings.appearance.fonts"), terms = ui.t("settings.appearance.interface_font.terms") },
@@ -248,10 +246,6 @@ local function adjust_dialog(): Node
 	}
 end
 
-local function own_accent(): boolean
-	return ds.look.find(ds.look.accent:get()).own == true
-end
-
 local pick = ui.state("settings_wallpaper_pick", nil :: string?)
 ui.effect(function()
 	local now = if appearance.provider:get() then nil else appearance.wallpaper:get()
@@ -291,34 +285,10 @@ function M.view(): Node
 						} :: any,
 					},
 				}),
-				row("accent", {
-					label = ui.t("settings.appearance.accent.label"),
-					description = function(): string
-						return ds.look.find(ds.look.accent:get()).label
-					end,
-					control = ds.AppearancePicker.Accents { value = ds.look.accent },
-				}),
-				later(own_accent, row("accent_own", {
-					label = ui.t("settings.appearance.accent.own"),
-					description = function(): string
-						local mine = ds.look.hex(ds.look.accent:get())
-						local worn = if mine then ds.look.fitted(mine) else nil
-						if worn and worn ~= mine then
-							return ui.t("settings.appearance.accent.own_adjusted", { color = worn }):get()
-						end
-						return ui.t("settings.appearance.accent.own_description"):get()
-					end,
-					control = ds.AppearancePicker.Own { value = ds.look.accent },
-				})),
 				row("glass", {
 					label = ui.t("settings.appearance.glass.label"),
 					description = ui.t("settings.appearance.glass.description"),
 					control = ds.Switch { value = material.frosted, label = ui.t("settings.appearance.glass.label") },
-				}),
-				row("accented", {
-					label = ui.t("settings.appearance.accented.label"),
-					description = ui.t("settings.appearance.accented.description"),
-					control = ds.Switch { value = ds.look.accented, label = ui.t("settings.appearance.accented.label") },
 				}),
 			},
 		},

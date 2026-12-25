@@ -306,30 +306,7 @@
       "frosted": "Frosted",
       "opaque": "Opaque",
       "frosted_hint": "The desktop shows through, softly.",
-      "opaque_hint": "Solid surfaces throughout.",
-      "accent": "Accent",
-      "hue": "Hue",
-      "hex": "Color as #RRGGBB",
-      "hex_wrong": "Six digits or letters A to F"
-    },
-    "look": {
-      "accent": {
-        "default": "Helm’s own",
-        "orange": "Orange",
-        "amber": "Amber",
-        "green": "Green",
-        "cyan": "Cyan",
-        "blue": "Blue",
-        "pink": "Pink",
-        "violet": "Violet",
-        "yellow": "Yellow",
-        "lime": "Lime",
-        "teal": "Teal",
-        "indigo": "Indigo",
-        "fuchsia": "Fuchsia",
-        "red": "Red",
-        "own": "Your own"
-      }
+      "opaque_hint": "Solid surfaces throughout."
     },
     "shortcut_recorder": {
       "none": "None",
@@ -1302,23 +1279,11 @@
         "light": "Light",
         "dark": "Dark"
       },
-      "accent": {
-        "label": "Accent color",
-        "terms": "tint highlight swatch colour",
-        "own": "Your own color",
-        "own_description": "Slide to a hue, or write a color as #RRGGBB.",
-        "own_adjusted": "Worn as {color} here, to stay readable."
-      },
       "reduce_motion": {
         "label": "Reduce motion",
         "terms": "animation accessibility movement fade spring",
         "system_on": "On while your computer's Reduce motion is on: moves land at once and fades stay short.",
         "description": "Moves land at once and fades stay short. On whenever your computer's Reduce motion is on."
-      },
-      "accented": {
-        "label": "Accent color throughout",
-        "terms": "accent colour color links dots highlights colorful tint",
-        "description": "Links, the working dot, find highlights, @files, list markers, quotes and inline code use your accent color."
       },
       "glass": {
         "label": "Frosted glass",

@@ -306,30 +306,7 @@
       "frosted": "毛玻璃",
       "opaque": "不透明",
       "frosted_hint": "柔和地透出桌面。",
-      "opaque_hint": "所有表面均不透明。",
-      "accent": "强调色",
-      "hue": "色相",
-      "hex": "颜色（#RRGGBB）",
-      "hex_wrong": "六位数字或字母 A 到 F"
-    },
-    "look": {
-      "accent": {
-        "default": "Helm 默认",
-        "orange": "橙色",
-        "amber": "琥珀色",
-        "green": "绿色",
-        "cyan": "青色",
-        "blue": "蓝色",
-        "pink": "粉色",
-        "violet": "紫色",
-        "yellow": "黄色",
-        "lime": "青柠",
-        "teal": "蓝绿",
-        "indigo": "靛蓝",
-        "fuchsia": "洋红",
-        "red": "红色",
-        "own": "自定义"
-      }
+      "opaque_hint": "所有表面均不透明。"
     },
     "shortcut_recorder": {
       "none": "无",
@@ -1302,23 +1279,11 @@
         "light": "浅色",
         "dark": "深色"
       },
-      "accent": {
-        "label": "强调色",
-        "terms": "色调 高亮 颜色 tint highlight swatch colour",
-        "own": "自定义颜色",
-        "own_description": "滑动选择色相，或以 #RRGGBB 输入颜色。",
-        "own_adjusted": "为保持可读，这里显示为 {color}。"
-      },
       "reduce_motion": {
         "label": "减弱动态效果",
         "terms": "动画 辅助功能 动态 淡入淡出 animation accessibility movement fade spring",
         "system_on": "电脑的“减弱动态效果”开启时启用：移动立即完成，淡入淡出时间缩短。",
         "description": "移动立即完成，淡入淡出时间缩短。电脑的“减弱动态效果”开启时始终启用。"
-      },
-      "accented": {
-        "label": "全局强调色",
-        "terms": "强调色 颜色 链接 圆点 高亮 accent color",
-        "description": "链接、工作中的圆点、查找高亮、@ 文件、列表标记、引用和行内代码使用强调色。"
       },
       "glass": {
         "label": "毛玻璃",

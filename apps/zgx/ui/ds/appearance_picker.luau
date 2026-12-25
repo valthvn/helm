@@ -1,16 +1,12 @@
 local Settings = require("@self/settings")
 local Segmented = require("@self/segmented")
 local control = require("@self/control")
-local look = require("@self/look")
 local locale = require("@self/locale")
 local palettes = require("@self/palettes")
-local Slider = require("@self/slider")
-local TextField = require("@self/text_field")
 
 export type Props = {
 	scheme: State<string>,
 	frosted: State<boolean>,
-	accent: State<string>,
 }
 
 local CARD_W = 152
@@ -21,7 +17,7 @@ local SIDE_W = 44
 local SIDE_ROW = 10
 local COMPOSER = 14
 
-local function miniature(on_dark: boolean, chosen_ink: () -> string): Node
+local function miniature(on_dark: boolean): Node
 	local function line(w: string): Node
 		return ui.div { h = 4, w = w, shrink = 0, rounded = "$radius.full", bg = "$border.strong" }
 	end
@@ -76,32 +72,32 @@ local function miniature(on_dark: boolean, chosen_ink: () -> string): Node
 					w = COMPOSER - 2 * 3,
 					h_full = true,
 					rounded = "$radius.full",
-					bg = chosen_ink,
+					bg = "$accent",
 				},
 			},
 		},
 	}
 end
 
-local function halves(chosen_ink: () -> string): Node
+local function halves(): Node
 	local half = PREVIEW_W / 2
 	return ui.row {
 		w = PREVIEW_W,
 		h = PREVIEW_H,
 		shrink = 0,
-		ui.div { w = half, h_full = true, shrink = 0, relative = true, overflow = "hidden", ui.div { absolute = true, left = 0, top = 0, miniature(true, chosen_ink) } },
-		ui.div { w = half, h_full = true, shrink = 0, relative = true, overflow = "hidden", ui.div { absolute = true, left = -half, top = 0, miniature(false, chosen_ink) } },
+		ui.div { w = half, h_full = true, shrink = 0, relative = true, overflow = "hidden", ui.div { absolute = true, left = 0, top = 0, miniature(true) } },
+		ui.div { w = half, h_full = true, shrink = 0, relative = true, overflow = "hidden", ui.div { absolute = true, left = -half, top = 0, miniature(false) } },
 	}
 end
 
-local function scheme_card(scheme: State<string>, chosen_ink: () -> string, value: string, label: string | Message): Node
+local function scheme_card(scheme: State<string>, value: string, label: string | Message): Node
 	local function on(): boolean
 		return scheme:get() == value
 	end
 	local function pick()
 		scheme:set(value)
 	end
-	local preview = if value == "system" then halves(chosen_ink) else miniature(value == "dark", chosen_ink)
+	local preview = if value == "system" then halves() else miniature(value == "dark")
 	return ui.column {
 		role = "radio",
 		checked = on,
@@ -154,171 +150,17 @@ local function scheme_card(scheme: State<string>, chosen_ink: () -> string, valu
 			bottom = -1,
 			rounded = "$radius.xl",
 			border = 2,
-			border_color = chosen_ink,
+			border_color = "$accent",
 			pointer_events = "none",
 			opacity = ui.tween(ui.computed(function(): number
 				return if on() then 1 else 0
 			end), { duration = 140 }),
 		},
-	}
-end
-
-local SWATCH = 16
-local RING = 24
-local RAINBOW = { angle = 135, stops = { "#f9837b", "#e9a64b", "#73c580", "#74acfe", "#ad98fe", "#ec83b7" } }
-local function dot(on: () -> boolean, pick: () -> (), label: () -> string, fill: { [string]: any }): Node
-	return ui.row {
-		role = "radio",
-		checked = on,
-		label = label,
-		focusable = true,
-		cursor = "pointer",
-		relative = true,
-		w = RING,
-		h = RING,
-		shrink = 0,
-		items = "center",
-		justify = "center",
-		rounded = "$radius.full",
-		focus = control.ring,
-		on_click = pick,
-		on_key = function(e)
-			if e.key == " " or e.key == "Enter" then
-				pick()
-				return true
-			end
-			return false
-		end,
-		ui.div {
-			w = SWATCH,
-			h = SWATCH,
-			rounded = "$radius.full",
-			bg = fill.bg,
-			gradient = fill.gradient,
-		},
-		ui.div {
-			absolute = true,
-			left = 0,
-			top = 0,
-			right = 0,
-			bottom = 0,
-			rounded = "$radius.full",
-			border = 2,
-			border_color = "$text.secondary",
-			pointer_events = "none",
-			opacity = ui.tween(ui.computed(function(): number
-				return if on() then 1 else 0
-			end), { duration = 140 }),
-		},
-	}
-end
-
-local function swatch(accent: State<string>, a: look.Accent): Node
-	return dot(function(): boolean
-		return accent:get() == a.value
-	end, function()
-		accent:set(a.value)
-	end, function(): string
-		return a.label
-	end, { bg = look.ink(a) })
-end
-
--- The person's own colour: the last one they made, taken up again.
-local function own_swatch(accent: State<string>): Node
-	return dot(function(): boolean
-		return look.find(accent:get()).own == true
-	end, function()
-		if not look.find(accent:peek()).own then
-			accent:set(look.own:peek())
-		end
-	end, function(): string
-		return locale.s("ds.look.accent.own")
-	end, { gradient = RAINBOW })
-end
-
-local HUES: { string } = {}
-for i = 0, 6 do
-	HUES[i + 1] = look.of_hue(i * 60)
-end
--- Any colour: slide for its hue, or write it.
-local function own(accent: State<string>): Node
-	local start = look.hex(accent:peek()) or look.own:peek()
-	local hue = ui.use_state(look.hue(start))
-	local typed = ui.use_state(start)
-	local wrong = ui.use_state(false)
-	local function wear(hex: string)
-		look.own:set(hex)
-		accent:set(hex)
-	end
-	return ui.row {
-		id = "accent-own",
-		shrink = 0,
-		items = "center",
-		gap = "$space.3",
-		ui.column {
-			w = 200,
-			shrink = 0,
-			gap = "$space.1",
-			Slider {
-				value = hue,
-				min = 0,
-				max = 359,
-				step = 1,
-				w_full = true,
-				label = locale.t("ds.appearance_picker.hue"),
-				on_change = function(v: number)
-					local hex = look.of_hue(v)
-					typed:set(hex)
-					wrong:set(false)
-					wear(hex)
-				end,
-			},
-			ui.div { w_full = true, h = 4, rounded = "$radius.full", gradient = { angle = 90, stops = HUES }, aria_hidden = true },
-		},
-		TextField {
-			value = typed,
-			name = locale.t("ds.appearance_picker.hex"),
-			placeholder = "#e0a83c",
-			w = 104,
-			select_on_focus = true,
-			error = function(): string?
-				return if wrong:get() then locale.s("ds.appearance_picker.hex_wrong") else nil
-			end,
-			on_commit = function(text: string)
-				local hex = look.hex(text)
-				wrong:set(hex == nil)
-				if hex then
-					typed:set(hex)
-					hue:set(look.hue(hex))
-					wear(hex)
-				end
-			end,
-		},
-	}
-end
-
-local function accents(accent: State<string>): Node
-	local swatches: { Node } = {}
-	for _, a in look.ACCENTS do
-		table.insert(swatches, swatch(accent, a))
-	end
-	table.insert(swatches, own_swatch(accent))
-	return ui.row {
-		role = "radiogroup",
-		label = locale.t("ds.appearance_picker.accent"),
-		items = "center",
-		flex_wrap = true,
-		justify = "end",
-		max_w = 8 * RING,
-		table.unpack(swatches),
 	}
 end
 
 local function picker(props: Props): Node
-	local scheme, frosted, accent = props.scheme, props.frosted, props.accent
-	local function chosen_ink(): string
-		return look.ink(look.find(accent:get()))
-	end
+	local scheme, frosted = props.scheme, props.frosted
 	return ui.column {
 		w_full = true,
 		gap = "$space.3",
@@ -327,9 +169,9 @@ local function picker(props: Props): Node
 			gap = "$space.3",
 			role = "radiogroup",
 			label = locale.t("ds.appearance_picker.color_scheme"),
-			scheme_card(scheme, chosen_ink, "system", locale.t("ds.appearance_picker.scheme.system")),
-			scheme_card(scheme, chosen_ink, "light", locale.t("ds.appearance_picker.scheme.light")),
-			scheme_card(scheme, chosen_ink, "dark", locale.t("ds.appearance_picker.scheme.dark")),
+			scheme_card(scheme, "system", locale.t("ds.appearance_picker.scheme.system")),
+			scheme_card(scheme, "light", locale.t("ds.appearance_picker.scheme.light")),
+			scheme_card(scheme, "dark", locale.t("ds.appearance_picker.scheme.dark")),
 		},
 		Settings.Group {
 			Settings.Row {
@@ -347,26 +189,8 @@ local function picker(props: Props): Node
 					},
 				},
 			},
-			Settings.Row {
-				label = locale.t("ds.appearance_picker.accent"),
-				description = function()
-					return look.find(accent:get()).label
-				end,
-				control = accents(accent),
-			},
 		},
 	}
 end
 
-return setmetatable({
-	Accents = function(p: { value: State<string> }): Node
-		return accents(p.value)
-	end,
-	Own = ui.component(function(p: { value: State<string> }): Node
-		return own(p.value)
-	end),
-}, {
-	__call = function(_: any, props: Props): Node
-		return picker(props)
-	end,
-})
+return ui.component(picker)
