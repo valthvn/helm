@@ -15,6 +15,7 @@ use crate::transcript::{RenderOptions, RenderedMessage, render_entries};
 use crate::zeron::{Delegation, HarnessInfo, TranscriptFollow, TurnOutcome, Zeron, session_for, short};
 
 mod commands;
+mod bot;
 mod delegation;
 mod mcp_servers;
 mod nemo;
@@ -1089,6 +1090,9 @@ impl Tools {
         let waits = self.waits_on_background();
         let has_pool = self.pool.is_some() && self.allows_external_pool_calls();
         let mut tools = catalog();
+        if self.is_bot() {
+            tools.extend(bot::catalog());
+        }
         delegation::adapt(&mut tools, self.delegation());
         tools
             .into_iter()
@@ -1185,6 +1189,9 @@ impl Tools {
     pub async fn call(&self, name: &str, args: Value) -> Result<Value, String> {
         if self.is_nemo() {
             return Box::pin(self.nemo_call(name, args)).await;
+        }
+        if self.is_bot() && matches!(name, bot::REMEMBER | bot::FORGET) {
+            return self.bot_call(name, args).await;
         }
         let result = match name {
             ZERON_DISCOVER => return Box::pin(self.zeron_discover(args)).await,
@@ -2619,6 +2626,10 @@ mod tests {
                         .push((method.to_owned(), params.clone()));
                     RpcReply::Value(json!({ "id": "img:1", "name": params["name"] }))
                 }
+                methods::BOT_REMEMBER | methods::BOT_FORGET => {
+                    self.writes.lock().unwrap().push((method.to_owned(), params));
+                    RpcReply::Value(json!({ "changed": true }))
+                }
                 methods::MUTATE | methods::QUEUE_COMMAND | methods::QUEUE_MESSAGE => {
                     self.writes
                         .lock()
@@ -2673,6 +2684,27 @@ mod tests {
         assert!(tools.has(COMPUTER_STATS));
         assert_eq!(tools.call(COMPUTER_STATS, json!({})).await.unwrap(), stats, "nulls kept");
         assert_eq!(world.reads.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn bot_memory_tools_belong_only_to_a_bot_conversation() {
+        let world = Arc::new(World::default());
+        let ordinary = tools(
+            world.clone(),
+            Origin { chat_id: Some("task-1".into()), ..Default::default() },
+        );
+        assert!(!ordinary.has("remember") && !ordinary.has("forget"));
+
+        let bot = tools(
+            world.clone(),
+            Origin { chat_id: Some("bot-1".into()), ..Default::default() },
+        );
+        assert!(bot.has("remember") && bot.has("forget"));
+        let changed = bot.call("remember", json!({ "text": "Watches the release notes" })).await.unwrap();
+        assert_eq!(changed["changed"], true);
+        let writes = world.writes.lock().unwrap();
+        assert_eq!(writes.last().unwrap().0, methods::BOT_REMEMBER);
+        assert_eq!(writes.last().unwrap().1["text"], "Watches the release notes");
     }
 
     #[test]

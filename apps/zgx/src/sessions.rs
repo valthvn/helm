@@ -15,7 +15,6 @@ use crate::engine::{self, lists, rpc::Watch};
 
 const STALE_SECS: i64 = 45;
 pub(crate) const ONLINE_SECS: i64 = 70;
-const ORCHESTRATOR: &str = "voice-orchestrator-";
 
 type Outcome = &'static str;
 
@@ -291,7 +290,7 @@ enum Place {
 
 fn place_of(chat: &Json) -> Place {
     let id = chat["id"].as_str().unwrap_or_default();
-    let hidden = id.starts_with(ORCHESTRATOR) || zeron_proto::nemo::is_nemo_chat(id) || !chat["parentChatId"].is_null();
+    let hidden = zeron_proto::nemo::is_lead_chat(id) || !chat["parentChatId"].is_null();
     if chat["archived"].as_bool().unwrap_or(false) {
         return if hidden { Place::Hidden } else { Place::Gone };
     }
@@ -1872,6 +1871,7 @@ mod tests {
     fn nemos_conversation_is_in_no_list_and_the_tasks_nemo_started_are() {
         assert_eq!(place_of(&json!({ "id": "nemo-1" })), Place::Hidden);
         assert_eq!(place_of(&json!({ "id": "nemo-0", "archived": true })), Place::Hidden);
+        assert_eq!(place_of(&json!({ "id": "bot-1" })), Place::Hidden);
         assert_eq!(place_of(&json!({ "id": "9f1c2a3b" })), Place::Top);
     }
 
