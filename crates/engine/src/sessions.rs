@@ -10,6 +10,7 @@ use zeron_doc::{
     SessionMessageEntry, fold_event_into_parts, sanitize_tool_call,
 };
 use zeron_harness::{CancellationToken, Harness, RunControls, SteerMessage, TurnControl};
+use zeron_proto::bots::is_bot_chat;
 use zeron_proto::nemo::is_nemo_chat;
 use zeron_proto::{
     AgentEvent, DoneStatus, HarnessId, RunRequest, Session, SessionStatus, UserInputAnswer,
@@ -385,6 +386,7 @@ struct Inner {
     scratch_root: OnceLock<std::path::PathBuf>,
     memory: OnceLock<crate::memory::Memory>,
     nemo: OnceLock<crate::nemo::Nemo>,
+    bots: OnceLock<crate::bots::WeakBots>,
     turn_listener: OnceLock<TurnListener>,
     plugins: OnceLock<crate::plugins::Plugins>,
     mcp_servers: OnceLock<Arc<crate::mcp_servers::McpServers>>,
@@ -582,6 +584,7 @@ impl SessionsEngine {
                 scratch_root: OnceLock::new(),
                 memory: OnceLock::new(),
                 nemo: OnceLock::new(),
+                bots: OnceLock::new(),
                 turn_listener: OnceLock::new(),
                 plugins: OnceLock::new(),
                 mcp_servers: OnceLock::new(),
@@ -806,6 +809,10 @@ impl SessionsEngine {
         let _ = self.inner.nemo.set(nemo);
     }
 
+    pub(crate) fn set_bots(&self, bots: crate::bots::Bots) {
+        let _ = self.inner.bots.set(bots.downgrade());
+    }
+
     pub(crate) fn set_scratch_root(&self, root: std::path::PathBuf) {
         let _ = self.inner.scratch_root.set(root);
     }
@@ -879,6 +886,27 @@ impl SessionsEngine {
     #[cfg(test)]
     pub(crate) fn seed_status(&self, chat_id: &str, status: SessionStatus) {
         self.inner.set_status(chat_id, status, true);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn seed_turn_result(
+        &self,
+        chat_id: &str,
+        completed_turn: Option<&str>,
+        status: SessionStatus,
+        outcome: Option<DoneStatus>,
+        out_of_quota: bool,
+    ) {
+        if out_of_quota {
+            lock(&self.inner.ran_out).insert(chat_id.to_owned());
+        }
+        self.inner.set_status_with_completion(
+            chat_id,
+            status,
+            false,
+            completed_turn.map(str::to_owned),
+            outcome,
+        );
     }
 
     pub fn session_status(&self, chat_id: &str) -> Option<Session> {
@@ -3554,7 +3582,7 @@ impl Inner {
         harness_id: HarnessId,
         access: zeron_proto::AccessMode,
     ) -> ZeronToolsMode {
-        if is_nemo_chat(chat_id) {
+        if is_nemo_chat(chat_id) || is_bot_chat(chat_id) {
             let served = lock(&self.mcp_endpoint).is_some()
                 || self.ipc_port.load(std::sync::atomic::Ordering::Relaxed) != 0;
             return if served { ZeronToolsMode::LegacyMcp } else { ZeronToolsMode::None };
@@ -3609,6 +3637,15 @@ impl Inner {
         side_chats_only: bool,
         waits: bool,
     ) -> Option<String> {
+        if is_bot_chat(chat_id) {
+            return Some(
+                self.bots
+                    .get()
+                    .and_then(crate::bots::WeakBots::upgrade)
+                    .and_then(|bots| bots.instructions_for_chat(chat_id))
+                    .unwrap_or_else(|| "This conversation's Bot no longer exists. Do not act.".into()),
+            );
+        }
         if is_nemo_chat(chat_id) {
             let begun = self
                 .doc_host()
@@ -3648,6 +3685,21 @@ impl Inner {
         let access = request.effective_access();
         let cwd = Some(request.cwd.clone());
         let mode = self.zeron_tools_mode_for_access(chat_id, harness_id, access);
+        if is_bot_chat(chat_id) {
+            // A Bot keeps Helm's tools in a direct MCP server, so its memory tool and connected apps are visible.
+            let (mcp, grant) = self
+                .zeron_mcp(chat_id, false, false, false, access, cwd, true)
+                .map_or((None, None), |(server, grant)| (Some(server), grant));
+            return ZeronToolsSetup {
+                mode,
+                mcp,
+                grant,
+                run_file: None,
+                include_managed_external_mcp: self.include_managed_external_mcp_for(mode, access),
+                system_instructions: self.zeron_system_instructions(chat_id, mode, access, false, false),
+                disable_native_subagents: false,
+            };
+        }
         if is_nemo_chat(chat_id) {
             // Nemo has Helm's tools for tasks and nothing else: no shell, plugins or other servers.
             let (mcp, grant) = self
@@ -6263,6 +6315,19 @@ async fn drive_run(
                     wire_request
                         .env
                         .insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+                }
+                if is_bot_chat(&chat_id) {
+                    wire_request
+                        .env
+                        .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
+                    if let Some(config) =
+                        inner.bots.get().and_then(crate::bots::WeakBots::ripgrep_config)
+                    {
+                        wire_request.env.insert(
+                            crate::bots::RIPGREP_CONFIG_ENV.into(),
+                            config.to_string_lossy().into_owned(),
+                        );
+                    }
                 }
                 if let Some(path) = verified_run_file.as_ref() {
                     wire_request.env.insert(

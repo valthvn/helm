@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod agent_messages;
 pub mod attachment_mentions;
+pub mod bots;
 pub mod chat_mentions;
 pub mod delegation;
 pub mod change_request_assessment;

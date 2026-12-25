@@ -10,6 +10,7 @@ use zeron_store::DocsStore;
 
 pub mod acp_registry;
 pub mod agent_accounts;
+pub mod bots;
 
 pub fn build_id() -> &'static str {
     static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -62,6 +63,7 @@ pub mod profile;
 pub mod project_actions;
 pub mod registry;
 pub mod repos;
+pub mod routines;
 pub mod rpc;
 pub mod run_journal;
 pub mod self_schedule;
@@ -186,6 +188,7 @@ pub struct EngineCore {
     pub nemo: nemo::Nemo,
     pub memory: memory::Memory,
     pub quota: quota::Quota,
+    pub bots: bots::Bots,
     updater: std::sync::Mutex<Option<zeron_update::Updater>>,
     _agent_ledger: zeron_harness::process::registry::Attachment,
     _instance_lock: InstanceLock,
@@ -296,6 +299,29 @@ impl EngineCore {
         let nemo = nemo::Nemo::open(profile.store_root());
         sessions.set_nemo(nemo.clone());
         sessions.set_doc_host(doc_host.clone());
+        let bot_post_data = data_dir.to_path_buf();
+        let bot_post_focus = viewport_focus.clone();
+        let bots = bots::Bots::open(
+            profile.store_root(),
+            bots::Parts {
+                sessions: sessions.clone(),
+                doc_host: doc_host.clone(),
+                workspace: workspace.clone(),
+                memory: memory.clone(),
+                data_dir: data_dir.to_path_buf(),
+                post: Arc::new(move |title, body, session| {
+                    desktop_notify::post_for(
+                        &bot_post_data,
+                        &bot_post_focus,
+                        "bots",
+                        title,
+                        body,
+                        session,
+                    );
+                }),
+            },
+        );
+        sessions.set_bots(bots.clone());
         if !holds_work {
             match sessions.recover_stale() {
                 Ok(0) => {}
@@ -386,6 +412,7 @@ impl EngineCore {
             },
         );
         quota.spawn();
+        bots.spawn();
         showing::follow(sessions.watch_sessions(), workspace.downgrade(), previews.catalog().clone(), nemo.clone());
         Ok(Self {
             sessions,
@@ -410,6 +437,7 @@ impl EngineCore {
             nemo,
             memory,
             quota,
+            bots,
             updater: std::sync::Mutex::new(None),
             viewport_focus,
             _agent_ledger: agent_ledger,
@@ -465,7 +493,8 @@ impl EngineCore {
         .with_mcp_servers(self.mcp_servers.clone())
         .with_nemo(self.nemo.clone())
         .with_quota(self.quota.clone())
-        .with_memory(self.memory.clone());
+        .with_memory(self.memory.clone())
+        .with_bots(self.bots.clone());
         if let Some(updater) = self.updater() {
             rpc = rpc.with_updater(updater);
         }
@@ -473,6 +502,7 @@ impl EngineCore {
     }
 
     pub async fn shutdown(&self) {
+        self.bots.shutdown().await;
         self.plugins.shutdown().await;
         self.mcp_servers.shutdown();
         self.previews.shutdown().await;

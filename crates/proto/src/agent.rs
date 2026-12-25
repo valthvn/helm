@@ -563,6 +563,11 @@ impl RunRequest {
         self.env.contains_key(crate::nemo::ORCHESTRATOR_ENV)
     }
 
+    /// A Bot's run: its conversation may use the fixed read-only tools its harness allows.
+    pub fn is_bot_run(&self) -> bool {
+        self.env.contains_key(crate::bots::BOT_ENV)
+    }
+
     pub fn effective_access(&self) -> AccessMode {
         if self.auto_approve {
             AccessMode::FullAccess

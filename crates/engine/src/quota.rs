@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use zeron_proto::bots::is_bot_chat;
 use zeron_proto::{AgentAccountsSnapshot, Chat, ChatConfig, HarnessId, Session, cap_access, nemo::is_lead_chat};
 
 use crate::delegation::{self, NewTask};
@@ -153,7 +154,13 @@ impl Quota {
 
     /// The chat when it is a paused task; none when it is anything else.
     fn paused_chat(&self, chat: &str) -> Result<Option<(Chat, ChatConfig)>, EngineError> {
-        let row = self.inner.parts.workspace.chat(chat)?.filter(|c| !c.archived && !is_lead_chat(&c.id));
+        // A Bot's conversation isn't a Task, but a Bot still uses the same pause and continue behaviour.
+        let row = self
+            .inner
+            .parts
+            .workspace
+            .chat(chat)?
+            .filter(|c| !c.archived && (!is_lead_chat(&c.id) || is_bot_chat(&c.id)));
         Ok(row
             .and_then(|c| c.config.clone().map(|config| (c, config)))
             .filter(|(c, _)| self.is_paused(&c.id)))

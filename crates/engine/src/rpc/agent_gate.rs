@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use zeron_proto::bots::is_bot_chat;
 use zeron_proto::{AccessMode, Chat, ChatConfig, SandboxLevel, agent_messages, cap_access};
 use zeron_rpc::{Caller, RpcError, methods};
 
@@ -47,7 +48,18 @@ fn nemo_may(method: &str, params: &Value) -> bool {
         | methods::KEEP_TASK
         | methods::DISCARD_TASK
         | methods::PUSH_PROJECT
-        | methods::QUEUE_MESSAGE => true,
+        | methods::QUEUE_MESSAGE
+        | methods::LIST_BOTS
+        | methods::WATCH_BOTS
+        | methods::CREATE_BOT
+        | methods::CHANGE_BOT
+        | methods::SET_BOT_PAUSED
+        | methods::LIST_ROUTINES
+        | methods::ADD_ROUTINE
+        | methods::CHANGE_ROUTINE
+        | methods::SET_ROUTINE_ENABLED
+        | methods::DELETE_ROUTINE
+        | methods::RUN_ROUTINE_NOW => true,
         methods::MUTATE => matches!(
             params["op"].as_str(),
             Some("createChat" | "renameChat" | "setChatConfig")
@@ -86,8 +98,36 @@ impl EngineRpc {
             return Ok(params);
         };
         let nemo = chat.as_deref().is_some_and(zeron_proto::nemo::is_nemo_chat);
+        let bot = chat.as_deref().is_some_and(is_bot_chat);
+        if method == methods::DELETE_BOT {
+            return Err(refused("Deleting a Bot is the person's decision"));
+        }
         if nemo && !nemo_may(method, &params) {
             return Err(refused("Nemo starts and follows tasks: it can't do this itself"));
+        }
+        if matches!(
+            method,
+            methods::LIST_BOTS
+                | methods::WATCH_BOTS
+                | methods::CREATE_BOT
+                | methods::CHANGE_BOT
+                | methods::SET_BOT_PAUSED
+                | methods::DELETE_BOT
+                | methods::LIST_ROUTINES
+                | methods::ADD_ROUTINE
+                | methods::CHANGE_ROUTINE
+                | methods::SET_ROUTINE_ENABLED
+                | methods::DELETE_ROUTINE
+                | methods::RUN_ROUTINE_NOW
+        ) && !nemo
+        {
+            return Err(refused("Only the person or Nemo manages Bots and Routines"));
+        }
+        if matches!(method, methods::BOT_REMEMBER | methods::BOT_FORGET) && !bot {
+            return Err(refused("A Bot's memory tool works only in that Bot's own conversation"));
+        }
+        if bot && method == methods::QUEUE_MESSAGE {
+            return Err(refused("A Bot asks the person before sending a message"));
         }
         if !nemo && matches!(method, methods::NEMO_MEMORY | methods::REMEMBER | methods::FORGET) {
             return Err(refused("This memory is Nemo's and the person's"));
@@ -654,6 +694,43 @@ mod tests {
         })
         .await;
         assert!(sleep.is_err(), "sleep is the person's to set");
+        core.sessions.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn bots_reach_only_their_own_memory_and_other_agents_cannot_manage_them() {
+        let (_temp, core) = core().await;
+        let rpc = core.rpc_service();
+        let memory = json!({ "text": "Keep this" });
+        with_caller(agent("bot-1"), async { rpc.agent_gate(methods::BOT_REMEMBER, memory.clone()) })
+            .await
+            .unwrap();
+        assert!(with_caller(agent("task-1"), async {
+            rpc.agent_gate(methods::BOT_REMEMBER, memory.clone())
+        })
+        .await
+        .is_err());
+        assert!(with_caller(agent("bot-1"), async {
+            rpc.agent_gate(methods::CREATE_BOT, json!({}))
+        })
+        .await
+        .is_err());
+        assert!(with_caller(agent("bot-1"), async {
+            rpc.agent_gate(
+                methods::QUEUE_MESSAGE,
+                json!({"chatId":"task-1", "text":"send this"}),
+            )
+        })
+        .await
+        .is_err());
+        with_caller(agent("nemo-1"), async { rpc.agent_gate(methods::LIST_BOTS, json!({})) })
+            .await
+            .unwrap();
+        assert!(with_caller(agent("nemo-1"), async {
+            rpc.agent_gate(methods::DELETE_BOT, json!({ "botId": "bot-1" }))
+        })
+        .await
+        .is_err());
         core.sessions.shutdown().await;
     }
 }

@@ -133,10 +133,10 @@ impl Prefs {
 
 /// The notifications' words in the language the app shows, which it keeps in its settings;
 /// English until it has.
-struct Words(serde_json::Value);
+pub(crate) struct Words(serde_json::Value);
 
 impl Words {
-    fn read(data_dir: &Path) -> Self {
+    pub(crate) fn read(data_dir: &Path) -> Self {
         let kept = std::fs::read(data_dir.join("ui-settings.json"))
             .ok()
             .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
@@ -146,7 +146,7 @@ impl Words {
         )
     }
 
-    fn say(&self, kind: &str, english: &str) -> String {
+    pub(crate) fn say(&self, kind: &str, english: &str) -> String {
         self.0
             .get(kind)
             .and_then(|word| word.as_str())
@@ -261,6 +261,7 @@ struct Notifier {
     focus: ViewportFocus,
     post: Post,
     window: Window,
+    is_routine_chat: Arc<dyn Fn(&str) -> bool + Send + Sync>,
     asked: HashSet<String>,
     baselines: HashMap<String, SessionNotificationState>,
     settling: HashMap<String, (String, chrono::DateTime<chrono::Utc>)>,
@@ -268,13 +269,21 @@ struct Notifier {
 }
 
 impl Notifier {
-    fn new(data_dir: PathBuf, device: String, focus: ViewportFocus, post: Post, window: Window) -> Self {
+    fn new(
+        data_dir: PathBuf,
+        device: String,
+        focus: ViewportFocus,
+        post: Post,
+        window: Window,
+        is_routine_chat: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    ) -> Self {
         Self {
             data_dir,
             device,
             focus,
             post,
             window,
+            is_routine_chat,
             asked: HashSet::new(),
             baselines: HashMap::new(),
             settling: HashMap::new(),
@@ -300,7 +309,15 @@ impl Notifier {
             let prev = self
                 .baselines
                 .insert(session.chat_id.clone(), status.clone());
-            if !chat.is_some_and(Chat::is_top_level) {
+            let is_top_level = chat.is_some_and(Chat::is_top_level);
+            let is_bot_chat = chat.is_some_and(|chat| {
+                chat.parent_chat_id.is_none() && zeron_proto::bots::is_bot_chat(&chat.id)
+            });
+            if !is_top_level && !is_bot_chat {
+                continue;
+            }
+            if is_bot_chat && (self.is_routine_chat)(&session.chat_id) {
+                // Bots::notify tells the Routine's outcome once; generic session banners stay quiet.
                 continue;
             }
             if status.indicator != Indicator::None {
@@ -439,12 +456,16 @@ pub(crate) fn spawn(core: &crate::EngineCore, data_dir: PathBuf) -> tokio::task:
     let mut updates = core.harness_updates.watch();
     let mut asks = core.nemo.watch_approvals();
     let (nemo, workspace, device) = (core.nemo.clone(), core.workspace.clone(), core.device_id.clone());
+    let bots = core.bots.downgrade();
+    let is_routine_chat: Arc<dyn Fn(&str) -> bool + Send + Sync> =
+        Arc::new(move |chat_id| bots.upgrade().is_some_and(|bots| bots.routine_active(chat_id)));
     let mut notifier = Notifier::new(
         data_dir,
         core.device_id.clone(),
         core.viewport_focus.clone(),
         Box::new(zeron_notify::post),
         Box::new(move || nemo.has_window()),
+        is_routine_chat,
     );
     tokio::spawn(async move {
         // What was already waiting when Helm started was told then.
@@ -649,6 +670,13 @@ mod tests {
     type Posted = Arc<Mutex<Vec<(String, String, Option<String>)>>>;
 
     fn notifier(dir: &Path) -> (Notifier, Posted, ViewportFocus) {
+        notifier_with(dir, Arc::new(|_| false))
+    }
+
+    fn notifier_with(
+        dir: &Path,
+        is_routine_chat: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    ) -> (Notifier, Posted, ViewportFocus) {
         let posted: Posted = Arc::default();
         let sink = posted.clone();
         let focus = ViewportFocus::default();
@@ -665,6 +693,7 @@ mod tests {
                 let window = dir.join("window");
                 move || window.exists()
             }),
+            is_routine_chat,
         );
         (notifier, posted, focus)
     }
@@ -747,6 +776,60 @@ mod tests {
         notifier.sessions(&[session("a", Some("t4"), now)], &chats, now);
         notifier.flush(now + DONE_SETTLE);
         assert_eq!(posted.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn routine_bot_turns_are_quiet_and_manual_bot_turns_still_banner() {
+        let dir = tempfile::tempdir().unwrap();
+        let routine = Arc::new(AtomicBool::new(true));
+        let predicate = Arc::clone(&routine);
+        let (mut notifier, posted, _) = notifier_with(
+            dir.path(),
+            Arc::new(move |chat_id| chat_id == "bot-1" && predicate.load(Ordering::SeqCst)),
+        );
+        let chats = [chat("bot-1", "Scout", None)];
+        let t0 = chrono::Utc::now();
+        let at = |ms: i64| t0 + chrono::Duration::milliseconds(ms);
+        notifier.sessions(&[session("bot-1", Some("r1"), at(0))], &chats, at(0));
+        notifier.sessions(&[working("bot-1", Some("r1"), at(10))], &chats, at(10));
+        notifier.sessions(&[session("bot-1", Some("r2"), at(20))], &chats, at(20));
+        notifier.flush(at(10_000));
+        assert!(
+            posted.lock().unwrap().is_empty(),
+            "a Routine outcome is told once by Bots, not by the generic notifier"
+        );
+
+        routine.store(false, Ordering::SeqCst);
+        notifier.sessions(&[working("bot-1", Some("r2"), at(20_000))], &chats, at(20_000));
+        notifier.sessions(&[session("bot-1", Some("p1"), at(20_010))], &chats, at(20_010));
+        notifier.flush(at(30_000));
+        assert_eq!(
+            *posted.lock().unwrap(),
+            vec![("Scout".into(), "Finished".into(), Some("bot-1".into()))]
+        );
+    }
+
+    #[test]
+    fn a_routine_quota_pause_is_left_to_the_bots_own_notification() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut notifier, posted, _) = notifier_with(dir.path(), Arc::new(|_| true));
+        let chats = [chat("bot-1", "Scout", None)];
+        let now = chrono::Utc::now();
+        notifier.sessions(&[working("bot-1", Some("r1"), now)], &chats, now);
+        let mut paused = session("bot-1", Some("r1"), now);
+        paused.status = zeron_proto::SessionStatus::Errored;
+        paused.last_turn_outcome = Some(zeron_proto::NativeTurnOutcome {
+            status: zeron_proto::DoneStatus::Errored,
+            finished_at: now,
+            resumes: false,
+            out_of_quota: true,
+        });
+        notifier.sessions(&[paused], &chats, now);
+        notifier.flush(now + DONE_SETTLE);
+        assert!(
+            posted.lock().unwrap().is_empty(),
+            "the Bot's failed outcome is the one notification for a quota pause"
+        );
     }
 
     fn working(chat_id: &str, turn: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> Session {

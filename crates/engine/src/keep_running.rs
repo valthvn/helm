@@ -59,6 +59,11 @@ pub fn pending(sessions: &crate::sessions::SessionsEngine) -> usize {
     sessions.chats_with_work().len()
 }
 
+/// Scheduled Bots keep the engine alive only when the person kept Helm running after quitting.
+pub fn kept_alive(pending: usize, keep_running_after_quit: bool, has_enabled_routine: bool) -> usize {
+    if keep_running_after_quit && has_enabled_routine { pending.max(1) } else { pending }
+}
+
 #[derive(Clone)]
 pub struct QuitWhenIdle(Arc<tokio::sync::watch::Sender<bool>>);
 
@@ -119,6 +124,14 @@ mod tests {
         assert!(!load(dir.path()).keep_running_after_quit);
         std::fs::write(path(dir.path()), b"not json").unwrap();
         assert!(load(dir.path()).keep_running_after_quit, "unreadable reads as the default");
+    }
+
+    #[test]
+    fn enabled_routines_only_keep_the_engine_alive_when_the_setting_is_on() {
+        assert_eq!(kept_alive(0, true, true), 1);
+        assert_eq!(kept_alive(0, false, true), 0);
+        assert_eq!(kept_alive(0, true, false), 0);
+        assert_eq!(kept_alive(2, true, true), 2);
     }
 
     #[cfg(unix)]

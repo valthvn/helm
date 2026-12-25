@@ -132,6 +132,21 @@ pub mod methods {
     pub const ANSWER_NEMO: &str = "AnswerNemo";
     /// Of some tasks that ended or wait, those Nemo tells the person about.
     pub const NEMO_TELLS: &str = "NemoTells";
+    pub const LIST_BOTS: &str = "ListBots";
+    pub const WATCH_BOTS: &str = "WatchBots";
+    pub const CREATE_BOT: &str = "CreateBot";
+    pub const CHANGE_BOT: &str = "ChangeBot";
+    pub const SET_BOT_PAUSED: &str = "SetBotPaused";
+    pub const DELETE_BOT: &str = "DeleteBot";
+    pub const LIST_ROUTINES: &str = "ListRoutines";
+    pub const ADD_ROUTINE: &str = "AddRoutine";
+    pub const CHANGE_ROUTINE: &str = "ChangeRoutine";
+    pub const SET_ROUTINE_ENABLED: &str = "SetRoutineEnabled";
+    pub const DELETE_ROUTINE: &str = "DeleteRoutine";
+    pub const RUN_ROUTINE_NOW: &str = "RunRoutineNow";
+    /// A Bot adds or removes a line of its own memory. The caller's chat chooses the memory.
+    pub const BOT_REMEMBER: &str = "BotRemember";
+    pub const BOT_FORGET: &str = "BotForget";
     pub const PUSH_PROJECT: &str = "PushProject";
     pub const TASK_WORK: &str = "TaskWork";
     /// A task whose subscription ran out: when it comes back, and which other agents could go on.

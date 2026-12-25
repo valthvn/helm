@@ -8,7 +8,7 @@ An agentic development environment where one voice-driven character runs a perso
 
 **Orchestrator**:
 The single lead agent the person talks to, by voice or text. It starts **Tasks**, follows them and reports back, and never changes code itself.
-_Avoid_: Assistant, bot, main agent
+_Avoid_: Assistant, main agent
 
 **Nemo**:
 The character that embodies the **Orchestrator** on screen and in voice: a ship's captain.
@@ -16,13 +16,21 @@ _Avoid_: Avatar, mascot, Helm (that is the app)
 
 **Agent**:
 A coding agent that carries out a **Task**, running on one of the person's own AI subscriptions.
-_Avoid_: Bot, sub-agent, worker
+_Avoid_: sub-agent, worker
+
+**Bot**:
+A lasting helper with a mission, one conversation, its own memory and **Routines**.
+_Avoid_: Agent, assistant, automation
 
 ### The work
 
 **Task**:
 A piece of work given to one **Agent** in one project, by the **Orchestrator** or by the person.
 _Avoid_: Session, chat, thread
+
+**Routine**:
+An instruction a **Bot** carries out by itself at set times.
+_Avoid_: Cron, schedule, job
 
 **Call**:
 A live spoken conversation with the **Orchestrator**, open until the person ends it.

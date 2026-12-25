@@ -7,7 +7,7 @@ mod recovery;
 mod subagents;
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -438,6 +438,15 @@ fn run_access(request: &RunRequest) -> AccessMode {
     } else {
         request.access
     }
+}
+
+/// Supervised Bots get live web search without changing their sandbox or command approvals.
+fn bot_web_search(request: &RunRequest, title_only: bool) -> Option<&'static str> {
+    (!title_only
+        && !request.orchestrates()
+        && request.is_bot_run()
+        && request.effective_access() == AccessMode::Supervised)
+        .then_some("live")
 }
 
 fn permissions(access: AccessMode, title_only: bool) -> (&'static str, SandboxLevel) {
@@ -1449,6 +1458,13 @@ async fn run_session(session: Session) {
                 .expect("thread/start config overrides are an object")
                 .insert("features.code_mode".into(), true.into());
         }
+        if let Some(web_search) = bot_web_search(&request, title_only) {
+            p.entry("config")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("thread/start config overrides are an object")
+                .insert("web_search".into(), web_search.into());
+        }
         p.insert("approvalPolicy".into(), approval_policy.into());
         p.insert("sandbox".into(), sandbox_mode(sandbox).into());
         if let Some(reviewer) = reviewer(&request) {
@@ -2241,6 +2257,8 @@ async fn run_session(session: Session) {
                         &method,
                         &params,
                         run_access(&live),
+                        (run_access(&live) == AccessMode::Supervised && live.is_bot_run())
+                            .then_some(Path::new(&live.cwd)),
                         &request_input,
                         &request_slots,
                     );
@@ -2691,12 +2709,644 @@ fn approval_action(method: &str) -> crate::approval::Action {
     }
 }
 
+fn literal_command_words(command: &str) -> Option<Vec<String>> {
+    if command.is_empty() || command.len() > 4096 {
+        return None;
+    }
+    const UNQUOTED: &str = "_-./:@%+=,";
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut in_word = false;
+    let mut quote: Option<char> = None;
+    for ch in command.chars() {
+        match quote {
+            Some('\'') => {
+                if ch == '\'' {
+                    quote = None;
+                } else if ch.is_control() {
+                    return None;
+                } else {
+                    word.push(ch);
+                }
+            }
+            Some('"') => {
+                if ch == '"' {
+                    quote = None;
+                } else if matches!(ch, '$' | '`' | '\\') || ch.is_control() {
+                    return None;
+                } else {
+                    word.push(ch);
+                }
+            }
+            _ => match ch {
+                '\'' | '"' => {
+                    in_word = true;
+                    quote = Some(ch);
+                }
+                ' ' | '\t' => {
+                    if in_word {
+                        words.push(std::mem::take(&mut word));
+                        in_word = false;
+                    }
+                }
+                c if c.is_ascii_alphanumeric() || UNQUOTED.contains(c) => {
+                    in_word = true;
+                    word.push(c);
+                }
+                _ => return None,
+            },
+        }
+    }
+    if quote.is_some() {
+        return None;
+    }
+    if in_word {
+        words.push(word);
+    }
+    (!words.is_empty()).then_some(words)
+}
+
+fn sed_print_script(script: &str) -> bool {
+    script.contains('p')
+        && script
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '$' | ',' | ';' | 'p' | ' ' | '\t'))
+}
+
+fn sed_print_files(args: &[String]) -> Option<Vec<String>> {
+    let mut quiet = false;
+    let mut expressions = 0usize;
+    let mut i = 0usize;
+    while let Some(arg) = args.get(i) {
+        if !arg.starts_with('-') || arg == "-" {
+            break;
+        }
+        match arg.as_str() {
+            "--" => {
+                i += 1;
+                break;
+            }
+            "-n" | "--quiet" | "--silent" => {
+                quiet = true;
+                i += 1;
+            }
+            "-E" | "-r" | "-s" | "-u" | "--regexp-extended" | "--separate" | "--unbuffered" => {
+                i += 1;
+            }
+            "-e" | "--expression" => {
+                let Some(expression) = args.get(i + 1) else {
+                    return None;
+                };
+                if !sed_print_script(expression) {
+                    return None;
+                }
+                expressions += 1;
+                i += 2;
+            }
+            _ if !arg.starts_with("--")
+                && arg.len() > 1
+                && arg[1..].chars().all(|c| "nErsu".contains(c)) =>
+            {
+                quiet |= arg.contains('n');
+                i += 1;
+            }
+            _ => return None,
+        }
+    }
+    if expressions == 0 {
+        let Some(script) = args.get(i) else {
+            return None;
+        };
+        if !sed_print_script(script) {
+            return None;
+        }
+        expressions = 1;
+        i += 1;
+    }
+    let files = &args[i..];
+    (quiet
+        && expressions > 0
+        && !files.is_empty()
+        && files.iter().all(|file| !file.is_empty() && !file.starts_with('-')))
+        .then(|| files.to_vec())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OptValue {
+    Flag,
+    OptBool,
+    Count,
+    NonNegative,
+    NonEmpty,
+    AttachedNonEmpty,
+    GhState,
+}
+
+#[derive(Clone, Copy)]
+struct OptSpec {
+    long: Option<&'static str>,
+    short: Option<char>,
+    value: OptValue,
+}
+
+const fn flag(long: &'static str, short: Option<char>) -> OptSpec {
+    OptSpec { long: Some(long), short, value: OptValue::Flag }
+}
+
+const fn short_flag(short: char) -> OptSpec {
+    OptSpec { long: None, short: Some(short), value: OptValue::Flag }
+}
+
+const fn value(long: &'static str, short: Option<char>, value: OptValue) -> OptSpec {
+    OptSpec { long: Some(long), short, value }
+}
+
+const CAT_OPTS: &[OptSpec] = &[
+    flag("--number", Some('n')),
+    flag("--number-nonblank", Some('b')),
+    flag("--show-ends", Some('E')),
+    flag("--show-tabs", Some('T')),
+    flag("--show-nonprinting", Some('v')),
+    flag("--squeeze-blank", Some('s')),
+    flag("--show-all", Some('A')),
+    short_flag('e'),
+    short_flag('t'),
+];
+
+const HEAD_OPTS: &[OptSpec] = &[
+    value("--lines", Some('n'), OptValue::Count),
+    value("--bytes", Some('c'), OptValue::Count),
+    flag("--quiet", Some('q')),
+    flag("--silent", None),
+    flag("--verbose", Some('v')),
+    flag("--zero-terminated", Some('z')),
+];
+
+const TAIL_OPTS: &[OptSpec] = &[
+    value("--lines", Some('n'), OptValue::Count),
+    value("--bytes", Some('c'), OptValue::Count),
+    flag("--quiet", Some('q')),
+    flag("--silent", None),
+    flag("--verbose", Some('v')),
+    flag("--zero-terminated", Some('z')),
+];
+
+const LS_OPTS: &[OptSpec] = &[
+    flag("--long", Some('l')),
+    flag("--human-readable", Some('h')),
+    flag("--all", Some('a')),
+    flag("--almost-all", Some('A')),
+    flag("--directory", Some('d')),
+    short_flag('1'),
+];
+
+const WC_OPTS: &[OptSpec] = &[
+    flag("--lines", Some('l')),
+    flag("--words", Some('w')),
+    flag("--bytes", Some('c')),
+    flag("--chars", Some('m')),
+    flag("--max-line-length", Some('L')),
+];
+
+const GREP_OPTS: &[OptSpec] = &[
+    flag("--extended-regexp", Some('E')),
+    flag("--fixed-strings", Some('F')),
+    flag("--ignore-case", Some('i')),
+    flag("--invert-match", Some('v')),
+    flag("--word-regexp", Some('w')),
+    flag("--line-regexp", Some('x')),
+    flag("--line-number", Some('n')),
+    flag("--count", Some('c')),
+    flag("--files-with-matches", Some('l')),
+    flag("--files-without-match", Some('L')),
+    flag("--no-filename", Some('h')),
+    flag("--with-filename", Some('H')),
+    flag("--no-messages", Some('s')),
+    flag("--quiet", Some('q')),
+    flag("--silent", None),
+];
+
+const RG_OPTS: &[OptSpec] = &[
+    flag("--line-number", Some('n')),
+    flag("--no-line-number", Some('N')),
+    flag("--ignore-case", Some('i')),
+    flag("--case-sensitive", Some('s')),
+    flag("--smart-case", Some('S')),
+    flag("--fixed-strings", Some('F')),
+    flag("--word-regexp", Some('w')),
+    flag("--line-regexp", Some('x')),
+    flag("--invert-match", Some('v')),
+    flag("--count", Some('c')),
+    flag("--count-matches", None),
+    flag("--files-with-matches", Some('l')),
+    flag("--files-without-match", None),
+    flag("--only-matching", Some('o')),
+    flag("--quiet", Some('q')),
+    flag("--with-filename", Some('H')),
+    flag("--no-filename", Some('I')),
+    flag("--no-heading", None),
+    flag("--heading", None),
+    flag("--column", None),
+    flag("--byte-offset", Some('b')),
+    flag("--trim", None),
+    flag("--no-messages", None),
+    flag("--stats", None),
+    flag("--json", None),
+    flag("--vimgrep", None),
+    flag("--null", Some('0')),
+    flag("--null-data", None),
+    value("--max-count", Some('m'), OptValue::NonNegative),
+    value("--after-context", Some('A'), OptValue::NonNegative),
+    value("--before-context", Some('B'), OptValue::NonNegative),
+    value("--context", Some('C'), OptValue::NonNegative),
+];
+
+const GIT_LOG_OPTS: &[OptSpec] = &[
+    flag("--oneline", None),
+    flag("--no-merges", None),
+    flag("--merges", None),
+    flag("--first-parent", None),
+    flag("--all", None),
+    flag("--branches", None),
+    flag("--tags", None),
+    flag("--remotes", None),
+    flag("--stat", None),
+    flag("--shortstat", None),
+    flag("--numstat", None),
+    flag("--name-only", None),
+    flag("--name-status", None),
+    flag("--graph", None),
+    flag("--reverse", None),
+    flag("--topo-order", None),
+    flag("--date-order", None),
+    flag("--author-date-order", None),
+    flag("--abbrev-commit", None),
+    flag("--no-abbrev-commit", None),
+    flag("--decorate", None),
+    flag("--no-decorate", None),
+    flag("--no-patch", None),
+    flag("--no-color", None),
+    value("--max-count", Some('n'), OptValue::Count),
+    value("--skip", None, OptValue::NonNegative),
+    value("--since", None, OptValue::NonEmpty),
+    value("--until", None, OptValue::NonEmpty),
+    value("--author", None, OptValue::NonEmpty),
+    value("--grep", None, OptValue::NonEmpty),
+    value("--format", None, OptValue::AttachedNonEmpty),
+    value("--pretty", None, OptValue::AttachedNonEmpty),
+    value("--date", None, OptValue::NonEmpty),
+];
+
+const GH_PR_LIST_OPTS: &[OptSpec] = &[
+    value("--app", None, OptValue::NonEmpty),
+    value("--assignee", Some('a'), OptValue::NonEmpty),
+    value("--author", Some('A'), OptValue::NonEmpty),
+    value("--base", Some('B'), OptValue::NonEmpty),
+    value("--head", Some('H'), OptValue::NonEmpty),
+    value("--json", None, OptValue::NonEmpty),
+    value("--label", Some('l'), OptValue::NonEmpty),
+    value("--limit", Some('L'), OptValue::NonNegative),
+    value("--search", Some('S'), OptValue::NonEmpty),
+    value("--state", Some('s'), OptValue::GhState),
+    value("--repo", Some('R'), OptValue::NonEmpty),
+    OptSpec { long: Some("--draft"), short: Some('d'), value: OptValue::OptBool },
+];
+
+fn valid_option_value(kind: OptValue, value: &str) -> bool {
+    match kind {
+        OptValue::Flag | OptValue::OptBool | OptValue::AttachedNonEmpty => false,
+        OptValue::Count => {
+            let digits = value.strip_prefix('+').or_else(|| value.strip_prefix('-')).unwrap_or(value);
+            !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
+        }
+        OptValue::NonNegative => !value.is_empty() && value.chars().all(|c| c.is_ascii_digit()),
+        OptValue::NonEmpty => !value.is_empty(),
+        OptValue::GhState => matches!(value, "open" | "closed" | "merged" | "all"),
+    }
+}
+
+fn parse_command_options(args: &[String], specs: &[OptSpec]) -> Option<Vec<String>> {
+    let mut positionals = Vec::new();
+    let mut i = 0usize;
+    let mut parsing = true;
+    let mut seen_positional = false;
+    while i < args.len() {
+        let arg = &args[i];
+        if parsing && seen_positional && arg.starts_with('-') {
+            return None;
+        }
+        if parsing && arg == "--" {
+            parsing = false;
+            i += 1;
+            continue;
+        }
+        if parsing && arg.starts_with("--") {
+            let (name, attached) = match arg.find('=') {
+                Some(at) => (&arg[..at], Some(&arg[at + 1..])),
+                None => (arg.as_str(), None),
+            };
+            let spec = specs.iter().find(|spec| spec.long == Some(name))?;
+            match spec.value {
+                OptValue::Flag => {
+                    if attached.is_some() {
+                        return None;
+                    }
+                    i += 1;
+                }
+                OptValue::OptBool => {
+                    if let Some(value) = attached
+                        && !matches!(value, "true" | "false")
+                    {
+                        return None;
+                    }
+                    i += 1;
+                }
+                OptValue::AttachedNonEmpty => {
+                    let Some(value) = attached else {
+                        return None;
+                    };
+                    if value.is_empty() {
+                        return None;
+                    }
+                    i += 1;
+                }
+                kind => {
+                    let value = if let Some(value) = attached {
+                        value.to_owned()
+                    } else {
+                        i += 1;
+                        let value = args.get(i)?.clone();
+                        if value.starts_with('-') {
+                            return None;
+                        }
+                        value
+                    };
+                    if !valid_option_value(kind, &value) {
+                        return None;
+                    }
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        if parsing && arg.starts_with('-') && arg != "-" {
+            let shorts: Vec<char> = arg[1..].chars().collect();
+            let mut at = 0usize;
+            while at < shorts.len() {
+                let short = shorts[at];
+                let spec = specs.iter().find(|spec| spec.short == Some(short))?;
+                match spec.value {
+                    OptValue::Flag => at += 1,
+                    OptValue::OptBool => {
+                        let rest: String = shorts[at + 1..].iter().collect();
+                        if rest.is_empty() {
+                            at = shorts.len();
+                        } else if let Some(value) = rest.strip_prefix('=') {
+                            if !matches!(value, "true" | "false") {
+                                return None;
+                            }
+                            at = shorts.len();
+                        } else {
+                            return None;
+                        }
+                    }
+                    kind => {
+                        let rest: String = shorts[at + 1..].iter().collect();
+                        let value = if rest.is_empty() {
+                            i += 1;
+                            let value = args.get(i)?.clone();
+                            if value.starts_with('-') {
+                                return None;
+                            }
+                            value
+                        } else {
+                            if rest.starts_with('-') {
+                                return None;
+                            }
+                            rest
+                        };
+                        if !valid_option_value(kind, &value) {
+                            return None;
+                        }
+                        at = shorts.len();
+                    }
+                }
+            }
+            i += 1;
+            continue;
+        }
+        positionals.push(arg.clone());
+        seen_positional = true;
+        i += 1;
+    }
+    Some(positionals)
+}
+
+fn sensitive_component(name: &std::ffi::OsStr) -> bool {
+    let Some(name) = name.to_str() else {
+        return true;
+    };
+    let trimmed = name.trim_end_matches([' ', '.']).to_ascii_lowercase();
+    let base = trimmed.split(':').next().unwrap_or(&trimmed);
+    base == ".env" || base.starts_with(".env.") || base.ends_with(".pem") || base.ends_with(".key")
+}
+
+fn path_has_sensitive_parts(path: &Path) -> bool {
+    path.components().any(|part| match part {
+        Component::Normal(name) => sensitive_component(name),
+        _ => false,
+    })
+}
+
+fn relative_escapes(raw: &Path, run_cwd: &Path, base_cwd: &Path) -> bool {
+    let mut stack = base_cwd.to_path_buf();
+    for part in raw.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !stack.pop() || !stack.starts_with(run_cwd) {
+                    return true;
+                }
+            }
+            Component::Normal(name) => stack.push(name),
+            Component::Prefix(_) | Component::RootDir => return true,
+        }
+    }
+    !stack.starts_with(run_cwd)
+}
+
+fn resolve_inside(raw: &str, run_cwd: &Path, base_cwd: &Path) -> Option<PathBuf> {
+    if raw.is_empty() || raw == "-" || raw.starts_with('~') {
+        return None;
+    }
+    let raw_path = Path::new(raw);
+    if raw_path.components().any(
+        |part| matches!(part, Component::Normal(name) if name.to_str() == Some("~")),
+    ) {
+        return None;
+    }
+    let candidate = if raw_path.is_absolute() {
+        if raw_path.components().any(|part| matches!(part, Component::ParentDir)) {
+            return None;
+        }
+        let relative = raw_path.strip_prefix(run_cwd).ok()?;
+        if path_has_sensitive_parts(relative) {
+            return None;
+        }
+        raw_path.to_path_buf()
+    } else {
+        if relative_escapes(raw_path, run_cwd, base_cwd) || path_has_sensitive_parts(raw_path) {
+            return None;
+        }
+        base_cwd.join(raw_path)
+    };
+    let canonical = std::fs::canonicalize(candidate).ok()?;
+    if !canonical.starts_with(run_cwd) {
+        return None;
+    }
+    let relative = canonical.strip_prefix(run_cwd).ok()?;
+    if path_has_sensitive_parts(relative) {
+        return None;
+    }
+    Some(canonical)
+}
+
+fn resolve_command_cwd(run_cwd: &Path, raw: Option<&str>) -> Option<PathBuf> {
+    let Some(raw) = raw.map(str::trim).filter(|raw| !raw.is_empty()) else {
+        return Some(run_cwd.to_path_buf());
+    };
+    if raw == "-" || raw.starts_with('~') {
+        return None;
+    }
+    let raw_path = Path::new(raw);
+    if raw_path.components().any(
+        |part| matches!(part, Component::Normal(name) if name.to_str() == Some("~")),
+    ) {
+        return None;
+    }
+    let candidate = if raw_path.is_absolute() {
+        if raw_path.components().any(|part| matches!(part, Component::ParentDir)) {
+            return None;
+        }
+        raw_path.to_path_buf()
+    } else {
+        if relative_escapes(raw_path, run_cwd, run_cwd) {
+            return None;
+        }
+        run_cwd.join(raw_path)
+    };
+    let canonical = std::fs::canonicalize(candidate).ok()?;
+    if !canonical.starts_with(run_cwd) || !canonical.is_dir() {
+        return None;
+    }
+    let relative = canonical.strip_prefix(run_cwd).ok()?;
+    if path_has_sensitive_parts(relative) {
+        return None;
+    }
+    Some(canonical)
+}
+
+fn paths_inside(paths: &[String], min: usize, run_cwd: &Path, base_cwd: &Path) -> bool {
+    paths.len() >= min
+        && paths
+            .iter()
+            .all(|path| resolve_inside(path, run_cwd, base_cwd).is_some())
+}
+
+/// The fixed literal read-only commands a Bot may run without a prompt. Paths stay in the run's
+/// cwd, sensitive filenames are refused, and only the fixed options of each command are accepted.
+fn is_bot_read_command(command: &str, run_cwd: &Path, command_cwd: &Path) -> bool {
+    if !command_cwd.starts_with(run_cwd)
+        || command_cwd
+            .strip_prefix(run_cwd)
+            .is_ok_and(path_has_sensitive_parts)
+    {
+        return false;
+    }
+    let Some(words) = literal_command_words(command) else {
+        return false;
+    };
+    let args = &words[1..];
+    let at = |index: usize| words.get(index).map(String::as_str);
+    match at(0) {
+        Some("cat") => parse_command_options(args, CAT_OPTS)
+            .is_some_and(|paths| paths_inside(&paths, 1, run_cwd, command_cwd)),
+        Some("head") => parse_command_options(args, HEAD_OPTS)
+            .is_some_and(|paths| paths_inside(&paths, 1, run_cwd, command_cwd)),
+        Some("tail") => parse_command_options(args, TAIL_OPTS)
+            .is_some_and(|paths| paths_inside(&paths, 1, run_cwd, command_cwd)),
+        Some("ls") => parse_command_options(args, LS_OPTS)
+            .is_some_and(|paths| paths_inside(&paths, 0, run_cwd, command_cwd)),
+        Some("wc") => parse_command_options(args, WC_OPTS)
+            .is_some_and(|paths| paths_inside(&paths, 1, run_cwd, command_cwd)),
+        Some("grep") => parse_command_options(args, GREP_OPTS).is_some_and(|positionals| {
+            positionals.len() >= 2
+                && positionals[1..]
+                    .iter()
+                    .all(|path| resolve_inside(path, run_cwd, command_cwd).is_some())
+        }),
+        Some("rg") => parse_command_options(args, RG_OPTS).is_some_and(|positionals| {
+            !positionals.is_empty()
+                && positionals[1..]
+                    .iter()
+                    .all(|path| resolve_inside(path, run_cwd, command_cwd).is_some())
+        }),
+        Some("sed") => sed_print_files(args).is_some_and(|files| {
+            files
+                .iter()
+                .all(|path| resolve_inside(path, run_cwd, command_cwd).is_some())
+        }),
+        Some("git") if at(1) == Some("log") => {
+            parse_command_options(&words[2..], GIT_LOG_OPTS).is_some_and(|paths| {
+                paths
+                    .iter()
+                    .all(|path| resolve_inside(path, run_cwd, command_cwd).is_some())
+            })
+        }
+        Some("gh") if at(1) == Some("pr") && at(2) == Some("list") => {
+            parse_command_options(&words[3..], GH_PR_LIST_OPTS)
+                .is_some_and(|positionals| positionals.is_empty())
+        }
+        _ => false,
+    }
+}
+
+fn bot_read_approval(params: &Value, run_cwd: &Path) -> bool {
+    let plain = |key: &str| params.get(key).is_none_or(Value::is_null);
+    if params.get("kind").and_then(Value::as_str).unwrap_or("command") != "command"
+        || !plain("approvalId")
+        || !plain("networkApprovalContext")
+        || !plain("environmentId")
+    {
+        return false;
+    }
+    let Ok(run_cwd) = std::fs::canonicalize(run_cwd) else {
+        return false;
+    };
+    if !run_cwd.is_dir() {
+        return false;
+    }
+    let raw_cwd = match params.get("cwd") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(cwd)) => Some(cwd.as_str()),
+        Some(_) => return false,
+    };
+    let Some(command_cwd) = resolve_command_cwd(&run_cwd, raw_cwd) else {
+        return false;
+    };
+    params
+        .get("command")
+        .and_then(Value::as_str)
+        .is_some_and(|command| is_bot_read_command(command, &run_cwd, &command_cwd))
+}
+
 fn handle_server_request(
     client: &RpcClient,
     id: Value,
     method: &str,
     params: &Value,
     access: AccessMode,
+    bot_cwd: Option<&Path>,
     request_input: &Arc<RequestInputFn>,
     slots: &Arc<tokio::sync::Semaphore>,
 ) {
@@ -2778,6 +3428,13 @@ fn handle_server_request(
             return;
         }
     };
+    if let Some(run_cwd) = bot_cwd
+        && method == "item/commandExecution/requestApproval"
+        && bot_read_approval(params, run_cwd)
+    {
+        client.respond(&id, reply(params, true));
+        return;
+    }
     if crate::approval::allowed_without_asking(access, approval_action(method)) {
         client.respond(&id, reply(params, true));
         return;
@@ -3042,6 +3699,300 @@ mod tests {
         assert_eq!(run_access(&request), AccessMode::Supervised);
         request.auto_approve = true;
         assert_eq!(run_access(&request), AccessMode::FullAccess);
+    }
+
+    #[test]
+    fn bot_runs_enable_live_web_search_without_raising_access() {
+        let mut request = run_request(AccessMode::Supervised, false);
+        assert_eq!(bot_web_search(&request, false), None);
+        request
+            .env
+            .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
+        assert_eq!(bot_web_search(&request, false), Some("live"));
+        assert_eq!(bot_web_search(&request, true), None, "titles keep web search off");
+
+        let mut full = request.clone();
+        full.access = AccessMode::FullAccess;
+        assert_eq!(bot_web_search(&full, false), None);
+
+        let mut nemo = request.clone();
+        nemo.env
+            .insert(zeron_proto::nemo::ORCHESTRATOR_ENV.into(), "1".into());
+        assert_eq!(bot_web_search(&nemo, false), None);
+    }
+
+    fn slash(path: &Path) -> String {
+        path.to_string_lossy().replace('\\', "/")
+    }
+
+    fn approval_for(command: &str, run_cwd: &Path, command_cwd: Option<&Path>) -> bool {
+        let mut params = json!({
+            "itemId": "c1",
+            "kind": "command",
+            "command": command,
+            "approvalId": null,
+            "networkApprovalContext": null,
+            "environmentId": null,
+        });
+        if let Some(cwd) = command_cwd {
+            params["cwd"] = json!(cwd.to_string_lossy());
+        }
+        bot_read_approval(&params, run_cwd)
+    }
+
+    fn read_fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let temp = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        let cwd = root.join("project");
+        std::fs::create_dir_all(cwd.join("src")).unwrap();
+        std::fs::create_dir_all(root.join("outside-dir")).unwrap();
+        for (path, content) in [
+            (cwd.join("src/lib.rs"), "fn main() {}\n"),
+            (cwd.join("README.md"), "# Project\n"),
+            (cwd.join("Cargo.lock"), "version = 3\n"),
+            (cwd.join("notes.txt"), "notes\n"),
+            (cwd.join("src/notes.txt"), "src notes\n"),
+            (cwd.join(".env"), "SECRET=1\n"),
+            (cwd.join(".env.local"), "SECRET=2\n"),
+            (cwd.join("secret.pem"), "pem\n"),
+            (cwd.join("private.key"), "key\n"),
+            (cwd.join("src/.env"), "SECRET=3\n"),
+            (cwd.join("patterns.txt"), "fn\n"),
+            (root.join("outside.txt"), "outside\n"),
+            (root.join("outside-dir/notes.txt"), "outside notes\n"),
+        ] {
+            std::fs::write(path, content).unwrap();
+        }
+        (temp, root, cwd)
+    }
+
+    #[test]
+    fn bot_reads_stay_inside_the_run_cwd_and_refuse_sensitive_files() {
+        let (_temp, root, cwd) = read_fixture();
+        let inside_abs = format!("cat \"{}\"", slash(&cwd.join("README.md")));
+        let outside_abs = format!("cat \"{}\"", slash(&root.join("outside.txt")));
+        for command in [
+            "cat src/lib.rs",
+            "cat \"src/lib.rs\"",
+            "cat 'src/lib.rs'",
+            "cat src/../README.md",
+            "cat ./README.md",
+            inside_abs.as_str(),
+        ] {
+            assert!(approval_for(command, &cwd, None), "{command}");
+        }
+        for command in [
+            "cat ../outside.txt".to_string(),
+            outside_abs,
+            "cat ~/secret.txt".to_string(),
+            "cat \"~/secret.txt\"".to_string(),
+            "cat .env".to_string(),
+            "cat .env.local".to_string(),
+            "cat secret.pem".to_string(),
+            "cat private.key".to_string(),
+            "cat src/.env".to_string(),
+            "head -n 5 .env".to_string(),
+            "tail -n 5 \"private.key\"".to_string(),
+            "ls .env".to_string(),
+            "wc -l ../outside.txt".to_string(),
+            "grep -n fn .env notes.txt".to_string(),
+            "grep -n fn ../outside.txt".to_string(),
+            "rg -n fn .env".to_string(),
+            "rg -n fn ../outside.txt".to_string(),
+            "sed -n '1p' .env".to_string(),
+            "git log -- .env".to_string(),
+            "git log -- src/../../outside.txt".to_string(),
+            "cat \"/etc/passwd\"".to_string(),
+            "cat notes.txt > /tmp/x".to_string(),
+            "cat $(rm -rf /tmp/x)".to_string(),
+            "cat \"$(rm -rf /tmp/x)\"".to_string(),
+            "cat \"`rm -rf /tmp/x`\"".to_string(),
+            "git log && rm -rf /tmp/x".to_string(),
+            "git log; curl https://example.com".to_string(),
+        ] {
+            assert!(!approval_for(&command, &cwd, None), "{command}");
+        }
+    }
+
+    #[test]
+    fn bot_reads_use_a_fixed_option_list_per_command() {
+        let (_temp, _root, cwd) = read_fixture();
+        for command in [
+            "cat -n README.md",
+            "cat -nE README.md",
+            "head -n 40 README.md",
+            "head -n40 README.md",
+            "head --lines=10 README.md",
+            "tail -n 20 Cargo.lock",
+            "tail -c 100 README.md",
+            "ls -la src",
+            "ls -lh",
+            "ls",
+            "ls .",
+            "wc -l README.md",
+            "wc -lwc README.md",
+            "grep -niE \"fn\" src/lib.rs",
+            "grep --line-number --ignore-case fn src/lib.rs",
+            "rg -nS \"fn\" src/lib.rs",
+            "rg -n \"fn\" src",
+            "rg --line-number \"fn\"",
+            "rg -m 5 \"fn\" src",
+            "sed -n '1,20p' src/lib.rs",
+            "sed -nE '1,$p' src/lib.rs",
+            "git log --oneline -n 10",
+            "git log --format='%h %s' -n 5",
+            "git log --no-merges --decorate -n 3",
+            "git log --name-only -n 2 -- src/lib.rs",
+            "gh pr list --limit 5 --json number,title",
+            "gh pr list --state open --search \"author:@me\"",
+            "gh pr list -L 5 -s all",
+            "gh pr list --draft=false",
+        ] {
+            assert!(approval_for(command, &cwd, None), "{command}");
+        }
+        for command in [
+            "rg --hidden pattern",
+            "rg -u pattern",
+            "rg -uu pattern",
+            "rg --no-ignore pattern",
+            "rg --no-ignore-vcs pattern",
+            "rg -f patterns.txt",
+            "rg --file patterns.txt",
+            "rg --ignore-file .gitignore pattern",
+            "rg --pre rm pattern",
+            "rg --hostname-bin=rm pattern",
+            "rg -z pattern",
+            "rg --search-zip pattern",
+            "grep -r pattern .",
+            "grep -R pattern .",
+            "grep --recursive pattern .",
+            "grep -d recurse pattern .",
+            "grep -f patterns.txt README.md",
+            "grep --file patterns.txt README.md",
+            "grep --exclude-from patterns.txt README.md",
+            "wc --files0-from=list.txt",
+            "wc --files0-from list.txt",
+            "git log --outpu=/tmp/x",
+            "git log --output=/tmp/x",
+            "git log --outpu /tmp/x",
+            "git log --format --output=/tmp/x",
+            "git log --pretty --output=/tmp/x",
+            "git log --git-dir=/tmp",
+            "git log --work-tree=/tmp",
+            "git log --ext-diff",
+            "git log --show-signature",
+            "git log --max-c=10",
+            "git log -p",
+            "git log HEAD",
+            "gh pr list --web",
+            "gh pr list -w",
+            "gh pr list --we",
+            "gh pr list --jq env",
+            "gh pr list --search --web",
+            "gh pr list --limit 5 extra",
+            "gh pr list --template x",
+            "gh pr list --json",
+            "gh pr list --limit abc",
+            "head --lines=../../outside.txt",
+            "head -n -5 README.md",
+            "head -n 10 ../outside.txt",
+            "head README.md -q",
+            "cat README.md -- notes.txt",
+            "grep pattern -n src/lib.rs",
+            "rg pattern --no-ignore",
+            "rg -m -1 pattern",
+        ] {
+            assert!(!approval_for(command, &cwd, None), "{command}");
+        }
+    }
+
+    #[test]
+    fn bot_read_approval_uses_command_cwd_and_plain_requests() {
+        let (_temp, root, cwd) = read_fixture();
+        let inside_dir = cwd.join("src");
+        let outside_dir = root.join("outside-dir");
+        assert!(approval_for("cat notes.txt", &cwd, Some(&inside_dir)));
+        assert!(approval_for("cat ../README.md", &cwd, Some(&inside_dir)));
+        assert!(!approval_for("cat ../../outside.txt", &cwd, Some(&inside_dir)));
+        assert!(!approval_for("cat notes.txt", &cwd, Some(&outside_dir)));
+        assert!(approval_for("cat notes.txt", &cwd, None));
+        assert!(approval_for("cat notes.txt", &cwd, Some(Path::new("src/.."))));
+        assert!(!approval_for("cat notes.txt", &cwd, Some(Path::new("~/somewhere"))));
+        assert!(!approval_for("cat notes.txt", &cwd, Some(Path::new("../outside"))));
+        #[cfg(unix)]
+        {
+            let link = cwd.join("out-dir-link");
+            std::os::unix::fs::symlink(&outside_dir, &link).unwrap();
+            assert!(!approval_for("cat notes.txt", &cwd, Some(&link)));
+        }
+
+        let plain = json!({
+            "itemId": "c1",
+            "kind": "command",
+            "command": "git log --oneline -n 10",
+            "approvalId": null,
+            "networkApprovalContext": null,
+            "environmentId": null,
+        });
+        assert!(bot_read_approval(&plain, &cwd));
+        for (key, value) in [
+            ("approvalId", json!("sandbox-retry")),
+            ("networkApprovalContext", json!({"host": "example.com"})),
+            ("environmentId", json!("remote")),
+            ("kind", json!("writeStdin")),
+            ("cwd", json!(42)),
+        ] {
+            let mut changed = plain.clone();
+            changed[key] = value;
+            assert!(!bot_read_approval(&changed, &cwd), "{key}");
+        }
+        let mut write = plain;
+        write["command"] = json!("rm -rf /tmp/x");
+        assert!(!bot_read_approval(&write, &cwd));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bot_reads_follow_symlinks_inside_the_run_cwd_only() {
+        use std::os::unix::fs::symlink;
+
+        let (_temp, root, cwd) = read_fixture();
+        symlink(cwd.join("notes.txt"), cwd.join("inside-link.txt")).unwrap();
+        symlink(root.join("outside.txt"), cwd.join("out-link.txt")).unwrap();
+        symlink(cwd.join(".env"), cwd.join("harmless.txt")).unwrap();
+        symlink(root.join("outside-dir"), cwd.join("out-dir")).unwrap();
+
+        assert!(approval_for("cat inside-link.txt", &cwd, None));
+        for command in [
+            "cat out-link.txt",
+            "cat harmless.txt",
+            "cat out-dir/notes.txt",
+        ] {
+            assert!(!approval_for(command, &cwd, None), "{command}");
+        }
+    }
+
+    #[test]
+    fn projectless_scratch_cwd_reads_stay_in_the_scratch_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let virtual_cwd =
+            zeron_proto::projectless::scratch_cwd("bot-projectless-12345678", chrono::Utc::now());
+        let folder = virtual_cwd.rsplit('/').next().unwrap();
+        let scratch = temp.path().join("data").join("scratch").join(folder);
+        std::fs::create_dir_all(&scratch).unwrap();
+        std::fs::write(scratch.join("notes.txt"), "scratch notes\n").unwrap();
+        let outside = temp.path().join("data").join("outside.txt");
+        std::fs::write(&outside, "outside\n").unwrap();
+        let run_cwd = std::fs::canonicalize(&scratch).unwrap();
+
+        assert!(approval_for("cat notes.txt", &run_cwd, None));
+        assert!(approval_for("ls", &run_cwd, None));
+        assert!(!approval_for("cat ../outside.txt", &run_cwd, None));
+        assert!(!approval_for(
+            &format!("cat \"{}\"", slash(&outside)),
+            &run_cwd,
+            None
+        ));
     }
 
     #[test]
