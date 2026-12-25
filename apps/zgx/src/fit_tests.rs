@@ -537,7 +537,9 @@ fn double_clicking_a_seam_puts_it_back() {
         } else {
             assert!(b.width >= 10. && b.width < 20., "{label} takes the pointer on its own side: {}", b.width);
         }
-        assert!(b.y >= 42. - 0.5, "{label} starts under the top bar: {}", b.y);
+        // The left column runs to the window's top; the panel starts under the top line.
+        let top = if label == "Resize files" { 42. } else { 0. };
+        assert!((b.y - top).abs() < 0.5, "{label} starts at {}, not {top}", b.y);
     }
     let sidebar = |app: &mut TestApp| app.bounds("#shell-sidebar").width;
     let panel = |app: &mut TestApp| app.bounds("#shell-files").width;

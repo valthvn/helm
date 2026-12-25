@@ -121,7 +121,7 @@ end
 local long_markdown = table.concat(md_parts, "\n")
 
 local composer_draft = ui.state("v0327_composer_draft", "")
-local composer_access = ui.state("v0327_composer_access", "full" :: string?)
+local composer_access = ui.state("v0327_composer_access", "supervised" :: string?)
 local composer_plan = ui.state("v0327_composer_plan", false)
 local composer_model = ui.state("v0327_composer_model", "opus" :: string?)
 local composer_effort = ui.state("v0327_composer_effort", "high" :: string?)

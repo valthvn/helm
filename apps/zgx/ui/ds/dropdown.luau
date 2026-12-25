@@ -887,13 +887,13 @@ return ui.component(function(props: Props): Node
 		min_w = 0,
 		border = trigger_props.border,
 		border_color = if trigger_props.border then "$zeron.outline" else nil,
-		tooltip = if props.terse then Tooltip { chosen } else nil,
 		bg = trigger_props.bg,
 		color = trigger_props.color,
 		hover = trigger_props.hover,
 		active = trigger_props.active,
 		on_click = toggle,
-		leading,
+		-- On the icon rather than the button: with both a tooltip and a menu, the button loses the keyboard as its menu closes.
+		if props.terse then ui.row { shrink = 0, h_full = true, items = "center", tooltip = Tooltip { chosen }, leading } else leading,
 		if props.terse
 			then ui.show(function(): boolean
 				return not (props.terse :: () -> boolean)() and (props.fold == nil or props.fold() < 2)
