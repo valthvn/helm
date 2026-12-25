@@ -2643,13 +2643,6 @@ impl Bridge {
         let mut list = Vec::new();
         let mut status = serde_json::Map::new();
         let installed = live::installed(&root);
-        crate::themes::set_templates(
-            installed
-                .iter()
-                .filter(|t| t.id != live::BUILTIN)
-                .map(|t| crate::themes::TemplateTheme { template: t.id.clone(), name: t.name.clone(), file: self.looks.theme_file(&root, &t.id) })
-                .collect(),
-        );
         for t in installed {
             let broken = self.broken.borrow().why(&t.id).map(String::from);
             let errors: BTreeMap<String, String> = live::files(&root.join(&t.id), |_| true)

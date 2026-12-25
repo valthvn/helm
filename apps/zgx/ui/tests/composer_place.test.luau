@@ -107,7 +107,7 @@ test("composer place: the context ring shows only once a window is reported", fu
 	expect(app:error()).to_be(nil)
 end)
 
-test("composer place: the footer's chips are one height, the ring one of them", function()
+test("composer place: the footer's chips are one height, the ring one of them, the model's box taller", function()
 	local app = mounted()
 	rested(app)
 	local function box(sel: string): (number, number)
@@ -121,7 +121,7 @@ test("composer place: the footer's chips are one height, the ring one of them", 
 	local _, ring = box("#composer-context")
 	expect(access).to_be(24)
 	expect(place).to_be(24)
-	expect(model).to_be(24)
+	expect(model).to_be(32)
 	expect(ring).to_be(24)
 	local w = box("#composer-context")
 	expect(w).to_be(24)
@@ -173,13 +173,14 @@ end
 test("composer footer: short of room the effort goes first, the model's name last", function()
 	local app = mount("chat_fixture.luau")
 	app:resize(800, 500)
+	app:set_state("chat_access", "edits")
 	app:frames(60)
-	expect(chip_text(app, "Model")).to_contain("High")
+	expect(chip_text(app, "Model")).to_contain("high")
 	local effort_gone, access_folded = nil :: number?, nil :: number?
 	for w = 600, 360, -4 do
 		app:resize(w, 500)
 		app:frames(10)
-		if not effort_gone and not chip_text(app, "Model"):find("High", 1, true) then
+		if not effort_gone and not chip_text(app, "Model"):find("high", 1, true) then
 			effort_gone = w
 		end
 		if not access_folded and chip_text(app, "Access") == "" then
@@ -191,7 +192,7 @@ test("composer footer: short of room the effort goes first, the model's name las
 	expect(chip_text(app, "Model")).to_contain("Opus")
 	app:resize(800, 500)
 	app:frames(60)
-	expect(chip_text(app, "Model")).to_contain("High")
+	expect(chip_text(app, "Model")).to_contain("high")
 	expect(chip_text(app, "Access")).never.to_be("")
 	expect(app:error()).to_be_nil()
 end)
@@ -209,7 +210,7 @@ test("composer footer: the model's name goes only after everything else has fold
 	app:set_state("test_place_w", 200)
 	rested(app)
 	expect(chip_text(app, "Model")).to_be("")
-	expect(width(app, 'role:button "Model"')).to_be(24)
+	expect(width(app, 'role:button "Model"')).to_be(34)
 	app:set_state("test_place_w", 800)
 	rested(app)
 	expect(chip_text(app, "Model")).to_contain("Opus")

@@ -22,7 +22,7 @@ const LIGHTS: Rect = Rect {
     width: 60.,
     height: 14.,
 };
-const TOGGLE: &str = "role:button \"Toggle sidebar\"";
+const TOGGLE: &str = "#titlebar >> role:button \"Toggle sidebar\"";
 
 fn shell() -> (TestApp, Window) {
     let slot: Rc<RefCell<Option<Window>>> = Rc::default();
@@ -74,6 +74,9 @@ fn watch(app: &mut TestApp, frames: usize) -> (Vec<f32>, u64) {
 #[test]
 fn the_controls_slide_to_the_lights_place_in_full_screen_and_back() {
     let (mut app, window) = shell();
+    // The bar's own toggle stands there once the left column is away.
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.frames(60);
     assert_eq!(
         toggle_x(&mut app),
         88.,
@@ -134,6 +137,9 @@ fn off_macos_the_controls_stay_where_they_are() {
     app.frames(60);
     assert_eq!(app.error(), None);
     let full = slot.borrow_mut().take().unwrap();
+    // The bar's own toggle stands there once the left column is away.
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.frames(60);
     assert_eq!(toggle_x(&mut app), 88.);
     full.set(true);
     app.frames(30);

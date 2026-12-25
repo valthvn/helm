@@ -12,7 +12,7 @@ M.LIFT = 48
 function M.hero_offset(): number
 	return M.TITLE_H / 2 - M.LIFT
 end
-M.SIDES = ui.raw(32, "the composer's room from the page's edges")
+M.SIDES = ui.raw(20, "the composer's room from the page's edges")
 
 function M.head(): number
 	return (ui.theme.get("zeron.files.head") :: number?) or 40
@@ -58,7 +58,7 @@ function M.Dock(props: DockProps): Node
 				w_full = true,
 				pointer_events = "auto",
 				max_w = function(): number
-					return prefs.conversation_width:get()
+					return prefs.conversation_width:get() + 24
 				end,
 				on_resize = function(size: { w: number, h: number })
 					if math.abs(props.height:peek() - size.h) >= 0.5 then

@@ -7,7 +7,8 @@ return function(props: Props): Node
 	local trail = p.trail
 	p.trail = nil
 	p.style = "label"
-	p.tone = "tertiary"
+	p.tone = "secondary"
+	p.font = "$font.mono"
 	if not trail then
 		return Text(p)
 	end
@@ -19,7 +20,7 @@ return function(props: Props): Node
 		w_full = true,
 		items = p.items,
 		gap = p.gap,
-		Text { title, style = "label", tone = "tertiary", grow = 1 },
+		Text { title, style = "label", tone = "secondary", font = "$font.mono", grow = 1 },
 		trail,
 	}
 end

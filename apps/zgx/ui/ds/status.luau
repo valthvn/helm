@@ -161,6 +161,58 @@ local function wheel(ink: string, size: number): Node
 	end, RUN * 1000 + REST)
 end
 
+local RING = ui.shader([[
+// Three quarters of a circle, its gap going round.
+fn fill(input:FillInput)->vec4<f32> {
+ let ink=input.params[0];
+ let d=input.p-input.size*.5;
+ let turn=input.time*6.2831853;
+ let q=vec2(d.x*cos(turn)+d.y*sin(turn),d.y*cos(turn)-d.x*sin(turn));
+ let r=min(input.size.x,input.size.y)*.5-.75;
+ let rim=abs(length(q)-r)-.75;
+ let gap=(abs(q.y)-q.x)*.70710678;
+ return vec4(ink.rgb,ink.a*clamp(.5-rim*input.scale,0.,1.)*clamp(.5+gap*input.scale,0.,1.));
+}
+]])
+local ROUND = 1800
+
+-- Where a task stands, by shape alone, so that no colour has to be learnt: full when it's the person's turn, an open ring while it works, hollow at rest, crossed when it failed.
+export type Shape = "full" | "ring" | "rest" | "crossed"
+function M.shape(kind: Kind?): Shape
+	if kind == nil then
+		return "rest"
+	elseif kind == "working" or kind == "connecting" or kind == "waiting" then
+		return "ring"
+	end
+	return if kind == "failed" then "crossed" else "full"
+end
+
+function M.Mark(props: { shape: Shape, size: number?, label: (string | () -> string)? }): Node
+	local size = props.size or 9
+	local box: ContainerProps = { w = size, h = size, shrink = 0, label = props.label }
+	if props.shape == "ring" then
+		box.bg_shader = RING
+		box.shader_params = { "$text.primary", { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }
+		return looping(box, function(el)
+			return anime.animate(el, { shaderTime = { 0, 1 }, duration = ROUND, loop = true, ease = "linear", frameRate = FPS })
+		end, ROUND)
+	elseif props.shape == "crossed" then
+		box.items = "center"
+		box.justify = "center"
+		box.color = "$text.primary"
+		table.insert(box :: any, Icon { name = "close", size = size + 5 })
+		return ui.div(box)
+	end
+	box.rounded = "$radius.full"
+	if props.shape == "full" then
+		box.bg = "$text.primary"
+	else
+		box.border = "$zeron.list.ring"
+		box.border_color = "$text.secondary"
+	end
+	return ui.div(box)
+end
+
 function M.Spinner(props: { size: number?, ink: string? }): Node
 	return wheel(props.ink or "$zeron.status.working", props.size or 14)
 end

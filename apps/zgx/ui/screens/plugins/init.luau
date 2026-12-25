@@ -36,7 +36,6 @@ settings.add {
 	before = "archived",
 }
 
-require("@app/screens/themes")
 require("@app/screens/templates")
 
 require("@app/screens/plugins/settings")

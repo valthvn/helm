@@ -100,6 +100,8 @@ end)
 
 test("Show → Empty projects off lists them nowhere; on, the fold is back as it was", function()
 	local app = open()
+	app:hover("#sidebar-bar")
+	app:frames(12)
 	app:click(`{SIDE} >> role:button "Sidebar view options"`)
 	app:frames(20)
 	expect(app:has('role:checkbox "Empty projects"')).to_be(true)

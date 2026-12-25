@@ -11,10 +11,6 @@ local wallpaper = require("@app/screens/settings/wallpaper")
 local plugin_settings = require("@app/screens/plugins/settings")
 local motion = require("@ds/motion")
 local prefers = require("@ds/prefers")
-local themes = require("@app/screens/themes/state")
-local ThemeSwatch = require("@ds/theme_swatch")
-local control = require("@ds/control")
-local route = require("@app/screens/shell/route")
 
 local M = {}
 
@@ -23,9 +19,6 @@ M.TITLE = "Appearance"
 
 search.index(M.ID, ui.t("settings.appearance.title"), ui.t("settings.appearance.terms"), {
 	{ key = "scheme", title = ui.t("settings.appearance.scheme.label"), about = ui.t("settings.appearance.scheme.description"), terms = ui.t("settings.appearance.scheme.terms") },
-	{ key = "theme_light", title = ui.t("settings.appearance.theme.light"), terms = ui.t("settings.appearance.theme.terms") },
-	{ key = "theme_dark", title = ui.t("settings.appearance.theme.dark"), terms = ui.t("settings.appearance.theme.terms") },
-	{ key = "themes", title = ui.t("settings.appearance.theme.more"), terms = ui.t("settings.appearance.theme.terms") },
 	{ key = "accent", title = ui.t("settings.appearance.accent.label"), terms = ui.t("settings.appearance.accent.terms") },
 	{ key = "accent_own", title = ui.t("settings.appearance.accent.own"), about = ui.t("settings.appearance.accent.own_description"), terms = ui.t("settings.appearance.accent.terms") },
 	{ key = "reduce_motion", title = ui.t("settings.appearance.reduce_motion.label"), about = ui.t("settings.appearance.reduce_motion.description"), section = ui.t("settings.appearance.motion"), terms = ui.t("settings.appearance.reduce_motion.terms") },
@@ -87,6 +80,7 @@ local function font_picker(kind: "interface" | "code", value: State<string>, lab
 	return ds.Dropdown {
 		value = value :: any,
 		label = label,
+		tone = "outlined",
 		width = 280,
 		search = ui.t("settings.appearance.font_search"),
 		on_open = ask_fonts,
@@ -253,149 +247,8 @@ local function adjust_dialog(): Node
 	}
 end
 
-local GROUPS = { builtin = "themes.page.builtin", template = "themes.page.from_templates", imported = "themes.page.yours" }
-local function theme_row(kind: string): Node
-	local chosen = ui.state(`settings_theme_{kind}`, themes.worn(kind))
-	ui.effect(function()
-		local now = themes.worn(kind)
-		if chosen:peek() ~= now then
-			chosen:set(now)
-		end
-	end)
-	local function label(): string
-		local key = if appearance.scheme:get() == "system" then kind else "one"
-		return ui.t(`settings.appearance.theme.{key}`):get()
-	end
-	return row(`theme_{kind}`, {
-		label = label,
-		control = ds.Select {
-			value = chosen,
-			name = label,
-			w = 220,
-			on_change = function(id: string)
-				themes.use_for(kind, id)
-			end,
-			options = function(): { any }
-				local out = {}
-				for _, e in themes.entries:get() do
-					for _, id in e.variants do
-						local p = themes.palette(id)
-						if p and p.kind == kind then
-							local name = if e.source == "builtin" or #e.variants == 1 or p.name == e.name then e.name else `{e.name} {p.name}`
-							table.insert(out, { value = id, label = name, group = ui.t(GROUPS[e.source] or GROUPS.builtin):get() })
-						end
-					end
-				end
-				return out
-			end,
-		},
-	})
-end
-
-local TILE_W, TILE_H = 92, 56
--- A theme as it looks, worn at a click.
-local function theme_tile(e: themes.Entry, _i: number, now: State<any>): Node
-	local function on(): boolean
-		return themes.full(now:get())
-	end
-	local function use()
-		themes.use(now:peek())
-	end
-	return ui.column {
-		role = "radio",
-		checked = on,
-		class = "theme-tile",
-		label = function(): string
-			return now:get().name
-		end,
-		focusable = true,
-		cursor = "pointer",
-		shrink = 0,
-		w = TILE_W + 8,
-		p = "$space.1",
-		gap = "$space.1",
-		items = "center",
-		rounded = "$radius.lg",
-		border = 1,
-		border_color = function(): string
-			return if on() then "$text.primary" else "#00000000"
-		end,
-		hover = { bg = "$hover" },
-		focus = control.ring,
-		on_click = use,
-		on_key = function(k)
-			if k.key == " " or k.key == "Enter" then
-				use()
-				return true
-			end
-			return false
-		end,
-		ThemeSwatch.Swatch {
-			w = TILE_W,
-			h = TILE_H,
-			themes = function(): { string }
-				return themes.previews:get()[e.id] or {}
-			end,
-		},
-		ui.text {
-			function(): string
-				return now:get().name
-			end,
-			literal = true,
-			truncate = true,
-			max_w = TILE_W,
-			text_size = "$font.size.sm",
-			line_height = "$font.line.sm",
-			color = function(): string
-				return if on() then "$text.primary" else "$text.secondary"
-			end,
-		},
-	}
-end
-
-local function theme_gallery(): Node
-	themes.swatches()
-	return ui.row {
-		id = "theme-gallery",
-		role = "radiogroup",
-		label = ui.t("settings.appearance.theme.gallery"),
-		w_full = true,
-		p = "$space.3",
-		gap = "$zeron.space.hair",
-		flex_wrap = true,
-		ui.each(themes.entries, theme_tile, { key = function(e: themes.Entry): string
-			return e.id
-		end }),
-	}
-end
-
 local function own_accent(): boolean
 	return ds.look.find(ds.look.accent:get()).own == true
-end
-
-local function theme_rows(): Node
-	local scheme = appearance.scheme
-	return ui.column {
-		w_full = true,
-		ui.show(themes.ready, ui.column { w_full = true, theme_gallery(), settings_rule() }),
-		ui.show(function(): boolean
-			return scheme:get() ~= "dark"
-		end, theme_row("light")),
-		ui.show(function(): boolean
-			return scheme:get() == "system"
-		end, settings_rule()),
-		ui.show(function(): boolean
-			return scheme:get() ~= "light"
-		end, theme_row("dark")),
-		settings_rule(),
-		row("themes", {
-			label = ui.t("settings.appearance.theme.more"),
-			description = ui.t("settings.appearance.theme.more_description"),
-			on_click = function()
-				route.settings("themes")
-			end,
-		}),
-	}
 end
 
 local pick = ui.state("settings_wallpaper_pick", nil :: string?)
@@ -425,7 +278,6 @@ function M.view(): Node
 						} :: any,
 					},
 				}),
-				theme_rows(),
 				row("accent", {
 					label = ui.t("settings.appearance.accent.label"),
 					description = function(): string
@@ -486,7 +338,7 @@ function M.view(): Node
 					control = ds.Select {
 						value = ds.look.text_size,
 						name = ui.t("settings.appearance.text_size.label"),
-						w = 132,
+						w = 168,
 						options = function(): { any }
 							local out = {}
 							for _, n in ds.look.TEXT_SIZES do
@@ -496,7 +348,7 @@ function M.view(): Node
 						end,
 					},
 				}),
-				ui.show(function(): boolean
+				later(function(): boolean
 					local p = ds.Locale.platform()
 					return p ~= "linux" and p ~= "windows"
 				end, row("heavier_text", {

@@ -136,7 +136,8 @@ fn the_shortcuts_reach_their_commands_from_any_focus() {
     let mut w = mount();
     w.app.click("#shell-sidebar >> role:button \"Fix the build\"");
     w.app.frames(20);
-    w.app.click("#titlebar >> role:button \"Panel\"");
+    assert!(w.app.host.run_command("shell.toggle_files"));
+    w.app.settle();
     w.app.frames(40);
     w.app.click("#panel-open-files");
     w.app.frames(40);
@@ -289,7 +290,8 @@ fn command_w_closes_the_visible_panels_tab_then_the_chats_tab_then_the_window() 
         let mut w = mount();
         w.app.click("#shell-sidebar >> role:button \"Fix the build\"");
         w.app.frames(20);
-        w.app.click("#titlebar >> role:button \"Panel\"");
+        assert!(w.app.host.run_command("shell.toggle_files"));
+        w.app.settle();
         w.app.frames(40);
         w.app.click("#panel-open-files");
         w.app.frames(40);
@@ -318,7 +320,8 @@ fn command_w_leaves_a_hidden_panels_tabs_intact() {
     let mut w = mount();
     w.app.click("#shell-sidebar >> role:button \"Fix the build\"");
     w.app.frames(20);
-    w.app.click("#titlebar >> role:button \"Panel\"");
+    assert!(w.app.host.run_command("shell.toggle_files"));
+    w.app.settle();
     w.app.frames(40);
     w.app.click("#panel-open-files");
     w.app.frames(40);

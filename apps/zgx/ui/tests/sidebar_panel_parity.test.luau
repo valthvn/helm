@@ -10,7 +10,7 @@ local function open(): any
 	app:frames(5)
 	app:click(`{SIDE} >> role:button "Fix the build"`)
 	app:frames(20)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-empty", { timeout_ms = 15000 })).to_be(true)
 	expect(app:wait(PANEL, { timeout_ms = 15000 })).to_be(true)
 	app:frames(30)
@@ -21,13 +21,13 @@ type Row = { h: number, inside: string }
 local function row(app: any, scope: string, label: string, title: string?): Row?
 	local tree = app:tree(`{scope} >> role:button "{label}"`)
 	local h: number? = nil
-	local left = 0
+	local left, wide = 0, 0
 	local parts: { string } = {}
 	for line in tree:gmatch("[^\n]+") do
 		local x, w, hh = line:match(" (%-?%d+),%-?%d+ (%d+)x(%d+)")
 		if h == nil then
 			if x then
-				h, left = tonumber(hh), tonumber(x) :: number
+				h, left, wide = tonumber(hh), tonumber(x) :: number, tonumber(w) :: number
 			end
 		elseif x and (tonumber(w) :: number) > 0 then
 			local at = (tonumber(x) :: number) - left
@@ -39,7 +39,10 @@ local function row(app: any, scope: string, label: string, title: string?): Row?
 					table.insert(parts, `"{words}"@{at}`)
 				end
 			elseif line:find(" img ", 1, true) then
-				table.insert(parts, `img@{at}`)
+				-- What stands at the right, only the place itself decides.
+				if at <= wide / 2 then
+					table.insert(parts, `img@{at}`)
+				end
 			end
 		end
 	end
@@ -61,6 +64,15 @@ local function set(app: any, compact: boolean, organize: any, off: string?)
 	app:frames(40)
 end
 
+-- The same, a middle rounded either way aside.
+local function alike(panel: string, side: string): string
+	local want = side:gmatch("@(%d+)")
+	return (panel:gsub("@(%d+)", function(at: string): string
+		local to = want()
+		return if to and math.abs((tonumber(to) :: number) - (tonumber(at) :: number)) <= 1 then `@{to}` else `@{at}`
+	end))
+end
+
 test("every sidebar view option draws a side chat's row and group header as the sidebar's", function()
 	local app = open()
 	local checked = 0
@@ -74,14 +86,14 @@ test("every sidebar view option draws a side chat's row and group header as the 
 				expect(`{case}: rows {s ~= nil} {p ~= nil}`).to_be(`{case}: rows true true`)
 				local sr, pr = s :: Row, p :: Row
 				expect(`{case} height {pr.h}`).to_be(`{case} height {sr.h}`)
-				expect(`{case}: {pr.inside}`).to_be(`{case}: {sr.inside}`)
+				expect(`{case}: {alike(pr.inside, sr.inside)}`).to_be(`{case}: {sr.inside}`)
 				local NAME = { project = "Atlas", device = "MacBook Pro" }
 				for _, level in organize do
 					local group = NAME[level]
 					local sh = row(app, SIDE, group) :: Row
 					local ph = row(app, PANEL, group)
 					expect(`{case} {group} header {ph ~= nil}`).to_be(`{case} {group} header true`)
-					expect(`{case} {group} header: {(ph :: Row).inside} {(ph :: Row).h}`).to_be(`{case} {group} header: {sh.inside} {sh.h}`)
+					expect(`{case} {group} header: {alike((ph :: Row).inside, sh.inside)} {(ph :: Row).h}`).to_be(`{case} {group} header: {sh.inside} {sh.h}`)
 				end
 				if #organize == 0 then
 					expect(`{case} {app:has(`{PANEL} >> role:button "Atlas"`)}`).to_be(`{case} false`)

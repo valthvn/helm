@@ -102,8 +102,13 @@ fn escape_gives_focus_back_without_a_ring() {
     escape("⌘K, nothing focused", nothing, palette, "#palette-search", None, &mut f);
     escape("⌘K from the composer", composer, palette, "#palette-search", Some("textbox \"Message\""), &mut f);
     escape("⌘K from a session row", session, palette, "#palette-search", Some("button \"Fix the build\""), &mut f);
-    let options = "role:button \"Sidebar view options\"";
-    escape("the sidebar's ⋯", nothing, click(options), "role:checkbox \"By project\"", Some("\"Sidebar view options\""), &mut f);
+    // The bar's ⋯ shows as the pointer comes over the left column.
+    let view_options = |app: &mut TestApp| {
+        app.hover("#sidebar-bar");
+        app.frames(20);
+        app.click("role:button \"Sidebar view options\"");
+    };
+    escape("the sidebar's ⋯", nothing, view_options, "role:checkbox \"By project\"", Some("\"Sidebar view options\""), &mut f);
     let row = Some("button \"Fix the build\"");
     escape("the session menu", session, |app| app.keys("shift+F10"), "role:menuitem \"Rename\"", row, &mut f);
     escape(

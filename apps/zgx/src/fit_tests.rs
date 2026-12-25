@@ -4,7 +4,6 @@ const SIDEBAR_MIN: f32 = 242.0;
 const RIGHT_PANE_MIN: f32 = 360.0;
 const FILES_PANEL_MIN: f32 = 0.0;
 const CHAT_PANEL_MIN: f32 = 300.0;
-const SIDEBAR_EDGE: f32 = 5.0;
 const SIDEBAR_DEFAULT: f32 = 272.;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -85,7 +84,8 @@ fn a_resize_walk_shows_the_columns_zerons_policy_shows() {
     let mut app = mount();
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let sidebar_width = SIDEBAR_DEFAULT;
     let mut faults = Vec::new();
@@ -103,8 +103,8 @@ fn a_resize_walk_shows_the_columns_zerons_policy_shows() {
             faults.push(format!("{w}: shows sidebar {} panel {}, Helm's {} {}", shows.0, shows.1, want.sidebar, want.right));
         }
         let tree = want.right && want.files;
-        if want.sidebar && (side - SIDEBAR_EDGE - want.sidebar_limit).abs() > 0.5 {
-            faults.push(format!("{w}: the sidebar is {side}, Helm's {} and the window's edge", want.sidebar_limit));
+        if want.sidebar && (side - want.sidebar_limit).abs() > 0.5 {
+            faults.push(format!("{w}: the sidebar is {side}, Helm's {}", want.sidebar_limit));
         }
         if want.right {
             let side = if want.sidebar { want.sidebar_limit } else { 0.0 };
@@ -132,7 +132,8 @@ fn a_hidden_column_asked_for_comes_back_and_the_other_gives_way() {
     let mut app = mount();
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let panel_open = |app: &TestApp| {
         app.host
@@ -146,11 +147,13 @@ fn a_hidden_column_asked_for_comes_back_and_the_other_gives_way() {
     app.frames(30);
     assert_eq!(shows(&mut app), (false, true), "at 880 the panel (newer) shows, the sidebar hides");
     assert!(panel_open(&app));
-    app.click("#titlebar >> role:button \"Toggle sidebar\"");
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.settle();
     app.frames(30);
     assert_eq!(shows(&mut app), (true, false), "the sidebar asked for comes back; the panel gives way");
     assert!(panel_open(&app), "hidden for room isn't closed");
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(30);
     assert_eq!(shows(&mut app), (false, true), "the panel asked for comes back");
     app.ui.scene.borrow_mut().resize(1400., 800.);
@@ -194,12 +197,13 @@ fn the_panels_strip_settles_where_a_fresh_one_stands() {
     app.frames(30);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     app.click("#panel-open-files");
     app.frames(60);
     let fresh = strip_rest(&mut app);
-    assert_eq!(fresh.0, 1., "a fresh strip stands at the panel's start");
+    assert_eq!(fresh.0, 0., "a fresh strip stands at the panel's start");
     assert_eq!(fresh.2, fresh.3, "a fresh strip's first tab shows whole");
     let mut faults = Vec::new();
     let mut check = |app: &mut TestApp, what: &str| {
@@ -258,8 +262,7 @@ fn content_split(available: f32) -> f32 {
 }
 
 fn share_of(vw: f32, side: f32) -> f32 {
-    let gaps = if side > 0.5 { SIDEBAR_EDGE + 4. } else { 5. } + 4. + 5.;
-    content_split(vw - side - gaps)
+    content_split(vw - side)
 }
 
 #[test]
@@ -269,7 +272,8 @@ fn a_window_resize_keeps_the_chat_and_the_panel_at_half_each() {
     app.frames(30);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     app.click("#panel-open-files");
     assert!(app.wait_until(|app| app.find("#shell-files >> role:treeitem \"README.md\"").is_some()));
@@ -340,7 +344,7 @@ fn a_window_resize_keeps_the_chat_and_the_panel_at_half_each() {
                         faults.push(format!("step {step}, {lw} → {w}: the file's … moved from the window's right, {a} → {b}"));
                     }
                     let panel = app.bounds("#shell-files").width;
-                    let card = if side > 0.5 { side - SIDEBAR_EDGE } else { 0. };
+                    let card = if side > 0.5 { side } else { 0. };
                     if !easing && fit(w).1 && (panel - share_of(w, card)).abs() > 1. {
                         faults.push(format!("step {step}, at {w}: the panel is {panel}, its share {}", share_of(w, card)));
                     }
@@ -360,7 +364,8 @@ fn a_narrow_panel_keeps_its_tree_beside_the_file() {
     app.frames(30);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     app.click("#panel-open-files");
     assert!(app.wait_until(|app| app.find("#shell-files >> role:treeitem \"README.md\"").is_some()));
@@ -411,7 +416,8 @@ fn the_sidebar_toggled_splits_the_chat_and_the_panel_again_easing() {
         app.frames(30);
         app.click("#shell-sidebar >> role:button \"Fix the build\"");
         app.frames(20);
-        app.click("#titlebar >> role:button \"Panel\"");
+        assert!(app.host.run_command("shell.toggle_files"));
+        app.settle();
         app.frames(60);
         if dragged {
             drag(&mut app, "\"Resize files\"", -80.);
@@ -450,7 +456,8 @@ fn the_panel_opening_never_closes_the_sidebar_for_its_tree() {
     app.frames(20);
     let side = app.bounds("#shell-sidebar").width;
     assert!(side > 200., "the sidebar is open: {side}");
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let side_after = app.bounds("#shell-sidebar").width;
     let panel = app.bounds("#shell-files").width;
@@ -465,9 +472,10 @@ fn a_dragged_panel_width_holds_until_the_panel_is_toggled() {
     app.frames(30);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
-    let side = app.bounds("#shell-sidebar").width - SIDEBAR_EDGE;
+    let side = app.bounds("#shell-sidebar").width;
     let split = app.bounds("#shell-files").width;
     assert!((split - share_of(1500., side)).abs() < 0.5, "it opens at its share: {split}");
     drag(&mut app, "\"Resize files\"", 140.);
@@ -479,10 +487,12 @@ fn a_dragged_panel_width_holds_until_the_panel_is_toggled() {
     let held = app.bounds("#shell-files").width;
     assert!((held - dragged).abs() < 0.5, "the window resized, it holds where it was dragged: {held}, was {dragged}");
     for _ in 0..2 {
-        app.click("#titlebar >> role:button \"Panel\"");
+        assert!(app.host.run_command("shell.toggle_files"));
+        app.settle();
         app.frames(60);
         app.ui.input.forget_clicks();
-        app.click("#titlebar >> role:button \"Panel\"");
+        assert!(app.host.run_command("shell.toggle_files"));
+        app.settle();
         app.frames(4);
         drag(&mut app, "\"Resize files\"", 120.);
         app.frames(60);
@@ -517,18 +527,21 @@ fn double_clicking_a_seam_puts_it_back() {
     app.frames(30);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     for label in ["Resize sidebar", "Resize files"] {
         let b = app.bounds(&format!("\"{label}\""));
         if label == "Resize files" {
             assert!((b.width - 20.).abs() < 0.5, "{label} takes the pointer 10 either side: {}", b.width);
         } else {
-            assert!(b.width > 10. && b.width < 20., "{label} takes the pointer on its own side: {}", b.width);
+            assert!(b.width >= 10. && b.width < 20., "{label} takes the pointer on its own side: {}", b.width);
         }
-        assert!(b.y >= 42. - 0.5, "{label} starts under the top bar: {}", b.y);
+        // The left column runs to the window's top; the panel starts under the top line.
+        let top = if label == "Resize files" { 42. } else { 0. };
+        assert!((b.y - top).abs() < 0.5, "{label} starts at {}, not {top}", b.y);
     }
-    let sidebar = |app: &mut TestApp| app.bounds("#shell-sidebar").width - SIDEBAR_EDGE;
+    let sidebar = |app: &mut TestApp| app.bounds("#shell-sidebar").width;
     let panel = |app: &mut TestApp| app.bounds("#shell-files").width;
     let share = share_of(1500., SIDEBAR_DEFAULT);
     drag(&mut app, "\"Resize files\"", 100.);
@@ -581,7 +594,8 @@ fn a_seam_dragged_past_its_limit_bounces() {
     app.frames(30);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let (button, m) = (PointerButton::Primary, Modifiers::default());
     let mut walk = |app: &mut TestApp, label: &str, what: &dyn Fn(&mut TestApp) -> f32, by: f32, back: f32| {
@@ -621,7 +635,7 @@ fn a_seam_dragged_past_its_limit_bounces() {
     assert!(least < RIGHT_PANE_MIN - 2. && least >= RIGHT_PANE_MIN - 5.5, "it gave a few points past its least and came back: {seen:?}");
     assert!(held < 0.02, "its light dims, held at its least: {held}");
     assert!(inside > 0.98, "and comes back inside: {inside}");
-    let sidebar = |app: &mut TestApp| app.bounds("#shell-sidebar").width - SIDEBAR_EDGE;
+    let sidebar = |app: &mut TestApp| app.bounds("#shell-sidebar").width;
     let (seen, held, _) = walk(&mut app, "Resize sidebar", &sidebar, 300., -200.);
     let most = seen.iter().copied().fold(f32::MIN, f32::max);
     let rest = *seen.last().unwrap();

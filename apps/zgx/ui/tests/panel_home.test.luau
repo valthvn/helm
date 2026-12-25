@@ -33,7 +33,7 @@ local function show_chat(app: any, title: string)
 end
 
 local function open_home(app: any)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-empty", { timeout_ms = 15000 })).to_be(true)
 	app:frames(30)
 end
@@ -49,12 +49,13 @@ test("an unresolved session leaves the no-project panel on the home route", func
 	expect(app:error()).to_be_nil()
 end)
 
-test("the home's letter keys work from the title bar's Panel button, as the panel opens", function()
+test("the home's letter keys work once the panel is pressed", function()
 	local app = mount("shell_fixture.luau")
 	app:resize(1200, 800)
 	app:frames(30)
 	show_chat(app, "Fix the build")
 	open_home(app)
+	app:click("#panel-empty")
 	app:key("t")
 	expect(eventually(app, function(): boolean
 		return kinds(app, "a1") == "terminal"
@@ -403,7 +404,7 @@ test("hundreds of lanes: the first five and those needing you, then Show N more;
 	expect(app:has('#panel-home-side-list-pager >> "Show 296 more"')).to_be(true)
 	local function subagents_shown(): number
 		local h = app:tree("#panel-home-subagent-list"):match("^%s*@%d+[^\n]- [%-%d.]+,[%-%d.]+ [%d.]+x([%d.]+)")
-		return (tonumber(h) :: number) / 32
+		return (tonumber(h) :: number) / 36
 	end
 	expect(subagents_shown() > 5).to_be(true)
 	local seen = {}
@@ -517,18 +518,18 @@ test("with motion reduced, Show N more and Show less land at once, no row put aw
 	local function under_y(): number
 		return tonumber(app:tree("#panel-home-subagents-head"):match(",([%-%d.]+) [%d.]+x")) :: number
 	end
-	expect(list_h()).to_be(192)
+	expect(list_h()).to_be(216)
 	app:click("#panel-home-side-list-pager")
 	app:frames(2)
 	local y = under_y()
-	expect(list_h() > 192).to_be(true)
+	expect(list_h() > 216).to_be(true)
 	app:frames(30)
 	expect(under_y()).to_be(y)
 	app:scroll("#panel-empty", y - 300)
 	app:frames(5)
 	app:click("#panel-home-side-list-pager")
 	app:frames(2)
-	expect(list_h()).to_be(192)
+	expect(list_h()).to_be(216)
 end)
 
 test("a part folded stays folded for its session, across sessions and a reload; another's is its own", function()
@@ -569,6 +570,7 @@ end
 
 test("the home stands a little over the panel's middle as its parts open, close and grow", function()
 	local app = home()
+	app:resize(1000, 1100)
 	app:set_state("sidebar.view", { compact = true })
 	app:frames(30)
 	local py, ph = span_of(app, "#panel-empty")
@@ -664,11 +666,11 @@ test("side chats are grouped as the sidebar's view groups sessions (by project, 
 	expect(#groups(app, "#panel-home-side-list")).to_be(0)
 	app:set_state("sidebar.view", { organize = "project" })
 	app:frames(30)
-	expect(table.concat(groups(app, "#panel-home-side-list"), ",")).to_be("comet-native")
+	expect(table.concat(groups(app, "#panel-home-side-list"), ",")).to_be("comet-native,New side task in comet-native")
 	expect(#groups(app, "#panel-home-subagent-list")).to_be(0)
 	app:set_state("sidebar.view", { organize = "device" })
 	app:frames(30)
-	expect(table.concat(groups(app, "#panel-home-side-list"), ",")).to_be("devbox,work-laptop")
+	expect(table.concat(groups(app, "#panel-home-side-list"), ",")).to_be("devbox,New side task on devbox,work-laptop,New side task on work-laptop")
 	expect(#groups(app, "#panel-home-subagent-list")).to_be(0)
 	expect(app:has('#panel-home-subagent-list >> role:button "Open subagent scan the repo"')).to_be(true)
 	app:click('#panel-home-side-list >> role:button "devbox"')
@@ -1079,7 +1081,7 @@ local function newest_start(app: any): (string?, any)
 	return nil, nil
 end
 
-test("a side chats' group has the sidebar's \"+\" under the pointer: a new side chat there, its project and device chosen", function()
+test("a side chats' group has the sidebar's \"+\": a new side chat there, its project and device chosen", function()
 	local app = home()
 	app:command("box_project")
 	app:command("side_elsewhere")
@@ -1087,9 +1089,6 @@ test("a side chats' group has the sidebar's \"+\" under the pointer: a new side 
 	app:set_state("sidebar.view", { organize = "device" })
 	app:frames(30)
 	local PLUS = "#panel-home-side-list-new-device:box"
-	expect(app:has(PLUS)).to_be(false)
-	app:hover('#panel-home-side-list >> role:button "devbox"')
-	app:frames(10)
 	expect(app:has(PLUS)).to_be(true)
 	expect(app:tree(PLUS)).to_contain('"New side task on devbox"')
 	app:click(PLUS)

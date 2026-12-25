@@ -73,18 +73,17 @@ fn sidebar_rows_wear_each_schemes_ink_in_every_state() {
         }
         scheme(&mut app, which);
         let root = app.ui.theme().root().clone();
-        let expect: [(&str, &str, ColorToken); 9] = [
-            ("Answer the review", "at rest", tok::TEXT_SECONDARY),
+        let expect: [(&str, &str, ColorToken); 8] = [
+            ("Answer the review", "at rest", tok::TEXT_PRIMARY),
             (
                 "Write the docs",
                 "under the pointer",
-                tok::TEXT_SECONDARY,
+                tok::TEXT_PRIMARY,
             ),
             ("Tidy the tests", "selected", tok::TEXT_PRIMARY),
             ("Fix the build", fix_the_build, tok::TEXT_PRIMARY),
             ("Ship the release", "asking", tok::TEXT_PRIMARY),
             ("Borealis", "a group's header", tok::TEXT_PRIMARY),
-            ("Projects", "the heading", tok::TEXT_TERTIARY),
             ("1d", "a time", tok::TEXT_TERTIARY),
             ("2h", "a time, its row selected", tok::TEXT_TERTIARY),
         ];

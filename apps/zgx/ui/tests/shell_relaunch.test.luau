@@ -33,8 +33,7 @@ test("a relaunch opens the session viewed last, even with another more recently 
 	expect(app:state("shell_launch_opened")).to_be(true)
 	expect(app:state("shell_route_path")).to_be("/session/b2")
 	expect(history(app).entries).to_equal({ "/session/b2" })
-	expect(app:has("#session-header")).to_be(true)
-	expect(app:text("#page-title")).to_contain("Answer the review")
+	expect(app:text("#page-title[1]")).to_contain("Answer the review")
 end)
 
 test("a relaunch from settings opens the session under it", function()

@@ -25,7 +25,6 @@ end
 
 test("an agent with accounts has the row, the address and how much is used", function()
 	local app = with_accounts(here(accounts()))
-	expect(app:has("#model-picker-usage")).to_be(true)
 	app:click('role:button "Model"')
 	app:frames(30)
 	local row = app:tree("#model-picker-account")

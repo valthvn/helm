@@ -170,7 +170,8 @@ fn command_w_closes_the_right_panel_tab_before_the_focused_split_chat() {
     open(&mut app, "Fix the build");
     split_right(&mut app, "Tidy the tests");
     assert_eq!(panes(&mut app), 2);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     app.click("#panel-open-files");
     app.frames(30);
@@ -460,13 +461,13 @@ fn zeron_v2_is_installed_as_zeron_s_and_runs_one_page() {
     let mut app = mount_at(&live_dir.join("shell_fixture.luau"), &storage);
     open(&mut app, "Fix the build");
     let v3 = app.bounds("shell-page");
-    assert!(near(v3.y, 42.), "v3's page is a card under the top bar: {v3:?}");
+    assert!(near(v3.y, 42.), "v3's page starts under the top line: {v3:?}");
 
     compose(&t, "zeron-v2");
     app.host.reload().expect("v2 didn't load");
     app.frames(30);
     let v2 = app.bounds("shell-page");
-    assert!(near(v2.y, 0.) && v2.width > v3.width, "v2's page fills its room: {v2:?} (v3's {v3:?})");
+    assert!(near(v2.y, 0.) && v2.height > v3.height, "v2's page fills its room: {v2:?} (v3's {v3:?})");
     split_right(&mut app, "Tidy the tests");
     assert_eq!(panes(&mut app), 0, "v2 has no split chats");
     assert!(app.error().is_none(), "{:?}", app.error());
@@ -715,7 +716,8 @@ fn check(app: &mut TestApp, host: &Host, chats: &std::collections::BTreeMap<Stri
     }
     assert_eq!(focused, vec![route.clone()], "{when}: exactly one pane focused, the route's ({panes:?})");
     let title = &chats[&route].title;
-    assert!(has(app, &format!("#session-tabs >> role:tab \"{title}\"")), "{when}: the tab showing says {title}");
+    let said = has(app, &format!("#session-tabs >> role:tab \"{title}\"")) || has(app, &format!("#session-header >> ~\"{title}\""));
+    assert!(said, "{when}: the window's top line says {title}");
 }
 
 fn split_into(app: &mut TestApp, title: &str, side: &str) {
@@ -782,7 +784,8 @@ fn a_pane_out_of_focus_is_live_and_gaining_focus_changes_nothing() {
     host.chat("a1").asking = false;
     host.publish(&app);
     check(&mut app, &host, &c, "a1 answered");
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     assert!(app.bounds("#shell-files").width > 1., "a1's panel opened");
     for id in ["a1", "a3"] {
@@ -803,8 +806,8 @@ fn the_side_opened_wins_in_a_split() {
         let kids: Vec<Value> = ids.iter().map(|id| leaf(id)).collect();
         Value::List(zgx_script::List::from(vec![Value::record([("kind", Value::from("row")), ("children", Value::List(zgx_script::List::from(kids)))])]))
     };
-    const PANEL: &str = "#titlebar >> role:button \"Panel\"";
-    const SIDEBAR: &str = "#titlebar >> role:button \"Toggle sidebar\"";
+    const PANEL: &str = "shell.toggle_files";
+    const SIDEBAR: &str = "shell.toggle_sidebar";
     for (ids, least) in [(&["a1", "a2"][..], 288.), (&["a1", "a2", "a3"][..], 230.)] {
         let mut app = mount(&scratch(&format!("wins-{}", ids.len())));
         app.ui.scene.borrow_mut().resize(1100., H);
@@ -815,7 +818,7 @@ fn the_side_opened_wins_in_a_split() {
         let when = format!("{} panes at 1100", ids.len());
         let shown = |app: &mut TestApp, what: &str| app.bounds(what).width > 1.;
         let had_sidebar = shown(&mut app, "shell-sidebar");
-        app.click(PANEL);
+        assert!(app.host.run_command(PANEL));
         app.frames(60);
         assert_eq!(app.bounds("shell-files").width, 360., "{when}: the panel, at its least");
         assert!(!shown(&mut app, "shell-sidebar"), "{when}: the sidebar gave way for it");
@@ -823,16 +826,16 @@ fn the_side_opened_wins_in_a_split() {
             let w = app.bounds(&format!("#split-pane-{id}")).width;
             assert!(w >= least, "{when}: {id} is {w} wide, beside the panel");
         }
-        app.click(PANEL);
+        assert!(app.host.run_command(PANEL));
         app.frames(60);
         assert_eq!(shown(&mut app, "shell-sidebar"), had_sidebar, "{when}: the sidebar as it was");
-        app.click(PANEL);
+        assert!(app.host.run_command(PANEL));
         app.frames(60);
-        app.click(SIDEBAR);
+        assert!(app.host.run_command(SIDEBAR));
         app.frames(60);
         assert!(shown(&mut app, "shell-sidebar"), "{when}: the sidebar asked for");
         assert!(!shown(&mut app, "shell-files"), "{when}: the panel gave way for it");
-        app.click(SIDEBAR);
+        assert!(app.host.run_command(SIDEBAR));
         app.frames(60);
         assert!(!shown(&mut app, "shell-sidebar"), "{when}: the sidebar folded");
         assert!(shown(&mut app, "shell-files"), "{when}: the panel is back");
@@ -853,14 +856,15 @@ fn a_side_giving_way_steps_nothing() {
     app.frames(60);
     const MOST: f32 = 80.;
     const PANEL_MOST: f32 = 100.;
-    for (when, click) in [("the panel opened", "#titlebar >> role:button \"Panel\""), ("the sidebar opened", "#titlebar >> role:button \"Toggle sidebar\"")] {
+    for (when, command) in [("the panel opened", "shell.toggle_files"), ("the sidebar opened", "shell.toggle_sidebar")] {
         let sample = |app: &mut TestApp| {
             let (a1, a2) = (app.bounds("#split-pane-a1"), app.bounds("#split-pane-a2"));
-            [app.bounds("#session-tabs-scroll").x, a1.x, a1.width, app.bounds("shell-files").x, a2.x + a2.width]
+            [app.bounds("#session-header").x, a1.x, a1.width, app.bounds("shell-files").x, a2.x + a2.width]
         };
-        const NAMES: [&str; 5] = ["the tabs' start", "a1's left", "a1's width", "the panel's left", "a2's right"];
+        const NAMES: [&str; 5] = ["the title's start", "a1's left", "a1's width", "the panel's left", "a2's right"];
         let mut was = sample(&mut app);
-        app.click(click);
+        assert!(app.host.run_command(command));
+        app.settle();
         for f in 0..24 {
             let now = sample(&mut app);
             for i in 0..NAMES.len() {
@@ -959,7 +963,8 @@ fn two_hundred_random_steps_keep_every_pane_its_own_chat() {
             10..=13 if route.is_some() => {
                 let r = route.clone().unwrap();
                 if app.bounds("#shell-files").width < 2. {
-                    app.click("#titlebar >> role:button \"Panel\"");
+                    assert!(app.host.run_command("shell.toggle_files"));
+                    app.settle();
                     app.frames(40);
                 }
                 let source = ["pr", "file", "url", "terminal"][next(4)];
@@ -1069,7 +1074,8 @@ fn toggle_cost(app: &mut TestApp) -> (u64, f64, f64) {
     let mut all = 0.;
     let mut each: Vec<f64> = Vec::new();
     for _ in 0..2 {
-        app.click("#titlebar >> role:button \"Panel\"");
+        assert!(app.host.run_command("shell.toggle_files"));
+        app.settle();
         for _ in 0..30 {
             let t = std::time::Instant::now();
             app.frame();
@@ -1125,7 +1131,8 @@ fn a_panel_toggle_reflows_a_chat_of_visuals_live() {
         let calls = app.calls();
         let (mut transcript, mut chart) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
         for _ in 0..2 {
-            app.click("#titlebar >> role:button \"Panel\"");
+            assert!(app.host.run_command("shell.toggle_files"));
+            app.settle();
             for _ in 0..30 {
                 app.frame();
                 transcript.insert(app.bounds("#chat-session >> #transcript").width.round() as i64);
@@ -1147,24 +1154,24 @@ fn a_panel_toggle_reflows_a_chat_of_visuals_live() {
 
 
 #[test]
-fn a_new_chat_s_page_stays_a_card_as_the_sidebar_folds() {
+fn a_new_chat_s_page_stays_under_the_top_line_as_the_sidebar_folds() {
     let mut app = mount(&scratch("card"));
     app.frames(30);
     let sample = |app: &mut TestApp, what: &str| {
         for f in 0..40 {
             std::thread::sleep(std::time::Duration::from_millis(8));
             app.frame();
-            let fill = app.opacity("shell-page-card");
             let top = app.bounds("shell-page").y;
-            assert!((fill - 1.).abs() < 0.01, "{what}, frame {f}: the card's fill at {fill}");
             assert!(near(top, 42.), "{what}, frame {f}: the page's top at {top}");
         }
     };
     sample(&mut app, "at rest");
-    app.click("#titlebar >> role:button \"Toggle sidebar\"");
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.settle();
     sample(&mut app, "folding");
-    assert_eq!(app.bounds("shell-page").width, W - 10., "the window's edge each side of it");
-    app.click("#titlebar >> role:button \"Toggle sidebar\"");
+    assert_eq!(app.bounds("shell-page").width, W, "it takes the whole window");
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.settle();
     sample(&mut app, "coming back");
 }
 
@@ -1481,7 +1488,7 @@ fn a_divider_bounces_at_a_pane_s_least_and_double_clicked_evens_the_panes() {
         let id = app.find(divider).expect("the divider");
         app.ui.prepare_frame();
         let scene = app.ui.scene.borrow();
-        scene.effects(*scene.children(id).first().expect("its light")).opacity
+        scene.effects(*scene.children(id).last().expect("its light")).opacity
     };
     let (button, m) = (PointerButton::Primary, Modifiers::default());
     let (x, y) = middle(app.bounds(divider));
@@ -1614,7 +1621,7 @@ fn zeron_v2_closed_sidebar_has_no_sliver_on_new_chat() {
     assert!(near(app.bounds("#shell-sidebar").width, 0.), "v3's closed sidebar stays 0 wide");
     assert!(app.host.run_command("shell.toggle_sidebar"));
     app.frames(60);
-    assert!(near(app.bounds("#sidebar-drag").x, 5.), "v3's reopened sidebar card keeps its 5pt gap");
+    assert!(near(app.bounds("#shell-sidebar").x, 0.), "v3's reopened sidebar stands at the window's edge");
     assert!(app.error().is_none(), "{:?}", app.error());
 }
 
@@ -1644,7 +1651,8 @@ fn reflow_toggle(app: &mut TestApp) -> String {
         app,
         |app, i| {
             if i % 30 == 0 {
-                app.click("#titlebar >> role:button \"Panel\"");
+                assert!(app.host.run_command("shell.toggle_files"));
+                app.settle();
             }
         },
         60,
@@ -1760,7 +1768,8 @@ fn live_reflow_traced() {
     let (x, y) = (edge.x + edge.width / 2., edge.y + edge.height / 2.);
     let (button, m) = (PointerButton::Primary, Modifiers::default());
     if toggling {
-        app.click("#titlebar >> role:button \"Panel\"");
+        assert!(app.host.run_command("shell.toggle_files"));
+        app.settle();
         app.frames(6);
     } else {
         app.ui.dispatch_with_modifiers(InputEvent::PointerMove { x, y }, m);

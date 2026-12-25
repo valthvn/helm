@@ -42,7 +42,7 @@ test("Add an agent: a row on Providers, the registry listed, the built-in ones s
 	expect(shows(app, "4 more agents in the ACP registry.")).to_be(true)
 	app:click(`{PAGE} >> "Add another agent"`)
 	app:frames(40)
-	expect(shows(app, "Add an agent")).to_be(true)
+	expect(app:has(`{PAGE} >> role:heading "Add an agent"`)).to_be(true)
 	expect(shows(app, "Every agent that speaks the Agent Client Protocol: 5 today.")).to_be(true)
 	for _, name in { "Claude Agent", "fast-agent", "Gemini CLI", "Kimi CLI", "Poolside" } do
 		expect(shows(app, name)).to_be(true)

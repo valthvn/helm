@@ -6,7 +6,8 @@ local fit = require("@app/screens/shell/fit")
 local boundary = require("@app/screens/shell/boundary")
 local locale = require("@ds/locale")
 
-local actions_width = ui.state("shell_titlebar_actions_w", 0)
+-- Shared with the page, which keeps clear of them.
+local actions_width = ui.shared("shell.titlebar_actions_w", 0)
 
 export type Props = {
 	collapsed: State<boolean>,
@@ -56,6 +57,31 @@ return function(props: Props): Node
 	local function badge(): number
 		local l = lanes()
 		return if l and l.badge then (l.badge :: any)() else 0
+	end
+	local function opened(): boolean
+		return props.files:get() and fit.current:get().right
+	end
+	-- What the panel shows, each one press away. The panel has them on its own line once it is open.
+	local function place(id: string, icon: any): Node
+		local label = ui.t(`panel.places.{id}`)
+		return ui.show(function(): boolean
+			local now = route.current:get()
+			return now.name == "session" and not opened() and (id == "preview" or not route.is_nemo(now.session))
+		end, ds.IconButton {
+			id = `titlebar-{id}`,
+			icon = icon,
+			label = label,
+			tooltip_side = "bottom",
+			w = size,
+			h = size,
+			tone = "bar",
+			on_click = function()
+				local panel: any = boundary.load("@app/screens/panel")
+				if panel and panel.show_place then
+					panel.show_place(id)
+				end
+			end,
+		})
 	end
 	local actions = ui.row {
 		id = "titlebar-actions",
@@ -121,9 +147,15 @@ return function(props: Props): Node
 				),
 			}
 		),
+		place("changes", "plus-minus"),
+		place("terminal", "prompt"),
+		place("preview", "global"),
 		ui.show(
 			function(): boolean
 				local name = if props.panel_on_home == true then route.chat:get().name else route.current:get().name
+				if name == "session" and not opened() then
+					return false
+				end
 				return name == "session" or name == "plugin" or (props.panel_on_home == true and name == "home")
 			end,
 			ds.IconButton {
@@ -153,10 +185,6 @@ return function(props: Props): Node
 			island = function(): boolean
 				return props.collapsed:get() and props.art()
 			end,
-			can_back = route.can_back,
-			can_forward = route.can_forward,
-			on_back = route.back,
-			on_forward = route.forward,
 			actions = actions,
 			actions_island = props.art,
 			caption_over_art = props.caption_over_art,

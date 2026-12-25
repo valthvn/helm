@@ -41,7 +41,7 @@ test("the panel's edge is a Tab stop only while the panel shows", function()
 	app:frames(30)
 	local closed = walk(app, 60)
 	expect(find(closed, "Resize files")).to_be_nil()
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	local opened = walk(app, 80)
 	expect(find(opened, "Resize files")).never.to_be_nil()
@@ -51,7 +51,7 @@ test("Tab reads each part of the shell in its order: the sidebar's rows, the pag
 	local app = open()
 	app:click('#shell-sidebar >> role:button "Fix the build"')
 	app:frames(30)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	local stops = walk(app, 90)
 	local from = find(stops, '"New task"') :: number
@@ -70,9 +70,8 @@ test("Tab reads each part of the shell in its order: the sidebar's rows, the pag
 		'textbox "Message"',
 		'"Browser"',
 		'"Resize files"',
-		'"Toggle sidebar"',
-		'"Back"',
 		'"Panel"',
+		'"Toggle sidebar"',
 	}
 	for i = 2, #order do
 		if at(order[i - 1]) >= at(order[i]) then

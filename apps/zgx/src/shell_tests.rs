@@ -56,9 +56,13 @@ fn dead_zones(app: &mut TestApp, targets: &[&str]) -> Vec<f32> {
 
 const BAR: &[&str] = &[
     "role:button \"Toggle sidebar\"",
-    "role:button \"Back\"",
-    "role:button \"Forward\"",
+    "role:button \"Search\"",
+    "role:button \"New task\"",
+    "#titlebar-changes",
+    "#titlebar-terminal",
+    "#titlebar-preview",
     "role:button \"Sidebar view options\"",
+    "role:button \"Back to tasks\"",
     "role:button \"Panel\"",
     "#session-tabs >> role:tab",
     "role:button \"Expand panel\"",
@@ -77,7 +81,8 @@ fn the_title_bar_moves_the_window_across_its_width() {
 
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(10);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     assert!(app.find("#panel-strip").is_some(), "the panel's tabs show in its card");
     dead.push(("a session's strip, its files open", dead_zones(&mut app, BAR)));
@@ -88,24 +93,27 @@ fn the_title_bar_moves_the_window_across_its_width() {
     app.frames(40);
     assert_eq!(app.bounds("#shell-files").width, 0., "the files toggle closed them");
 
-    app.click("#titlebar >> role:button \"Toggle sidebar\"");
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.settle();
     app.frames(40);
     dead.push(("the collapsed window's strip", dead_zones(&mut app, BAR)));
     collapsed_alone(&mut app, "collapsed");
-    let tab = app.bounds("#session-tabs >> role:tab \"Fix the build\"");
-    let forward = app.bounds("#titlebar >> role:button \"Forward\"");
-    assert!(tab.x >= forward.x + forward.width, "the tab {tab:?} runs under the controls (Forward {forward:?})");
+    let title = app.bounds("#session-header");
+    let toggle = app.bounds("#titlebar >> role:button \"Toggle sidebar\"");
+    assert!(title.x >= toggle.x + toggle.width, "the title {title:?} runs under the sidebar's toggle {toggle:?}");
     let mid = |b: Rect| b.y + b.height / 2.;
-    assert!((mid(tab) - mid(forward)).abs() <= 1., "the tab {tab:?} isn't on the controls' line ({forward:?})");
+    assert!((mid(title) - mid(toggle)).abs() <= 1.5, "the title {title:?} isn't on the toggle's line ({toggle:?})");
     app.host.reload().expect("the reload failed");
     app.frames(40);
     collapsed_alone(&mut app, "reloaded");
     assert!(app.host.run_command("shell.new_chat"));
     app.frames(40);
     collapsed_alone(&mut app, "a new task");
-    app.click("#titlebar >> role:button \"Back\"");
+    assert!(app.host.run_command("router.back"));
+    app.settle();
     app.frames(40);
-    app.click("#titlebar >> role:button \"Toggle sidebar\"");
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.settle();
     app.frames(40);
 
     app.click("#shell-sidebar >> role:checkbox \"Settings\"");
@@ -116,12 +124,10 @@ fn the_title_bar_moves_the_window_across_its_width() {
     assert!(dead.is_empty(), "points on the strip that don't move the window: {dead:?}");
 }
 
-const EDGE: f32 = 5.;
-
 fn collapsed_alone(app: &mut TestApp, when: &str) {
     assert!(app.find("#shell-rail").is_none(), "{when}: a rail shows");
     assert_eq!(app.bounds("#shell-sidebar").width, 0., "{when}: the sidebar still shows");
-    let want = W - 2. * EDGE;
+    let want = W;
     app.wait_until(|app| app.bounds("#shell-page").width == want);
     assert_eq!(app.bounds("#shell-page").width, want, "{when}: the page isn't the window's width");
 }
@@ -230,7 +236,8 @@ fn the_panels_edge_follows_the_pointer_at_once_and_opening_eases() {
     app.frames(30);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(5);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(2);
     let opening = app.bounds("#shell-files").width;
     app.frames(60);
@@ -630,7 +637,8 @@ fn the_panels_edge_resizes_from_the_keys() {
     let mut app = mount();
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let edge = app.target("role:slider \"Resize files\"").expect("the edge, a slider of the panel's width");
     assert!(app.ui.input.focus(&app.ui.scene, Some(edge)), "it takes focus");

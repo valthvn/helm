@@ -32,8 +32,6 @@ test("a device's header under its project shows the project's + and starts a new
 	app:set_state("shell_selected", "a1")
 	app:frames(30)
 	expect(app:state("shell_route_path")).to_be("/session/a1")
-	expect(app:has(plus("New task in Borealis on devbox"))).to_be(false)
-
 	app:hover(under(app, "Borealis", "devbox"))
 	app:frames(20)
 	expect(app:has(plus("New task in Borealis on devbox"))).to_be(true)

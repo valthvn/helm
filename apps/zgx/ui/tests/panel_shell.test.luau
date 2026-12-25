@@ -40,7 +40,7 @@ local function show_chat(app: any, title: string)
 end
 
 local function open_files_tab(app: any)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-open-files", { timeout_ms = 15000 })).to_be(true)
 	local last = -1
 	expect(eventually(app, function(): boolean
@@ -60,13 +60,13 @@ test("Find from the chat opens chat Find when a hidden browser has Find open", f
 	app:resize(1200, 800)
 	app:frames(30)
 	show_chat(app, "Fix the build")
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	app:click("#panel-open-browser")
 	app:click("#panel-strip >> role:tab")
 	app:command("shell.find")
 	expect(app:wait('role:textbox "Find in page"')).to_be(true)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	expect(panel_width(app)).to_be(0)
 	app:click('role:textbox "Message"')
@@ -107,7 +107,7 @@ test("closing a chat's last tab closes its panel, easing shut; other chats keep 
 		return panel_width(app) == open_w and app:has("#panel-strip >> role:tab")
 	end)).to_be(true)
 	show_chat(app, "Fix the build")
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-empty", { timeout_ms = 15000 })).to_be(true)
 	expect(app:has("#panel-strip >> role:tab")).to_be(false)
 	expect(eventually(app, function(): boolean
@@ -159,12 +159,12 @@ test("a closed panel leaves nothing to Tab to: its tabs and choices come back as
 		return panel_width(app) == 0
 	end)).to_be(true)
 	expect(tab_reaches_panel(app, 60)).to_be(false)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-open-files", { timeout_ms = 15000 })).to_be(true)
 	expect(app:has("#panel-strip")).to_be(true)
 	app:frames(60)
 	expect(tab_reaches_panel(app, 80)).to_be(true)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(eventually(app, function(): boolean
 		app:frames(5)
 		return panel_width(app) == 0
@@ -189,11 +189,11 @@ test("a shut panel makes no home for the chats switched to; opened, its home is 
 	expect(home_made(app)).to_be(false)
 	show_chat(app, "Write the docs")
 	expect(home_made(app)).to_be(false)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(1)
 	expect(home_made(app)).to_be(true)
 	expect(app:wait("#panel-empty", { timeout_ms = 15000 })).to_be(true)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(eventually(app, function(): boolean
 		app:frames(5)
 		return panel_width(app) == 0 and not home_made(app)
@@ -221,7 +221,7 @@ test("closing a chat's last tab, the panel shuts on what it showed: no frame of 
 		expect(app:has("#files-pane")).to_be(true)
 	end
 	expect(seen > 3).to_be(true)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-empty", { timeout_ms = 15000 })).to_be(true)
 	expect(app:has("#panel-strip >> role:tab")).to_be(false)
 end)
@@ -231,7 +231,7 @@ test("the last terminal keeps its state while the panel eases shut", function()
 	app:resize(1200, 800)
 	app:frames(30)
 	show_chat(app, "Fix the build")
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-open-terminal", { timeout_ms = 15000 })).to_be(true)
 	app:click("#panel-open-terminal")
 	expect(eventually(app, function(): boolean
@@ -274,7 +274,7 @@ test("the panel's home stands level with a new chat's composer, its rows no wide
 		app:command("shell.new_chat")
 		app:frames(30)
 		if not app:has("#panel-home-block") or (box(app, "panel-home-block") :: any).w == 0 then
-			app:click('#titlebar >> role:button "Panel"')
+			app:command("shell.toggle_files")
 		end
 		expect(eventually(app, function(): boolean
 			app:frames(5)

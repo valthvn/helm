@@ -46,7 +46,7 @@ test("switching to a chat with its panel open or closed lands at once, no step",
 	local app = open()
 	show_chat(app, "Fix the build")
 	app:frames(20)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	local open_w = settled(app)
 	expect(open_w > 300).to_be(true)
 	show_chat(app, "Write the docs")
@@ -67,12 +67,12 @@ test("the person's own toggle of the panel still eases open and shut", function(
 	local app = open()
 	show_chat(app, "Fix the build")
 	app:frames(20)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(3)
 	local mid = panel_width(app)
 	local open_w = settled(app)
 	expect(mid > 0 and mid < open_w).to_be(true)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(3)
 	local closing = panel_width(app)
 	expect(closing > 0 and closing < open_w).to_be(true)
@@ -84,7 +84,7 @@ test("arriving at a chat whose panel is open at a chosen width, it's that width 
 	app:frames(30)
 	show_chat(app, "Fix the build")
 	app:frames(20)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	settled(app)
 	app:click('#shell-chats >> role:slider "Resize files"')
 	for _ = 1, 12 do
@@ -115,7 +115,7 @@ test("arriving after the window resized on a chat with no panel, the panel stand
 	app:frames(30)
 	show_chat(app, "Fix the build")
 	app:frames(20)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	settled(app)
 	app:click('#shell-chats >> role:slider "Resize files"')
 	for _ = 1, 4 do
@@ -142,6 +142,7 @@ test("arriving after the window resized on a chat with no panel, the panel stand
 	end
 end)
 
+local TOGGLE = "shell.toggle_files"
 local function width_of(app: any, id: string): number?
 	for line in app:tree("#shell"):gmatch("[^\n]+") do
 		if line:find(` #{id} `, 1, true) and not line:find(" hidden", 1, true) then
@@ -155,7 +156,11 @@ test("the panel's content keeps one width as the panel opens and closes, follows
 	show_chat(app, "Fix the build")
 	app:frames(20)
 	local function widths(click: string, ids: { string }): { [string]: { number } }
-		app:click(click)
+		if click == TOGGLE then
+			app:command(TOGGLE)
+		else
+			app:click(click)
+		end
 		local seen: { [string]: { number } } = {}
 		for _ = 1, 30 do
 			app:frames(1)
@@ -176,7 +181,7 @@ test("the panel's content keeps one width as the panel opens and closes, follows
 		return list[1]
 	end
 	local CONTENT, PAGE = "shell-files-content", "shell-page-room"
-	local opening = widths('#titlebar >> role:button "Panel"', { CONTENT, PAGE })
+	local opening = widths(TOGGLE, { CONTENT, PAGE })
 	local rest = one(opening, CONTENT, "opening")
 	expect(#opening[PAGE] > 4).to_be(true)
 	local beside = opening[PAGE][#opening[PAGE]]
@@ -199,11 +204,11 @@ test("the panel's content keeps one width as the panel opens and closes, follows
 	local collapsing = widths("#panel-expand", { CONTENT, PAGE })
 	follows(collapsing, "collapsing", wide, rest)
 	expect(one(collapsing, PAGE, "collapsing")).to_be(beside)
-	local closing = widths('#titlebar >> role:button "Panel"', { CONTENT })
+	local closing = widths(TOGGLE, { CONTENT })
 	expect(one(closing, CONTENT, "closing")).to_be(rest)
 	expect(panel_width(app)).to_be(0)
 	expect(width_of(app, CONTENT)).to_be_nil()
-	widths('#titlebar >> role:button "Panel"', { CONTENT })
+	widths(TOGGLE, { CONTENT })
 	widths("#panel-expand", { CONTENT })
-	expect(one(widths('#titlebar >> role:button "Panel"', { CONTENT }), CONTENT, "closing expanded")).to_be(wide)
+	expect(one(widths(TOGGLE, { CONTENT }), CONTENT, "closing expanded")).to_be(wide)
 end)

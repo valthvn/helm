@@ -907,6 +907,11 @@ return ui.component(function(props: Props): Node
 		return first
 	end
 
+	-- In the message box the choice reads as words: "Claude Opus 5.6, high".
+	local said_plain = props.tone == "outlined"
+	local function lower(word: string): string
+		return (string.gsub(string.lower(word), "É", "é"))
+	end
 	return Dropdown {
 		fold = props.fold,
 		loading = if props.loading
@@ -922,17 +927,19 @@ return ui.component(function(props: Props): Node
 		value = shown_model,
 		items = items :: any,
 		tone = props.tone or "chip",
-		mark = true,
+		mark = not said_plain,
 		detail = function(): string
 			local e = shown_effort()
 			for _, l in levels() do
 				if l.value == e then
-					return l.label
+					local word = l.label or ""
+					return if said_plain then lower(word) else word
 				end
 			end
 			return ""
 		end,
-		trail = usage_ring(),
+		joined = said_plain,
+		trail = if said_plain then nil else usage_ring(),
 		roll_in_panel = true,
 		label = props.label or locale.t("ds.model_picker.model") :: any,
 		search = function(): string

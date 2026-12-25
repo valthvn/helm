@@ -97,7 +97,7 @@ fn wash(app: &TestApp, row: NodeId) -> Option<(Rect, u8)> {
 }
 
 #[test]
-fn a_rows_wash_runs_edge_to_edge_in_its_card() {
+fn a_rows_wash_runs_edge_to_edge() {
     let mut app = archived();
     app.host
         .set_state("shell_settings_scroll", Value::Num(3000.))
@@ -107,11 +107,10 @@ fn a_rows_wash_runs_edge_to_edge_in_its_card() {
     let target = format!("#settings-page >> role:group \"{words}\"");
     let row = app.find(&target).expect("the row");
     let bounds = app.ui.scene.borrow().bounds(row);
-    let (card, _) = wash(&app, row).expect("the card's fill around it, at rest");
-    assert_eq!(
-        (card.x + 1., card.width - 2.),
-        (bounds.x, bounds.width),
-        "at rest the only fill is the card's, 1 pt of edge either side of the row"
+    let (card, _) = wash(&app, row).expect("the window's own fill");
+    assert!(
+        card.width > bounds.width + 2.,
+        "at rest nothing fills the row but the window's own ground: {card:?}"
     );
     app.hover(&target);
     app.frames(5);
@@ -119,11 +118,11 @@ fn a_rows_wash_runs_edge_to_edge_in_its_card() {
     let (washed, _) = wash(&app, row).expect("its wash");
     assert_ne!(
         washed.height, card.height,
-        "under the pointer the fill is the row's own, not the card's"
+        "under the pointer the fill is the row's own, not the window's"
     );
     assert_eq!(
         (washed.x, washed.width),
         (bounds.x, bounds.width),
-        "edge to edge: no inset, the card's width less its edge"
+        "edge to edge: no inset"
     );
 }

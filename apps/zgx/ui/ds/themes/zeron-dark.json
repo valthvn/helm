@@ -196,7 +196,7 @@
 			// (settings/widgets.rs `select_fill`: wash 0.06, 0.10 under the
 			// pointer), so the glass shows through it: the composer's
 			// `input_glass_bg` (#343438b8) drew a solid grey box there.
-			"field": { "bg": "#00000038", "glass": "#ebebeb0f", "glass_hover": "#ebebeb1a", "hover": "#0000004d", "edge": "#ffffff14", "edge_hover": "#ffffff26" },
+			"field": { "bg": "#00000038", "glass": "#ffffff05", "glass_hover": "#ffffff14", "hover": "#0000004d", "edge": "#ffffff3d", "edge_hover": "#ffffff66" },
 			"check": { "bg": "#00000038", "edge": "#ffffff38" },
 			// Tones: the palette's 300s and 400s, pale enough to read on dark
 			// glass; their washes a touch firmer than light's (a faint hue
@@ -229,7 +229,7 @@
 			// The lightbox: a deep scrim over a blur of the window, the picture
 			// on it with no edge of its own (dark reads it by light).
 			"lightbox": { "scrim": "#060607e0", "shadow": "0 0 0 0 #00000000" },
-			"composer": { "tint": "#08080826", "tray": { "tint": "{zeron.composer.tint}" }, "solid": "#18181b", "edge": "#c7d2de17", "shadow": "0 12 32 0 #00000066" },
+			"composer": { "tint": "#111315e8", "tray": { "tint": "{zeron.composer.tint}" }, "solid": "#18181b", "edge": "#ffffff4d", "shadow": "0 12 32 0 #00000066" },
 			// Frosted, as Helm's (crates/ui/src): menus, popovers, the palette and
 			// dialogs the composer's dark tint / the overlay glass (popover.rs
 			// `surface_bg`), the island its overlay glass (shell.rs, theme.rs

@@ -1330,7 +1330,6 @@ M.Sidebar = ui.component(function(props: Props): Node
 	if not props.island then
 		M.card:set(nil)
 	end
-	local card = not props.island and props.card ~= false
 	local bar = ds.Sidebar {
 		compact = shared.compact,
 		organize = shared.organize :: any,
@@ -1340,8 +1339,7 @@ M.Sidebar = ui.component(function(props: Props): Node
 		places = shared.places :: any,
 		width = shared.width,
 		default_width = fit.SIDEBAR_DEFAULT,
-		shown = if card then view.sidebar_shown else nil,
-		before = if card then 5 else nil,
+		shown = if props.island then nil else view.sidebar_shown,
 		on_reset = function()
 			view.seam_reset:set(view.seam_reset:peek() + 1)
 		end,
@@ -1359,7 +1357,6 @@ M.Sidebar = ui.component(function(props: Props): Node
 			return here
 		end :: any,
 		top = props.top,
-		card = card,
 		on_new = function(project: string?, device: string?)
 			route.new_chat(if device then project else checkout_here(project), if device then device_named(device, project) else nil)
 		end,
@@ -1382,6 +1379,7 @@ M.Sidebar = ui.component(function(props: Props): Node
 		on_search = function()
 			view.palette:set(true)
 		end,
+		on_toggle = fit.toggle_sidebar,
 		on_settings = M.account.on_settings,
 		settings_open = M.account.settings_open,
 		menu = menu,
@@ -1432,25 +1430,7 @@ M.Sidebar = ui.component(function(props: Props): Node
 		h_full = true,
 		shrink = 0,
 		relative = true,
-		pl = if card
-			then function(): number
-				local shown = view.sidebar_shown:get()
-				return ui.raw(math.min(5, shown), "the window's gap before its card")
-			end
-			else nil,
 	}
-	if card then
-		table.insert(holder, ui.div {
-			absolute = true,
-			left = 0,
-			top = 0,
-			w = ui.raw(5, "the window's gap"),
-			h = function(): number
-				return ui.raw(ds.TitleBar.bar_height(), "the top bar")
-			end,
-			window_drag = true,
-		})
-	end
 	table.insert(holder, bar)
 	table.insert(holder, rename_dialog())
 	table.insert(holder, delete_dialog())

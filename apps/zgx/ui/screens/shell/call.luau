@@ -1,4 +1,4 @@
--- Talking to Nemo: hold the key or the microphone on their card, speak, let go. What was heard shows for a moment and can be cancelled, then it is sent, and the answer is said aloud as it is written (src/speech.rs).
+-- Talking to Nemo: hold the key, or the microphone in their conversation, speak, let go. What was heard shows for a moment and can be cancelled, then it is sent, and the answer is said aloud as it is written (src/speech.rs).
 
 local ds = require("@ds")
 local VoiceWave = require("@ds/voice_wave")
@@ -642,13 +642,11 @@ function M.Buttons(): Node
 		return ui.row {
 			shrink = 0,
 			gap = "$space.1",
-			M.Microphone(),
 			ds.Button {
 				id = "nemo-call",
 				label = ui.t("shell.nemo.call.start"),
-				tone = "ghost",
-				shape = "pill",
-				size = "sm",
+				tone = "secondary",
+				size = "md",
 				icon = true,
 				on_click = function()
 					require("@app/screens/chat/nemo").open()
@@ -665,9 +663,7 @@ function M.Microphone(): Node
 	return ds.Button {
 		id = "nemo-microphone",
 		label = ui.t("shell.nemo.call.hold"),
-		tone = "ghost",
-		shape = "pill",
-		size = "sm",
+		tone = "secondary",
 		icon = true,
 		on_press = function()
 			M.hold(nil)

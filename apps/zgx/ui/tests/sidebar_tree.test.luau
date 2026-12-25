@@ -211,6 +211,8 @@ end
 test("the view menu: both levels on at once, None off; their handles reorder the tree, dragged or with ⌥↑ ⌥↓", function()
 	local app = open()
 	set(app, { "project" }, true)
+	app:hover("#sidebar-bar")
+	app:frames(12)
 	app:click('role:button "Sidebar view options"')
 	app:frames(20)
 	expect(menu_rows(app)).to_be("By project,By device")

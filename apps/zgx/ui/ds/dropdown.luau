@@ -1,4 +1,5 @@
 local Icon = require("@self/icon")
+local Tooltip = require("@self/tooltip")
 local motion = require("@self/motion")
 local Mark = require("@self/mark")
 local AgentMark = require("@self/agent_mark")
@@ -44,7 +45,7 @@ export type Menu = {
 }
 export type Action = { label: string | Message | () -> string, icon: Icon.Name, on_click: (() -> ())?, shown: (() -> boolean)?, keep_open: boolean? }
 export type Empty = { title: string | Message, hint: (string | Message)? }
-export type Tone = "filled" | "ghost" | "chip"
+export type Tone = "filled" | "ghost" | "chip" | "outlined"
 export type Props = {
 	value: State<string?>,
 	items: { Item } | State<{ Item }> | () -> { Item },
@@ -87,6 +88,10 @@ export type Props = {
 	corridor: Menu.Corridor?,
 	fold: (() -> number)?,
 	accent: (() -> boolean)?,
+	-- Only the icon shows, and its words on hover.
+	terse: (() -> boolean)?,
+	-- The detail follows the label after a comma.
+	joined: boolean?,
 	label: Label?,
 	placement: { side: string?, align: string?, offset: number? }?,
 }
@@ -202,6 +207,22 @@ local TRIGGER = {
 		label = nil,
 		detail = "$text.tertiary",
 		glyph = 16,
+	},
+	outlined = {
+		h = 32,
+		px = "$zeron.space.snug",
+		gap = "$zeron.space.tight",
+		rounded = "$radius.md",
+		text_size = "$zeron.list.text",
+		lift = "$zeron.space.hair",
+		bg = "#00000000",
+		border = 1,
+		color = "$text.primary",
+		hover = { bg = "$hover" },
+		active = { bg = "$pressed" },
+		label = nil,
+		detail = "$text.primary",
+		glyph = 14,
 	},
 	chip = {
 		h = 24,
@@ -665,24 +686,29 @@ return ui.component(function(props: Props): Node
 			mb = TRIGGER[tone].lift,
 			roll = true,
 			rolls = rolls,
+			ml = if props.joined then ui.raw(-2, "a word's space after the comma") else nil,
 			color = TRIGGER[tone].detail,
 		})
 	end
+	local function comma(): string
+		local more = if props.detail then control.text(props.detail) or "" else ""
+		return if more ~= "" and (props.fold == nil or props.fold() < 1) then `{chosen()},` else chosen()
+	end
 	local label_node: Node
-	if tone == "chip" then
+	if tone == "chip" or tone == "outlined" then
 		local clip, text = ui.ref(), ui.ref()
 		label_node = ui.row {
 			ref = clip,
 			mb = TRIGGER[tone].lift,
 			min_w = 0,
 			items = "center",
-			max_w = CHIP_LABEL,
+			max_w = if tone == "outlined" and not props.joined then ui.raw(220, "a font's whole name") else CHIP_LABEL,
 			overflow = "hidden",
 			fade_x = function()
 				local over = (text.width or 0) > (clip.width or 0) + 0.5
 				return { 0, if over then CHIP_FADE else 0 }
 			end,
-			RollText { chosen, rolls = rolls, ref = text, shrink = 0, color = TRIGGER[tone].label },
+			RollText { if props.joined then comma else chosen, rolls = rolls, ref = text, shrink = 0, color = TRIGGER[tone].label },
 		}
 	else
 		label_node = FadeText { chosen, roll = true, rolls = rolls, color = TRIGGER[tone].label }
@@ -857,22 +883,29 @@ return ui.component(function(props: Props): Node
 		items = "center",
 		rounded = trigger_props.rounded,
 		text_size = trigger_props.text_size,
-		weight = "$font.weight.medium",
+		weight = if tone == "outlined" then "$font.weight.regular" else "$font.weight.medium",
 		min_w = 0,
+		border = trigger_props.border,
+		border_color = if trigger_props.border then "$zeron.outline" else nil,
 		bg = trigger_props.bg,
 		color = trigger_props.color,
 		hover = trigger_props.hover,
 		active = trigger_props.active,
 		on_click = toggle,
-		leading,
-		if props.fold
+		-- On the icon rather than the button: with both a tooltip and a menu, the button loses the keyboard as its menu closes.
+		if props.terse then ui.row { shrink = 0, h_full = true, items = "center", tooltip = Tooltip { chosen }, leading } else leading,
+		if props.terse
+			then ui.show(function(): boolean
+				return not (props.terse :: () -> boolean)() and (props.fold == nil or props.fold() < 2)
+			end, label_node)
+			elseif props.fold
 			then ui.show(function()
 				return (props.fold :: () -> number)() < 2
 			end, label_node)
 			else label_node,
 		detail,
 		props.trail,
-		if tone == "filled" then Icon { name = "alt-arrow-down", size = 12 } else nil,
+		if tone == "filled" or tone == "outlined" then ui.div { shrink = 0, color = "$text.tertiary", Icon { name = "alt-arrow-down", size = 12 } } else nil,
 	}
 
 	local panel = Menu.panel {

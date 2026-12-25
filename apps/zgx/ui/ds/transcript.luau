@@ -74,6 +74,7 @@ export type Props = {
 	link_menu: ((target: string) -> { Markdown.LinkEntry }?)?,
 	link_chip: ((target: string) -> { file: boolean?, skill: string? }?)?,
 	find: TranscriptFind?,
+	tail: (() -> Node)?,
 	on_open_subagent: ((sub: { ref: string, title: string?, status: string? }) -> ())?,
 }
 export type Anchor = { id: string, dy: number }
@@ -2213,6 +2214,8 @@ local function Transcript(props: Props): Node
 						waiting_line(state, props.on_retry, props.turn_state),
 					}
 					else reply(m, state, props.draft, hovered, props.compact, { turn_state = props.turn_state, view = list, offset = offset, at_end = at_end, row = outer, pictures = props.pictures, shown_pictures = props.sent_pictures, open = props.open_link, link_menu = props.link_menu, link_chip = props.link_chip, open_subagent = props.on_open_subagent, chat_of = props.chat_of, open_chat = props.open_sender, find = find_for }),
+				-- What the page adds after everything said.
+				if props.tail and m.role ~= "switch" then ui.show(last, props.tail) else nil,
 			},
 		}
 	end

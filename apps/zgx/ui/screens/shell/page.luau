@@ -14,6 +14,8 @@ local boundary = require("@app/screens/shell/boundary")
 local updates = require("@app/screens/shell/updates")
 local splits = require("@app/screens/shell/split")
 local session_tabs = require("@app/screens/shell/session_tabs")
+local Header = require("@app/screens/shell/header").Header
+local dots = require("@ds/dots")
 local lanes = require("@app/screens/chat/lanes")
 local LaneTab = require("@app/screens/chat/lane_tab")
 local chat_shared = require("@app/screens/chat/shared")
@@ -29,18 +31,11 @@ export type Props = {
 	settings: (() -> Node)?,
 }
 
-local TITLE_H = 38
 local function top_bar(): number
 	return ds.TitleBar.bar_height()
 end
-local WINDOW_EDGE = 5
-local SIDEBAR_GAP = 5
 local EXPAND = 24
-local TITLE_RIGHT = 64
-local TITLE_ROW_PAD = 10
 local FILES_MIN, FILES_W = fit.RIGHT_PANE_MIN, 660
-local INSET = (ui.theme.get("zeron.inset.gap") :: number?) or 4
-local CLOSE = 22
 local COMPOSER_ROOM = 130
 fit.page_holds(function(): number
 	return fit.floor_of(splits.across:get(), splits.GAP)
@@ -112,10 +107,6 @@ return function(props: Props): Node
 	local panel_beside: () -> number = function(): number
 		return 0
 	end
-	local function close_right(id: string?): number
-		return 8
-	end
-
 	local pane: ContainerProps = ds.wallpaper.follow(box, px, py, function(): boolean
 		return home() and string.find(appearance.showing:peek(), "^plugin:") ~= nil
 	end)
@@ -127,26 +118,6 @@ return function(props: Props): Node
 	splits.place(pane, function(): any
 		return if grouped() then box_of(splits.focused:get()) else splits.WHOLE
 	end)
-	pane.rounded = "$zeron.inset.radius"
-	pane.border = 1
-	pane.border_color = "#00000000"
-	local card_shown = motion.tween(ui.computed(function(): number
-		return if grouped() then 0 else 1
-	end), motion.sidebar)
-	local page_card = ui.div {
-		id = "shell-page-card",
-		absolute = true,
-		left = 0,
-		right = 0,
-		top = 0,
-		bottom = 0,
-		pointer_events = "none",
-		bg = "$zeron.inset.bg",
-		border = 1,
-		border_color = "$zeron.inset.edge",
-		rounded = "$zeron.inset.radius",
-		opacity = card_shown,
-	}
 	pane.pointer_events = function(): any
 		return if grouped() then "none" else "auto"
 	end
@@ -227,43 +198,20 @@ return function(props: Props): Node
 		end, { pass = true }))
 	end
 	table.insert(pane, ui.div {})
-	local open_chat = ui.computed(function(): sessions.Chat?
+	local has_chat = ui.computed(function(): boolean
 		local s = route.session:get()
 		if not s then
-			return nil
+			return false
 		end
-		for _, c in sessions.now:get().chats do
-			if c.id == s.id then
-				return c
+		for _, list in { sessions.now:get().chats, sessions.now:get().archived or {} } do
+			for _, c in list do
+				if c.id == s.id then
+					return true
+				end
 			end
 		end
-		for _, c in sessions.now:get().archived or {} do
-			if c.id == s.id then
-				return c
-			end
-		end
-		return nil
+		return false
 	end)
-	local has_chat = ui.computed(function(): boolean
-		return open_chat:get() ~= nil
-	end)
-	local chat_title = ui.computed(function(): string
-		local c = open_chat:get()
-		return if c then c.title else ""
-	end)
-	local inset = (ui.theme.get("space.4") :: number?) or 16
-	local function title_left(id: string?, full: boolean?, tracked: boolean?): number
-		return inset
-	end
-	local function full_screen_shift(id: string?, full: boolean?, tracked: boolean?): number
-		return title_left(id, full, tracked) - title_left(id, false, tracked)
-	end
-	local header_ref = ui.ref()
-	ds.TitleBar.follow(header_ref, {
-		x = function(full: boolean): number
-			return full_screen_shift(splits.focused:get(), full)
-		end,
-	}, motion.sidebar)
 	local function head_preview(id: string?, card: any): Node
 		local el = if card then card:peek() else nil
 		local cw, ch = if el then el.width or 0 else 0, if el then el.height or 0 else 0
@@ -389,50 +337,6 @@ return function(props: Props): Node
 	end, function(): boolean
 		return lone_near:get()
 	end, box)))
-	table.insert(
-		pane,
-		ui.show(
-			function(): boolean
-				return has_chat:get() and not on_plugin() and not grouped()
-			end,
-			ui.row {
-				id = "session-header",
-				provide = {
-					session = ui.computed(function(): string?
-						local s = route.session:get()
-						return if s then s.id else nil
-					end),
-				},
-				absolute = true,
-				top = 0,
-				h = Dock.head(),
-				ref = header_ref,
-				left = motion.tween(ui.computed(function(): number
-					return title_left(splits.focused:get(), false, true)
-				end), motion.sidebar),
-				x = full_screen_shift(splits.focused:peek(), ds.TitleBar.full_screen_now(), false),
-				right = function(): number
-					if grouped() then
-						return ui.raw(close_right(splits.focused:get()) + CLOSE + 6, "its pane's × at its right")
-					end
-					return ui.raw(TITLE_RIGHT - TITLE_ROW_PAD + ds.TitleBar.actions_right(), "the title bar's controls at the right, and their room")
-				end,
-				gap = "$zeron.space.tight",
-				items = "center",
-				pointer_events = "none",
-				ui.row {
-					id = "page-title",
-					hidden = true,
-					ds.FadeText {
-						function(): string
-							return chat_title:get()
-						end,
-						text_size = "$font.size.sm",
-					},
-				},
-			}
-		)
-	)
 	local function plugin_page(key: string): Node
 		local plugin, page = string.match(key, "^([^/]*)/(.*)$")
 		local listed: any = nil
@@ -473,7 +377,7 @@ return function(props: Props): Node
 				absolute = true,
 				left = 0,
 				right = 0,
-				top = TITLE_H - INSET,
+				top = 0,
 				bottom = 0,
 				ui.presence(function(): string
 					local c = route.current:get()
@@ -500,10 +404,6 @@ return function(props: Props): Node
 	end
 	local function tree_part(): number
 		return if fit.current:get().files then TREE else 0
-	end
-	local function less_gaps(v: number, sd: number): number
-		local before = if sd > 0 then SIDEBAR_GAP + INSET else WINDOW_EDGE
-		return v - before - INSET - WINDOW_EDGE
 	end
 	local row_ref = ui.ref()
 	local function expanded(): boolean
@@ -533,7 +433,7 @@ return function(props: Props): Node
 		local allowed = fit.panel_room(vw, side, tree, floor)
 		local r = right_w:peek()
 		local function share(v: number, sd: number): number
-			return fit.content_split(math.max(less_gaps(v, sd) - sd - reserve(), 0), floor)
+			return fit.content_split(math.max(v - sd - reserve(), 0), floor)
 		end
 		local toggled = (side > 0) ~= (was.side > 0) and vw == was.vw and floor == was.floor
 		if toggled and floor <= fit.CHAT_PANEL_MIN and not shell_view.expanded:peek() then
@@ -588,7 +488,7 @@ return function(props: Props): Node
 		local floor = fit.page_floor:peek()
 		if floor <= fit.CHAT_PANEL_MIN then
 			local side, keep = sidebar_settled(), reserve()
-			local part = fit.content_split(math.max(less_gaps(vw, side) - side - keep, 0), floor)
+			local part = fit.content_split(math.max(vw - side - keep, 0), floor)
 			files_w:set(keep + part)
 			r = math.min(part, fit.panel_room(vw, side, tree_part(), floor))
 		end
@@ -653,11 +553,10 @@ return function(props: Props): Node
 	end)
 	local function target(): number
 		if expanded() then
-			local before = if fit.current:get().sidebar then INSET else WINDOW_EDGE
-			local room: number = (row_ref.width or 0) - before - WINDOW_EDGE
+			local room: number = row_ref.width or 0
 			if away() and not shell_view.collapsed:get() then
 				local sidebar: any = require("@app/screens/shell/sidebar")
-				room -= math.clamp(sidebar.width:get(), fit.SIDEBAR_MIN, fit.SIDEBAR_MAX) + 6
+				room -= math.clamp(sidebar.width:get(), fit.SIDEBAR_MIN, fit.SIDEBAR_MAX)
 			end
 			if room > 0 then
 				return room
@@ -733,7 +632,7 @@ return function(props: Props): Node
 				page_hold:set(held_from.w)
 			else
 				local whole = area + base + off:peek()
-				page_hold:set(math.max(whole - to - (if to > 0 then INSET else 0), 0))
+				page_hold:set(math.max(whole - to, 0))
 			end
 		end
 		if to == base and not moved then
@@ -770,7 +669,7 @@ return function(props: Props): Node
 			end
 			off:set(showing - to)
 			local params = if now.sidebar ~= was.sidebar and not opened
-				then motion.column(math.max(now.side, was.side) + SIDEBAR_GAP, 0)
+				then motion.column(math.max(now.side, was.side), 0)
 				else motion.panel(0)
 			steps += 1
 			local this = steps
@@ -834,12 +733,6 @@ return function(props: Props): Node
 	local panel_seen = ui.computed(function(): boolean
 		return open_w:get() >= 2
 	end)
-	local gap_before = ui.computed(function(): number
-		if expanded() then
-			return 0
-		end
-		return math.min(INSET, if panel_seen:get() then open_w:get() else 0)
-	end)
 	local beside = ui.column {
 		id = "shell-files",
 		hook = "shell.files",
@@ -848,9 +741,6 @@ return function(props: Props): Node
 		h_full = true,
 		overflow = "hidden",
 		relative = true,
-		ml = function(): number
-			return ui.raw(gap_before:get(), "the gap before the panel's card, closing with it")
-		end,
 		opacity = function(): number
 			return if panel_seen:get() then 1 else 0
 		end,
@@ -898,17 +788,17 @@ return function(props: Props): Node
 		return shown:get()
 	end
 	panel_beside = function(): number
-		return open_w:get() + gap_before:get()
+		return open_w:get()
 	end
 	local panel_edge = ui.div {
 			absolute = true,
 			right = function(): number
-				return ui.raw(WINDOW_EDGE + open_w:get() + gap_before:get() / 2 - seam.REACH, "the seam's reach past the gap's middle")
+				return ui.raw(open_w:get() - seam.REACH, "the seam's reach past the panel's side")
 			end,
 			top = function(): number
 				return ui.raw(top_bar(), "as the panel's top")
 			end,
-			bottom = ui.raw(WINDOW_EDGE, "the window's edge"),
+			bottom = 0,
 			w = function(): number
 				return if expanded() then 0 else ui.raw(2 * seam.REACH, "the seam's reach either side")
 			end,
@@ -971,13 +861,10 @@ return function(props: Props): Node
 			end,
 			ui.div {
 				absolute = true,
-				left = function(): number
-					return ui.raw(seam.REACH - gap_before:get() / 2, "the gap, in the seam's reach")
-				end,
+				left = ui.raw(seam.REACH - 1, "over the line of dots"),
 				top = 0,
 				bottom = 0,
-				w = gap_before,
-				rounded = "$radius.full",
+				w = 2,
 				pointer_events = "none",
 				bg = "$border.strong",
 				opacity = seam.lit(function(): boolean
@@ -1104,12 +991,7 @@ return function(props: Props): Node
 			end,
 			overflow = "hidden",
 			bg = function(): string
-				return if focused() then "$zeron.inset.active" else "$zeron.inset.inactive"
-			end,
-			rounded = "$zeron.inset.radius",
-			border = 1,
-			border_color = function(): string
-				return if focused() then "$zeron.inset.focus_edge" else "$zeron.inset.edge"
+				return if focused() then "#00000000" else "$zeron.inset.inactive"
 			end,
 			on_hover = function(inside: boolean)
 				hovered:set(inside)
@@ -1238,7 +1120,6 @@ return function(props: Props): Node
 			class = "split-pane",
 			provide = { session = id },
 			pointer_events = "none",
-			rounded = "$zeron.inset.radius",
 			overflow = function(): string
 				return if splits.opening_size(id) then "hidden" else "visible"
 			end,
@@ -1275,7 +1156,6 @@ return function(props: Props): Node
 			bg = "$zeron.inset.drop",
 			border = 2,
 			border_color = "$zeron.inset.drop_edge",
-			rounded = "$zeron.inset.radius",
 		})
 		local item: { [any]: any } = {
 			pointer_events = "none",
@@ -1363,6 +1243,12 @@ return function(props: Props): Node
 				held:set(false)
 				drag.release()
 			end,
+			dots.Rule {
+				standing = row,
+				absolute = true,
+				left = if row then ui.raw(seam.REACH - 2, "the seam's middle") else 0,
+				top = if row then 0 else ui.raw(seam.REACH - 2, "the seam's middle"),
+			},
 			ui.div {
 				absolute = true,
 				left = if row then DIVIDER_REACH else 0,
@@ -1428,7 +1314,6 @@ return function(props: Props): Node
 		overflow = function(): string
 			return if page_hold:get() then "hidden" else "visible"
 		end,
-		rounded = "$zeron.inset.radius",
 		ui.div {
 			id = "shell-page-room",
 			absolute = true,
@@ -1464,7 +1349,6 @@ return function(props: Props): Node
 					relative = true,
 				}),
 			},
-			page_card,
 			ui.column(pane),
 			ui.div {
 				absolute = true,
@@ -1501,6 +1385,67 @@ return function(props: Props): Node
 		},
 	}
 
+	-- In settings their own list stands at the left, to the window's top.
+	local function beside_list(): number
+		return if away() then require("@app/screens/shell/settings").nav_w:get() else 0
+	end
+	-- Where the top line's words begin: past the toggle when the left column is away.
+	local function start(): number
+		local out = if away() then shell_view.collapsed:get() else sidebar_settled() <= 0
+		return beside_list() + (if out then ds.TitleBar.last_control_end() + 12 else 22)
+	end
+	local actions_w = ui.shared("shell.titlebar_actions_w", 0)
+	local function past_actions(): number
+		if away() then
+			return ds.TitleBar.actions_right()
+		end
+		local right = actions_w:get() + 8 + ds.TitleBar.actions_right()
+		local button = updates.width()
+		right = if shown:get() then right + EXPAND + 8 else right
+		return if button > 0 then right + button + 8 else right
+	end
+	-- The page's two outer corners, shaded in dots from the window's own edge, behind everything on it.
+	local page_w = ui.use_state(0)
+	-- Narrower in settings, where rows go across the page.
+	local function shade_w(): string
+		return if away() then "13.5%" else "33%"
+	end
+	local function foot_w(): string
+		return if away() then "13.5%" else "27.5%"
+	end
+	local function shades(): Node
+		local function on(): boolean
+			if grouped() or expanded() or (home() and not away() and appearance.showing:get() ~= "none") then
+				return false
+			end
+			return page_w:get() >= 640
+		end
+		return ui.div {
+			id = "page-shades",
+			absolute = true,
+			left = beside_list,
+			top = 0,
+			bottom = 0,
+			right = function(): number
+				return ui.raw(open_w:get(), "the panel beside")
+			end,
+			pointer_events = "none",
+			on_resize = function(size: { w: number, h: number })
+				if math.abs(page_w:peek() - size.w) >= 0.5 then
+					page_w:set(size.w)
+				end
+			end,
+			ui.show(on, function(): Node
+				return ui.div {
+					w_full = true,
+					h_full = true,
+					relative = true,
+					dots.Dots { class = "corner-shade", absolute = true, right = 0, top = 0, w = shade_w, h = "43.5%", pitch = 5, from = { 1, 0 }, reach = { 1, 1 }, most = 0.62, ink = "$zeron.shade.corner" },
+					dots.Dots { class = "corner-shade", absolute = true, left = 0, bottom = 0, w = foot_w, h = "37.6%", pitch = 5, from = { 0, 1 }, reach = { 1, 1 }, most = 0.62, ink = "$zeron.shade.corner" },
+				}
+			end),
+		}
+	end
 	return ui.row {
 		ref = row_ref,
 		grow = 1,
@@ -1510,20 +1455,22 @@ return function(props: Props): Node
 		pt = function(): number
 			return ui.raw(top_bar(), "room for the top bar")
 		end,
-		pb = ui.raw(WINDOW_EDGE, "the window's edge"),
-		pl = function(): number
-			local shown = math.min(shell_view.sidebar_shown:get(), WINDOW_EDGE)
-			return ui.raw(WINDOW_EDGE - (WINDOW_EDGE - INSET) * shown / WINDOW_EDGE, "the window's edge, or the gap beside the sidebar")
-		end,
-		pr = ui.raw(WINDOW_EDGE, "the window's edge"),
 		pointer_events = "none",
-		ui.div { id = "shell-drag", absolute = true, left = 0, right = 0, top = 0, h = TITLE_H, window_drag = true },
+		shades(),
+		ui.div { id = "shell-drag", absolute = true, left = 0, right = 0, top = 0, h = top_bar, window_drag = true },
+		Header { left = start, right = past_actions, h = top_bar, shown = function(): boolean
+			return away() or not session_tabs.many()
+		end },
 		split_area,
 		if props.settings
 			then ui.column {
-				grow = 1,
-				min_w = 0,
-				h_full = true,
+				absolute = true,
+				left = 0,
+				right = function(): number
+					return ui.raw(open_w:get(), "the panel beside")
+				end,
+				top = 0,
+				bottom = 0,
 				overflow = "hidden",
 				pointer_events = "auto",
 				hidden = function(): boolean
@@ -1532,32 +1479,37 @@ return function(props: Props): Node
 				props.settings(),
 			}
 			else nil,
+		-- Settings lie over the whole height: this keeps the panel at the right.
+		ui.div { grow = 1, hidden = function(): boolean
+			return not away()
+		end },
 		beside,
+		dots.Rule { absolute = true, left = beside_list, top = function(): number
+			return ui.raw(top_bar() - 4, "at the top bar's foot")
+		end },
+		ui.show(function(): boolean
+			return shown:get() and not expanded()
+		end, dots.Rule { standing = true, absolute = true, top = 0, right = function(): number
+			return ui.raw(open_w:get() - 2, "between the page and the panel")
+		end }),
 		panel_edge,
-		session_tabs.Strip {
+		ui.show(function(): boolean
+			return session_tabs.many() and not away()
+		end, session_tabs.Strip {
 			window_x = function(): number
 				return props.width() - (row_ref.width or props.width())
 			end,
 			width = props.width,
+			-- Along the page alone: the left column keeps its own top line.
 			start = function(): number
-				local past = ds.TitleBar.last_control_end() + 8
-				if sidebar_settled() <= 0 then
-					return past
-				end
-				local button = (ui.theme.get("zeron.icon_button.md") :: number?) or 24
-				return past + button + 8
+				return sidebar_settled() + start()
 			end,
-			right = function(): number
-				local toggle = 34 + 8 - 10 + ds.TitleBar.actions_right()
-				local right = if shown:get() then toggle + EXPAND + 8 else toggle
-				local button = updates.width()
-				return if button > 0 then right + button + 8 else right
-			end,
-		},
+			right = past_actions,
+		}),
 		ui.show(updates.shown, ui.div {
 			absolute = true,
 			right = function(): number
-				local toggle = 24 + 8 + ds.TitleBar.actions_right()
+				local toggle = actions_w:get() + 8 + ds.TitleBar.actions_right()
 				return ui.raw(if shown:get() then toggle + EXPAND + 8 else toggle, "off the panel toggle")
 			end,
 			top = function(): number
@@ -1571,7 +1523,7 @@ return function(props: Props): Node
 		end, ui.div {
 			absolute = true,
 			right = function(): number
-				return ui.raw(24 + 8 + ds.TitleBar.actions_right(), "off the panel toggle")
+				return ui.raw(actions_w:get() + 8 + ds.TitleBar.actions_right(), "off the panel toggle")
 			end,
 			top = function(): number
 				return ds.TitleBar.middle() - EXPAND / 2

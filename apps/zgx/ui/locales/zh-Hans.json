@@ -130,18 +130,18 @@
       "sending": "正在发送…",
       "word": "{word}…",
       "words": {
-        "steering": "掌舵",
-        "thinking": "思考",
-        "charting": "规划航线",
-        "sounding": "测量水深",
-        "hoisting": "扬帆",
-        "trimming": "调整船帆",
-        "tacking": "迎风转向",
-        "rigging": "整理索具",
-        "anchoring": "起锚",
-        "navigating": "导航",
-        "lookout": "瞭望",
-        "stars": "观星"
+        "thinking": "思考中",
+        "working": "工作中",
+        "reading": "阅读代码",
+        "looking": "了解情况",
+        "sorting": "梳理中",
+        "following": "跟进线索",
+        "checking": "检查中",
+        "putting": "整合中",
+        "trying": "尝试中",
+        "comparing": "对比中",
+        "noting": "记录中",
+        "almost": "快好了"
       }
     },
     "badge": {
@@ -314,7 +314,7 @@
     },
     "look": {
       "accent": {
-        "default": "主题默认",
+        "default": "Helm 默认",
         "orange": "橙色",
         "amber": "琥珀色",
         "green": "绿色",
@@ -509,12 +509,18 @@
       "asleep": "已休眠",
       "state": {
         "working": "运行中",
-        "yours": "等待你处理",
+        "yours": "等待你",
         "finished": "已完成",
         "failed": "失败",
-        "limited": "额度已用完"
+        "limited": "额度已用完",
+        "to_keep": "待保留"
       },
-      "changed": "新增 {added} 行，删除 {removed} 行"
+      "changed": "新增 {added} 行，删除 {removed} 行",
+      "tally": {
+        "yours": "等待你",
+        "failed": "失败",
+        "limited": "额度用尽"
+      }
     },
     "git": {
       "pull_request": "拉取请求",
@@ -733,7 +739,7 @@
       "show_all_lines": "显示全部 {n} 行",
       "open_subagent": "打开子智能体 {title}",
       "subagent": "子智能体",
-      "worked_for": "运行了 {secs} 秒 · {summary}",
+      "worked_for": "用时 {time} · {summary}",
       "review": {
         "reviewing": "审查中…",
         "approved": "已自动批准",
@@ -1285,15 +1291,6 @@
         "system": "跟随系统",
         "light": "浅色",
         "dark": "深色"
-      },
-      "theme": {
-        "light": "浅色主题",
-        "dark": "深色主题",
-        "one": "主题",
-        "terms": "主题 配色 颜色 调色板 vscode",
-        "more": "全部主题",
-        "more_description": "浏览所有主题，或从 VS Code 导入。",
-        "gallery": "主题"
       },
       "accent": {
         "label": "强调色",
@@ -2078,7 +2075,7 @@
         "listen": "试听",
         "stop": "停止",
         "shortcut": "与 Nemo 说话",
-        "shortcut_description": "按住说话，松开发送。Nemo 卡片上的麦克风作用相同。"
+        "shortcut_description": "按住说话，松开发送。"
       },
       "language": {
         "ar": "阿拉伯语",
@@ -2573,8 +2570,6 @@
       "theme": "模式",
       "use_template": "使用模板：{name}",
       "templates": "模板",
-      "use_theme": "使用主题：{name}",
-      "themes": "主题",
       "use": "使用",
       "recent_files": "最近使用的文件",
       "files": "文件",
@@ -2764,7 +2759,7 @@
   "onboarding": {
     "skip_for_now": "暂时跳过",
     "welcome": {
-      "title": "欢迎\n登船",
+      "title": "欢迎使用\nHelm",
       "language": "语言",
       "lines": {
         "nemo": "Nemo 是你的船长：告诉 TA 你想做什么，TA 会安排编码智能体干活。",
@@ -2935,7 +2930,7 @@
     },
     "composer": {
       "account_not_switched": "无法切换账号",
-      "placeholder": "随便问，用 @ 提及…",
+      "placeholder": "想做什么都可以说。@ 文件，/ 命令",
       "comments": "{n, plural, other {# 条评论}}",
       "edit_conflict": "队列中的消息已更改：你的编辑未保存",
       "edit_not_saved": "你的编辑未保存",
@@ -3005,9 +3000,8 @@
     },
     "outcome": {
       "label": "如何处理此任务的成果",
-      "title": "先试试结果，再做决定。",
-      "one_file": "更改了 1 个文件（+{add} −{del}），与你的项目分开。",
-      "files": "更改了 {n} 个文件（+{add} −{del}），与你的项目分开。",
+      "one_file": "1 个文件已更改",
+      "files": "{n} 个文件已更改",
       "keep": "保留",
       "keep_again": "再次保留",
       "change": "修改",
@@ -3030,7 +3024,9 @@
       "failed": {
         "title": "未能完成。没有丢失任何内容。"
       },
-      "title_paused": "尚未完成，但你现在就可以决定。"
+      "title_paused": "尚未完成，但你现在就可以决定。",
+      "see": "查看代码",
+      "apart": "在独立副本中：你的项目没有改变。"
     },
     "nemo": {
       "brain": "Nemo 的大脑",
@@ -3041,7 +3037,7 @@
       "brain_next": "Nemo 的下一次对话将使用它",
       "fresh": "新对话",
       "placeholder": "告诉 Nemo 你想做什么",
-      "hello": "我们驶向何方？",
+      "hello": "要做什么？",
       "what": "用你自己的话说出想做的事。Nemo 会找到项目、安排智能体工作，并在完成时告诉你。",
       "failed": "无法打开 Nemo 的对话",
       "no_brain_title": "Nemo 需要一个智能体来思考",
@@ -3844,59 +3840,6 @@
       "install": "安装",
       "unverified_body": "Helm 无法确认它的作者。只有在你信任它的来源时才安装。",
       "unverified_body_from": "Helm 无法确认它的作者。只有在你信任它的来源时才安装：{where}。"
-    }
-  },
-  "themes": {
-    "page": {
-      "title": "主题",
-      "description": "Helm 的配色。你的主题可与任何模板搭配使用。",
-      "search": "搜索主题",
-      "tabs": "主题",
-      "all": "全部",
-      "builtin": "内置",
-      "from_templates": "来自模板",
-      "yours": "你的",
-      "import": "导入主题",
-      "hint": "主题只包含配色，因此适用于任何模板，也不能做其他事情。",
-      "about": {
-        "default": "默认主题，浅色和深色",
-        "both": "浅色和深色",
-        "light": "仅浅色",
-        "dark": "仅深色"
-      },
-      "byline": {
-        "builtin": "内置",
-        "template": "来自 {name}",
-        "imported": "已导入"
-      },
-      "needs_fixing": "此主题有需要修复的地方。",
-      "in_use": "使用中",
-      "for_light": "浅色",
-      "for_dark": "深色",
-      "use": "使用",
-      "couldnt_use": "无法使用此主题",
-      "use_light": "仅用于浅色",
-      "use_dark": "仅用于深色",
-      "show_template": "在“模板”中显示",
-      "more_for": "{name} 的更多选项",
-      "rename": "重命名",
-      "remove": "移除",
-      "rename_title": "重命名主题",
-      "couldnt_rename": "无法重命名主题",
-      "name": "名称",
-      "remove_title": "要移除此主题吗？",
-      "remove_body": "它将从“你的”中移除。使用此主题的地方将恢复为默认主题。",
-      "none_yours": "还没有你的主题",
-      "none_yours_body": "导入 VS Code 配色主题：主题的 .json 文件或扩展的文件夹。也可以将其拖放到此页面。",
-      "none_templates": "没有模板带有主题",
-      "none_templates_body": "当模板带有自己的配色时，会显示在这里，可与任何模板搭配使用。",
-      "choose_source": "选择主题",
-      "vscode_theme": "VS Code 主题",
-      "drop": "拖放以导入",
-      "import_failed": "无法导入此主题",
-      "skipped": "部分主题未能导入：{names}",
-      "imported_toast": "{count, plural, one {已导入主题} other {已导入 # 个主题}}",
-      "imported_body": "它在“你的”中。"
     }
   }
 }

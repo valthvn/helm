@@ -14,7 +14,7 @@ local locale = require("@self/locale")
 
 local M = {}
 
-M.SLOT, M.TALL, M.OPTICAL = 30, 46, -0.5
+M.SLOT, M.TALL, M.OPTICAL = 34, 50, -0.5
 
 export type Session = {
 	id: string,
@@ -57,7 +57,7 @@ function M.label(text: string | () -> string, strong: (() -> boolean)?, weight: 
 		class = class,
 		grow = if snug then 0 else 1,
 		shrink = 1,
-		text_size = "$font.size.md",
+		text_size = "$zeron.list.text",
 		weight = function()
 			if weight then
 				return weight
@@ -153,75 +153,56 @@ function M.standing(cur: () -> Session): Node
 	end)
 end
 
--- What a task is up to, by shape as well as colour: turning while it works, full when it's the person's turn, crossed when it failed, hollow at rest.
 local YOURS: { [string]: boolean } = { input = true, approval = true, plan = true, limited = true, failed = true }
-local FULL: { [string]: boolean } = { input = true, approval = true, plan = true, limited = true, done = true, woke = true }
+local function changed(s: Session): boolean
+	return (s.added or 0) + (s.removed or 0) > 0
+end
+-- A finished task whose work is still to be kept or discarded is the person's turn too.
+function M.shape(s: Session): status.Shape
+	return if s.status == nil and changed(s) then "full" else status.shape(s.status)
+end
 function M.lead(cur: () -> Session): Node
 	return ui.presence(function(): string
-		local kind = cur().status
-		return if kind == nil then "rest" elseif FULL[kind] then "full" else kind
+		return M.shape(cur())
 	end, function(shape: string): Node
-		if shape == "rest" then
-			return ui.div { w = 8, h = 8, rounded = "$radius.full", border = 1, border_color = "$text.tertiary" }
-		elseif shape == "full" then
-			return ui.div {
-				w = 8,
-				h = 8,
-				rounded = "$radius.full",
-				bg = function(): string
-					local kind = cur().status
-					return if kind and YOURS[kind] then "$warning" else "$text.primary"
-				end,
-				label = function(): string
-					local kind = cur().status
-					return if kind then status.KINDS[kind].long else ""
-				end,
-			}
-		end
-		return M.state(shape :: status.Kind)
+		return status.Mark {
+			shape = shape :: status.Shape,
+			label = function(): string
+				local s = cur()
+				return if s.status then status.KINDS[s.status].long elseif shape == "full" then locale.s("ds.sidebar.state.to_keep") else ""
+			end,
+		}
 	end)
 end
 
 -- At the end of a task's line: that it waits for the person, else what it changed, else when it last moved.
 function M.tally(cur: () -> Session): Node
-	local function changed(): boolean
-		local s = cur()
-		return (s.added or 0) + (s.removed or 0) > 0
-	end
-	local function small(text: () -> string, ink: string): Node
-		return ui.text { text, literal = true, shrink = 0, text_size = "$font.size.xs", font = "$font.mono", color = ink, tabular = true }
+	local function small(text: () -> string, ink: string, weight: string?): Node
+		return ui.text { text, literal = true, shrink = 0, text_size = "$font.size.sm", font = "$font.mono", weight = weight, color = ink, tabular = true }
 	end
 	return ui.presence(function(): string
-		local kind = cur().status
-		return if kind and YOURS[kind] then "yours" elseif changed() then "changed" else "time"
+		local s = cur()
+		return if s.status and YOURS[s.status] then "yours" elseif changed(s) then "changed" else "time"
 	end, function(what: string): Node
 		if what == "yours" then
-			return ui.text {
-				function(): string
-					return M.standing_words(cur().status)
-				end,
-				literal = true,
-				shrink = 0,
-				text_size = "$font.size.xs",
-				font = "$font.mono",
-				color = function(): string
-					return if cur().status == "failed" then "$danger" else "$warning"
-				end,
-			}
+			return small(function(): string
+				local kind = cur().status
+				return locale.s(`ds.sidebar.tally.{if kind == "failed" or kind == "limited" then kind else "yours"}`)
+			end, "$text.primary", "$font.weight.bold")
 		elseif what == "changed" then
 			return ui.row {
 				shrink = 0,
-				gap = "$space.1",
+				gap = "$zeron.space.tight",
 				label = function(): string
 					local s = cur()
 					return locale.s("ds.sidebar.changed", { added = s.added or 0, removed = s.removed or 0 })
 				end,
 				small(function(): string
 					return `+{cur().added or 0}`
-				end, "$zeron.diff.added"),
+				end, "$text.primary"),
 				small(function(): string
 					return `−{cur().removed or 0}`
-				end, "$zeron.diff.removed"),
+				end, "$text.tertiary"),
 			}
 		end
 		return small(function(): string
@@ -500,24 +481,34 @@ function M.pager_says(whole: () -> boolean, more: () -> number): () -> string
 	end
 end
 
-function M.header_words(name: () -> string, count: () -> string, folded: () -> boolean, trail: Node?, trail_shown: (() -> boolean)?): Node
+-- A project's line: its name, what its folded tasks need most, and the plus.
+function M.header_words(name: () -> string, pressing: () -> status.Shape?, trail: Node?): Node
 	return M.line(
 		FadeText {
 			name,
 			grow = 1,
-			text_size = "$font.size.md",
+			font = "$font.mono",
+			text_size = "$font.size.sm",
 			weight = "$font.weight.medium",
 			color = "$text.primary",
 		},
-		ui.row {
-			shrink = 0,
-			items = "center",
-			ui.show(function(): boolean
-				return folded() and not (trail_shown ~= nil and trail_shown())
-			end, M.hint(count)),
-			if trail and trail_shown then ui.show(trail_shown, trail) else trail,
-		}
+		ui.presence(pressing, function(shape: status.Shape): Node
+			return status.Mark { shape = shape }
+		end),
+		trail
 	)
+end
+-- The one shape that stands for tasks folded away: what waits for the person first, then what works. Nothing when all are at rest.
+function M.pressing_shape(sessions: { Session }): status.Shape?
+	local ring = false
+	for _, s in sessions do
+		local shape = M.shape(s)
+		if shape == "full" or shape == "crossed" then
+			return shape
+		end
+		ring = ring or shape == "ring"
+	end
+	return if ring then "ring" else nil
 end
 
 export type SectionProps = {
@@ -580,18 +571,11 @@ function M.Section(props: SectionProps): Node
 	return ui.row(row)
 end
 
-function M.tile(inside: Node, badge: (() -> status.Kind?)?, hue: string?, src: string?, emoji: string?, project: string?): Node
-	return ui.div {
-		relative = true,
-		w = 18,
-		h = 18,
-		Tile { hue = hue, inside = inside, size = 18, src = src, emoji = emoji, project = project },
-		if badge
-			then ui.presence(badge, function(kind: status.Kind): Node
-				return ui.div { absolute = true, right = -3, top = -3, status.StatusDot { kind = kind, size = 8 } }
-			end)
-			else nil,
-	}
+function M.glyph(name: Icon.Name): Node
+	return ui.div { color = "$text.secondary", Icon { name = name, size = 16 } }
+end
+function M.tile(inside: Node, hue: string?, src: string?, emoji: string?, project: string?): Node
+	return Tile { hue = hue, inside = inside, size = 18, src = src, emoji = emoji, project = project }
 end
 
 M.URGENCY = {
@@ -747,7 +731,7 @@ function M.Row(props: RowProps): Node
 	end
 	local title: Node = M.label(function(): string
 		return cur().title
-	end, strong, nil, nil, if props.primary then "$text.primary" else nil)
+	end, strong, "$font.weight.regular", nil, "$text.primary")
 	if props.title_lead then
 		title = ui.row {
 			grow = 1,
@@ -832,11 +816,10 @@ export type HeaderProps = {
 	id: string?,
 	name: () -> string,
 	icon: Icon.Name?,
-	lead: ((badge: () -> status.Kind?) -> Node)?,
-	count: () -> number,
+	lead: (() -> Node)?,
 	open: () -> boolean,
 	on_toggle: () -> (),
-	pressing: (() -> status.Kind?)?,
+	pressing: (() -> status.Shape?)?,
 	leads: (() -> boolean)?,
 	tree: (() -> Tree?)?,
 	gap: number?,
@@ -863,28 +846,10 @@ function M.Header(props: HeaderProps): Node
 			else nil,
 		name = props.name,
 		leads = props.leads,
-		lead = (function(): Node
-			local function badge(): status.Kind?
-				return if folded() and props.pressing then props.pressing() else nil
-			end
-			if props.lead then
-				return props.lead(badge)
-			end
-			return M.tile(Icon { name = props.icon or "folder", size = 12 }, badge)
-		end)(),
-		words = M.header_words(
-			props.name,
-			function(): string
-				return tostring(props.count())
-			end,
-			folded,
-			props.trail,
-			if props.trail
-				then function(): boolean
-					return hovered:get()
-				end
-				else nil
-		),
+		lead = if props.lead then props.lead() else M.glyph(props.icon or "folder"),
+		words = M.header_words(props.name, function(): status.Shape?
+			return if folded() and props.pressing then props.pressing() else nil
+		end, props.trail),
 		on_click = props.on_toggle,
 	}
 	return body

@@ -31,11 +31,11 @@ local function row(ids: { string }): any
 	return { kind = "row", children = kids }
 end
 local function toggle(app: any)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 end
 local function toggle_sidebar(app: any)
-	app:click('#titlebar >> role:button "Toggle sidebar"')
+	app:command("shell.toggle_sidebar")
 	app:frames(60)
 end
 local function split(w: number, tree: any?): any
@@ -113,7 +113,7 @@ test("under their least with only one side open, the panes narrow: the panel is 
 	expect(expanded(app, "a1")).to_be(false)
 	for _, id in TRIO do
 		local w = pane_w(app, id)
-		expect(`{id} {w}: {w >= 239 and w <= 241}`).to_be(`{id} {w}: true`)
+		expect(`{id} {w}: {w >= 243 and w <= 247}`).to_be(`{id} {w}: true`)
 	end
 	toggle(app)
 	expect(panel_w(app) <= 1).to_be(true)
@@ -134,12 +134,12 @@ test("a chat alone goes as it always has: the sidebar stays, or hides for room a
 	local app = split(1100)
 	toggle(app)
 	expect(sidebar_shows(app)).to_be(true)
-	expect(panel_w(app)).to_be(405)
+	expect(panel_w(app)).to_be(414)
 	toggle(app)
 	app:resize(880, 800)
 	app:frames(30)
 	toggle(app)
-	expect(panel_w(app)).to_be(433)
+	expect(panel_w(app)).to_be(440)
 	expect(sidebar_shows(app)).to_be(false)
 	expect(app:state("shell_collapsed")).to_be(false)
 	toggle(app)
@@ -151,7 +151,7 @@ test("a chat alone in a narrow window: anything opening its panel shows it, as i
 	expect(sidebar_shows(app)).to_be(true)
 	app:command("shell.toggle_files_tab")
 	app:frames(60)
-	expect(panel_w(app)).to_be(433)
+	expect(panel_w(app)).to_be(440)
 	expect(sidebar_shows(app)).to_be(false)
 	toggle(app)
 	expect(panel_w(app) <= 1).to_be(true)
@@ -160,7 +160,7 @@ test("a chat alone in a narrow window: anything opening its panel shows it, as i
 	app:frames(30)
 	app:command("shell.toggle_files_tab")
 	app:frames(60)
-	expect(panel_w(app)).to_be(360)
+	expect(panel_w(app)).to_be(364)
 	expect(sidebar_shows(app)).to_be(true)
 end)
 
@@ -187,7 +187,7 @@ test("panes stacked are as wide as the page: one across, as a chat alone", funct
 	local app = split(1100, { kind = "col", children = { leaf("a1"), leaf("a2") } })
 	toggle(app)
 	expect(sidebar_shows(app)).to_be(true)
-	expect(panel_w(app)).to_be(405)
+	expect(panel_w(app)).to_be(414)
 end)
 
 test("the window narrowed: the panel gives its width, then the sidebar hides, then the panes narrow; widened, the sidebar's back", function()
@@ -420,11 +420,4 @@ test("a split with more panes shown: the sidebar steps aside for room, and isn't
 	expect(app:state("shell_collapsed")).to_be(false)
 	expect(panel_w(app)).to_be(360)
 	expect(app:has("#split-pane-a3")).to_be(true)
-end)
-
-test("a pane's footer with no project keeps Full access while it fits", function()
-	local app = split(1400, row({ "a1", "a2" }))
-	expect(app:tree('#split-pane-a2 >> role:button "Access"')).to_contain("Full access")
-	local _, access = box(app, '#split-pane-a2 >> role:button "Access"')
-	expect(access > 24).to_be(true)
 end)

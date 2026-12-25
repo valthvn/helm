@@ -54,11 +54,10 @@ fn mid(b: Rect) -> f32 {
 }
 
 const TOGGLE: &str = "#titlebar >> role:button \"Toggle sidebar\"";
-const BACK: &str = "#titlebar >> role:button \"Back\"";
-const FORWARD: &str = "#titlebar >> role:button \"Forward\"";
+const LAST: &str = "#titlebar-preview";
 const PANEL: &str = "#titlebar >> role:button \"Panel\"";
 const VIEW: &str = "role:button \"Sidebar view options\"";
-const TAB: &str = "#session-tabs >> role:tab";
+const TITLE: &str = "#session-header";
 
 fn press(app: &mut TestApp, x: f32, y: f32) -> Option<WindowGesture> {
     let _ = app.ui.take_window_gesture();
@@ -73,7 +72,7 @@ fn press(app: &mut TestApp, x: f32, y: f32) -> Option<WindowGesture> {
 }
 
 fn on_line(app: &mut TestApp, line: f32, when: &str) {
-    for target in [TOGGLE, BACK, FORWARD, PANEL, VIEW] {
+    for target in ["#sidebar-toggle", TOGGLE, "#titlebar-changes", LAST, PANEL, VIEW] {
         if app.find(target).is_none() {
             continue;
         }
@@ -89,27 +88,26 @@ fn on_line(app: &mut TestApp, line: f32, when: &str) {
 fn beside_windows_caption_buttons_zerons_controls_start_at_the_left_on_their_line() {
     let mut app = mount(windows(W));
     let caption = W - 138.;
-    let toggle = app.bounds(TOGGLE);
-    assert_eq!(toggle.x, 10., "the toggle {toggle:?}");
     on_line(&mut app, 16., "a new task");
 
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(30);
     on_line(&mut app, 16., "a session");
-    let panel = app.bounds(PANEL);
-    assert!((panel.x + panel.width - (caption - DIVIDED)).abs() <= 0.5, "the panel's toggle {panel:?} isn't one rhythm's room before the caption buttons (from {caption})");
-    let tab = app.bounds(TAB);
-    assert!(tab.x + tab.width <= panel.x, "the tab {tab:?} runs under the panel's toggle {panel:?}");
+    let last = app.bounds(LAST);
+    assert!((last.x + last.width - (caption - DIVIDED)).abs() <= 0.5, "the last control {last:?} isn't one rhythm's room before the caption buttons (from {caption})");
+    let (title, first) = (app.bounds(TITLE), app.bounds("#titlebar-changes"));
+    assert!(title.x + title.width <= first.x, "the title {title:?} runs under the controls {first:?}");
 
-    app.click(TOGGLE);
+    assert!(app.host.run_command("shell.toggle_sidebar"));
     app.frames(40);
-    let (tab, forward) = (app.bounds(TAB), app.bounds(FORWARD));
-    assert!(tab.x >= forward.x + forward.width, "the tab {tab:?} under the controls (Forward {forward:?})");
+    let (title, toggle) = (app.bounds(TITLE), app.bounds(TOGGLE));
+    assert_eq!(toggle.x, 10., "the toggle {toggle:?}");
+    assert!(title.x >= toggle.x + toggle.width, "the title {title:?} under the toggle {toggle:?}");
     on_line(&mut app, 16., "collapsed");
 
     for x in [60., 400., 700., caption - 60.] {
         let mut boxes = Vec::new();
-        for t in [TOGGLE, BACK, FORWARD, PANEL, TAB] {
+        for t in [TOGGLE, "#titlebar-changes", "#titlebar-terminal", LAST] {
             if app.find(t).is_some() {
                 boxes.push(app.bounds(t));
             }
@@ -119,8 +117,6 @@ fn beside_windows_caption_buttons_zerons_controls_start_at_the_left_on_their_lin
             assert_eq!(press(&mut app, x, 16.), Some(WindowGesture::Drag), "a press at {x} on the caption buttons' line");
         }
     }
-    let tab = app.bounds(TAB);
-    assert!((tab.x - 100.).abs() <= 1., "the tab {tab:?}");
 }
 
 #[test]
@@ -128,7 +124,7 @@ fn the_panels_strip_clears_windows_caption_buttons_on_their_line() {
     let mut app = mount(windows(W));
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(10);
-    app.click(PANEL);
+    assert!(app.host.run_command("shell.toggle_files"));
     app.frames(40);
     let strip = app.bounds("#panel-places");
     assert!(strip.width > 0., "the panel's views {strip:?}");
@@ -136,37 +132,37 @@ fn the_panels_strip_clears_windows_caption_buttons_on_their_line() {
     let expand = app.bounds("#panel-expand");
     assert!((mid(expand) - 16.).abs() <= 0.5, "Expand {expand:?} off the caption buttons' line");
     assert!(expand.x + expand.width <= W - 138., "Expand {expand:?} under the caption buttons");
-    let tab = app.bounds(TAB);
-    assert!(tab.x + tab.width <= W - 138., "a tab {tab:?} under the caption buttons");
-    assert!((mid(tab) - 16.).abs() <= 0.5, "a tab {tab:?} off the caption buttons' line");
+    let title = app.bounds(TITLE);
+    assert!(title.x + title.width <= W - 138., "the title {title:?} under the caption buttons");
 }
 
 #[test]
 fn beside_gnomes_buttons_at_the_right_the_line_stays_and_the_toggle_starts_at_the_left() {
     let mut app = mount(gnome(W));
-    let toggle = app.bounds(TOGGLE);
-    assert_eq!(toggle.x, 10., "the toggle {toggle:?}");
     on_line(&mut app, BAR_LINE, "a new task");
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(30);
-    let panel = app.bounds(PANEL);
-    assert!((panel.x + panel.width - (W - 104. - 10.)).abs() <= 0.5, "the panel's toggle {panel:?} isn't the row's padding before the window's buttons");
+    let last = app.bounds(LAST);
+    assert!((last.x + last.width - (W - 104. - 10.)).abs() <= 0.5, "the last control {last:?} isn't the row's padding before the window's buttons");
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.frames(40);
+    let toggle = app.bounds(TOGGLE);
+    assert_eq!(toggle.x, 10., "the toggle {toggle:?}");
 }
 
 #[test]
 fn beside_the_traffic_lights_nothing_moves() {
     for (report, when) in [(macos(W), "the lights reported"), (Report { area: None, controls: None }, "nothing reported (full screen)")] {
         let mut app = mount_on(report, "macos");
-        assert_eq!(app.bounds(TOGGLE).x, 88., "{when}");
         on_line(&mut app, MAC_LINE, when);
         app.click("#shell-sidebar >> role:button \"Fix the build\"");
         app.frames(30);
         on_line(&mut app, MAC_LINE, when);
-        app.click(TOGGLE);
+        assert!(app.host.run_command("shell.toggle_sidebar"));
         app.frames(40);
-        let (tab, forward) = (app.bounds(TAB), app.bounds(FORWARD));
-        assert!((tab.x - (forward.x + forward.width + 8.)).abs() <= 1., "{when}: the tab {tab:?} (Forward {forward:?})");
-        assert!((mid(tab) - MAC_LINE).abs() <= 0.5, "{when}: the tab {tab:?} isn't on the line");
+        let (title, toggle) = (app.bounds(TITLE), app.bounds(TOGGLE));
+        assert_eq!(toggle.x, 88., "{when}");
+        assert!(title.x >= toggle.x + toggle.width + 8., "{when}: the title {title:?} (the toggle {toggle:?})");
     }
 }
 
@@ -187,15 +183,15 @@ fn the_bar_follows_the_window_as_it_resizes() {
         area.set(r.area);
         controls.set(r.controls);
         app.frames(30);
-        let panel = app.bounds(PANEL);
-        assert!(panel.x + panel.width <= w - 138. - DIVIDED + 0.5, "{w}: the panel's toggle {panel:?}");
-        assert!(panel.x + panel.width >= w - 138. - DIVIDED - 0.5, "{w}: the panel's toggle {panel:?} isn't beside the caption buttons");
+        let last = app.bounds(LAST);
+        assert!(last.x + last.width <= w - 138. - DIVIDED + 0.5, "{w}: the last control {last:?}");
+        assert!(last.x + last.width >= w - 138. - DIVIDED - 0.5, "{w}: the last control {last:?} isn't beside the caption buttons");
     }
     area.set(None);
     controls.set(None);
     app.frames(30);
-    let panel = app.bounds(PANEL);
-    assert!(panel.x + panel.width >= 900. - 10. - 0.5, "full screen: the panel's toggle {panel:?} at the edge");
+    let last = app.bounds(LAST);
+    assert!(last.x + last.width >= 900. - 10. - 0.5, "full screen: the last control {last:?} at the edge");
 }
 
 #[test]
@@ -300,24 +296,3 @@ fn every_menu_item_is_in_the_command_palette() {
     assert!(!ids.iter().any(|i| i == crate::plugins::KEEP_TEMPLATE), "Keep is the preview toast's alone");
 }
 
-#[test]
-fn the_cards_corner_follows_the_windows() {
-    let mut app = mount(windows(W));
-    app.click("#shell-sidebar >> role:button \"Fix the build\"");
-    app.frames(30);
-    let corner = |app: &mut TestApp| {
-        let node = app.find("#shell-page").expect("the page's card");
-        match app.ui.scene.borrow().kind(node) {
-            zgx::scene::NodeKind::Panel { quad, .. } | zgx::scene::NodeKind::Quad(quad) => quad.radius,
-            _ => f32::NAN,
-        }
-    };
-    let theirs = corner(&mut app);
-    assert!(theirs >= 8., "the theme's own corner while told nothing: {theirs}");
-    let told = app.host.shared("window.corner_radius", Value::Nil);
-    for (window, card) in [(8., 4.), (0., 0.), (8., 4.)] {
-        told.set(Value::from(window));
-        app.frames(10);
-        assert_eq!(corner(&mut app), card, "a window's {window} corner");
-    }
-}

@@ -19,7 +19,7 @@ M.ROW_RADIUS = "$radius.lg"
 M.ICON = 18
 local PAD = "$space.2"
 local PAD_PT = 8
-M.LANE_H = 32
+M.LANE_H = SessionRow.SLOT + 2
 M.LANE_FIRST = 5
 local SLIDE = { duration = 260, ease = "out(3)" }
 
@@ -196,7 +196,7 @@ type Item = {
 	group: LaneGroup?,
 	lane: Lane?,
 	n: number?,
-	pressing: string?,
+	pressing: any,
 	whole: boolean?,
 	last: boolean?,
 	groups: number?,
@@ -337,12 +337,12 @@ function M.Lanes(props: LanesProps): Node
 			end
 		end
 		local out: { Item } = {}
-		local function pressing_of(lanes: { Lane }): string?
+		local function pressing_of(lanes: { Lane }): any
 			local ss = {}
 			for _, l in lanes do
 				table.insert(ss, as_session(l))
 			end
-			return SessionRow.pressing(ss)
+			return SessionRow.pressing_shape(ss)
 		end
 		local function any_active(lanes: { Lane }): boolean
 			for _, l in lanes do
@@ -575,14 +575,15 @@ function M.Lanes(props: LanesProps): Node
 				return nil
 			end
 			local path = it.path or {}
-			local depth = if it.kind == "group" then #path else #path
-			if depth == 0 then
+			-- What a group holds stands under its name; only a group inside another steps in.
+			local own = if it.kind == "group" then 0 else 1
+			if #path <= own then
 				return nil
 			end
 			return {
 				trunk = function(): number
 					local cur = now:get() :: Item?
-					return if cur then trunk_at(cur.path or {}, #(cur.path or {})) else 0
+					return if cur then trunk_at(cur.path or {}, #(cur.path or {}) - own) else 0
 				end,
 				last = function(): boolean
 					local cur = now:get() :: Item?
@@ -662,17 +663,14 @@ function M.Lanes(props: LanesProps): Node
 						local it = now:get() :: Item
 						return if it.group then it.group.name else ""
 					end,
-					lead = function(badge: () -> any): Node
+					lead = function(): Node
 						if g.kind == "project" then
 							if (g.src or "") == "" and (g.emoji or "") == "" then
-								return SessionRow.tile(Icon { name = "folder", size = 14 }, badge, nil, nil, nil, g.project)
+								return SessionRow.glyph("folder")
 							end
-							return SessionRow.tile(ui.div {}, badge, g.hue or "gray", g.src, g.emoji, g.project)
+							return SessionRow.tile(ui.div {}, g.hue or "gray", g.src, g.emoji, g.project)
 						end
-						return SessionRow.tile(Icon { name = if g.here then "laptop" else "remote-server", size = 12 }, badge)
-					end,
-					count = function(): number
-						return (now:get() :: Item).n or 0
+						return SessionRow.glyph(if g.here then "laptop" else "remote-server")
 					end,
 					open = function(): boolean
 						return props.group_open(gkey)

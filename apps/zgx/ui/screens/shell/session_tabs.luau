@@ -4,6 +4,7 @@ local ds = require("@ds")
 local ContextMenu = require("@ds/context_menu")
 local control = require("@ds/control")
 local SessionRow = require("@ds/session_row")
+local status = require("@ds/status")
 local motion = require("@ds/motion")
 local TabStrip = require("@ds/tab_strip")
 local look = require("@app/screens/shell/project_look")
@@ -64,6 +65,11 @@ local shown = ui.computed(function(): { string }
 	end
 	return out
 end)
+
+-- One alone says no more than the page's own title.
+function M.many(): boolean
+	return #shown:get() >= 2
+end
 
 local function stack_of(key: string): { string }
 	local peers = splits.panes(key)
@@ -194,10 +200,6 @@ local function pane_tile(id: string, place: number): Node
 			label = function(): string?
 				local p = now()
 				return if p then p.name else "Task"
-			end,
-			hue = function(): string?
-				local p = now()
-				return if p then look.of(p).hue else nil
 			end,
 			src = function(): string?
 				local p = now()
@@ -454,7 +456,7 @@ local Tab = ui.component(function(props: { chat: string, strip: any }): Node
 						return ui.div {}
 					end
 					if which ~= "close" then
-						return ui.div { id = `session-tab-{id}-state`, SessionRow.state(which :: any) }
+						return ui.div { id = `session-tab-{id}-state`, status.Mark { shape = status.shape(which :: any), label = status.KINDS[which :: any].long } }
 					end
 					return ds.IconButton {
 						label = "Close tab",

@@ -1,4 +1,3 @@
-local Icon = require("@self/icon")
 local SidebarIcon = require("@self/sidebar_icon")
 local island = require("@self/island")
 local IconButton = require("@self/icon_button").IconButton
@@ -8,10 +7,6 @@ local locale = require("@self/locale")
 export type Props = {
 	read collapsed: State<boolean>,
 	read on_toggle: (() -> ())?,
-	read can_back: (() -> boolean)?,
-	read can_forward: (() -> boolean)?,
-	read on_back: (() -> ())?,
-	read on_forward: (() -> ())?,
 	read lights: boolean?,
 	read island: (() -> boolean)?,
 	read actions: Node?,
@@ -81,7 +76,7 @@ local function controls_tail(start: number): number
 end
 local function controls_w(start: number): number
 	local m = island.metrics()
-	return m.control + m.group + m.control + m.gap + m.control + controls_tail(start)
+	return m.control + controls_tail(start)
 end
 
 local function full_screen_now(): boolean
@@ -177,7 +172,6 @@ local function bar_height(tracked: boolean?): number
 	return math.floor(middle(tracked) * 2 + 0.5)
 end
 
-local ARROW = 21
 local function control(label: Label, glyph: Node, enabled: (() -> boolean)?, on_click: (() -> ())?): Node
 	local function able(): boolean
 		return enabled == nil or enabled()
@@ -203,7 +197,7 @@ end
 
 local TitleBar = ui.component(function(props: Props): Node
 	local m = island.metrics()
-	local CONTROL, GROUP_GAP, CONTROL_GAP = m.control, m.group, m.gap
+	local CONTROL, CONTROL_GAP = m.control, m.gap
 	local ISLAND_LEFT = m.inset
 	local function island_w(full: boolean, tracked: boolean?): number
 		local start = toggle_in(full, tracked)
@@ -285,6 +279,10 @@ local TitleBar = ui.component(function(props: Props): Node
 			left = toggle_in(full_screen_now(), false),
 			top = middle(false) - CONTROL / 2,
 			items = "center",
+			-- The left column has its own, on its first line.
+			hidden = function(): boolean
+				return not collapsed:get()
+			end,
 			pointer_events = "auto",
 			window_drag = true,
 			control(
@@ -305,10 +303,6 @@ local TitleBar = ui.component(function(props: Props): Node
 					end
 				end
 			),
-			ui.div { w = GROUP_GAP, shrink = 0 },
-			control(locale.t("common.back"), Icon { name = "arrow-left", size = ARROW, glyph_stroke = true }, props.can_back, props.on_back),
-			ui.div { w = CONTROL_GAP, shrink = 0 },
-			control(locale.t("ds.title_bar.forward"), Icon { name = "arrow-right", size = ARROW, glyph_stroke = true }, props.can_forward, props.on_forward),
 		}
 	)
 	if props.actions then
@@ -396,6 +390,11 @@ local function controls_end(full: boolean?, tracked: boolean?): number
 	local start = toggle_in(at, tracked ~= false)
 	return start + controls_w(start)
 end
+-- Where the window's own buttons at the left end, 0 when there are none.
+local function start(): number
+	local at = toggle_in(full_screen(), true)
+	return if not on_macos() and at == ROW_PAD then 0 else at
+end
 local function last_control_end(): number
 	local start = toggle_in(full_screen(), true)
 	return start + controls_w(start) - controls_tail(start)
@@ -405,6 +404,7 @@ local M = setmetatable({
 	control = control,
 	controls_end = controls_end,
 	last_control_end = last_control_end,
+	start = start,
 	window_buttons_right = window_buttons_right,
 	actions_right = actions_right,
 	middle = middle,

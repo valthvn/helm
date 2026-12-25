@@ -5,18 +5,18 @@ local locale = require("@self/locale")
 export type Props = { since: number | () -> number, seed: number?, sending: (() -> boolean)? }
 
 local WORDS = {
-	"ds.working.words.steering",
 	"ds.working.words.thinking",
-	"ds.working.words.charting",
-	"ds.working.words.sounding",
-	"ds.working.words.hoisting",
-	"ds.working.words.trimming",
-	"ds.working.words.tacking",
-	"ds.working.words.rigging",
-	"ds.working.words.anchoring",
-	"ds.working.words.navigating",
-	"ds.working.words.lookout",
-	"ds.working.words.stars",
+	"ds.working.words.working",
+	"ds.working.words.reading",
+	"ds.working.words.looking",
+	"ds.working.words.sorting",
+	"ds.working.words.following",
+	"ds.working.words.checking",
+	"ds.working.words.putting",
+	"ds.working.words.trying",
+	"ds.working.words.comparing",
+	"ds.working.words.noting",
+	"ds.working.words.almost",
 }
 local ROTATE = 7
 

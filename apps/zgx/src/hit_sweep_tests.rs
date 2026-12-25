@@ -148,8 +148,9 @@ fn states(w: f32, h: f32) -> Vec<(String, usize, Vec<Covered>)> {
     assert!(app.wait_until(|app| app.find("#transcript").is_some()), "the session didn't open at {w}×{h}");
     app.frames(20);
     take(&mut app, "a session, its panel closed");
-    assert!(app.find("#titlebar >> role:button \"Panel\"").is_some(), "no Panel toggle in the session at {w}×{h}");
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.find("#titlebar-changes").is_some(), "no way to its changes in the session at {w}×{h}");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     take(&mut app, "a session, its panel open");
     assert!(app.host.run_command("shell.settings"), "no shell.settings command");
