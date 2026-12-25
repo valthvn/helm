@@ -62,10 +62,10 @@ function M.next_time(at: number): string
 end
 
 function M.state(bot: bots.Bot): ("working" | "waiting" | "paused")?
-	if bot.state == "working" then
-		return "working"
-	elseif bot.paused then
+	if bot.paused then
 		return "paused"
+	elseif bot.state == "working" then
+		return "working"
 	elseif bot.state == "waiting" then
 		return "waiting"
 	end

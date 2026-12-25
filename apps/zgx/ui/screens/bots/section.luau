@@ -33,8 +33,11 @@ local function focus(id: string)
 	end
 end
 
-local function shown_rows(): number
+local function shown_rows(faces: boolean): number
 	local h = room:get()
+	if faces then
+		return if h >= 900 then 3 elseif h >= 620 then 2 else 1
+	end
 	return if h >= 620 then 3 elseif h >= 460 then 2 else 1
 end
 
@@ -288,7 +291,7 @@ local function faces_list(list: { bots.Bot }): Node
 			}
 		)
 	end
-	local n = shown_rows()
+	local n = shown_rows(true)
 	return ui.scroll {
 		id = "bots-list",
 		role = "group",
@@ -307,7 +310,7 @@ local function faces_list(list: { bots.Bot }): Node
 end
 
 local function messages_list(list: { bots.Bot }): Node
-	local n = shown_rows()
+	local n = shown_rows(false)
 	local rows: { Node } = {}
 	for i, bot in list do
 		table.insert(rows, row(bot, i))
@@ -332,11 +335,12 @@ end
 function M.Section(): Node
 	local signature = ui.computed(function(): string
 		local now = bots.now:get()
-		local parts = { appearance.bots:get(), tostring(shown_rows()) }
+		local layout = appearance.bots:get()
+		local parts = { layout, tostring(shown_rows(layout == "faces")) }
 		for _, bot in now.bots do
 			table.insert(
 				parts,
-				`{bot.id}:{bot.state or ""}:{tostring(bot.paused)}:{tostring(bot.unread or 0)}:{tostring(bot.next_at or 0)}:{bot.preview or ""}`
+				`{bot.id}:{bot.name}:{bot.face}:{bot.mission or ""}:{bot.state or ""}:{tostring(bot.paused)}:{tostring(bot.unread or 0)}:{tostring(bot.next_at or 0)}:{bot.preview or ""}`
 			)
 		end
 		return table.concat(parts, "|")

@@ -81,7 +81,8 @@ fn fill(input:FillInput)->vec4<f32> {
  let mouth=input.params[1].z;
  let working=input.params[1].w;
  let side=min(input.size.x,input.size.y);
- let pitch=max(side/26.,1.35);
+ let dots=select(11.,select(15.,select(19.,33.,side>64.),side>40.),side>24.);
+ let pitch=side/dots;
  let cell=floor(input.p/pitch);
  let centre=(cell+.5)*pitch;
  let q=(centre/side)*2.-1.;

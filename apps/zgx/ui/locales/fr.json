@@ -82,7 +82,7 @@
     },
     "memory": {
       "empty": "Rien en mémoire pour l’instant",
-      "more": "{n} autres",
+      "more": "{n, plural, one {# autre} other {# autres}}",
       "manage": "Voir tout",
       "remove": "Retirer ce souvenir",
       "remove_title": "Retirer ce souvenir ?",
