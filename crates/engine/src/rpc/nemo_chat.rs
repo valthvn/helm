@@ -133,9 +133,9 @@ impl EngineRpc {
             methods::REMEMBER | methods::FORGET => {
                 let p: MemoryParams = parse_params(params)?;
                 let project = p.project_id.as_deref().map(|id| self.project(id)).transpose()?;
-                let about = crate::memory::About {
-                    project: project.as_ref().map(|space| (space.id.as_str(), space.display_name())),
-                };
+                let about = crate::memory::About::nemo(
+                    project.as_ref().map(|space| (space.id.as_str(), space.display_name())),
+                );
                 let changed = if method == methods::REMEMBER {
                     self.memory()?.remember(&about, &p.text, p.person_asked).map_err(failed)?
                 } else {

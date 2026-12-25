@@ -1,4 +1,5 @@
 mod agent_gate;
+mod bots;
 mod device_stats;
 mod nemo_approvals;
 mod nemo_chat;
@@ -807,6 +808,7 @@ pub struct EngineRpc {
     plugins: Option<crate::plugins::Plugins>,
     mcp_servers: Option<std::sync::Arc<crate::mcp_servers::McpServers>>,
     nemo: Option<crate::nemo::Nemo>,
+    bots: Option<crate::bots::Bots>,
     quota: Option<crate::quota::Quota>,
     memory: Option<crate::memory::Memory>,
     engine_info: EngineInfo,
@@ -867,6 +869,7 @@ impl EngineRpc {
             plugins: None,
             mcp_servers: None,
             nemo: None,
+            bots: None,
             quota: None,
             memory: None,
             engine_info,
@@ -888,6 +891,11 @@ impl EngineRpc {
 
     pub fn with_nemo(mut self, nemo: crate::nemo::Nemo) -> Self {
         self.nemo = Some(nemo);
+        self
+    }
+
+    pub fn with_bots(mut self, bots: crate::bots::Bots) -> Self {
+        self.bots = Some(bots);
         self
     }
 
@@ -3998,6 +4006,20 @@ impl RpcService for EngineRpc {
                 self.nemo(method, params).await
             }
             methods::WATCH_NEMO_APPROVALS => Ok(RpcReply::Stream(watch_stream(self.nemo_settings()?.watch_approvals()))),
+            methods::LIST_BOTS
+            | methods::WATCH_BOTS
+            | methods::CREATE_BOT
+            | methods::CHANGE_BOT
+            | methods::SET_BOT_PAUSED
+            | methods::DELETE_BOT
+            | methods::LIST_ROUTINES
+            | methods::ADD_ROUTINE
+            | methods::CHANGE_ROUTINE
+            | methods::SET_ROUTINE_ENABLED
+            | methods::DELETE_ROUTINE
+            | methods::RUN_ROUTINE_NOW
+            | methods::BOT_REMEMBER
+            | methods::BOT_FORGET => self.bot_rpc(method, params).await,
             methods::PAUSED_TASK => {
                 let p: TaskParams = parse_params(params)?;
                 let paused = self.quota()?.paused(&p.chat_id).await.map_err(|e| RpcError::Failed(e.to_string()))?;

@@ -1,0 +1,250 @@
+//! A due Routine runs through a Bot's one conversation with a scripted agent.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use futures::StreamExt;
+use futures::stream::BoxStream;
+use serde_json::{Value, json};
+use zeron_doc::{MessagePart, MessageRole};
+use zeron_engine::{EngineCore, HarnessRegistry};
+use zeron_harness::{Harness, HarnessError, RunControls};
+use zeron_proto::bots::{Outcome, When};
+use zeron_proto::{
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SteeringMode,
+};
+use zeron_rpc::{RpcReply, RpcService, methods};
+
+#[derive(Default)]
+struct Stage {
+    requests: Mutex<Vec<RunRequest>>,
+}
+
+struct Scripted {
+    stage: Arc<Stage>,
+}
+
+#[async_trait]
+impl Harness for Scripted {
+    fn id(&self) -> HarnessId {
+        HarnessId::Codex
+    }
+
+    fn display_name(&self) -> &str {
+        "Scripted Bot agent"
+    }
+
+    fn supports_steering(&self) -> bool {
+        false
+    }
+
+    fn steering_mode(&self) -> SteeringMode {
+        SteeringMode::TurnBoundary
+    }
+
+    fn reasoning_levels(&self) -> &[ReasoningLevel] {
+        &[]
+    }
+
+    fn deterministic_turn_end(&self) -> bool {
+        true
+    }
+
+    fn access_modes(&self) -> &[zeron_proto::AccessMode] {
+        &[zeron_proto::AccessMode::Supervised]
+    }
+
+    async fn models(&self) -> Result<Vec<Model>, HarnessError> {
+        Ok(Vec::new())
+    }
+
+    async fn run(
+        &self,
+        request: RunRequest,
+        _: RunControls,
+    ) -> Result<BoxStream<'static, Result<AgentEvent, HarnessError>>, HarnessError> {
+        self.stage.requests.lock().unwrap().push(request);
+        Ok(futures::stream::iter(vec![
+            Ok(AgentEvent::TextDelta {
+                text: "Found a new pull request.".into(),
+            }),
+            Ok(AgentEvent::Done {
+                status: DoneStatus::Completed,
+                result: None,
+                error: None,
+                session_id: Some("bot-scripted".into()),
+            }),
+        ])
+        .boxed())
+    }
+}
+
+fn value(reply: RpcReply) -> Value {
+    match reply {
+        RpcReply::Value(value) => value,
+        RpcReply::Stream(_) => panic!("expected a value"),
+    }
+}
+
+fn message_text(entry: &zeron_doc::SessionMessageEntry) -> String {
+    entry
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            MessagePart::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[tokio::test]
+async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let project = project.canonicalize().unwrap();
+
+    let stage = Arc::new(Stage::default());
+    let registry = HarnessRegistry::new();
+    registry.register(Arc::new(Scripted {
+        stage: Arc::clone(&stage),
+    }));
+    let core = EngineCore::assemble(
+        &temp.path().join("data"),
+        Arc::new(registry),
+        HarnessId::Codex,
+    )
+    .unwrap();
+    core.sessions.set_no_ipc_port();
+    core.workspace
+        .create_space(
+            "project",
+            &core.device_id,
+            &project.to_string_lossy(),
+            Some("Project".into()),
+            true,
+        )
+        .unwrap();
+    let rpc = core.rpc_service();
+
+    let bot = value(
+        rpc.handle(
+            methods::CREATE_BOT,
+            json!({
+                "name": "Scout",
+                "face": "scout",
+                "mission": "Watch changes and tell the person what matters.",
+                "projectId": "project",
+                "harness": "codex"
+            }),
+        )
+        .await
+        .unwrap(),
+    );
+    let bot_id = bot["id"].as_str().unwrap();
+    let chat_id = bot["chatId"].as_str().unwrap();
+
+    let routine = value(
+        rpc.handle(
+            methods::ADD_ROUTINE,
+            json!({
+                "botId": bot_id,
+                "instruction": "Check for new pull requests.",
+                "when": { "kind": "every", "minutes": 5 },
+                "enabled": true
+            }),
+        )
+        .await
+        .unwrap(),
+    );
+    let routine_id = routine["id"].as_str().unwrap();
+    let mut changes = core.bots.watch();
+    changes.borrow_and_update();
+
+    value(
+        rpc.handle(methods::RUN_ROUTINE_NOW, json!({ "routineId": routine_id }))
+            .await
+            .unwrap(),
+    );
+    let snapshot = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let snapshot = changes.borrow_and_update().clone();
+            if snapshot
+                .routines
+                .iter()
+                .any(|routine| routine.last_run.is_some())
+            {
+                return snapshot;
+            }
+            changes.changed().await.unwrap();
+        }
+    })
+    .await
+    .expect("the due Routine runs");
+    let routine = snapshot
+        .routines
+        .iter()
+        .find(|routine| routine.id == routine_id)
+        .unwrap();
+    let last = routine.last_run.as_ref().unwrap();
+    assert_eq!(last.outcome, Outcome::FoundSomething);
+    assert!(routine.next_at > last.at);
+    assert_eq!(routine.when, When::Every { minutes: 5 });
+
+    let requests = stage.requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert!(request.prompt.starts_with("[Helm routine]"));
+    assert!(request.prompt.contains("This is Helm, not the person."));
+    assert!(request.prompt.contains("Check for new pull requests."));
+    let instructions = request.system_instructions.as_deref().unwrap();
+    assert!(instructions.contains("You are Scout"));
+    assert!(instructions.contains("Watch changes and tell the person what matters."));
+    assert!(instructions.contains("exactly `(nothing new)`"));
+    assert!(instructions.contains("You remember nothing yet."));
+
+    let entries = core
+        .doc_host
+        .open(chat_id)
+        .unwrap()
+        .doc()
+        .read_entries()
+        .unwrap();
+    let user: Vec<String> = entries
+        .iter()
+        .filter(|entry| entry.role == MessageRole::User)
+        .map(message_text)
+        .collect();
+    let assistant: Vec<String> = entries
+        .iter()
+        .filter(|entry| entry.role == MessageRole::Assistant)
+        .map(message_text)
+        .collect();
+    assert!(
+        user.iter()
+            .any(|text| text.contains("This is Helm, not the person."))
+    );
+    assert!(
+        assistant
+            .iter()
+            .any(|text| text == "Found a new pull request.")
+    );
+
+    let chat = core.workspace.chat(chat_id).unwrap().unwrap();
+    assert!(
+        !chat.is_top_level(),
+        "a Bot's conversation is not listed as a Task"
+    );
+    assert!(
+        core.workspace
+            .read_chats()
+            .unwrap()
+            .into_iter()
+            .filter(|chat| chat.is_top_level())
+            .all(|chat| chat.id != chat_id)
+    );
+
+    core.shutdown().await;
+}

@@ -122,20 +122,27 @@ impl RpcService for ManagedRpc {
 async fn stop_after_quit(
     runtime: Arc<tokio::sync::Mutex<Option<crate::EngineRuntime>>>,
     quit: crate::keep_running::QuitWhenIdle,
+    data_dir: PathBuf,
 ) {
-    let sessions = loop {
+    let (sessions, bots) = loop {
         if let Some(runtime) = runtime.lock().await.as_ref() {
-            break Some(runtime.core().sessions.clone());
+            break (
+                Some(runtime.core().sessions.clone()),
+                Some(runtime.core().bots.clone()),
+            );
         }
         if quit.armed() {
-            break None;
+            break (None, None);
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     };
     crate::keep_running::wait_until_idle_after_quit(quit, move || {
-        sessions
+        let pending = sessions
             .as_ref()
-            .map_or(0, crate::keep_running::pending)
+            .map_or(0, crate::keep_running::pending);
+        let keep = crate::keep_running::load(&data_dir).keep_running_after_quit;
+        let scheduled = bots.as_ref().is_some_and(crate::bots::Bots::has_enabled_routine);
+        crate::keep_running::kept_alive(pending, keep, scheduled)
     })
     .await;
 }
@@ -1340,7 +1347,7 @@ impl Engine {
                 stop_requested = true;
                 Ok(())
             }
-            () = stop_after_quit(engine.runtime.clone(), quit.clone()) => {
+            () = stop_after_quit(engine.runtime.clone(), quit.clone(), config.data_dir.clone()) => {
                 tracing::info!("the app quit and nothing is pending: stopping");
                 Ok(())
             }

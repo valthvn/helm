@@ -14,9 +14,9 @@ pub fn is_nemo_chat(chat_id: &str) -> bool {
     chat_id.starts_with(CHAT_PREFIX)
 }
 
-/// Nemo's conversation, or a voice session: neither is a task, and what they start is.
+/// Nemo's conversation, a Bot's conversation, or a voice session: none is a task, and what they start is.
 pub fn is_lead_chat(chat_id: &str) -> bool {
-    is_nemo_chat(chat_id) || crate::voice::is_orchestrator_chat(chat_id)
+    is_nemo_chat(chat_id) || crate::bots::is_bot_chat(chat_id) || crate::voice::is_orchestrator_chat(chat_id)
 }
 
 /// The agents that can be Nemo's brain.
@@ -123,6 +123,8 @@ mod tests {
         assert!(is_nemo_chat("nemo-1f"));
         assert!(!is_nemo_chat("9f1c2a3b-nemo-1"));
         assert!(is_lead_chat("nemo-1f"));
+        assert!(is_lead_chat("bot-1f"));
+        assert!(!is_nemo_chat("bot-1f"));
         assert!(is_lead_chat(&format!("{}1", crate::voice::ORCHESTRATOR_CHAT_PREFIX)));
         assert!(!is_lead_chat("9f1c2a3b"));
         assert!(can_be_brain(HarnessId::Codex));
