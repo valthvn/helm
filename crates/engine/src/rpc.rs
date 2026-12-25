@@ -4019,7 +4019,8 @@ impl RpcService for EngineRpc {
             | methods::DELETE_ROUTINE
             | methods::RUN_ROUTINE_NOW
             | methods::BOT_REMEMBER
-            | methods::BOT_FORGET => self.bot_rpc(method, params).await,
+            | methods::BOT_FORGET
+            | methods::BOT_MEMORY => self.bot_rpc(method, params).await,
             methods::PAUSED_TASK => {
                 let p: TaskParams = parse_params(params)?;
                 let paused = self.quota()?.paused(&p.chat_id).await.map_err(|e| RpcError::Failed(e.to_string()))?;

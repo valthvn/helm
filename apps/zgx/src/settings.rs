@@ -217,7 +217,19 @@ fn forget_wallpaper(path: &str, dir: &std::path::Path) {
 }
 
 const NEWS_WORDS: &str = "notificationWords";
-const NEWS_KINDS: &[&str] = &["done", "input", "failed", "limited", "asks", "untitled", "updates", "updates_title"];
+const NEWS_KINDS: &[&str] = &[
+    "done",
+    "input",
+    "failed",
+    "limited",
+    "asks",
+    "untitled",
+    "updates",
+    "updates_title",
+    "bot_found_title",
+    "bot_failed_title",
+    "bot_waiting_title",
+];
 
 /// Keeps the notifications' words, in the language shown, where the engine reads them.
 pub fn keep_news_words(host: &zgx_script::ScriptHost) {

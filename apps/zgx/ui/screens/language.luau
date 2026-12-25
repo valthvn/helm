@@ -41,7 +41,18 @@ end)
 -- What the engine says while no window is open: it has no catalog of its own.
 ui.effect(function()
 	local words = { updates_title = ui.t("settings.notifications.agent_updates.label"):get() }
-	for _, kind in { "done", "input", "failed", "limited", "asks", "untitled", "updates" } do
+	for _, kind in {
+		"done",
+		"input",
+		"failed",
+		"limited",
+		"asks",
+		"untitled",
+		"updates",
+		"bot_found_title",
+		"bot_failed_title",
+		"bot_waiting_title",
+	} do
 		words[kind] = ui.t(`settings.notifications.news.{kind}`):get()
 	end
 	pcall(ui.invoke, "app.news_words", words)

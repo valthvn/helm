@@ -34,6 +34,116 @@
     "date_time": "{date} à {time}",
     "clock_12": "{half, select, am {{h, select, 12 {0} other {{h}}}} other {{h, select, 1 {13} 2 {14} 3 {15} 4 {16} 5 {17} 6 {18} 7 {19} 8 {20} 9 {21} 10 {22} 11 {23} other {12}}}}:{mm}"
   },
+  "bots": {
+    "title": "Bots",
+    "new": "Nouveau bot",
+    "edit": "Modifier le bot",
+    "empty": "Un bot fait un travail qui revient : veille, relecture…",
+    "state": {
+      "working": "en cours",
+      "waiting": "attend",
+      "paused": "en pause"
+    },
+    "time": "{h} h {mm}",
+    "today_time": "Aujourd’hui, {time}",
+    "tomorrow_time": "Demain {time}",
+    "yesterday_time": "Hier, {time}",
+    "date_time": "{date}, {time}",
+    "placeholder": "Écris à {name}",
+    "tab": {
+      "conversation": "Conversation",
+      "routines": "Routines",
+      "memory": "Mémoire"
+    },
+    "routine": {
+      "line": "{when} · routine",
+      "every_minutes": "Toutes les {n} min",
+      "every_hours": "Toutes les {n} h",
+      "daily": "Tous les jours à {time}",
+      "weekly": "{days} à {time}",
+      "none": "Aucune routine",
+      "run_now": "Lancer maintenant",
+      "enabled": "Routine activée",
+      "last_failed": "Impossible de lancer cette routine"
+    },
+    "marker": {
+      "nothing_new": "rien de neuf",
+      "waiting": "attend ta réponse"
+    },
+    "panel": {
+      "mission": "Mission",
+      "routines": "Routines",
+      "memory": "Mémoire",
+      "auto": "Sans te demander",
+      "auto_body": "Lire le web et tes projets",
+      "ask": "Avec ton accord",
+      "ask_body": "Envoyer, publier, supprimer, payer"
+    },
+    "memory": {
+      "empty": "Rien en mémoire pour l’instant",
+      "more": "{n} autres",
+      "manage": "Voir tout",
+      "remove": "Retirer ce souvenir",
+      "remove_title": "Retirer ce souvenir ?",
+      "remove_body": "Le bot ne verra plus cette ligne.",
+      "confirm": "Retirer",
+      "loading": "Lecture de la mémoire…",
+      "unread": "Impossible de lire la mémoire de ce bot",
+      "undeleted": "Impossible de retirer ce souvenir"
+    },
+    "face": {
+      "veille": "Veille",
+      "relecture": "Relecture",
+      "courrier": "Courrier",
+      "atelier": "Atelier",
+      "guet": "Guet",
+      "chronique": "Chronique",
+      "sentinelle": "Sentinelle",
+      "messager": "Messager"
+    },
+    "form": {
+      "new_title": "Nouveau bot",
+      "edit_title": "Modifier {name}",
+      "name": "Nom",
+      "name_placeholder": "Par exemple, Veille",
+      "face": "Visage",
+      "mission": "Mission",
+      "mission_placeholder": "De quoi ce bot doit-il s’occuper ?",
+      "project": "Projet",
+      "no_project": "Aucun projet",
+      "agent": "Agent",
+      "model": "Modèle",
+      "routines": "Routines",
+      "add_routine": "Ajouter une routine",
+      "remove_routine": "Retirer cette routine",
+      "routine": {
+        "instruction": "Consigne",
+        "instruction_placeholder": "Ce qu’il faut faire à chaque fois",
+        "when": "Quand",
+        "every": "Toutes les minutes",
+        "weekly": "Jours et heure",
+        "minutes": "min",
+        "hour": "h",
+        "enabled": "Activée"
+      },
+      "error": {
+        "name": "Donne un nom à ce bot.",
+        "mission": "Écris sa mission.",
+        "routine": "Chaque routine a besoin d’une consigne.",
+        "days": "Choisis au moins un jour.",
+        "failed": "Impossible d’enregistrer ce bot."
+      },
+      "create": "Créer",
+      "save": "Enregistrer",
+      "pause": "Mettre en pause",
+      "resume": "Reprendre",
+      "delete": "Supprimer le bot…",
+      "delete_title": "Supprimer ce bot ?",
+      "delete_body": "Sa conversation, ses routines et sa mémoire seront supprimées définitivement.",
+      "delete_confirm": "Supprimer"
+    },
+    "from_task": "En faire un bot"
+  },
   "ds": {
     "status": {
       "working": "En cours",
@@ -1271,6 +1381,13 @@
         "corners": "Coins",
         "wave": "Vague"
       },
+      "bots": {
+        "label": "Bots",
+        "terms": "bots visages messages disposition affichage apparence barre latérale layout appearance sidebar",
+        "description": "Des visages en grille, ou des messages avec les dernières nouvelles.",
+        "faces": "Visages",
+        "messages": "Messages"
+      },
       "scheme": {
         "label": "Mode",
         "terms": "couleurs système clair sombre color scheme system light dark mode",
@@ -1443,7 +1560,10 @@
         "untitled": "Une tâche",
         "several": "Du nouveau pour {n} tâches",
         "asks": "Nemo a besoin de ton accord",
-        "updates": "Des mises à jour d’agents sont prêtes"
+        "updates": "Des mises à jour d’agents sont prêtes",
+        "bot_found_title": "{name} a trouvé quelque chose",
+        "bot_failed_title": "{name} n’a pas pu finir",
+        "bot_waiting_title": "{name} attend ta réponse"
       }
     },
     "files": {

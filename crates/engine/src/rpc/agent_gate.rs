@@ -126,6 +126,9 @@ impl EngineRpc {
         if matches!(method, methods::BOT_REMEMBER | methods::BOT_FORGET) && !bot {
             return Err(refused("A Bot's memory tool works only in that Bot's own conversation"));
         }
+        if method == methods::BOT_MEMORY {
+            return Err(refused("Only the person reads or changes a Bot's memory"));
+        }
         if bot && method == methods::QUEUE_MESSAGE {
             return Err(refused("A Bot asks the person before sending a message"));
         }
@@ -715,6 +718,18 @@ mod tests {
         })
         .await
         .is_err());
+        for who in [agent("bot-1"), agent("nemo-1"), Caller::Agent { chat: None }] {
+            assert!(with_caller(who, async {
+                rpc.agent_gate(methods::BOT_MEMORY, json!({ "botId": "b1" }))
+            })
+            .await
+            .is_err());
+        }
+        assert_eq!(
+            rpc.agent_gate(methods::BOT_MEMORY, json!({ "botId": "b1" }))
+                .unwrap(),
+            json!({ "botId": "b1" })
+        );
         assert!(with_caller(agent("bot-1"), async {
             rpc.agent_gate(
                 methods::QUEUE_MESSAGE,

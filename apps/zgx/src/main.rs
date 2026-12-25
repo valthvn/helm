@@ -7,6 +7,7 @@ mod acp_registry;
 mod agents;
 mod appshots;
 mod auth;
+mod bots;
 mod carried_settings;
 mod call;
 mod chat;
@@ -526,6 +527,7 @@ fn script_host_at(cx: &mut WindowContext, path: PathBuf, entry: &str) -> ScriptH
     mcp::install(&host);
     acp_registry::install(cx, &host);
     sessions::install(cx, &host);
+    bots::install(cx, &host);
     updates::install(&host);
     projects::install(&host);
     projects::install_dialogs(cx, &host);

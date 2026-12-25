@@ -34,6 +34,116 @@
     "date_time": "{date} at {time}",
     "clock_12": "{h}:{mm} {half, select, am {AM} other {PM}}"
   },
+  "bots": {
+    "title": "Bots",
+    "new": "New Bot",
+    "edit": "Edit Bot",
+    "empty": "A Bot handles recurring work: monitoring, reviewing…",
+    "state": {
+      "working": "working",
+      "waiting": "waiting",
+      "paused": "paused"
+    },
+    "time": "{h}:{mm}",
+    "today_time": "Today, {time}",
+    "tomorrow_time": "Tomorrow {time}",
+    "yesterday_time": "Yesterday, {time}",
+    "date_time": "{date}, {time}",
+    "placeholder": "Write to {name}",
+    "tab": {
+      "conversation": "Conversation",
+      "routines": "Routines",
+      "memory": "Memory"
+    },
+    "routine": {
+      "line": "{when} · routine",
+      "every_minutes": "Every {n} minutes",
+      "every_hours": "Every {n} hours",
+      "daily": "Every day at {time}",
+      "weekly": "{days} at {time}",
+      "none": "No Routines",
+      "run_now": "Run now",
+      "enabled": "Routine on",
+      "last_failed": "Couldn't start that Routine"
+    },
+    "marker": {
+      "nothing_new": "nothing new",
+      "waiting": "waiting for your answer"
+    },
+    "panel": {
+      "mission": "Mission",
+      "routines": "Routines",
+      "memory": "Memory",
+      "auto": "Without asking you",
+      "auto_body": "Read the web and your projects",
+      "ask": "With your approval",
+      "ask_body": "Send, publish, delete, pay"
+    },
+    "memory": {
+      "empty": "Nothing in memory yet",
+      "more": "{n} more",
+      "manage": "View all",
+      "remove": "Remove this memory",
+      "remove_title": "Remove this memory?",
+      "remove_body": "The Bot won't see this line any more.",
+      "confirm": "Remove",
+      "loading": "Reading memory…",
+      "unread": "Couldn't read this Bot's memory",
+      "undeleted": "Couldn't remove this memory"
+    },
+    "face": {
+      "veille": "Watch",
+      "relecture": "Review",
+      "courrier": "Mail",
+      "atelier": "Workshop",
+      "guet": "Scout",
+      "chronique": "Chronicle",
+      "sentinelle": "Sentinel",
+      "messager": "Messenger"
+    },
+    "form": {
+      "new_title": "New Bot",
+      "edit_title": "Edit {name}",
+      "name": "Name",
+      "name_placeholder": "For example, Watch",
+      "face": "Face",
+      "mission": "Mission",
+      "mission_placeholder": "What should this Bot take care of?",
+      "project": "Project",
+      "no_project": "No project",
+      "agent": "Agent",
+      "model": "Model",
+      "routines": "Routines",
+      "add_routine": "Add a Routine",
+      "remove_routine": "Remove this Routine",
+      "routine": {
+        "instruction": "Instruction",
+        "instruction_placeholder": "What to do each time",
+        "when": "When",
+        "every": "Every minute(s)",
+        "weekly": "Days and hour",
+        "minutes": "min",
+        "hour": "h",
+        "enabled": "Enabled"
+      },
+      "error": {
+        "name": "Give this Bot a name.",
+        "mission": "Write its mission.",
+        "routine": "Every Routine needs an instruction.",
+        "days": "Choose at least one day.",
+        "failed": "Couldn't save this Bot."
+      },
+      "create": "Create",
+      "save": "Save",
+      "pause": "Pause",
+      "resume": "Resume",
+      "delete": "Delete Bot…",
+      "delete_title": "Delete this Bot?",
+      "delete_body": "Its conversation, Routines and memory will be deleted for good.",
+      "delete_confirm": "Delete"
+    },
+    "from_task": "Make a Bot"
+  },
   "ds": {
     "status": {
       "working": "Working",
@@ -1271,6 +1381,13 @@
         "corners": "Corners",
         "wave": "Wave"
       },
+      "bots": {
+        "label": "Bots",
+        "terms": "bots faces messages layout view appearance sidebar",
+        "description": "Faces in a grid, or Messages with the latest news.",
+        "faces": "Faces",
+        "messages": "Messages"
+      },
       "scheme": {
         "label": "Mode",
         "terms": "color scheme system light dark mode",
@@ -1443,7 +1560,10 @@
         "untitled": "A task",
         "several": "News of {n} tasks",
         "asks": "Nemo needs your word",
-        "updates": "Agent updates are ready"
+        "updates": "Agent updates are ready",
+        "bot_found_title": "{name} found something",
+        "bot_failed_title": "{name} couldn't finish",
+        "bot_waiting_title": "{name} needs your answer"
       }
     },
     "files": {
