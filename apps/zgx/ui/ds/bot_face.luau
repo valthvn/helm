@@ -1,0 +1,177 @@
+-- A Bot's face, drawn in dots the way Nemo is: a silhouette, eyes and a mouth from a short key.
+-- Known keys are hand-made; an unknown key hashes to a stable face of its own.
+
+local motion = require("@self/motion")
+local locale = require("@self/locale")
+
+local M = {}
+
+local KNOWN = {
+	veille = { 0, 0, 0 },
+	relecture = { 1, 1, 0 },
+	courrier = { 2, 0, 2 },
+	atelier = { 3, 1, 1 },
+	guet = { 4, 2, 2 },
+	chronique = { 5, 0, 1 },
+	sentinelle = { 6, 1, 0 },
+	messager = { 7, 2, 3 },
+}
+
+M.KEYS = { "veille", "relecture", "courrier", "atelier", "guet", "chronique", "sentinelle", "messager" }
+M.DEFAULT = "veille"
+
+local DOTS = ui.shader([[
+fn zr_inside(q:vec2<f32>, shape:f32)->f32 {
+ var yes=false;
+ if shape<.5 {
+  yes=length(q)<.88;
+ } else if shape<1.5 {
+  let d=pow(abs(q.x),4.)+pow(abs(q.y),4.);
+  yes=pow(d,.25)<.82;
+ } else if shape<2.5 {
+  let head=length(vec2(q.x,q.y-.02))<.75;
+  let left=q.y<-.18 && q.y>-.96 && abs(q.x+.46)<(-.18-q.y)*.45;
+  let right=q.y<-.18 && q.y>-.96 && abs(q.x-.46)<(-.18-q.y)*.45;
+  yes=head || left || right;
+ } else if shape<3.5 {
+  yes=abs(q.x)*.98+abs(q.y)<1.02;
+ } else if shape<4.5 {
+  yes=length(vec2(q.x*1.18,q.y*.78))<.94;
+ } else if shape<5.5 {
+  yes=abs(q.y)<.87 && abs(q.x)<.94 && (abs(q.x)<.52 || abs(q.y)<.87-(abs(q.x)-.52)*1.35);
+ } else if shape<6.5 {
+  let top=length(vec2(q.x*1.28,q.y+.2))<.72;
+  let bottom=length(vec2(q.x*.98,q.y-.24))<.7;
+  yes=top || bottom;
+ } else {
+  yes=q.y>-.88 && q.y<.88 && abs(q.x)<.86-max(q.y,0.)*.48;
+ }
+ return select(0.,1.,yes);
+}
+fn zr_eye(q:vec2<f32>, kind:f32)->f32 {
+ var cut=false;
+ if kind<.5 {
+  cut=length(vec2(abs(q.x)-.34,q.y+.12))<.145;
+ } else if kind<1.5 {
+  cut=abs(abs(q.x)-.34)<.16 && abs(q.y+.12)<.12;
+ } else if kind<2.5 {
+  cut=abs(abs(q.x)-.34)<.2 && abs(q.y+.2)<.075;
+ } else {
+  cut=length(vec2(q.x,q.y+.12))<.17;
+ }
+ return select(0.,1.,cut);
+}
+fn zr_mouth(q:vec2<f32>, kind:f32)->f32 {
+ var cut=false;
+ if kind<.5 {
+  cut=abs(q.y-.43)<.075 && abs(q.x)<.28;
+ } else if kind<1.5 {
+  cut=abs(q.y-(.18+q.x*q.x*1.3))<.07 && abs(q.x)<.33;
+ } else if kind<2.5 {
+  cut=length(vec2(q.x,q.y-.43))<.155;
+ } else {
+  cut=abs(q.y-(.58-q.x*q.x*1.3))<.07 && abs(q.x)<.33;
+ }
+ return select(0.,1.,cut);
+}
+fn fill(input:FillInput)->vec4<f32> {
+ let ink=input.params[0];
+ let shape=input.params[1].x;
+ let eyes=input.params[1].y;
+ let mouth=input.params[1].z;
+ let working=input.params[1].w;
+ let side=min(input.size.x,input.size.y);
+ let pitch=max(side/26.,1.35);
+ let cell=floor(input.p/pitch);
+ let centre=(cell+.5)*pitch;
+ let q=(centre/side)*2.-1.;
+ let inside=zr_inside(q,shape);
+ let cut=max(zr_eye(q,eyes),zr_mouth(q,mouth));
+ let depth=clamp(1.-.25*length(q),.68,1.);
+ let breathe=.5+.5*sin(input.time*2.8+q.y*2.4+q.x*.8);
+ let radius=pitch*(.27*depth+.05*working*breathe);
+ let near=length(input.p-centre)-radius;
+ let dot=clamp(.5-near*input.scale,0.,1.);
+ return vec4(ink.rgb,ink.a*dot*inside*(1.-cut));
+}
+]])
+
+local function hash(text: string): number
+	local h = 2166136261
+	for i = 1, #text do
+		h = bit32.bxor(h, string.byte(text, i))
+		h = (bit32.lshift(h, 5) + h * 167) % 4294967296
+	end
+	h = bit32.bxor(h, bit32.rshift(h, 16))
+	return h
+end
+
+function M.parts(face: string): (number, number, number)
+	local known = KNOWN[face]
+	if known then
+		return known[1], known[2], known[3]
+	end
+	local h = hash(face)
+	return h % 8, math.floor(h / 8) % 4, math.floor(h / 32) % 4
+end
+
+export type Props = {
+	face: string,
+	size: number,
+	working: (boolean | (() -> boolean))?,
+	id: string?,
+	label: string?,
+	decorative: boolean?,
+}
+
+M.Component = ui.component(function(props: Props): Node
+	local function is_working(): boolean
+		local value = props.working
+		if type(value) == "function" then
+			return (value :: () -> boolean)()
+		end
+		return value == true
+	end
+	local function moves(): boolean
+		return is_working() and not motion.reduced()
+	end
+	local function name(): string
+		if props.label then
+			return props.label
+		end
+		if KNOWN[props.face] then
+			return locale.s(`bots.face.{props.face}`)
+		end
+		return props.face
+	end
+	local shape, eyes, mouth = M.parts(props.face)
+	local function drawing(running: boolean): Node
+		return ui.div {
+			w = props.size,
+			h = props.size,
+			shrink = 0,
+			relative = true,
+			bg_shader = DOTS,
+			shader_clock = running,
+			shader_params = {
+				"$text.primary",
+				{ shape, eyes, mouth, if running then 1 else 0 },
+				{ 0, 0, 0, 0 },
+				{ 0, 0, 0, 0 },
+			},
+		}
+	end
+	return ui.div {
+		id = props.id,
+		role = if props.decorative then nil else "img",
+		aria_hidden = props.decorative,
+		label = if props.decorative then nil else name,
+		w = props.size,
+		h = props.size,
+		shrink = 0,
+		relative = true,
+		ui.show(moves, drawing(true), drawing(false)),
+	}
+end)
+
+return M
