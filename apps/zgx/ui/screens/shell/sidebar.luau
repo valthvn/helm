@@ -1391,7 +1391,13 @@ M.Sidebar = ui.component(function(props: Props): Node
 		end,
 		notice = if props.island
 			then nil
-			else ui.column { w_full = true, gap = "$zeron.list.gap", project_filter(), filter_notice() },
+			else ui.column {
+				w_full = true,
+				gap = "$zeron.list.gap",
+				require("@app/screens/bots/section").Section(),
+				project_filter(),
+				filter_notice(),
+			},
 		head = if props.island then nil else require("@app/screens/shell/nemo").Card(),
 		tip = if props.island then nil else foot_notes(),
 		foot = if props.island then nil else require("@app/screens/shell/quotas").Quotas(),

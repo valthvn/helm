@@ -297,6 +297,485 @@ local function note(what: string)
 	table.insert(said, what)
 	calls:set(table.concat(said, ","))
 end
+
+-- Bots: three samples, with their conversations, Routines and memory, until "fixture.bots" is run.
+local bots_api = require("@account/bots") :: any
+bots_api.now:set({ state = "ready", bots = {}, routines = {} })
+local bot_serial = 10
+local bot_routine_serial = 10
+local bot_error: string? = nil
+local bot_memory: { [string]: { string } } = {}
+local first_requests: { [string]: string } = {
+	a1 = "Fix the build and keep the checkout tidy.",
+	a2 = "Write the docs for the new release.",
+	a3 = "Tidy the tests and leave the suite fast.",
+}
+
+local function bot_failed(word: string): any
+	return {
+		after = function(_, _ok: any, bad: any)
+			ui.after(0, function()
+				if bad then
+					bad({ message = word })
+				end
+			end)
+		end,
+	}
+end
+
+local function bot_snapshot(): any
+	return table.clone(bots_api.now:peek())
+end
+
+local function bot_put(change: { [string]: any })
+	local now = bot_snapshot()
+	for k, v in change do
+		now[k] = v
+	end
+	bots_api.now:set(now)
+end
+
+local function bot_find(id: string): any?
+	for _, bot in bots_api.now:peek().bots do
+		if bot.id == id then
+			return bot
+		end
+	end
+	return nil
+end
+
+local function routine_find(id: string): any?
+	for _, routine in bots_api.now:peek().routines do
+		if routine.id == id then
+			return routine
+		end
+	end
+	return nil
+end
+
+local function next_routine_at(when: any): number
+	local now = os.time()
+	if when.kind == "every" then
+		return now + math.max(tonumber(when.minutes) or 5, 5) * 60
+	end
+	local d = os.date("*t", now) :: any
+	local at = os.time({ year = d.year, month = d.month, day = d.day, hour = tonumber(when.hour) or 8, min = tonumber(when.minute) or 0, sec = 0 })
+	return if at <= now then at + 86400 else at
+end
+
+local function bot_chat(chat_id: string, harness: string?, model: string?, project: string?)
+	return {
+		messages = {},
+		session = {
+			id = chat_id,
+			state = "ready",
+			device = "mac",
+			project = project,
+			harness = harness,
+			model = if model then `{harness or "claude-code"}/{string.match(model, "^[^/]+/(.*)$") or model}` else nil,
+			model_label = if model then string.match(model, "^[^/]+/(.*)$") or model else nil,
+		},
+	}
+end
+
+local function sample_bots()
+	local now = os.time()
+	local d = os.date("*t", now) :: any
+	d.hour, d.min, d.sec = 8, 0, 0
+	local eight = os.time(d)
+	local list = {
+		{
+			id = "veille",
+			name = "Veille technique",
+			face = "veille",
+			mission = "Me dire ce qui change dans les outils que j’utilise.",
+			project_id = "atlas",
+			harness = "claude-code",
+			model = "sonnet",
+			reasoning = "low",
+			chat_id = "bot-veille",
+			paused = false,
+			created_at = now - DAY,
+			state = nil,
+			unread = 0,
+			next_at = now + 2 * HOUR,
+			preview = "3 nouveautés utiles ce matin",
+		},
+		{
+			id = "relecture",
+			name = "Relecture des PR",
+			face = "relecture",
+			mission = "Relire les pull requests ouvertes et dire ce qui bloque.",
+			project_id = "atlas",
+			harness = "claude-code",
+			model = "opus",
+			chat_id = "bot-relecture",
+			paused = false,
+			created_at = now - DAY,
+			state = "working",
+			unread = 0,
+			next_at = now + HOUR,
+			preview = "Relit la PR 84, 2 fichiers sur 6",
+		},
+		{
+			id = "courrier",
+			name = "Courrier",
+			face = "courrier",
+			mission = "Trier le courrier et préparer les réponses.",
+			project_id = nil,
+			harness = "claude-code",
+			model = "sonnet",
+			chat_id = "bot-courrier",
+			paused = false,
+			created_at = now - DAY,
+			state = "waiting",
+			unread = 2,
+			next_at = now + 3 * HOUR,
+			preview = "2 brouillons attendent ton accord",
+		},
+	}
+	bots_api.now:set({
+		state = "ready",
+		bots = list,
+		routines = {
+			{
+				id = "r-veille",
+				bot_id = "veille",
+				instruction = "Résumé du matin",
+				when = { kind = "weekly", weekdays = { "mon", "tue", "wed", "thu", "fri", "sat", "sun" }, hour = 8, minute = 0 },
+				enabled = true,
+				next_at = now + 2 * HOUR,
+				last_run = { at = now - DAY, outcome = "foundSomething" },
+			},
+			{
+				id = "r-relecture",
+				bot_id = "relecture",
+				instruction = "Relire les PR ouvertes",
+				when = { kind = "every", minutes = 30 },
+				enabled = true,
+				next_at = now + HOUR,
+				last_run = nil,
+			},
+			{
+				id = "r-courrier",
+				bot_id = "courrier",
+				instruction = "Trier le courrier",
+				when = { kind = "weekly", weekdays = { "mon", "wed", "fri" }, hour = 9, minute = 0 },
+				enabled = true,
+				next_at = now + 3 * HOUR,
+				last_run = { at = now - HOUR, outcome = "waitingForPerson" },
+			},
+		},
+	})
+	bot_memory = {
+		veille = { "Ne plus parler de Codex", "Préfère les résumés courts", "Veut les sources", "Pas de bruit le week-end" },
+		relecture = { "Toujours relire les migrations" },
+		courrier = { "Répondre en français le matin" },
+	}
+	fixture_chats:set_key("bot-veille", {
+		messages = {
+			{ id = "bv-routine", role = "user", text = "[Helm routine] Résume la veille du matin.", at_seconds = eight, at = "Today, 8:00" },
+			{
+				id = "bv-reply",
+				role = "assistant",
+				text = "Trois nouveautés te concernent ce matin.\n\n(nothing new)",
+				blocks = { { id = "bv-t", kind = "text", text = "Trois nouveautés te concernent ce matin.\n\n(nothing new)" } },
+				at_seconds = eight + 60,
+			},
+		},
+		session = {
+			id = "bot-veille",
+			state = "ready",
+			device = "mac",
+			project = "atlas",
+			harness = "claude-code",
+			model = "claude-code/sonnet",
+			model_label = "Sonnet",
+			cwd = "/work/atlas",
+		},
+	})
+	fixture_chats:set_key("bot-relecture", bot_chat("bot-relecture", "claude-code", "opus", "atlas"))
+	fixture_chats:set_key("bot-courrier", {
+		messages = {
+			{
+				id = "bc-reply",
+				role = "assistant",
+				text = "Deux brouillons attendent ton accord.",
+				marker = "waiting",
+				blocks = { { id = "bc-t", kind = "text", text = "Deux brouillons attendent ton accord." } },
+				at_seconds = now - HOUR,
+			},
+		},
+		session = bot_chat("bot-courrier", "claude-code", "sonnet").session,
+	})
+end
+
+bots_api.create = function(req: any): any
+	if bot_error then
+		return bot_failed(bot_error)
+	end
+	bot_serial += 1
+	local id = `b{bot_serial}`
+	local chat_id = `bot-{id}`
+	local harness = req.harness or "claude-code"
+	local now = os.time()
+	local bot = {
+		id = id,
+		name = req.name,
+		face = req.face or "veille",
+		mission = req.mission,
+		project_id = req.project_id,
+		harness = harness,
+		model = req.model,
+		reasoning = req.reasoning,
+		chat_id = chat_id,
+		paused = false,
+		created_at = now,
+		state = nil,
+		unread = 0,
+		next_at = nil,
+		preview = req.mission,
+	}
+	local now_bots = table.clone(bots_api.now:peek().bots)
+	table.insert(now_bots, bot)
+	bot_put({ bots = now_bots })
+	fixture_chats:set_key(chat_id, bot_chat(chat_id, harness, req.model, req.project_id))
+	note(`bots:create:{bot.name}:{bot.face}:{bot.project_id or "none"}:{harness}:{bot.model or ""}`)
+	return settle(bot)
+end
+
+bots_api.change = function(bot_id: string, req: any): any
+	local now_bots = {}
+	local changed: any = nil
+	for _, bot in bots_api.now:peek().bots do
+		if bot.id == bot_id then
+			bot = table.clone(bot)
+			for _, key in { "name", "face", "mission", "project_id", "harness", "model", "reasoning" } do
+				bot[key] = req[key]
+			end
+			changed = bot
+		end
+		table.insert(now_bots, bot)
+	end
+	if not changed then
+		return bot_failed("no such Bot")
+	end
+	bot_put({ bots = now_bots })
+	note(`bots:change:{changed.name}:{changed.face}:{changed.harness}:{changed.model or ""}`)
+	return settle(changed)
+end
+
+bots_api.set_paused = function(bot_id: string, paused: boolean): any
+	local now_bots = {}
+	local changed: any = nil
+	for _, bot in bots_api.now:peek().bots do
+		if bot.id == bot_id then
+			bot = table.clone(bot)
+			bot.paused = paused
+			changed = bot
+		end
+		table.insert(now_bots, bot)
+	end
+	if not changed then
+		return bot_failed("no such Bot")
+	end
+	bot_put({ bots = now_bots })
+	note(`bots:pause:{bot_id}:{tostring(paused)}`)
+	return settle(changed)
+end
+
+bots_api.delete = function(bot_id: string): any
+	local now = bot_snapshot()
+	local kept = {}
+	local chat_id: string? = nil
+	for _, bot in now.bots do
+		if bot.id == bot_id then
+			chat_id = bot.chat_id
+		else
+			table.insert(kept, bot)
+		end
+	end
+	local routines = {}
+	for _, routine in now.routines do
+		if routine.bot_id ~= bot_id then
+			table.insert(routines, routine)
+		end
+	end
+	bot_put({ bots = kept, routines = routines })
+	if chat_id then
+		fixture_chats:set_key(chat_id, nil)
+	end
+	note(`bots:delete:{bot_id}`)
+	return settle(nil)
+end
+
+bots_api.add_routine = function(bot_id: string, instruction: string, when: any, enabled: boolean): any
+	bot_routine_serial += 1
+	local routine = {
+		id = `r{bot_routine_serial}`,
+		bot_id = bot_id,
+		instruction = instruction,
+		when = when,
+		enabled = enabled,
+		next_at = next_routine_at(when),
+		last_run = nil,
+	}
+	local list = table.clone(bots_api.now:peek().routines)
+	table.insert(list, routine)
+	bot_put({ routines = list })
+	note(`bots:routine:add:{bot_id}:{instruction}`)
+	return settle(routine)
+end
+
+bots_api.change_routine = function(routine_id: string, instruction: string, when: any): any
+	local list = {}
+	local changed: any = nil
+	for _, routine in bots_api.now:peek().routines do
+		if routine.id == routine_id then
+			routine = table.clone(routine)
+			routine.instruction = instruction
+			routine.when = when
+			routine.next_at = next_routine_at(when)
+			changed = routine
+		end
+		table.insert(list, routine)
+	end
+	if not changed then
+		return bot_failed("no such Routine")
+	end
+	bot_put({ routines = list })
+	note(`bots:routine:change:{changed.id}:{instruction}`)
+	return settle(changed)
+end
+
+bots_api.set_routine_enabled = function(routine_id: string, enabled: boolean): any
+	local list = {}
+	local changed: any = nil
+	for _, routine in bots_api.now:peek().routines do
+		if routine.id == routine_id then
+			routine = table.clone(routine)
+			routine.enabled = enabled
+			changed = routine
+		end
+		table.insert(list, routine)
+	end
+	if not changed then
+		return bot_failed("no such Routine")
+	end
+	bot_put({ routines = list })
+	note(`bots:routine:enabled:{routine_id}:{tostring(enabled)}`)
+	return settle(changed)
+end
+
+bots_api.delete_routine = function(routine_id: string): any
+	local list = {}
+	for _, routine in bots_api.now:peek().routines do
+		if routine.id ~= routine_id then
+			table.insert(list, routine)
+		end
+	end
+	bot_put({ routines = list })
+	note(`bots:routine:delete:{routine_id}`)
+	return settle(nil)
+end
+
+bots_api.run_now = function(routine_id: string): any
+	local routine = routine_find(routine_id)
+	if not routine then
+		return bot_failed("no such Routine")
+	end
+	if not routine.enabled then
+		return bot_failed("Enable this Routine before running it")
+	end
+	local bot = bot_find(routine.bot_id)
+	if bot and bot.paused then
+		return bot_failed("Resume this Bot before running its Routine")
+	end
+	if bot then
+		local list = {}
+		for _, one in bots_api.now:peek().bots do
+			if one.id == bot.id then
+				one = table.clone(one)
+				one.state = "working"
+			end
+			table.insert(list, one)
+		end
+		bot_put({ bots = list })
+	end
+	note(`bots:routine:run:{routine_id}`)
+	return settle(routine)
+end
+
+bots_api.memory = function(bot_id: string, forget: string?): any
+	local lines = table.clone(bot_memory[bot_id] or {})
+	if forget then
+		local kept = {}
+		for _, line in lines do
+			if line ~= forget then
+				table.insert(kept, line)
+			end
+		end
+		lines = kept
+		bot_memory[bot_id] = lines
+	end
+	note(if forget then `bots:memory:forget:{bot_id}:{forget}` else `bots:memory:read:{bot_id}`)
+	return settle({ lines = table.clone(lines) })
+end
+
+bots_api.task_request = function(chat_id: string): any
+	local c = find(chat_id)
+	return settle(first_requests[chat_id] or (c and c.title) or "")
+end
+
+ui.command {
+	id = "fixture.bots",
+	title = "Fixture: three Bots",
+	menu = "Fixture",
+	run = sample_bots,
+}
+ui.command {
+	id = "fixture.bots_many",
+	title = "Fixture: twelve Bots",
+	menu = "Fixture",
+	run = function()
+		local now = os.time()
+		local list = table.clone(bots_api.now:peek().bots)
+		for i = #list + 1, 12 do
+			table.insert(list, {
+				id = `many{i}`,
+				name = `Bot {i}`,
+				face = ({ "atelier", "guet", "chronique", "sentinelle", "messager" })[(i - 1) % 5 + 1],
+				mission = "Faire un travail qui revient.",
+				project_id = "atlas",
+				harness = "claude-code",
+				model = "sonnet",
+				chat_id = `bot-many{i}`,
+				paused = false,
+				created_at = now,
+				state = nil,
+				unread = 0,
+				next_at = now + HOUR,
+				preview = "Rien de neuf",
+			})
+		end
+		bot_put({ bots = list })
+	end,
+}
+ui.command {
+	id = "fixture.bot_error",
+	title = "Fixture: the engine refuses a Bot",
+	run = function()
+		bot_error = "The engine refused this Bot"
+	end,
+}
+ui.command {
+	id = "fixture.bot_ok",
+	title = "Fixture: the engine accepts Bots again",
+	run = function()
+		bot_error = nil
+	end,
+}
+
 chat_store.interrupt = function(id: string)
 	note(`interrupt:{id}`)
 end
