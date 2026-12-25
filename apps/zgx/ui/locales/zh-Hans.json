@@ -36,6 +36,7 @@
   },
   "bots": {
     "title": "Bot",
+    "tabs": "Bot 页面",
     "new": "新建 Bot",
     "edit": "编辑 Bot",
     "empty": "Bot 负责反复出现的工作：监测、审阅……",

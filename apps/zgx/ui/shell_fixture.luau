@@ -359,8 +359,17 @@ local function next_routine_at(when: any): number
 		return now + math.max(tonumber(when.minutes) or 5, 5) * 60
 	end
 	local d = os.date("*t", now) :: any
-	local at = os.time({ year = d.year, month = d.month, day = d.day, hour = tonumber(when.hour) or 8, min = tonumber(when.minute) or 0, sec = 0 })
+	local as_utc = os.time({ year = d.year, month = d.month, day = d.day, hour = tonumber(when.hour) or 8, min = tonumber(when.minute) or 0, sec = 0 })
+	local offset = os.time(os.date("*t", as_utc) :: any) - as_utc
+	local at = as_utc - offset
 	return if at <= now then at + 86400 else at
+end
+
+local function local_time(fields: { [string]: number }): number
+	local as_utc = os.time(fields :: any)
+	local offset = os.time(os.date("*t", as_utc) :: any) - as_utc
+	local guess = as_utc - offset
+	return as_utc - (os.time(os.date("*t", guess) :: any) - guess)
 end
 
 local function bot_chat(chat_id: string, harness: string?, model: string?, project: string?)
@@ -381,8 +390,7 @@ end
 local function sample_bots()
 	local now = os.time()
 	local d = os.date("*t", now) :: any
-	d.hour, d.min, d.sec = 8, 0, 0
-	local eight = os.time(d)
+	local eight = local_time({ year = d.year, month = d.month, day = d.day, hour = 8, min = 0, sec = 0 })
 	local list = {
 		{
 			id = "veille",

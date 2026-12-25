@@ -32,7 +32,11 @@ local function sharing(id: string, peek: boolean?): { string }
 end
 -- A task's panel starts open, on Preview, until it is closed there; the other pages' start closed.
 local function starts_open(id: string): boolean
-	return id ~= "home" and not route.is_nemo(id) and string.sub(id, 1, 5) ~= "page:" and prefs.open_panel_with_task:get() == true
+	return id ~= "home"
+		and not route.is_nemo(id)
+		and not route.is_bot(id)
+		and string.sub(id, 1, 5) ~= "page:"
+		and prefs.open_panel_with_task:get() == true
 end
 M.files = ui.computed(function(): boolean
 	local id = session()

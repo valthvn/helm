@@ -9,6 +9,9 @@ local shell_view = require("@app/screens/shell/view")
 local fit = require("@app/screens/shell/fit")
 local sessions = require("@account/sessions")
 local appearance = require("@app/screens/shell/appearance")
+local prefs = require("@app/screens/settings/prefs")
+local bots = require("@account/bots")
+local bot_screen = require("@app/screens/bots")
 local art = require("@app/screens/shell/art")
 local boundary = require("@app/screens/shell/boundary")
 local updates = require("@app/screens/shell/updates")
@@ -37,6 +40,7 @@ end
 local EXPAND = 24
 local FILES_MIN, FILES_W = fit.RIGHT_PANE_MIN, 660
 local COMPOSER_ROOM = 130
+local opened_bot = ui.state("shell_opened_bot", "")
 fit.page_holds(function(): number
 	return fit.floor_of(splits.across:get(), splits.GAP)
 end)
@@ -57,6 +61,42 @@ return function(props: Props): Node
 	local function on_plugin(): boolean
 		return route.current:get().name == "plugin"
 	end
+	local function active_bot(): any?
+		local now = route.current:get()
+		if now.name ~= "session" then
+			return nil
+		end
+		return bots.by_chat(now.session)
+	end
+	local function bot_faces(): boolean
+		return active_bot() ~= nil and appearance.bots:get() == "faces"
+	end
+	local function bot_messages(): boolean
+		return active_bot() ~= nil and appearance.bots:get() == "messages"
+	end
+	local function bot_tab_open(): boolean
+		return not bot_faces() or bot_screen.tab:get() == "conversation"
+	end
+	local function conversation_right(): number
+		return if bot_messages() then 320 else 0
+	end
+	local function conversation_top(): number
+		return if bot_faces() then 72 else 0
+	end
+	local function column_w(): number
+		local room = (box.width or 0) - 40
+		return math.max(0, math.min(prefs.conversation_width:get() + 24, room))
+	end
+	ui.effect(function()
+		local bot = active_bot()
+		local id = if bot then bot.id else ""
+		if opened_bot:get() ~= id then
+			opened_bot:set(id)
+			if id ~= "" then
+				bot_screen.tab:set("conversation")
+			end
+		end
+	end)
 
 	local view = ui.presence(function(): string
 		if route.chat:get().name == "plugin" then
@@ -164,14 +204,18 @@ return function(props: Props): Node
 		}
 	)
 	table.insert(pane, ui.column {
+		id = "shell-conversation",
 		absolute = true,
 		left = 0,
-		right = 0,
+		right = conversation_right,
 		pointer_events = function(): any
 			return if grouped() then "none" else "auto"
 		end,
-		top = 0,
+		top = conversation_top,
 		bottom = 0,
+		hidden = function(): boolean
+			return not bot_tab_open()
+		end,
 		opacity = function(): number
 			return if on_plugin() then 0 else 1
 		end,
@@ -194,14 +238,105 @@ return function(props: Props): Node
 	local chat_screen = boundary.load("@app/screens/chat")
 	if chat_screen and chat_screen.Composer then
 		table.insert(pane, boundary.screen(boundary.named("shell.boundary.screen.composer"), "@app/screens/chat", function(c): Node
-			return c.Composer()
+			return c.Composer({
+				right = conversation_right,
+				hidden = function(): boolean
+					return not bot_tab_open()
+				end,
+			})
 		end, { pass = true }))
 	end
 	table.insert(pane, ui.div {})
+	table.insert(pane, ui.presence(function(): string?
+		local bot = active_bot()
+		return if bot and appearance.bots:get() == "faces" then bot.id else nil
+	end, function(_bot_id: string): Node
+		return ui.column {
+			id = "bot-faces-bar",
+			absolute = true,
+			left = 0,
+			right = 0,
+			top = 28,
+			items = "center",
+			ui.column {
+				w = column_w,
+				pointer_events = "auto",
+				ds.Segmented {
+					id = "bot-tabs",
+					value = bot_screen.tab,
+					label = ui.t("bots.tabs"),
+					options = {
+						{ value = "conversation", label = ui.t("bots.tab.conversation") },
+						{ value = "routines", label = ui.t("bots.tab.routines") },
+						{ value = "memory", label = ui.t("bots.tab.memory") },
+					} :: any,
+				},
+			},
+		}
+	end))
+	table.insert(pane, ui.show(function(): boolean
+		local bot = active_bot()
+		return bot ~= nil and appearance.bots:get() == "faces" and bot_screen.tab:get() ~= "conversation"
+	end, ui.column {
+		id = "bot-faces-content",
+		absolute = true,
+		left = 0,
+		right = 0,
+		top = 72,
+		bottom = 0,
+		items = "center",
+		pointer_events = "auto",
+		ui.presence(function(): string?
+			local bot = active_bot()
+			local tab = bot_screen.tab:get()
+			return if bot and appearance.bots:get() == "faces" and tab ~= "conversation" then `{bot.id}:{tab}` else nil
+		end, function(key: string): Node
+			local id, tab = string.match(key, "^(.-):(.+)$")
+			return ui.column {
+				w = column_w,
+				h_full = true,
+				min_h = 0,
+				relative = true,
+				ui.scroll {
+					w_full = true,
+					h_full = true,
+					fade = { 12, 16 },
+					fade_overflow = true,
+					ui.column {
+						w_full = true,
+						pt = "$space.4",
+						pb = "$space.5",
+						if tab == "routines" then bot_screen.Routines(id) else bot_screen.Memory(id),
+					},
+				},
+			}
+		end)
+	}))
+	table.insert(pane, ui.show(bot_messages, ui.column {
+		id = "bot-messages-panel",
+		absolute = true,
+		right = 0,
+		top = 0,
+		bottom = 0,
+		w = 320,
+		bg = "$zeron.panel.tint",
+		pointer_events = "auto",
+		dots.Rule { standing = true, absolute = true, left = 0, top = 0, bottom = 0 },
+		ui.presence(function(): string?
+			local bot = active_bot()
+			return if bot and appearance.bots:get() == "messages" then `{bot.id}:{bot.face}` else nil
+		end, function(key: string): Node
+			local id = string.match(key, "^(.-):") or key
+			return bot_screen.Panel(id)
+		end, { w_full = true, h_full = true }),
+	}))
 	local has_chat = ui.computed(function(): boolean
 		local s = route.session:get()
 		if not s then
 			return false
+		end
+		if route.is_bot(s.id) then
+			return true
 		end
 		for _, list in { sessions.now:get().chats, sessions.now:get().archived or {} } do
 			for _, c in list do

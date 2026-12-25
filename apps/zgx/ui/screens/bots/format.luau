@@ -13,10 +13,18 @@ local function clock(hour: number, minute: number): string
 	return locale.s("bots.time", { h = tostring(hour), mm = string.format("%02d", minute) })
 end
 
+local function local_time(fields: { [string]: number }): number
+	local as_utc = os.time(fields :: any)
+	local function offset(t: number): number
+		return os.time(os.date("*t", t) :: any) - t
+	end
+	local guess = as_utc - offset(as_utc)
+	return as_utc - offset(guess)
+end
+
 local function day_start(at: number): number
 	local d = os.date("*t", math.floor(at)) :: any
-	d.hour, d.min, d.sec = 0, 0, 0
-	return os.time(d)
+	return local_time({ year = d.year, month = d.month, day = d.day, hour = 0, min = 0, sec = 0 })
 end
 
 local function days_from_today(at: number): number

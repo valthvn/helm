@@ -36,6 +36,7 @@
   },
   "bots": {
     "title": "Bots",
+    "tabs": "Bot sections",
     "new": "New Bot",
     "edit": "Edit Bot",
     "empty": "A Bot handles recurring work: monitoring, reviewing…",

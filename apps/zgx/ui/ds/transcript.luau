@@ -22,7 +22,7 @@ local locale = require("@self/locale")
 export type Tool = Activity.Tool
 export type Message = {
 	id: string,
-	role: "user" | "assistant" | "switch" | "wake",
+	role: "user" | "routine" | "assistant" | "switch" | "wake",
 	text: string,
 	attachments: { UserMessage.Attachment }?,
 	at: string?,
@@ -42,7 +42,151 @@ export type Message = {
 	from_mark: Mark.Name?,
 	to_mark: Mark.Name?,
 	sender: { chat: string, title: string }?,
+	marker: ("nothing_new" | "waiting")?,
+	at_seconds: number?,
 }
+
+local ROUTINE_PREFIX = "[Helm routine]"
+local MARKER_TEXT = { nothing_new = "(nothing new)", waiting = "(waiting for you)" }
+
+local function is_routine(m: Message): boolean
+	return m.role == "routine" or (m.role == "user" and string.sub(m.text or "", 1, #ROUTINE_PREFIX) == ROUTINE_PREFIX)
+end
+
+local function strip_marker(text: string, marker: string): (string, boolean)
+	local trimmed = string.gsub(text, "%s+$", "")
+	if string.sub(trimmed, -#marker) ~= marker then
+		return text, false
+	end
+	local before = string.sub(trimmed, 1, #trimmed - #marker)
+	local last = string.match(before, "([^\n]*)$") or ""
+	if string.find(last, "%S") then
+		return text, false
+	end
+	return (string.gsub(before, "%s+$", "")), true
+end
+
+local function marker_kind(m: Message): ("nothing_new" | "waiting")?
+	if m.marker then
+		return m.marker
+	end
+	for _, kind in { "nothing_new", "waiting" } do
+		local _, found = strip_marker(m.text or "", MARKER_TEXT[kind])
+		if found then
+			return kind :: any
+		end
+	end
+	return nil
+end
+
+-- A Bot's final marker is a quiet note under the reply, not part of what it said.
+local function shown_message(m: Message): (Message, ("nothing_new" | "waiting")?)
+	if is_routine(m) then
+		return m, nil
+	end
+	local kind = marker_kind(m)
+	if not kind then
+		return m, nil
+	end
+	local literal = MARKER_TEXT[kind]
+	local kept_text, text_found = strip_marker(m.text or "", literal)
+	local kept_copy, copy_found = m.copy, false
+	if type(m.copy) == "string" then
+		kept_copy, copy_found = strip_marker(m.copy, literal)
+	end
+	local blocks = m.blocks
+	local next_blocks: { Block }? = nil
+	if blocks then
+		for i = #blocks, 1, -1 do
+			local block = blocks[i]
+			if block.kind == "text" and type(block.text) == "string" then
+				local kept, found = strip_marker(block.text, literal)
+				if found then
+					next_blocks = table.clone(blocks)
+					if string.find(kept, "%S") then
+						local edited = table.clone(block)
+						edited.text = kept
+						next_blocks[i] = edited
+					else
+						table.remove(next_blocks, i)
+					end
+					break
+				end
+			end
+		end
+	end
+	if not text_found and not copy_found and not next_blocks then
+		return m, kind
+	end
+	local copy = table.clone(m)
+	if text_found then
+		copy.text = kept_text
+	end
+	if copy_found then
+		copy.copy = kept_copy :: string
+	end
+	if next_blocks then
+		copy.blocks = next_blocks
+	end
+	copy.marker = kind
+	return copy, kind
+end
+
+local function clock_words(at: number): string
+	local d = os.date("*t", math.floor(at)) :: any
+	return locale.s("bots.time", { h = tostring(d.hour), mm = string.format("%02d", d.min) })
+end
+
+local function midnight(at: number): number
+	local d = os.date("*t", math.floor(at)) :: any
+	local as_utc = os.time({ year = d.year, month = d.month, day = d.day, hour = 0, min = 0, sec = 0 })
+	local function offset(t: number): number
+		return os.time(os.date("*t", t) :: any) - t
+	end
+	local guess = as_utc - offset(as_utc)
+	return as_utc - offset(guess)
+end
+
+local function routine_words(m: Message): string
+	local at = m.at_seconds
+	if not at then
+		if m.at and m.at ~= "" then
+			return locale.s("bots.routine.line", { when = m.at })
+		end
+		return locale.s("bots.tab.routines")
+	end
+	local time = clock_words(at)
+	local days = math.floor((midnight(at) - midnight(os.time())) / 86400 + 0.5)
+	local when = if days == 0
+		then locale.s("bots.today_time", { time = time })
+		elseif days == 1 then locale.s("bots.tomorrow_time", { time = time })
+		elseif days == -1 then locale.s("bots.yesterday_time", { time = time })
+		else locale.s("bots.date_time", { date = locale.month_day(at), time = time })
+	return locale.s("bots.routine.line", { when = when })
+end
+
+local function marker_line(kind: "nothing_new" | "waiting", id: string): Node
+	local function words(): string
+		return locale.s(if kind == "waiting" then "bots.marker.waiting" else "bots.marker.nothing_new")
+	end
+	return ui.row {
+		id = `message-marker-{id}`,
+		w_full = true,
+		role = "status",
+		label = words,
+		pt = "$space.1",
+		pl = "$space.1",
+		items = "center",
+		ui.text {
+			words,
+			literal = true,
+			font = "$font.mono",
+			text_size = "$font.size.sm",
+			line_height = "$font.line.sm",
+			color = "$text.tertiary",
+		},
+	}
+end
 
 export type Props = {
 	messages: State<{ Message }>,
@@ -113,6 +257,7 @@ local ROW_ESTIMATE: any = {
 	by = "role",
 	cases = {
 		user = { height = 64, text = { field = "text", size = 15, line = 24, most = 520 } },
+		routine = { height = 34 },
 		wake = { height = 0 },
 		assistant = {
 			height = 40,
@@ -168,7 +313,8 @@ local function strip(m: Message, row: State<Message>, hovered: () -> boolean): N
 	end
 	local stop: (() -> ())? = nil
 	local function copy()
-		local words = row:peek().copy
+		local shown = shown_message(row:peek())
+		local words = shown.copy
 		if not words then
 			return
 		end
@@ -1054,13 +1200,20 @@ local function reply(
 	view: View?
 ): Node
 	local function now(): Message
-		return row:get()
+		local shown = shown_message(row:get())
+		return shown
 	end
 	local function text(): string
 		local n = now()
 		if n.streaming and draft then
 			local d = draft:get()
 			if d.id == m.id then
+				for _, marker in MARKER_TEXT do
+					local kept, found = strip_marker(d.text, marker)
+					if found then
+						return kept
+					end
+				end
 				return d.text
 			end
 		end
@@ -1897,6 +2050,9 @@ local function Transcript(props: Props): Node
 		local first = if s.top then row_at(s.top.y + s.top.h / 2) else nil
 		local final = if s.bottom then row_at(s.bottom.y + s.bottom.h / 2) else nil
 		local function name(r: any): string
+			if is_routine(r.m) then
+				return locale.s("bots.tab.routines")
+			end
 			return if r.m.role == "user" then locale.s("ds.transcript.you") else r.m.model or locale.s("ds.transcript.agent")
 		end
 		if not first or not final then
@@ -2064,7 +2220,9 @@ local function Transcript(props: Props): Node
 	end)
 
 	local function row(m: Message, index: State<number>, state: State<Message>): Node
-		local mine = m.role == "user"
+		local routine = is_routine(m)
+		local mine = m.role == "user" and not routine
+		local shown, marker = shown_message(m)
 		local function need(): number
 			local h = held:get()
 			if h.id == m.id then
@@ -2135,6 +2293,60 @@ local function Transcript(props: Props): Node
 		ui.on_cleanup(function()
 			runways[m.id] = nil
 		end)
+		local content: Node
+		if m.role == "switch" then
+			content = seam(m)
+		elseif m.role == "wake" then
+			content = ui.column {
+				w_full = true,
+				provide = { message = m.id },
+				waiting_line(state, nil, props.turn_state),
+			}
+		elseif routine then
+			local function words(): string
+				return routine_words(m)
+			end
+			content = ui.column {
+				w_full = true,
+				provide = { message = m.id },
+				class = "message message-routine",
+				role = "status",
+				label = words,
+				ui.text {
+					words,
+					literal = true,
+					font = "$font.mono",
+					text_size = "$font.size.sm",
+					line_height = "$font.line.sm",
+					color = "$text.tertiary",
+				},
+			}
+		elseif mine then
+			content = ui.column {
+				hook = "chat.message.prompt",
+				class = "message message-user",
+				provide = { message = m.id },
+				w_full = true,
+				if m.sender then sender_line(m, props) else nil,
+				UserMessage {
+					id = m.id,
+					text = m.text,
+					attachments = m.attachments,
+					now = function(): any
+						return state:get()
+					end,
+					open = props.open_link,
+					link_menu = props.link_menu,
+					pictures = props.sent_pictures,
+					find = if find_for then find_for(`{m.id}:u`) else nil,
+				},
+				strip(m, state, hovered),
+				waiting_line(state, props.on_retry, props.turn_state),
+			}
+		else
+			local body = reply(shown, state, props.draft, hovered, props.compact, { turn_state = props.turn_state, view = list, offset = offset, at_end = at_end, row = outer, pictures = props.pictures, shown_pictures = props.sent_pictures, open = props.open_link, link_menu = props.link_menu, link_chip = props.link_chip, open_subagent = props.on_open_subagent, chat_of = props.chat_of, open_chat = props.open_sender, find = find_for })
+			content = if marker then ui.column { w_full = true, body, marker_line(marker, m.id) } else body
+		end
 		return ui.row {
 			ref = outer,
 			on_wheel = wheeled,
@@ -2177,7 +2389,7 @@ local function Transcript(props: Props): Node
 				w_full = true,
 				max_w = measure,
 				min_w = 0,
-				on_hover = if m.role == "switch"
+				on_hover = if m.role == "switch" or routine
 					then nil
 					else function(inside: boolean)
 						if inside then
@@ -2186,34 +2398,7 @@ local function Transcript(props: Props): Node
 							set_hover("")
 						end
 					end,
-				if m.role == "switch" then seam(m)
-					elseif m.role == "wake" then ui.column {
-						w_full = true,
-						provide = { message = m.id },
-						waiting_line(state, nil, props.turn_state),
-					}
-					elseif mine then ui.column {
-						hook = "chat.message.prompt",
-						class = "message message-user",
-						provide = { message = m.id },
-						w_full = true,
-						if m.sender then sender_line(m, props) else nil,
-						UserMessage {
-							id = m.id,
-							text = m.text,
-							attachments = m.attachments,
-							now = function(): any
-								return state:get()
-							end,
-							open = props.open_link,
-							link_menu = props.link_menu,
-							pictures = props.sent_pictures,
-							find = if find_for then find_for(`{m.id}:u`) else nil,
-						},
-						strip(m, state, hovered),
-						waiting_line(state, props.on_retry, props.turn_state),
-					}
-					else reply(m, state, props.draft, hovered, props.compact, { turn_state = props.turn_state, view = list, offset = offset, at_end = at_end, row = outer, pictures = props.pictures, shown_pictures = props.sent_pictures, open = props.open_link, link_menu = props.link_menu, link_chip = props.link_chip, open_subagent = props.on_open_subagent, chat_of = props.chat_of, open_chat = props.open_sender, find = find_for }),
+				content,
 				-- What the page adds after everything said.
 				if props.tail and m.role ~= "switch" then ui.show(last, props.tail) else nil,
 			},
@@ -2230,7 +2415,14 @@ local function Transcript(props: Props): Node
 			row = row,
 			row_text = function(i: number): string
 				local m = messages:at(i)
-				return if m then m.text else ""
+				if not m then
+					return ""
+				end
+				if is_routine(m) then
+					return routine_words(m)
+				end
+				local shown = shown_message(m)
+				return shown.text
 			end,
 			offset = offset,
 			on_mount = function(_el)

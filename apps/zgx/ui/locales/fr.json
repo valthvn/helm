@@ -36,6 +36,7 @@
   },
   "bots": {
     "title": "Bots",
+    "tabs": "Sections du bot",
     "new": "Nouveau bot",
     "edit": "Modifier le bot",
     "empty": "Un bot fait un travail qui revient : veille, relecture…",
