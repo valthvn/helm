@@ -50,6 +50,20 @@ pub struct NewBot {
     pub reasoning: Option<ReasoningLevel>,
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct NewRoutine {
+    pub instruction: String,
+    pub when: When,
+    pub enabled: bool,
+}
+
+struct PreparedRoutine {
+    instruction: String,
+    when: When,
+    enabled: bool,
+    next_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct State {
@@ -390,6 +404,15 @@ impl Bots {
         self.inner.create_bot(new, now)
     }
 
+    pub(crate) fn create_bot_with_routines(
+        &self,
+        new: NewBot,
+        routines: Vec<NewRoutine>,
+        now: DateTime<Utc>,
+    ) -> Result<(Bot, Vec<Routine>), EngineError> {
+        self.inner.create_bot_with_routines(new, routines, now)
+    }
+
     pub fn change_bot(&self, bot_id: &str, new: NewBot) -> Result<Bot, EngineError> {
         self.inner.change_bot(bot_id, new)
     }
@@ -428,6 +451,18 @@ impl Bots {
     ) -> Result<Routine, EngineError> {
         self.inner
             .change_routine(routine_id, instruction, when, now)
+    }
+
+    pub(crate) fn edit_routine(
+        &self,
+        routine_id: &str,
+        instruction: Option<String>,
+        when: Option<When>,
+        enabled: Option<bool>,
+        now: DateTime<Utc>,
+    ) -> Result<Routine, EngineError> {
+        self.inner
+            .edit_routine(routine_id, instruction, when, enabled, now)
     }
 
     pub fn set_routine_enabled(
@@ -567,13 +602,36 @@ impl Inner {
     }
 
     fn create_bot(&self, new: NewBot, now: DateTime<Utc>) -> Result<Bot, EngineError> {
+        self.create_bot_with_routines(new, Vec::new(), now)
+            .map(|(bot, _)| bot)
+    }
+
+    fn create_bot_with_routines(
+        &self,
+        new: NewBot,
+        routines: Vec<NewRoutine>,
+        now: DateTime<Utc>,
+    ) -> Result<(Bot, Vec<Routine>), EngineError> {
         self.available()?;
         let new = clean_new(new)?;
         let project = self.project(new.project_id.as_deref())?;
+        let prepared = routines
+            .into_iter()
+            .map(|routine| {
+                let instruction = clean_instruction(routine.instruction)?;
+                let next_at = routines::next_time(&routine.when, now, &chrono::Local).map_err(refuse)?;
+                Ok(PreparedRoutine {
+                    instruction,
+                    when: routine.when,
+                    enabled: routine.enabled,
+                    next_at,
+                })
+            })
+            .collect::<Result<Vec<_>, EngineError>>()?;
         let id = crate::new_id();
         let chat_id = chat_id_for_bot(&id);
         let bot = Bot {
-            id,
+            id: id.clone(),
             name: new.name,
             face: new.face,
             mission: new.mission,
@@ -585,6 +643,18 @@ impl Inner {
             paused: false,
             created_at: now,
         };
+        let routines = prepared
+            .into_iter()
+            .map(|routine| Routine {
+                id: crate::new_id(),
+                bot_id: id.clone(),
+                instruction: routine.instruction,
+                when: routine.when,
+                enabled: routine.enabled,
+                next_at: routine.next_at,
+                last_run: None,
+            })
+            .collect::<Vec<_>>();
         let cwd = project
             .as_ref()
             .map(|_| None)
@@ -602,13 +672,14 @@ impl Inner {
         }
         if let Err(error) = self.update(|state| {
             state.bots.push(bot.clone());
+            state.routines.extend(routines.clone());
             Ok(())
         }) {
             let _ = self.parts.workspace.delete_chat(&chat_id);
             self.parts.doc_host.purge_chat(&chat_id);
             return Err(error);
         }
-        Ok(bot)
+        Ok((bot, routines))
     }
 
     fn change_bot(&self, bot_id: &str, new: NewBot) -> Result<Bot, EngineError> {
@@ -747,18 +818,54 @@ impl Inner {
         when: When,
         now: DateTime<Utc>,
     ) -> Result<Routine, EngineError> {
+        self.edit_routine(
+            routine_id,
+            Some(instruction),
+            Some(when),
+            None,
+            now,
+        )
+    }
+
+    fn edit_routine(
+        &self,
+        routine_id: &str,
+        instruction: Option<String>,
+        when: Option<When>,
+        enabled: Option<bool>,
+        now: DateTime<Utc>,
+    ) -> Result<Routine, EngineError> {
         self.available()?;
-        let instruction = clean_instruction(instruction)?;
-        let next_at = routines::next_time(&when, now, &chrono::Local).map_err(refuse)?;
+        if instruction.is_none() && when.is_none() && enabled.is_none() {
+            return Err(refuse("nothing to change in this Routine"));
+        }
+        let instruction = instruction.map(clean_instruction).transpose()?;
+        let next_at = when
+            .as_ref()
+            .map(|when| routines::next_time(when, now, &chrono::Local).map_err(refuse))
+            .transpose()?;
+        let changed_when = when.is_some();
         self.update(|state| {
             let routine = state
                 .routines
                 .iter_mut()
                 .find(|r| r.id == routine_id)
                 .ok_or_else(|| refuse("no such Routine"))?;
-            routine.instruction = instruction;
-            routine.when = when;
-            routine.next_at = next_at;
+            if let Some(instruction) = instruction {
+                routine.instruction = instruction;
+            }
+            if let Some(when) = when {
+                routine.when = when;
+                routine.next_at = next_at.expect("computed with the new time");
+            }
+            if let Some(enabled) = enabled {
+                let enabling = enabled && !routine.enabled;
+                routine.enabled = enabled;
+                if enabling && !changed_when {
+                    routine.next_at =
+                        routines::next_time(&routine.when, now, &chrono::Local).map_err(refuse)?;
+                }
+            }
             Ok(routine.clone())
         })
     }
@@ -769,23 +876,7 @@ impl Inner {
         enabled: bool,
         now: DateTime<Utc>,
     ) -> Result<Routine, EngineError> {
-        self.available()?;
-        self.update(|state| {
-            let routine = state
-                .routines
-                .iter_mut()
-                .find(|r| r.id == routine_id)
-                .ok_or_else(|| refuse("no such Routine"))?;
-            if routine.enabled == enabled {
-                return Ok(routine.clone());
-            }
-            routine.enabled = enabled;
-            if enabled {
-                routine.next_at =
-                    routines::next_time(&routine.when, now, &chrono::Local).map_err(refuse)?;
-            }
-            Ok(routine.clone())
-        })
+        self.edit_routine(routine_id, None, None, Some(enabled), now)
     }
 
     fn delete_routine(&self, routine_id: &str) -> Result<(), EngineError> {

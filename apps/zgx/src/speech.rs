@@ -371,6 +371,10 @@ fn question(what: &str, title: &str, language: Language) -> Option<String> {
         "answer" => format!("Je réponds à ta tâche « {title} » ? Oui ou non ?"),
         "stop" => format!("J'arrête ta tâche « {title} » ? Oui ou non ?"),
         "rename" => format!("Je renomme ta tâche « {title} » ? Oui ou non ?"),
+        "deleteBot" => format!("Je supprime le Bot « {title} » ? Oui ou non ?"),
+        "frequentRoutine" => format!(
+            "Je fais tourner une Routine de « {title} » plus souvent que toutes les 30 minutes ? Oui ou non ?"
+        ),
         _ => return None,
     };
     let english = match what {
@@ -383,6 +387,10 @@ fn question(what: &str, title: &str, language: Language) -> Option<String> {
         "answer" => format!("Answer your task {title}? Yes or no?"),
         "stop" => format!("Stop your task {title}? Yes or no?"),
         "rename" => format!("Rename your task {title}? Yes or no?"),
+        "deleteBot" => format!("Delete the Bot {title}? Yes or no?"),
+        "frequentRoutine" => format!(
+            "Run a Routine on {title} more often than every 30 minutes? Yes or no?"
+        ),
         _ => return None,
     };
     Some(match language {
@@ -661,7 +669,19 @@ mod tests {
         }
         assert_eq!(words.lock().unwrap()[0], "French: Je garde le travail de « Menu » ? Oui ou non ?");
         assert!(ask("dance", "").is_err());
-        for what in ["keep", "discard", "push", "start", "model", "message", "answer", "stop", "rename"] {
+        for what in [
+            "keep",
+            "discard",
+            "push",
+            "start",
+            "model",
+            "message",
+            "answer",
+            "stop",
+            "rename",
+            "deleteBot",
+            "frequentRoutine",
+        ] {
             assert!(question(what, "Menu", Language::English).unwrap().ends_with("Yes or no?"));
         }
     }

@@ -2097,6 +2097,17 @@ impl EngineRpc {
 #[async_trait]
 impl RpcService for EngineRpc {
     async fn handle(&self, method: &str, params: serde_json::Value) -> Result<RpcReply, RpcError> {
+        let nemo_deleting_bot = method == methods::DELETE_BOT
+            && matches!(
+                zeron_rpc::caller(),
+                zeron_rpc::Caller::Agent { chat: Some(chat) }
+                    if zeron_proto::nemo::is_nemo_chat(&chat)
+            );
+        if nemo_deleting_bot {
+            return self.nemo_asks(method, &params)?.ok_or_else(|| {
+                RpcError::Failed("Deleting a Bot is the person's decision".into())
+            });
+        }
         let params = self.agent_gate(method, params)?;
         if let Some(asked) = self.nemo_asks(method, &params)? {
             return Ok(asked);

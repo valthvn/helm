@@ -3,6 +3,7 @@
 
 use serde_json::{Value, json};
 use zeron_doc::{MessagePart, MessageRole};
+use zeron_proto::bots::When;
 use zeron_proto::nemo::{ASKED_PREFIX, Approval, Asking, is_lead_chat, is_nemo_chat};
 use zeron_proto::{WakeKind, WakeNotice, agent_messages, delegation as wakes};
 use zeron_rpc::{Caller, methods};
@@ -25,6 +26,7 @@ struct AnswerParams {
 
 const TELL_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 const TELL_TRIES: usize = 1200;
+const FREQUENT_ROUTINE_MINUTES: u32 = 30;
 
 fn failed(error: impl std::fmt::Display) -> RpcError {
     RpcError::Failed(error.to_string())
@@ -41,6 +43,26 @@ fn asking(what: Asking) -> &'static str {
         Asking::Answer => "answer",
         Asking::Stop => "stop",
         Asking::Rename => "rename",
+        Asking::DeleteBot => "delete the Bot",
+        Asking::FrequentRoutine => "run a Routine more often than every 30 minutes on",
+    }
+}
+
+fn frequent_minutes(when: &Value) -> Option<u32> {
+    let when = serde_json::from_value::<When>(when.clone()).ok()?;
+    when.validate().ok()?;
+    match when {
+        When::Every { minutes } if minutes < FREQUENT_ROUTINE_MINUTES => Some(minutes),
+        _ => None,
+    }
+}
+
+fn routine_detail(minutes: u32, instruction: &str) -> String {
+    let instruction: String = instruction.trim().chars().take(180).collect();
+    if instruction.is_empty() {
+        format!("Every {minutes} minutes")
+    } else {
+        format!("Every {minutes} minutes: {instruction}")
     }
 }
 
@@ -124,6 +146,127 @@ impl EngineRpc {
             let p: PushParams = parse_params(params.clone())?;
             let project = self.project(&p.project_id)?;
             return ask(Asking::Push, &project.id, project.display_name().to_owned(), None);
+        }
+        if method == methods::DELETE_BOT {
+            let bot_id = params["botId"].as_str().unwrap_or_default();
+            let bots = self
+                .bots
+                .as_ref()
+                .ok_or_else(|| failed("Bots are unavailable"))?;
+            let bot = bots
+                .bot(bot_id)
+                .ok_or_else(|| RpcError::BadParams("no such Bot".into()))?;
+            return ask(Asking::DeleteBot, &bot.id, bot.name, None);
+        }
+        if method == methods::ADD_ROUTINE {
+            if params["enabled"].as_bool() == Some(false) {
+                return Ok(None);
+            }
+            let instruction = params["instruction"].as_str().unwrap_or_default();
+            if instruction.trim().is_empty() {
+                return Ok(None);
+            }
+            if let Some(minutes) = frequent_minutes(&params["when"])
+                && let Some(bots) = self.bots.as_ref()
+                && let Some(bot) = bots.bot(params["botId"].as_str().unwrap_or_default())
+            {
+                return ask(
+                    Asking::FrequentRoutine,
+                    &bot.id,
+                    bot.name,
+                    Some(routine_detail(minutes, instruction)),
+                );
+            }
+        }
+        if method == methods::CHANGE_ROUTINE {
+            let Some(bots) = self.bots.as_ref() else {
+                return Ok(None);
+            };
+            let routine_id = params["routineId"].as_str().unwrap_or_default();
+            let Some(routine) = bots
+                .list_routines(None)
+                .into_iter()
+                .find(|routine| routine.id == routine_id)
+            else {
+                return Ok(None);
+            };
+            let instruction = params["instruction"].as_str();
+            if instruction.is_some_and(|instruction| instruction.trim().is_empty()) {
+                return Ok(None);
+            }
+            let enabled = params["enabled"].as_bool().unwrap_or(routine.enabled);
+            let minutes = if params.get("when").is_some() {
+                if !enabled {
+                    return Ok(None);
+                }
+                let Some(minutes) = frequent_minutes(&params["when"]) else {
+                    return Ok(None);
+                };
+                minutes
+            } else if params["enabled"].as_bool() == Some(true) && !routine.enabled {
+                let Ok(when) = serde_json::to_value(&routine.when) else {
+                    return Ok(None);
+                };
+                let Some(minutes) = frequent_minutes(&when) else {
+                    return Ok(None);
+                };
+                minutes
+            } else {
+                return Ok(None);
+            };
+            let Some(bot) = bots.bot(&routine.bot_id) else {
+                return Ok(None);
+            };
+            let instruction = instruction.unwrap_or(&routine.instruction);
+            return ask(
+                Asking::FrequentRoutine,
+                &routine.id,
+                bot.name,
+                Some(routine_detail(minutes, instruction)),
+            );
+        }
+        if method == methods::CREATE_BOT {
+            let name = params["name"].as_str().unwrap_or_default().trim();
+            if name.is_empty() {
+                return Ok(None);
+            }
+            let mut frequent = None;
+            for routine in params["routines"].as_array().into_iter().flatten() {
+                let instruction = routine["instruction"].as_str().unwrap_or_default().trim();
+                if instruction.is_empty() {
+                    return Ok(None);
+                }
+                let Ok(when) = serde_json::from_value::<When>(routine["when"].clone()) else {
+                    return Ok(None);
+                };
+                if when.validate().is_err() {
+                    return Ok(None);
+                }
+                if routine["enabled"].as_bool() != Some(false)
+                    && frequent.is_none()
+                    && let When::Every { minutes } = when
+                    && minutes < FREQUENT_ROUTINE_MINUTES
+                {
+                    frequent = Some((minutes, instruction.to_owned()));
+                }
+            }
+            if let Some((minutes, instruction)) = frequent {
+                let target = format!("new-bot:{}", name.to_lowercase());
+                return ask(
+                    Asking::FrequentRoutine,
+                    &target,
+                    name.to_owned(),
+                    Some(routine_detail(minutes, &instruction)),
+                );
+            }
+        }
+        if method == methods::QUEUE_MESSAGE
+            && self
+                .bots
+                .as_ref()
+                .is_some_and(|bots| bots.bot_for_chat(&target).is_some())
+        {
+            return Ok(None);
         }
         let creates = method == methods::MUTATE && params["op"] == "createChat";
         if creates {

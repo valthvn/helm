@@ -17,6 +17,17 @@ struct CreateBotParams {
     model: Option<String>,
     #[serde(default)]
     reasoning: Option<ReasoningLevel>,
+    #[serde(default)]
+    routines: Vec<NewRoutineParams>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NewRoutineParams {
+    instruction: String,
+    when: When,
+    #[serde(default = "enabled")]
+    enabled: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -72,8 +83,12 @@ struct AddRoutineParams {
 #[serde(rename_all = "camelCase")]
 struct ChangeRoutineParams {
     routine_id: String,
-    instruction: String,
-    when: When,
+    #[serde(default)]
+    instruction: Option<String>,
+    #[serde(default)]
+    when: Option<When>,
+    #[serde(default)]
+    enabled: Option<bool>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -140,10 +155,20 @@ impl EngineRpc {
             methods::LIST_BOTS => RpcReply::value(&bots.list_bots()),
             methods::WATCH_BOTS => Ok(RpcReply::Stream(watch_stream(bots.watch()))),
             methods::CREATE_BOT => {
-                let p: CreateBotParams = parse_params(params)?;
+                let mut p: CreateBotParams = parse_params(params)?;
+                let routines = p
+                    .routines
+                    .drain(..)
+                    .map(|routine| crate::bots::NewRoutine {
+                        instruction: routine.instruction,
+                        when: routine.when,
+                        enabled: routine.enabled,
+                    })
+                    .collect();
                 RpcReply::value(
                     &bots
-                        .create_bot(from_params(p), chrono::Utc::now())
+                        .create_bot_with_routines(from_params(p), routines, chrono::Utc::now())
+                        .map(|(bot, _)| bot)
                         .map_err(failed)?,
                 )
             }
@@ -195,7 +220,13 @@ impl EngineRpc {
                 let p: ChangeRoutineParams = parse_params(params)?;
                 RpcReply::value(
                     &bots
-                        .change_routine(&p.routine_id, p.instruction, p.when, chrono::Utc::now())
+                        .edit_routine(
+                            &p.routine_id,
+                            p.instruction,
+                            p.when,
+                            p.enabled,
+                            chrono::Utc::now(),
+                        )
                         .map_err(failed)?,
                 )
             }
