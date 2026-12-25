@@ -17,6 +17,7 @@ use zeron_engine::delegation::Timing;
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_mcp::{Origin, Tools, Zeron};
+use zeron_proto::bots::Outcome;
 use zeron_proto::delegation::wake_notice;
 use zeron_proto::nemo::{Approval, Asking};
 use zeron_proto::{
@@ -89,6 +90,9 @@ async fn play(id: HarnessId, stage: &Stage, request: &RunRequest, controls: &mut
     stage.worked.lock().unwrap().push((body.clone(), PathBuf::from(&request.cwd)));
     if stage.dry.lock().unwrap().contains(&id) {
         return Err(DoneStatus::Errored);
+    }
+    if body.contains("NOTHING_NEW_FOR_TEST") {
+        return Ok("Checked everything.\n(nothing new)".into());
     }
     if let Some(name) = body.strip_prefix("hold ") {
         let mut gate = stage.gate(name);
@@ -1012,6 +1016,93 @@ async fn a_frequent_routine_waits_for_the_person() {
     assert_eq!(approval.what, Asking::FrequentRoutine);
     ship.answer(&approval.id, false).await.unwrap();
     assert_eq!(ship.core.bots.list_routines(Some(&bot_id)).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nemo_hears_bot_routine_outcomes_once_when_bots_finish_together() {
+    let ship = Ship::new().await;
+    let scout = ship
+        .uses(
+            "create_bot",
+            json!({
+                "name": "Scout",
+                "mission": "Watch releases.",
+                "routines": [{ "instruction": "Check releases.", "when": { "every_minutes": 60 } }]
+            }),
+        )
+        .await;
+    let keeper = ship
+        .uses(
+            "create_bot",
+            json!({
+                "name": "Keeper",
+                "mission": "Watch issues.",
+                "routines": [{ "instruction": "Check issues.", "when": { "every_minutes": 60 } }]
+            }),
+        )
+        .await;
+    let scout_id = scout["id"].as_str().unwrap().to_owned();
+    let keeper_id = keeper["id"].as_str().unwrap().to_owned();
+
+    ship.uses(
+        "run_routine",
+        json!({ "bot": scout_id, "routine": "Check releases." }),
+    )
+    .await;
+    ship.uses(
+        "run_routine",
+        json!({ "bot": keeper_id, "routine": "Check issues." }),
+    )
+    .await;
+    let replies_before_wake = ship.said(&ship.nemo).len();
+    ship.until("both Routine outcomes are recorded", |s| {
+        s.core.bots.list_routines(Some(&scout_id)).iter().all(|routine| routine.last_run.is_some())
+            && s.core.bots.list_routines(Some(&keeper_id)).iter().all(|routine| routine.last_run.is_some())
+    })
+    .await;
+    ship.until("Nemo hears both Bots together", |s| {
+        s.told().iter().any(|(kind, titles, body)| {
+            *kind == WakeKind::Results
+                && titles.len() == 2
+                && titles.iter().any(|title| title == "Scout")
+                && titles.iter().any(|title| title == "Keeper")
+                && body.contains("Check releases.")
+                && body.contains("Check issues.")
+                && body.contains("Tell the person in one sentence")
+        })
+    })
+    .await;
+    ship.until("Nemo finishes reporting the Bots", |s| {
+        !s.core.sessions.turn_in_flight(&s.nemo) && s.said(&s.nemo).len() > replies_before_wake
+    })
+    .await;
+    let told = ship.told();
+    assert_eq!(told.len(), 1, "Bots ending together wake Nemo once: {told:?}");
+    assert!(told[0].2.contains("status=\"found something\""), "{}", told[0].2);
+
+    ship.uses(
+        "add_routine",
+        json!({
+            "bot": scout_id,
+            "instruction": "NOTHING_NEW_FOR_TEST check.",
+            "when": { "every_minutes": 60 }
+        }),
+    )
+    .await;
+    ship.uses(
+        "run_routine",
+        json!({ "bot": scout_id, "routine": "NOTHING_NEW_FOR_TEST check." }),
+    )
+    .await;
+    ship.until("the silent Routine records nothing new", |s| {
+        s.core.bots.list_routines(Some(&scout_id)).iter().any(|routine| {
+            routine.instruction == "NOTHING_NEW_FOR_TEST check."
+                && routine.last_run.as_ref().is_some_and(|run| run.outcome == Outcome::NothingNew)
+        })
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(3_800)).await;
+    assert_eq!(ship.told().len(), 1, "a Routine that finds nothing new stays quiet");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
