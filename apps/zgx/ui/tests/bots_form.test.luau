@@ -12,6 +12,12 @@ local function calls(app: any): string
 	return (app:state("calls") :: any) or ""
 end
 
+local function box(app: any, target: string): (number, number, number, number)
+	local line = string.match(app:tree(target), "^%s*@[^\n]+") or ""
+	local x, y, w, h = line:match(" (%-?%d+),(%-?%d+) (%d+)x(%d+)")
+	return tonumber(x) or 0, tonumber(y) or 0, tonumber(w) or 0, tonumber(h) or 0
+end
+
 test("New Bot validates, shows an engine error in the form, then creates with its Routine", function()
 	local app = open()
 	app:click("#bots-add")
@@ -22,6 +28,12 @@ test("New Bot validates, shows an engine error in the form, then creates with it
 	expect(app:has('#bot-form-face >> role:radio "Watch"')).to_be(true)
 	expect(app:has('#bot-form-project >> role:button "Project"')).to_be(true)
 	expect(app:has('#bot-form-agent >> role:button "Agent"')).to_be(true)
+	expect(app:state("bot_form_model")).to_be("opus")
+	local _, _, project_w = box(app, '#bot-form-project >> role:button "Project"')
+	local _, _, agent_w = box(app, '#bot-form-agent >> role:button "Agent"')
+	local _, _, model_w = box(app, '#bot-form-model >> role:button "Model"')
+	expect(math.abs(model_w - project_w) <= 1).to_be(true)
+	expect(math.abs(model_w - agent_w) <= 1).to_be(true)
 	app:click("#bot-form-face-courrier")
 	app:frames(10)
 	app:click('#bot-form-project >> role:button "Project"')
@@ -127,5 +139,23 @@ test("a paused working Bot reads paused, and resuming shows working again", func
 	app:click('role:dialog "Edit Relecture des PR" >> role:button "Cancel"')
 	app:frames(25)
 	expect(app:has('#bot-row-relecture >> "working"')).to_be(true)
+	expect(app:error()).to_be_nil()
+end)
+
+test("New Bot preselects the harness's marked default model", function()
+	local app = open()
+	app:set_state("chat.catalog", {
+		state = "ready",
+		complete = true,
+		harnesses = { { id = "claude-code", label = "Claude", mark = "claude" } },
+		models = {
+			{ value = "claude-code/opus", label = "Opus", harness = "claude-code" },
+			{ value = "claude-code/sonnet", label = "Sonnet", harness = "claude-code", default = true },
+		},
+	})
+	app:click("#bots-add")
+	app:frames(30)
+	expect(app:state("bot_form_model")).to_be("claude-code/sonnet")
+	expect(app:tree("#bot-form-model"):find("Sonnet", 1, true) ~= nil).to_be(true)
 	expect(app:error()).to_be_nil()
 end)

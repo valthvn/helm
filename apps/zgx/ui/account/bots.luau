@@ -23,6 +23,7 @@ export type Bot = {
 	unread: number?,
 	next_at: number?,
 	preview: string?,
+	preview_kind: ("nothing_new" | "waiting" | "routine")?,
 }
 
 export type Routine = {

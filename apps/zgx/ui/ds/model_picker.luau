@@ -63,6 +63,7 @@ export type Props = {
 	models: { Model } | State<{ Model }> | () -> { Model },
 	tone: Dropdown.Tone?,
 	label: string?,
+	w_full: boolean?,
 	placement: { side: string?, align: string?, offset: number? }?,
 	-- Agents with no model to offer yet, shown after the others.
 	missing: (() -> { Harness })?,
@@ -927,6 +928,7 @@ return ui.component(function(props: Props): Node
 		value = shown_model,
 		items = items :: any,
 		tone = props.tone or "chip",
+		w_full = props.w_full,
 		mark = not said_plain,
 		detail = function(): string
 			local e = shown_effort()

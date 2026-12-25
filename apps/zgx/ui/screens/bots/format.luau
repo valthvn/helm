@@ -99,8 +99,28 @@ function M.badge(bot: bots.Bot): number?
 end
 
 function M.preview(bot: bots.Bot): string
+	if bot.preview_kind == "nothing_new" then
+		return locale.s("bots.marker.nothing_new")
+	elseif bot.preview_kind == "waiting" then
+		return locale.s("bots.marker.waiting")
+	elseif bot.preview_kind == "routine" then
+		return locale.s("bots.preview.routine")
+	end
 	local words = if type(bot.preview) == "string" and string.find(bot.preview, "%S") then bot.preview else bot.mission
-	return (string.gsub(words, "%s+", " "))
+	local flat = string.gsub(words, "%s+", " ")
+	if string.sub(flat, 1, #"[Helm routine]") == "[Helm routine]" then
+		return locale.s("bots.preview.routine")
+	end
+	for suffix, key in {
+		["(nothing new)"] = "bots.marker.nothing_new",
+		["(waiting for you)"] = "bots.marker.waiting",
+	} do
+		if string.sub(flat, -#suffix) == suffix then
+			local before = string.match(string.sub(flat, 1, #flat - #suffix), "^(.-)%s*$") or ""
+			return if before == "" then locale.s(key) else before
+		end
+	end
+	return flat
 end
 
 local function days(when: bots.When): string?

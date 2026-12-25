@@ -8,8 +8,8 @@ local M = {}
 
 local KNOWN = {
 	veille = { 0, 0, 0 },
-	relecture = { 1, 1, 0 },
-	courrier = { 2, 0, 2 },
+	relecture = { 1, 1, 1 },
+	courrier = { 2, 2, 2 },
 	atelier = { 3, 1, 1 },
 	guet = { 4, 2, 2 },
 	chronique = { 5, 0, 1 },
@@ -24,15 +24,15 @@ local DOTS = ui.shader([[
 fn zr_inside(q:vec2<f32>, shape:f32)->f32 {
  var yes=false;
  if shape<.5 {
-  yes=length(q)<.88;
+  yes=length(q)<.92;
  } else if shape<1.5 {
-  let d=pow(abs(q.x),4.)+pow(abs(q.y),4.);
-  yes=pow(d,.25)<.82;
+  let head=abs(q.x)<.86 && q.y>-.62 && q.y<.8;
+  let antenna=q.y<-.78 && abs(q.x)<.09;
+  yes=head || antenna;
  } else if shape<2.5 {
-  let head=length(vec2(q.x,q.y-.02))<.75;
-  let left=q.y<-.18 && q.y>-.96 && abs(q.x+.46)<(-.18-q.y)*.45;
-  let right=q.y<-.18 && q.y>-.96 && abs(q.x-.46)<(-.18-q.y)*.45;
-  yes=head || left || right;
+  let notch=q.y<-.35 && abs(abs(q.x)-.6)>.24-(-.35-q.y)*.35;
+  let head=length(vec2(q.x*.95,(q.y-.18)*1.2))>.88;
+  yes=!notch && !head;
  } else if shape<3.5 {
   yes=abs(q.x)*.98+abs(q.y)<1.02;
  } else if shape<4.5 {
@@ -48,27 +48,40 @@ fn zr_inside(q:vec2<f32>, shape:f32)->f32 {
  }
  return select(0.,1.,yes);
 }
+fn zr_shade(q:vec2<f32>, shape:f32)->f32 {
+ var v=clamp(.95-.35*min(length(q),1.),.55,1.);
+ if shape<.5 {
+  v=.55+.45*(1.-min(length(q),.92));
+ } else if shape<1.5 {
+  v=clamp(.8-.25*q.y,.55,1.);
+ } else if shape<2.5 {
+  v=clamp(.6+.35*q.x,.25,1.);
+ }
+ return v;
+}
 fn zr_eye(q:vec2<f32>, kind:f32)->f32 {
  var cut=false;
  if kind<.5 {
-  cut=length(vec2(abs(q.x)-.34,q.y+.12))<.145;
+  cut=length(vec2(abs(q.x)-.36,q.y+.12))<.2;
  } else if kind<1.5 {
-  cut=abs(abs(q.x)-.34)<.16 && abs(q.y+.12)<.12;
+  let band=q.y>-.32 && q.y<.06 && abs(q.x)<.64;
+  let bar=abs(abs(q.x)-.34)<.12;
+  cut=band && !bar;
  } else if kind<2.5 {
-  cut=abs(abs(q.x)-.34)<.2 && abs(q.y+.2)<.075;
+  cut=abs(abs(q.x)-.36)<.16 && abs(q.y-.05)<.09;
  } else {
-  cut=length(vec2(q.x,q.y+.12))<.17;
+  cut=length(vec2(q.x,q.y+.12))<.21;
  }
  return select(0.,1.,cut);
 }
 fn zr_mouth(q:vec2<f32>, kind:f32)->f32 {
  var cut=false;
  if kind<.5 {
-  cut=abs(q.y-.43)<.075 && abs(q.x)<.28;
+  cut=abs(q.y-.45)<.07 && abs(q.x)<.25;
  } else if kind<1.5 {
-  cut=abs(q.y-(.18+q.x*q.x*1.3))<.07 && abs(q.x)<.33;
+  cut=abs(q.y-.45)<.07 && abs(q.x)<.42;
  } else if kind<2.5 {
-  cut=length(vec2(q.x,q.y-.43))<.155;
+  cut=length(vec2(q.x,(q.y-.45)*1.4))<.12;
  } else {
   cut=abs(q.y-(.58-q.x*q.x*1.3))<.07 && abs(q.x)<.33;
  }
@@ -88,12 +101,13 @@ fn fill(input:FillInput)->vec4<f32> {
  let q=(centre/side)*2.-1.;
  let inside=zr_inside(q,shape);
  let cut=max(zr_eye(q,eyes),zr_mouth(q,mouth));
- let depth=clamp(1.-.25*length(q),.68,1.);
+ let v=zr_shade(q,shape);
  let breathe=.5+.5*sin(input.time*2.8+q.y*2.4+q.x*.8);
- let radius=pitch*(.27*depth+.05*working*breathe);
+ let radius=pitch*(.24+.24*v+.035*working*breathe);
  let near=length(input.p-centre)-radius;
  let dot=clamp(.5-near*input.scale,0.,1.);
- return vec4(ink.rgb,ink.a*dot*inside*(1.-cut));
+ let shade=clamp(.45+.6*v,0.,1.);
+ return vec4(ink.rgb,ink.a*dot*inside*(1.-cut)*shade);
 }
 ]])
 

@@ -50,7 +50,22 @@ local function memory_block(bot_id: string, memory_open: State<boolean>): Node
 	return ui.column {
 		w_full = true,
 		gap = "$space.1",
-		label("bots.panel.memory"),
+		ui.row {
+			w_full = true,
+			items = "center",
+			label("bots.panel.memory"),
+			ui.div { grow = 1 },
+			ds.IconButton {
+				id = "bot-memory-manage",
+				icon = "eye",
+				label = ui.t("bots.memory.manage"),
+				size = "sm",
+				tone = "quiet",
+				on_click = function()
+					memory_open:set(true)
+				end,
+			},
+		},
 		ui.show(function(): boolean
 			return lines:get() == nil
 		end, ui.text {
@@ -93,19 +108,6 @@ local function memory_block(bot_id: string, memory_open: State<boolean>): Node
 			text_size = "$font.size.md",
 			color = "$text.tertiary",
 		}),
-		ui.row {
-			w_full = true,
-			items = "center",
-			ds.Button {
-				locale.t("bots.memory.manage"),
-				id = "bot-memory-manage",
-				tone = "ghost",
-				size = "sm",
-				on_click = function()
-					memory_open:set(true)
-				end,
-			},
-		},
 	}
 end
 
@@ -131,34 +133,9 @@ function M.Panel(bot_id: string): Node
 				w_full = true,
 				px = "$space.5",
 				pt = "$space.5",
-				pb = "$space.6",
+				pb = "$space.5",
 				gap = "$space.4",
 				items = "center",
-				ui.row {
-					id = "bot-panel-top",
-					w_full = true,
-					h = 24,
-					shrink = 0,
-					items = "center",
-					justify = "end",
-					ds.IconButton {
-						id = "bot-panel-edit",
-						icon = "pen",
-						label = ui.t("bots.edit"),
-						size = "sm",
-						tone = "quiet",
-						on_click = function()
-							local now = bot:peek()
-							if not now then
-								return
-							end
-							local ok, form = pcall(require, "@app/screens/bots/form")
-							if ok and form and form.edit then
-								form.edit(now)
-							end
-						end,
-					},
-				},
 				ds.BotFace {
 					face = b.face,
 					size = 112,
@@ -221,6 +198,28 @@ function M.Panel(bot_id: string): Node
 		h_full = true,
 		relative = true,
 		content,
+		ui.div {
+			absolute = true,
+			top = ui.raw(20, "the panel's top inset"),
+			right = ui.raw(20, "the panel's end inset"),
+			ds.IconButton {
+				id = "bot-panel-edit",
+				icon = "pen",
+				label = ui.t("bots.edit"),
+				size = "sm",
+				tone = "quiet",
+				on_click = function()
+					local now = bot:peek()
+					if not now then
+						return
+					end
+					local ok, form = pcall(require, "@app/screens/bots/form")
+					if ok and form and form.edit then
+						form.edit(now)
+					end
+				end,
+			},
+		},
 		Memory.Manage(bot_id, memory_open),
 	}
 end

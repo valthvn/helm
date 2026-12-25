@@ -71,6 +71,9 @@
       "nothing_new": "rien de neuf",
       "waiting": "attend ta réponse"
     },
+    "preview": {
+      "routine": "Routine"
+    },
     "panel": {
       "mission": "Mission",
       "routines": "Routines",

@@ -212,61 +212,69 @@ local function row(bot: bots.Bot, at: number): Node
 		shrink = 0,
 		rounded = ui.raw(7, "the Bot row's corner, as approved"),
 		px = "$space.2",
-		gap = "$zeron.space.snug",
-		items = "center",
 		on_click = function()
 			open(bot)
 		end,
 		on_key = keys(bot, at, false),
-		ds.BotFace {
-			face = bot.face,
-			size = 34,
-			working = function(): boolean
-				return bot.state == "working" and not bot.paused
-			end,
-		},
-		ui.column {
-			grow = 1,
-			min_w = 0,
-			gap = "$zeron.space.hair",
-			ui.row {
-				w_full = true,
-				gap = "$space.2",
-				items = "center",
-				ui.text {
-					bot.name,
-					literal = true,
-					truncate = true,
-					grow = 1,
-					min_w = 0,
-					text_size = "$font.size.lg",
-					line_height = 19,
-					weight = "$font.weight.medium",
-					color = "$text.primary",
+		ui.row {
+			w_full = true,
+			h_full = true,
+			gap = "$zeron.space.snug",
+			items = "center",
+			ds.BotFace {
+				id = `bot-row-face-{bot.id}`,
+				face = bot.face,
+				size = 34,
+				working = function(): boolean
+					return bot.state == "working" and not bot.paused
+				end,
+			},
+			ui.column {
+				grow = 1,
+				min_w = 0,
+				gap = "$zeron.space.hair",
+				ui.row {
+					w_full = true,
+					gap = "$space.2",
+					items = "center",
+					ui.text {
+						id = `bot-row-name-{bot.id}`,
+						bot.name,
+						literal = true,
+						truncate = true,
+						grow = 1,
+						min_w = 0,
+						text_size = "$font.size.lg",
+						line_height = 19,
+						weight = "$font.weight.medium",
+						color = "$text.primary",
+					},
+					ui.text {
+						id = `bot-row-state-{bot.id}`,
+						function(): string
+							return format.state_word(bot)
+						end,
+						literal = true,
+						shrink = 0,
+						font = "$font.mono",
+						text_size = "$font.size.sm",
+						color = "$text.secondary",
+						tabular = true,
+					},
 				},
 				ui.text {
+					id = `bot-row-preview-{bot.id}`,
 					function(): string
-						return format.state_word(bot)
+						return format.preview(bot)
 					end,
 					literal = true,
-					shrink = 0,
-					font = "$font.mono",
-					text_size = "$font.size.sm",
-					color = "$text.secondary",
-					tabular = true,
+					w_full = true,
+					min_w = 0,
+					truncate = true,
+					text_size = ui.raw(12.5, "the approved Bot message preview size"),
+					line_height = 17,
+					color = "$text.tertiary",
 				},
-			},
-			ui.text {
-				function(): string
-					return format.preview(bot)
-				end,
-				literal = true,
-				w_full = true,
-				min_w = 0,
-				truncate = true,
-				text_size = ui.raw(12.5, "the approved Bot message preview size"),
-				line_height = 17,
-				color = "$text.tertiary",
 			},
 		},
 	}
@@ -340,7 +348,7 @@ function M.Section(): Node
 		for _, bot in now.bots do
 			table.insert(
 				parts,
-				`{bot.id}:{bot.name}:{bot.face}:{bot.mission or ""}:{bot.state or ""}:{tostring(bot.paused)}:{tostring(bot.unread or 0)}:{tostring(bot.next_at or 0)}:{bot.preview or ""}`
+				`{bot.id}:{bot.name}:{bot.face}:{bot.mission or ""}:{bot.state or ""}:{tostring(bot.paused)}:{tostring(bot.unread or 0)}:{tostring(bot.next_at or 0)}:{bot.preview or ""}:{bot.preview_kind or ""}`
 			)
 		end
 		return table.concat(parts, "|")

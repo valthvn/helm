@@ -180,6 +180,19 @@ local function starting_harness(): string
 	return if first and first.id then first.id else "claude-code"
 end
 
+local function catalog_default(harness_id: string): any?
+	local first: any = nil
+	for _, item in store.catalog:get().models :: { any } do
+		if item.harness == harness_id then
+			if item.default then
+				return item
+			end
+			first = first or item
+		end
+	end
+	return first
+end
+
 local function reset_form()
 	bot_id:set(nil)
 	name:set("")
@@ -215,6 +228,7 @@ end
 
 function M.open()
 	reset_form()
+	fill_default_model:set(true)
 	store.load_catalog()
 	open:set(true)
 end
@@ -617,13 +631,7 @@ function M.Dialog(): Node
 		if not fill_default_model:get() or model:peek() ~= nil then
 			return
 		end
-		local wanted = harness:get()
-		local first: any = nil
-		for _, item in store.catalog:get().models :: { any } do
-			if item.harness == wanted and (first == nil or item.default == true) then
-				first = item
-			end
-		end
+		local first = catalog_default(harness:get())
 		if first then
 			model:set(first.value)
 			if first.effort then
@@ -844,10 +852,13 @@ function M.Dialog(): Node
 							name = ui.t("bots.form.agent"),
 							w_full = true,
 							on_change = function(value: string)
+								if value == harness:peek() then
+									return
+								end
 								harness:set(value)
 								model:set(nil)
 								effort:set(nil)
-								fill_default_model:set(false)
+								fill_default_model:set(true)
 							end,
 							options = function(): { any }
 								local out: { any } = {}
@@ -864,29 +875,43 @@ function M.Dialog(): Node
 						},
 					},
 				},
-				ui.column {
-					id = "bot-form-model",
+				ui.row {
 					w_full = true,
-					ds.ModelPicker {
-						model = model,
-						effort = effort,
-						harnesses = function(): any
-							return store.catalog:get().harnesses
-						end,
-						models = function(): any
-							return store.catalog:get().models
-						end,
-						loading = function(): boolean
-							return store.catalog:get().complete ~= true
-						end,
-						model_label = function(): string?
-							local chosen = model:get()
-							return if chosen then raw_model(harness:get(), chosen) else nil
-						end,
-						label = ui.t("bots.form.model"),
-						tone = "outlined",
-						placement = { align = "start" },
+					gap = "$space.3",
+					items = "start",
+					ui.column {
+						id = "bot-form-model",
+						grow = 1,
+						basis = 220,
+						min_w = 180,
+						ds.ModelPicker {
+							model = model,
+							effort = effort,
+							w_full = true,
+							harnesses = function(): any
+								return store.catalog:get().harnesses
+							end,
+							models = function(): any
+								return store.catalog:get().models
+							end,
+							loading = function(): boolean
+								return store.catalog:get().complete ~= true
+							end,
+							default_model = function(): string?
+								local first = catalog_default(harness:get())
+								return if first then first.value else nil
+							end,
+							model_label = function(): string?
+								local chosen = model:get()
+								return if chosen then raw_model(harness:get(), chosen) else nil
+							end,
+							label = ui.t("bots.form.model"),
+							tone = "field",
+							placement = { align = "start" },
+						},
 					},
+					-- Matches the Project and Agent fields' half-row width.
+					ui.div { grow = 1, basis = 220, min_w = 180 },
 				},
 				ui.column {
 					id = "bot-form-routines",

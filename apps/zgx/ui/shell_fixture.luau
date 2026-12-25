@@ -15,9 +15,10 @@ local store = require("@app/screens/chat/store")
 local lanes = require("@app/screens/chat/lanes")
 local split_lanes = ui.state("split_lanes", {} :: { [string]: string })
 local fixture_chats = ui.shared("fixture.chats", {} :: { [string]: any })
+local fixture_bot_chats = ui.shared("fixture.bot_chats", {} :: { [string]: any })
 local open_chat = ui.state("fixture_open_chat", "")
 local function project(view: any, id: string, lane: boolean)
-	local c = fixture_chats:peek()[id]
+	local c = fixture_bot_chats:peek()[id] or fixture_chats:peek()[id]
 	if not c then
 		if lane then
 			local first = view.messages:peek()[1]
@@ -46,6 +47,7 @@ local function open_store(id: string?)
 end
 ui.effect(function()
 	fixture_chats:get()
+	fixture_bot_chats:get()
 	for slot, id in split_lanes:peek() do
 		if id then
 			project(lanes.view(slot), id, true)
@@ -480,7 +482,7 @@ local function sample_bots()
 		relecture = { "Toujours relire les migrations" },
 		courrier = { "Répondre en français le matin" },
 	}
-	fixture_chats:set_key("bot-veille", {
+	fixture_bot_chats:set_key("bot-veille", {
 		messages = {
 			{ id = "bv-routine", role = "user", text = "[Helm routine] Résume la veille du matin.", at_seconds = eight, at = "Today, 8:00" },
 			{
@@ -502,8 +504,8 @@ local function sample_bots()
 			cwd = "/work/atlas",
 		},
 	})
-	fixture_chats:set_key("bot-relecture", bot_chat("bot-relecture", "claude-code", "opus", "atlas"))
-	fixture_chats:set_key("bot-courrier", {
+	fixture_bot_chats:set_key("bot-relecture", bot_chat("bot-relecture", "claude-code", "opus", "atlas"))
+	fixture_bot_chats:set_key("bot-courrier", {
 		messages = {
 			{
 				id = "bc-reply",
@@ -547,7 +549,7 @@ bots_api.create = function(req: any): any
 	local now_bots = table.clone(bots_api.now:peek().bots)
 	table.insert(now_bots, bot)
 	bot_put({ bots = now_bots })
-	fixture_chats:set_key(chat_id, bot_chat(chat_id, harness, req.model, req.project_id))
+	fixture_bot_chats:set_key(chat_id, bot_chat(chat_id, harness, req.model, req.project_id))
 	note(`bots:create:{bot.name}:{bot.face}:{bot.project_id or "none"}:{harness}:{bot.model or ""}`)
 	return settle(bot)
 end
@@ -611,7 +613,7 @@ bots_api.delete = function(bot_id: string): any
 	end
 	bot_put({ bots = kept, routines = routines })
 	if chat_id then
-		fixture_chats:set_key(chat_id, nil)
+		fixture_bot_chats:set_key(chat_id, nil)
 	end
 	note(`bots:delete:{bot_id}`)
 	return settle(nil)
@@ -774,6 +776,20 @@ ui.command {
 	title = "Fixture: the engine refuses a Bot",
 	run = function()
 		bot_error = "The engine refused this Bot"
+	end,
+}
+ui.command {
+	id = "fixture.bot_preview_kinds",
+	title = "Fixture: Bot preview kinds",
+	run = function()
+		local list = {}
+		for _, bot in bots_api.now:peek().bots do
+			bot = table.clone(bot)
+			bot.preview = nil
+			bot.preview_kind = ({ veille = "nothing_new", relecture = "routine", courrier = "waiting" })[bot.id]
+			table.insert(list, bot)
+		end
+		bot_put({ bots = list })
 	end,
 }
 ui.command {

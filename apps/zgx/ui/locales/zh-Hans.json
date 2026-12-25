@@ -71,6 +71,9 @@
       "nothing_new": "没有新内容",
       "waiting": "等你回答"
     },
+    "preview": {
+      "routine": "例行任务"
+    },
     "panel": {
       "mission": "使命",
       "routines": "例行任务",

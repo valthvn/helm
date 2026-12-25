@@ -17,6 +17,7 @@ use crate::auth::text;
 use crate::engine::{self, lists, rpc::Watch};
 
 const STALE_SECONDS: i64 = 45;
+const PREVIEW_MARKERS: [(&str, &str); 2] = [("(nothing new)", "nothing_new"), ("(waiting for you)", "waiting")];
 
 #[derive(Clone, Copy)]
 enum Slot {
@@ -54,6 +55,14 @@ fn seconds(value: &Json) -> Option<i64> {
         })
 }
 
+fn moment(value: &Json) -> Option<i64> {
+    value
+        .as_str()
+        .and_then(|stamp| chrono::DateTime::parse_from_rfc3339(stamp).ok())
+        .map(|stamp| stamp.timestamp_millis())
+        .or_else(|| seconds(value).map(|at| at * 1000))
+}
+
 fn newest_live<'a>(live: &'a [Json], chat_id: &str) -> Option<&'a Json> {
     live.iter()
         .filter(|row| row["chatId"].as_str() == Some(chat_id))
@@ -76,7 +85,7 @@ fn live_state(bot: &Json, live: &[Json], now: i64) -> Option<&'static str> {
     None
 }
 
-fn last_routine_waiting(routines: &[Json], bot_id: &str) -> bool {
+fn last_routine_waiting(routines: &[Json], bot_id: &str, chat: Option<&Json>) -> bool {
     let mut latest: Option<(i64, &str)> = None;
     for routine in routines
         .iter()
@@ -85,14 +94,48 @@ fn last_routine_waiting(routines: &[Json], bot_id: &str) -> bool {
         let Some(run) = routine.get("lastRun").filter(|run| run.is_object()) else {
             continue;
         };
-        let Some(at) = seconds(&run["at"]) else {
+        let Some(at) = moment(&run["at"]) else {
             continue;
         };
         if latest.is_none_or(|(was, _)| at > was) {
             latest = Some((at, run["outcome"].as_str().unwrap_or_default()));
         }
     }
-    latest.is_some_and(|(_, outcome)| outcome == "waitingForPerson")
+    let Some((at, "waitingForPerson")) = latest else {
+        return false;
+    };
+    let routine_prompt = chat
+        .and_then(|chat| chat["lastMessagePreview"].as_str())
+        .is_some_and(|preview| preview.trim_start().starts_with("[Helm routine]"));
+    let answered = !routine_prompt
+        && chat
+            .and_then(|chat| moment(&chat["lastMessageAt"]))
+            .is_some_and(|last| last > at);
+    !answered
+}
+
+fn preview_of(raw: Option<&str>) -> (Option<String>, Option<&'static str>) {
+    let Some(raw) = raw else { return (None, None) };
+    let text = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() {
+        return (None, None);
+    }
+    if text.starts_with("[Helm routine]") {
+        return (None, Some("routine"));
+    }
+    if let Some(at) = text.rfind('(') {
+        let tail = &text[at..];
+        for (marker, kind) in PREVIEW_MARKERS {
+            if tail == marker || (tail.len() >= 4 && marker.starts_with(tail)) {
+                let before = text[..at].trim_end();
+                if before.is_empty() {
+                    return (None, Some(kind));
+                }
+                return (Some(before.to_owned()), None);
+            }
+        }
+    }
+    (Some(text), None)
 }
 
 fn unread_count(chat: Option<&Json>) -> u32 {
@@ -149,9 +192,10 @@ fn bot_value(
     let chat_id = bot["chatId"].as_str().unwrap_or_default();
     let chat = chats.get(chat_id).copied();
     let state = live_state(bot, live, now).or_else(|| {
-        (last_routine_waiting(routines, id) && !bot["paused"].as_bool().unwrap_or(false))
+        (last_routine_waiting(routines, id, chat) && !bot["paused"].as_bool().unwrap_or(false))
             .then_some("waiting")
     });
+    let (preview, preview_kind) = preview_of(chat.and_then(|chat| chat["lastMessagePreview"].as_str()));
     json!({
         "id": bot["id"].clone(),
         "name": bot["name"].clone(),
@@ -167,10 +211,8 @@ fn bot_value(
         "state": state.map_or(Json::Null, |state| json!(state)),
         "unread": unread_count(chat),
         "next_at": next_at(routines, id).map_or(Json::Null, |at| json!(at)),
-        "preview": chat
-            .and_then(|chat| chat["lastMessagePreview"].as_str())
-            .filter(|preview| !preview.trim().is_empty())
-            .map_or(Json::Null, |preview| json!(preview)),
+        "preview": preview.map_or(Json::Null, Json::String),
+        "preview_kind": preview_kind.map_or(Json::Null, |kind| json!(kind)),
     })
 }
 
@@ -204,7 +246,7 @@ impl Bots {
     fn publish(&self) {
         let value = self.value();
         for (_, shared) in self.shared.borrow().iter() {
-            shared.set(value.clone());
+            shared.set(crate::plugins::json_value(&value));
         }
     }
 
@@ -326,7 +368,7 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
     bots.next_window.set(window + 1);
     bots.shared
         .borrow_mut()
-        .push((window, host.shared("bots", bots.value())));
+        .push((window, host.shared("bots", crate::plugins::json_value(&bots.value()))));
     let weak = Rc::downgrade(&bots);
     cx.on_closed(move || {
         if let Some(bots) = weak.upgrade() {
@@ -413,4 +455,89 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             first_request(&rpc, &id).await.map(|text| Value::from(text.as_str()))
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bot_previews_strip_markers_and_never_show_routine_prompts() {
+        assert_eq!(
+            preview_of(Some("Trois nouveautés tiennent en une ligne.\n\n(nothing new)")),
+            (Some("Trois nouveautés tiennent en une ligne.".to_owned()), None)
+        );
+        assert_eq!(
+            preview_of(Some("(nothing new)")),
+            (None, Some("nothing_new"))
+        );
+        assert_eq!(
+            preview_of(Some("(waiting for you)")),
+            (None, Some("waiting"))
+        );
+        assert_eq!(
+            preview_of(Some("\n[Helm routine]\n\nThis is Helm, not the person.\n\n<routine>Check</routine>")),
+            (None, Some("routine"))
+        );
+        assert_eq!(
+            preview_of(Some("Plus rien à signaler (nothing n")),
+            (Some("Plus rien à signaler".to_owned()), None)
+        );
+        assert_eq!(
+            preview_of(Some("Voir le diff (enfin)")),
+            (Some("Voir le diff (enfin)".to_owned()), None)
+        );
+    }
+
+    #[test]
+    fn bots_carry_preview_kinds_when_nothing_remains() {
+        let bot_view = |preview: &str| {
+            let bot = json!({
+                "id": "b1",
+                "name": "Veille",
+                "face": "veille",
+                "mission": "Surveiller",
+                "chatId": "bot-b1",
+                "paused": false,
+            });
+            let chat = json!({ "id": "bot-b1", "lastMessagePreview": preview });
+            let mut chats: HashMap<&str, &Json> = HashMap::new();
+            chats.insert("bot-b1", &chat);
+            bot_value(&bot, &[], &chats, &[], 0)
+        };
+        let view = bot_view("(nothing new)");
+        assert_eq!(view["preview"], Json::Null);
+        assert_eq!(view["preview_kind"], "nothing_new");
+
+        let view = bot_view("(waiting for you)");
+        assert_eq!(view["preview_kind"], "waiting");
+
+        let view = bot_view("Une nouveauté\n\n(waiting for you)");
+        assert_eq!(view["preview"], "Une nouveauté");
+        assert_eq!(view["preview_kind"], Json::Null);
+    }
+
+    #[test]
+    fn a_person_answer_after_a_waiting_routine_clears_waiting() {
+        let routines = vec![json!({
+            "botId": "b1",
+            "lastRun": { "at": "2026-12-25T10:00:00.500Z", "outcome": "waitingForPerson" },
+        })];
+        assert!(last_routine_waiting(&routines, "b1", None));
+        let same = json!({
+            "lastMessageAt": "2026-12-25T10:00:00.400Z",
+            "lastMessagePreview": "(waiting for you)",
+        });
+        assert!(last_routine_waiting(&routines, "b1", Some(&same)));
+        let next_routine = json!({
+            "lastMessageAt": "2026-12-25T10:00:01.000Z",
+            "lastMessagePreview": "[Helm routine]\n\nThis is Helm, not the person.",
+        });
+        assert!(last_routine_waiting(&routines, "b1", Some(&next_routine)));
+        let answered = json!({
+            "lastMessageAt": "2026-12-25T10:00:02.000Z",
+            "lastMessagePreview": "Oui, je m'en occupe",
+        });
+        assert!(!last_routine_waiting(&routines, "b1", Some(&answered)));
+    }
 }
