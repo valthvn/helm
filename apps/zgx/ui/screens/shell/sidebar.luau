@@ -980,6 +980,22 @@ local function menu_of(wanted: { string }): { any }?
 				M.rename(ids[1])
 			end,
 		},
+		one ~= nil and not side and {
+			label = locale.s("bots.from_task"),
+			icon = "bot",
+			on_select = function()
+				if not one then
+					return
+				end
+				local task = one
+				local form = require("@app/screens/bots/form")
+				require("@account/bots").task_request(task.id):after(function(request: any)
+					form.from_task(task, if type(request) == "string" then request else "")
+				end, function()
+					form.from_task(task, "")
+				end)
+			end,
+		},
 		not side and {
 			label = locale.s(if pinned then "shell.sidebar.menu.unpin" else "shell.sidebar.menu.pin"),
 			icon = "pin",
