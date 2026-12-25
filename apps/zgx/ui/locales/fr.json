@@ -739,6 +739,7 @@
       "show_all_lines": "Afficher les {n} lignes",
       "open_subagent": "Ouvrir le sous-agent {title}",
       "subagent": "Sous-agent",
+      "thought_process": "Réflexion",
       "worked_for": "A travaillé {time} · {summary}",
       "review": {
         "reviewing": "Relecture…",

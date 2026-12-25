@@ -142,3 +142,30 @@ test("a thought that fits shows no button", function()
 	expect(app:count('role:button "Thought process"')).to_be(1)
 	expect(app:error()).to_be(nil)
 end)
+
+test("a thought's label follows the interface language", function()
+	local app = mount("shell_fixture.luau")
+	app:resize(1200, 800)
+	app:frames(30)
+	app:set_state("fixture.chats", {
+		a1 = { session = { id = "a1", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/sonnet", model_label = "Sonnet" }, messages = { { id = "th", role = "assistant", text = "", blocks = {
+			{ id = "g:th", kind = "tools", summary = "Thought process", tools = {
+				{ id = "th-r", kind = "thought", verb = "Thought process" },
+			} },
+		} } } },
+	})
+	app:click('#shell-sidebar >> role:button "Fix the build"')
+	app:frames(40)
+	expect(app:has('#chat-session >> role:button "Thought process"')).to_be(true)
+	app:set_state("settings_language", "fr")
+	app:frames(20)
+	expect(app:has('#chat-session >> role:button "Réflexion"')).to_be(true)
+	app:click('#chat-session >> role:button "Réflexion"')
+	app:frames(30)
+	expect(app:count('#chat-session >> "Réflexion"')).to_be(2)
+	expect(app:has('#chat-session >> "Thought process"')).to_be(false)
+	app:set_state("settings_language", "en")
+	app:frames(20)
+	expect(app:has('#chat-session >> role:button "Thought process"')).to_be(true)
+	expect(app:error()).to_be(nil)
+end)

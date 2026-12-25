@@ -580,6 +580,7 @@ return {
 	["ds.activity.show_all_lines"] = "Show all {n} lines",
 	["ds.activity.open_subagent"] = "Open subagent {title}",
 	["ds.activity.subagent"] = "Subagent",
+	["ds.activity.thought_process"] = "Thought process",
 	["ds.activity.worked_for"] = "Worked for {time} · {summary}",
 	["ds.activity.review.reviewing"] = "Reviewing…",
 	["ds.activity.review.approved"] = "Auto-approved",

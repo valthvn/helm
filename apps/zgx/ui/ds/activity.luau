@@ -350,7 +350,7 @@ local function thought_row(
 	end
 	local function words(): string
 		local arriving = if writing then writing.words(id) else nil
-		return arriving or now().call or now().verb
+		return arriving or now().call or (if now().kind == "thought" then locale.s("ds.activity.thought_process") else now().verb)
 	end
 	local long = ui.computed(function(): boolean
 		return (body.height or 0) > folded_h + 0.5
@@ -1070,6 +1070,10 @@ return ui.component(function(props: Props): Node
 	local title = ui.computed(function(): string
 		local given = if props.summary then props.summary() else nil
 		local s = given or summary(tools:get())
+		local rest = string.match(s, "^Thought process(.*)$")
+		if rest then
+			s = locale.s("ds.activity.thought_process") .. rest
+		end
 		local secs = if props.worked then props.worked() else nil
 		if secs and not live() then
 			return locale.s("ds.activity.worked_for", { time = locale.elapsed(secs), summary = s })

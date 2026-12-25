@@ -739,6 +739,7 @@
       "show_all_lines": "显示全部 {n} 行",
       "open_subagent": "打开子智能体 {title}",
       "subagent": "子智能体",
+      "thought_process": "思考过程",
       "worked_for": "用时 {time} · {summary}",
       "review": {
         "reviewing": "审查中…",
