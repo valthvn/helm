@@ -173,6 +173,8 @@ end)
 
 test("Activity: the view menu opens its settings, and holds what it stands aside from out of reach", function()
 	local app = open()
+	app:hover("#sidebar-bar")
+	app:frames(12)
 	app:click(`{SIDE} >> role:button "Sidebar view options"`)
 	settle(app)
 	local function line(label: string): string
@@ -196,6 +198,8 @@ end)
 
 test("Activity: turned off from the view menu, the sidebar is grouped again", function()
 	local app = open()
+	app:hover("#sidebar-bar")
+	app:frames(12)
 	app:click(`{SIDE} >> role:button "Sidebar view options"`)
 	settle(app)
 	app:click('role:checkbox "Activity"')

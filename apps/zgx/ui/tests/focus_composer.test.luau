@@ -40,7 +40,7 @@ local function away(app: any)
 end
 
 local function open_panel(app: any)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-empty", { timeout_ms = 15000 })).to_be(true)
 	app:frames(30)
 end

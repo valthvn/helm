@@ -34,24 +34,26 @@ local function in_view(app: any, id: string)
 	expect(tab.x + tab.w <= room.x + room.w + 0.5).to_be(true)
 end
 
-test("the tabs start past the sidebar's menu, and past Back and Forward with it shut", function()
+test("the tabs start at the page, past the sidebar's own line, and past its button with it shut", function()
 	local app = all_open()
 	local menu = box(app, 'role:button "Sidebar view options"')
 	local open_x = box(app, "#session-tabs").x
 	expect(open_x >= menu.x + menu.w).to_be(true)
-	expect(open_x < box(app, "#shell-page").x).to_be(true)
+	expect(open_x >= box(app, "#shell-page").x).to_be(true)
 
-	app:click('#titlebar >> "Toggle sidebar"')
+	app:command("shell.toggle_sidebar")
 	app:frames(60)
-	local forward = box(app, '#titlebar >> "Forward"')
+	local toggle = box(app, '#titlebar >> "Toggle sidebar"')
 	local shut_x = box(app, "#session-tabs").x
-	expect(shut_x >= forward.x + forward.w).to_be(true)
+	expect(shut_x >= toggle.x + toggle.w).to_be(true)
 	expect(shut_x < open_x).to_be(true)
 	expect(app:error()).to_be_nil()
 end)
 
 test("the sidebar's menu still takes a click with the tabs along the top bar", function()
 	local app = all_open()
+	app:hover("#sidebar-bar")
+	app:frames(12)
 	app:click('role:button "Sidebar view options"')
 	app:frames(20)
 	expect(app:wait('"Compact"', { timeout_ms = 5000 })).to_be(true)
@@ -95,17 +97,17 @@ test("the page takes clicks: a new chat, a chat alone, and panes side by side", 
 	expect(app:error()).to_be_nil()
 end)
 
-test("settings stand under the top bar: the tabs still there, the list and page cards", function()
+test("settings stand under the top bar: the tabs step aside, and are back with the chat", function()
 	local app = all_open()
 	app:command("shell.settings")
 	app:frames(30)
-	expect(app:has("#session-tab-b2")).to_be(true)
-	local settings = box(app, "#shell-settings")
-	expect(settings.y).to_be(42)
-	app:click("#session-tab-a1")
+	expect(app:has("#session-tab-b2")).to_be(false)
+	expect(app:has("#shell-settings")).to_be(true)
+	app:click('#settings-nav >> "Back to tasks"')
 	app:frames(30)
 	expect(app:has("#shell-settings")).to_be(false)
-	expect(app:state("shell_route_path")).to_be("/session/a1")
+	expect(app:has("#session-tab-b2")).to_be(true)
+	expect(app:state("shell_route_path")).to_be("/session/b2")
 	expect(app:error()).to_be_nil()
 end)
 
@@ -113,7 +115,7 @@ test("a new chat's page has a panel, for the project its composer has chosen", f
 	local app = mount("shell_fixture.luau")
 	app:resize(1400, 800)
 	app:frames(30)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	expect(box(app, "#shell-files").w > 300).to_be(true)
 	expect(app:wait("#panel-open-terminal", { timeout_ms = 5000 })).to_be(true)
@@ -126,7 +128,7 @@ test("with no project chosen, a new chat's panel still has what needs no folder"
 	app:frames(30)
 	app:set_state("chat_project", "none")
 	app:frames(30)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	expect(app:wait("#panel-open-terminal", { timeout_ms = 5000 })).to_be(true)
 	expect(app:has("#panel-open-browser")).to_be(true)
@@ -139,7 +141,7 @@ test("an open panel stands beside settings, and its toggle closes it there", fun
 	app:resize(1400, 800)
 	app:frames(30)
 	open(app, "Fix the build")
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	local panel = box(app, "#shell-files")
 	app:command("shell.settings")
@@ -184,7 +186,7 @@ end)
 
 test("each tab opened is in view, with the panel open and the strip narrow", function()
 	local app = all_open()
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	local function go(id: string)
 		for _ = 1, 12 do
@@ -212,30 +214,35 @@ end)
 test("the panel opening keeps the tab showing in view as the strip narrows", function()
 	local app = all_open()
 	in_view(app, "b2")
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	app:frames(60)
 	in_view(app, "b2")
 	expect(app:error()).to_be_nil()
 end)
 
-test("a new chat's page stays a card with the sidebar closed", function()
+test("a new chat's page is the window's with the sidebar closed", function()
 	local app = mount("shell_fixture.luau")
 	app:resize(1200, 800)
 	app:frames(30)
 	local before = box(app, "#shell-page")
-	app:click('#titlebar >> "Toggle sidebar"')
+	app:command("shell.toggle_sidebar")
 	for _ = 1, 8 do
 		app:frames(5)
 		expect(box(app, "#shell-page").y).to_be(before.y)
 	end
 	app:frames(30)
-	expect(box(app, "#shell-page").x > 0).to_be(true)
+	expect(box(app, "#shell-page").x).to_be(0)
 	expect(box(app, "#shell-page").y).to_be(before.y)
 	expect(app:error()).to_be_nil()
 end)
 
 local function tabs_shown(app: any): { [string]: boolean }
 	local out: { [string]: boolean } = {}
+	-- One alone has no strip: the page's title says it.
+	if not app:has("#session-tabs") then
+		local id = tostring(app:state("shell_route_path")):match("^/session/([%w_]+)$")
+		return if id then { [id] = true } else out
+	end
 	for id in app:tree("#session-tabs"):gmatch("#session%-tab%-([%w_]+)") do
 		out[id] = true
 	end
@@ -323,7 +330,8 @@ end)
 
 test("a tab let go off the strip goes back to its place", function()
 	local app = all_open()
-	app:frames(20)
+	app:resize(1400, 800)
+	app:frames(40)
 	local was = box(app, "#session-tab-a2").x
 	app:drag("#session-tab-a2", "#shell-sidebar >> role:checkbox \"Settings\"")
 	app:frames(60)
@@ -333,12 +341,17 @@ test("a tab let go off the strip goes back to its place", function()
 	expect(app:error()).to_be_nil()
 end)
 
-local function split(app: any, chats: { string })
+-- Beside another tab, as the strip shows only past one.
+local function split(app: any, chats: { string }, alone: boolean?)
 	local children = {}
 	for _, id in chats do
 		table.insert(children, { kind = "leaf", id = id })
 	end
-	app:set_state("inset_split_trees", { { kind = "row", children = children } })
+	local tabs: { any } = { { kind = "row", children = children } }
+	if not alone then
+		table.insert(tabs, { kind = "row", key = "beside", children = { { kind = "leaf", id = "a4" }, { kind = "leaf", id = "b2" } } })
+	end
+	app:set_state("inset_split_trees", tabs)
 	app:frames(30)
 end
 
@@ -378,7 +391,7 @@ test("a tab left with one chat is the tab for a chat alone, and ⌘W on it goes 
 	app:resize(1400, 800)
 	app:frames(30)
 	open(app, "Fix the build")
-	split(app, { "a1", "a2" })
+	split(app, { "a1", "a2" }, true)
 	app:command("shell.close")
 	app:frames(40)
 	expect(#(app:state("inset_split_trees") :: any)).to_be(1)
@@ -392,9 +405,9 @@ test("a tab left with one chat is the tab for a chat alone, and ⌘W on it goes 
 	app:command("shell.close")
 	app:frames(40)
 	expect(app:state("shell_route_path")).to_be("/")
-	local now = tabs_shown(app)
-	expect(now.solo).to_be_nil()
-	expect(now.pair).to_be(true)
+	local kept = app:state("inset_split_trees") :: any
+	expect(#kept).to_be(1)
+	expect(kept[1].key).to_be("pair")
 	expect(app:error()).to_be_nil()
 end)
 
@@ -630,6 +643,7 @@ test("a chat alone's tab replaced by one as wide still has the chosen tab's wash
 	app:frames(30)
 	app:command("long_titles")
 	app:frames(10)
+	split(app, { "b1", "b2" }, true)
 	open(app, "Desktop app performance investigation, first pass")
 	expect(app:wait("#session-tab-chosen", { timeout_ms = 2000 })).to_be(true)
 	local first = box(app, "#session-tab-a1")

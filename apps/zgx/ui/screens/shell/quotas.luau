@@ -107,7 +107,7 @@ local function row(id: string, list: () -> { Quota }): Node
 			end
 			return nil
 		end,
-		ui.text { name, literal = true, truncate = true, max_w = 96, text_size = "$font.size.xs", color = "$text.secondary" },
+		ui.text { name, literal = true, truncate = true, max_w = 110, font = "$font.mono", text_size = "$font.size.sm", color = "$text.secondary" },
 		ui.text {
 			function(): string
 				return locale.s("shell.quota.left", { percent = percent(left()) })
@@ -116,10 +116,12 @@ local function row(id: string, list: () -> { Quota }): Node
 			shrink = 0,
 			tabular = true,
 			font = "$font.mono",
-			text_size = "$font.size.xs",
+			text_size = "$font.size.sm",
+			weight = function(): string
+				return if left() <= 0.2 then "$font.weight.bold" else "$font.weight.regular"
+			end,
 			color = function(): string
-				local v = left()
-				return if v <= 0.05 then "$danger" elseif v <= 0.2 then "$warning" else "$text.tertiary"
+				return if left() <= 0.2 then "$text.primary" else "$text.secondary"
 			end,
 		},
 	}

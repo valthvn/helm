@@ -34,7 +34,7 @@ test("a chat that names no model shows its agent's default row, and sends no pic
 	app:frames(30)
 	local chip = chip_text(app, "Model")
 	expect(chip).to_contain("Opus")
-	expect(chip).to_contain("High")
+	expect(chip).to_contain("high")
 	expect(chip).never.to_contain("Sonnet")
 	app:type('role:textbox "Message"', "Go on")
 	app:key("Enter")

@@ -748,7 +748,7 @@ fn the_panel_s_content_and_the_page_only_fade_as_they_come_and_go() {
         );
     };
     fade(
-        "#titlebar >> role:button \"Panel\"",
+        "#titlebar-changes",
         "shell-files-content",
         1.,
         "opening",

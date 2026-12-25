@@ -61,6 +61,8 @@ function M.head(build: () -> Node, opts: { replaces: (() -> boolean)? }?)
 end
 
 M.scroll = ui.state("shell_settings_scroll", 0)
+-- How wide the list is, for what the page draws beside it (screens/shell/page).
+M.nav_w = ui.state("shell_settings_nav_w", 0)
 
 function M.add(page: Page)
 	pages[page.id] = page
@@ -89,7 +91,7 @@ M.add {
 type Section = { id: string, pages: { string } }
 local SECTIONS: { Section } = {
 	{ id = "general", pages = { "general", "notifications", "activity", "files" } },
-	{ id = "appearance", pages = { "appearance", "themes" } },
+	{ id = "appearance", pages = { "appearance" } },
 	{ id = "nemo", pages = { "voice" } },
 	{ id = "subscriptions", pages = { "providers" } },
 	{ id = "projects", pages = { "projects", "archived" } },
@@ -161,7 +163,6 @@ local TITLE_KEYS: { [string]: { string } } = {
 	about = { "About & updates", "settings.about.title" },
 	archived = { "Archived", "settings.archived.title" },
 	plugins = { "Plugins", "plugins.page.title" },
-	themes = { "Themes", "themes.page.title" },
 	templates = { "Templates", "templates.page.title" },
 }
 local function title_of(id: string, title: string): string
@@ -171,6 +172,16 @@ end
 function M.title_of(id: string, fallback: string?): string
 	local page = M.page(id)
 	return title_of(id, if page then page.title else (fallback or id))
+end
+
+-- What the window's top line says: the section, or its page when it isn't the first.
+function M.heading_of(id: string): string
+	for _, s in SECTIONS do
+		if s ~= LAST and s.pages[1] == id then
+			return locale.s(`settings.section.{s.id}`)
+		end
+	end
+	return M.title_of(id)
 end
 
 function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
@@ -195,6 +206,18 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 		local fit: any = require("@app/screens/shell/fit")
 		local sidebar: any = require("@app/screens/shell/sidebar")
 		return math.clamp(sidebar.width:get(), fit.SIDEBAR_MIN, fit.SIDEBAR_MAX)
+	end
+	local function bar(): number
+		return ds.TitleBar.bar_height()
+	end
+	ds.Settings.said_above = inset
+	if inset then
+		ui.effect(function()
+			local w = list_open:get() * list_w()
+			if M.nav_w:peek() ~= w then
+				M.nav_w:set(w)
+			end
+		end)
 	end
 	local target = M.scroll:peek()
 	local shown = ui.use_state(target)
@@ -234,7 +257,6 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 		w_full = true,
 		h_full = true,
 		min_h = 0,
-		pl = if inset then ui.raw(1, "as far in as the sidebar") else nil,
 		ui.div {
 			id = "settings-nav",
 			hook = "settings.nav",
@@ -246,19 +268,10 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 			end,
 			shrink = 0,
 			relative = true,
-			rounded = if inset then "$zeron.inset.radius" else nil,
-			bg = if inset then "$zeron.inset.bg" else nil,
-			border = if inset then 1 else nil,
-			border_color = if inset then "$zeron.inset.edge" else nil,
 			overflow = if inset then "hidden" else nil,
 			w = if inset
 				then function(): number
 					return ui.raw(list_open:get() * list_w(), "the list's width, folding")
-				end
-				else nil,
-			mr = if inset
-				then function(): number
-					return ui.raw(list_open:get() * 4, "the window's gap between cards, closing with the list")
 				end
 				else nil,
 			hidden = if inset
@@ -283,11 +296,18 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 					ui.row {
 						w_full = true,
 						shrink = 0,
-						pb = "$space.1",
+						h = if inset then bar else nil,
+						pl = if inset
+							then function(): number
+								return ui.raw(math.max(ds.TitleBar.start() - 8, 0), "past the window's own buttons")
+							end
+							else nil,
+						window_drag = inset,
+						pb = if inset then 0 else "$space.1",
 						gap = "$space.1",
 						items = "center",
 						ds.IconButton {
-							icon = "arrow-left",
+							icon = "alt-arrow-left",
 							label = ui.t("settings.shell.back"),
 							tooltip = locale.s("settings.shell.back"),
 							size = "sm",
@@ -296,7 +316,7 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 						},
 						ui.text { ui.t("settings.shell.heading"), text_size = "$font.size.lg", weight = "$font.weight.semibold", color = "$text.primary" },
 					},
-					require("@app/screens/shell/nemo").Card(),
+					require("@app/screens/shell/nemo").Card { quiet = true },
 				},
 				items = function(): { any }
 					local out: { any } = {}
@@ -348,12 +368,8 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 					return (require("@app/screens/shell/view") :: any).expanded:get() == true
 				end
 				else nil,
-			rounded = if inset then "$zeron.inset.radius" else nil,
-			bg = if inset then "$zeron.inset.bg" else nil,
-			border = if inset then 1 else nil,
-			border_color = if inset then "$zeron.inset.edge" else nil,
 			overflow = if inset then "hidden" else nil,
-			if inset then nil else ui.div { id = "settings-drag", h = TITLE_H, w_full = true, shrink = 0, window_drag = true },
+			ui.div { id = "settings-drag", h = if inset then bar else TITLE_H, w_full = true, shrink = 0, window_drag = true },
 			ui.scroll {
 				w_full = true,
 				grow = 1,
@@ -371,7 +387,7 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 					end,
 					w_full = true,
 					px = "$space.6",
-					pt = "$space.4",
+					pt = "$space.5",
 					pb = "$space.8",
 					items = "center",
 					ui.presence(function(): string

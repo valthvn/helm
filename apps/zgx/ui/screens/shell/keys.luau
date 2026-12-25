@@ -30,6 +30,8 @@ M.LIST = {
 	{ id = "panel.reload_page", title = "Reload Page", key = "cmd+shift+r", group = "Panels", menu = "View", elsewhere = true },
 	{ id = "shell.next_session", title = "Next task", key = "ctrl+tab", group = "Go", menu = "Go", reserved = true },
 	{ id = "shell.previous_session", title = "Previous task", key = "ctrl+shift+tab", group = "Go", menu = "Go", reserved = true },
+	{ id = "shell.back", title = "Back", key = "cmd+[", group = "Go", menu = "Go" },
+	{ id = "shell.forward", title = "Forward", key = "cmd+]", group = "Go", menu = "Go" },
 } :: { Key }
 for i = 1, 9 do
 	table.insert(M.LIST, { id = `shell.session_{i}`, title = `Task {i}`, key = `cmd+{i}`, group = "Go", menu = "Go", reserved = true })

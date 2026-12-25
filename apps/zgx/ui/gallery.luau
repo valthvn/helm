@@ -940,14 +940,6 @@ local GROUPS: { Group } = {
 									island = function(): boolean
 										return collapsed:get() and new_chat() and wallpaper:get() ~= "none"
 									end,
-									can_back = function(): boolean
-										return router.can_back:get()
-									end,
-									can_forward = function(): boolean
-										return router.can_forward:get()
-									end,
-									on_back = router.back,
-									on_forward = router.forward,
 									actions = ui.show(function(): boolean
 										return not new_chat()
 									end, ds.IconButton {

@@ -29,8 +29,9 @@ end
 
 test("a finished task with work of its own offers what to do with it", function()
 	local app = open()
-	expect(says(app, BAR, "Try the result, then decide.")).to_be(true)
-	expect(says(app, BAR, "3 files changed (+42 −7), apart from your project.")).to_be(true)
+	for _, words in { "3 files changed", "+42", "−7" } do
+		expect(says(app, BAR, words)).to_be(true)
+	end
 	for _, id in { "#task-keep", "#task-change", "#task-discard" } do
 		expect(app:has(id)).to_be(true)
 	end

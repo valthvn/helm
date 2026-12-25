@@ -52,13 +52,10 @@ local function glyph_in(app: any, scope: string, name: string, button: Box): Box
 end
 
 local function expect_mirrored(app: any, scope: string, expand: string)
-	local toggle = must(app, "#titlebar", '"Toggle sidebar"')
-	local back = must(app, "#titlebar", '"Back"')
 	local panel = must(app, "#titlebar", '"Panel"')
 	local arrows = must(app, scope, expand)
-	expect(gap(arrows, panel)).to_be(gap(toggle, back))
+	expect(gap(arrows, panel)).to_be(8)
 	expect(arrows.y).to_be(panel.y)
-	expect(arrows.y).to_be(toggle.y)
 	expect(arrows.w).to_be(panel.w)
 	expect(arrows.h).to_be(panel.h)
 	local glyph = glyph_in(app, scope, expand, arrows)
@@ -87,7 +84,7 @@ local function open_panel(): any
 	expect(app:error()).to_be_nil()
 	app:click('#shell-sidebar >> role:button "Fix the build"')
 	app:frames(20)
-	app:click('#titlebar >> role:button "Panel"')
+	app:command("shell.toggle_files")
 	expect(app:wait("#panel-open-files", { timeout_ms = 15000 })).to_be(true)
 	settled(app)
 	return app
@@ -99,7 +96,7 @@ local function open_files(app: any)
 	settled(app)
 end
 
-test("Expand stands off the panel toggle as Back does off the sidebar toggle, level with them", function()
+test("Expand stands beside the panel toggle, level with it", function()
 	local app = open_panel()
 	expect_mirrored(app, "#shell", '"Expand panel"')
 	open_files(app)
@@ -113,7 +110,7 @@ test("the corner holds with the panel expanded and with the sidebar collapsed", 
 	app:click("#panel-expand")
 	settled(app)
 	expect_mirrored(app, "#shell", '"Collapse panel"')
-	app:click('#titlebar >> role:button "Toggle sidebar"')
+	app:command("shell.toggle_sidebar")
 	settled(app)
 	expect_mirrored(app, "#shell", '"Collapse panel"')
 	app:click("#panel-expand")

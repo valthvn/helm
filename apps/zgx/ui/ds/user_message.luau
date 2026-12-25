@@ -160,7 +160,7 @@ end
 
 local LINES = 5
 -- The shade at a message's end, beside its words.
-local SHADE = 56
+local SHADE = 120
 local FADE_LINES = 1.5
 
 return ui.component(function(props: Props): Node
@@ -273,7 +273,7 @@ return ui.component(function(props: Props): Node
 			py = "$zeron.space.snug",
 			rounded = "$zeron.prose.bubble.radius",
 			bg = "$zeron.prose.bubble.bg",
-			Dots { class = "message-shade", absolute = true, right = 0, top = 0, bottom = 0, w = SHADE, from = { 1, 0 }, reach = { 1, 1.6 }, ink = "$text.tertiary" },
+			Dots { class = "message-shade", absolute = true, right = 0, top = 0, bottom = 0, w = SHADE, from = { 1, 0.5 }, reach = { 1, 100 }, most = 0.62, ink = "$zeron.shade.message" },
 			ui.column {
 				w_full = true,
 				overflow = "hidden",

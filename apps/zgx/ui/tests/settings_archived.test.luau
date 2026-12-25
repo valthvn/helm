@@ -199,11 +199,12 @@ local function chats(app: any): { { n: number, y: number, h: number, w: number, 
 	return out
 end
 
+local RULE = 4
 local function in_step(rows: { any }, what: string)
 	for i = 2, #rows do
 		local a, b = rows[i - 1], rows[i]
 		if b.n == a.n + 1 then
-			expect(`{what}: Chat {b.n} {b.y - a.y}`).to_be(`{what}: Chat {b.n} {a.h + 1}`)
+			expect(`{what}: Chat {b.n} {b.y - a.y}`).to_be(`{what}: Chat {b.n} {a.h + RULE}`)
 		end
 	end
 end
@@ -277,34 +278,34 @@ end)
 test("the header's words and the groups' names sit on the cards' text edge", function()
 	local app = open()
 	local card = box(app, `{PAGE} >> role:group "Today"`)
-	local title = box(app, `{PAGE} >> role:heading "Archived"`)
+	local title = box(app, `{PAGE} >> ~"hidden from the sidebar until restored."`)
 	local today = box(app, `{PAGE} >> role:heading "Today"`)
-	expect(math.abs(title.x - (card.x + 17)) < 0.5).to_be(true)
-	expect(math.abs(today.x - (card.x + 17)) < 0.5).to_be(true)
+	expect(math.abs(title.x - (card.x + 16)) < 0.5).to_be(true)
+	expect(math.abs(today.x - (card.x + 16)) < 0.5).to_be(true)
 	local wash = box(app, `{PAGE} >> role:group "Today" >> .catalog-row[1]`)
 	local first = box(app, row("Port the sidebar fold"))
-	expect(first.x).to_be(card.x + 1)
-	expect(first.w).to_be(card.w - 2)
+	expect(first.x).to_be(card.x)
+	expect(first.w).to_be(card.w)
 	expect(wash.x).to_be(first.x)
 	expect(wash.w).to_be(first.w)
 	local initial = box(app, `{row("Port the sidebar fold")} >> "A"`)
-	expect(math.abs(initial.x + initial.w / 2 - (card.x + 17 + 14)) < 1).to_be(true)
+	expect(math.abs(initial.x + initial.w / 2 - (card.x + 16 + 14)) < 1).to_be(true)
 	local delete = box(app, "#archived-delete-all")
 	expect(math.abs((delete.y + delete.h / 2) - (title.y + title.h / 2)) < 2).to_be(true)
-	expect(math.abs((delete.x + delete.w - 10) - (card.x + card.w - 17)) < 0.5).to_be(true)
+	expect(math.abs((delete.x + delete.w - 10) - (card.x + card.w - 16)) < 0.5).to_be(true)
 end)
 
 test("narrow, Delete all goes under the title", function()
 	local app = open()
 	app:resize(560, 900)
 	app:frames(30)
-	local title = box(app, `{PAGE} >> role:heading "Archived"`)
+	local title = box(app, `{PAGE} >> ~"hidden from the sidebar until restored."`)
 	local delete = box(app, "#archived-delete-all")
 	expect(delete.y > title.y + title.h).to_be(true)
 	expect(math.abs(delete.x + 10 - title.x) < 0.5).to_be(true)
 	app:resize(1200, 900)
 	app:frames(30)
 	delete = box(app, "#archived-delete-all")
-	title = box(app, `{PAGE} >> role:heading "Archived"`)
+	title = box(app, `{PAGE} >> ~"hidden from the sidebar until restored."`)
 	expect(delete.y < title.y + title.h).to_be(true)
 end)

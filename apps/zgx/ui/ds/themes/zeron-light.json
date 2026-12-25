@@ -213,7 +213,7 @@
 			// stays light), the picture lifted off it by a soft shadow so a
 			// white screenshot keeps its edge.
 			"lightbox": { "scrim": "#f3f3f5eb", "shadow": "0 10 40 0 #00000024" },
-			"composer": { "tint": "#ffffff59", "tray": { "tint": "{zeron.composer.tint}" }, "solid": "#ffffff", "edge": "#3b475a1f", "shadow": "0 10 28 0 #00000017" },
+			"composer": { "tint": "#ffffffe0", "tray": { "tint": "{zeron.composer.tint}" }, "solid": "#ffffff", "edge": "#0000004d", "shadow": "0 10 28 0 #00000017" },
 			// Frosted, as Helm's (crates/ui/src): menus, popovers, the palette and
 			// dialogs the composer's dark tint / the overlay glass (popover.rs
 			// `surface_bg`), the island its overlay glass (shell.rs, theme.rs
@@ -228,7 +228,7 @@
 			// A field: whiter than the window (as the composer is), its edge a
 			// cool hairline that firms under the pointer. Not a grey well:
 			// grey on pale glass reads as disabled.
-			"field": { "bg": "#ffffff99", "glass": "#ffffff59", "glass_hover": "#ffffffcc", "hover": "#ffffffcc", "edge": "#0000001f", "edge_hover": "#00000038" },
+			"field": { "bg": "#ffffff99", "glass": "#ffffff59", "glass_hover": "#ffffffcc", "hover": "#ffffffcc", "edge": "#00000040", "edge_hover": "#00000066" },
 			"check": { "bg": "#ffffffcc", "edge": "#00000038" },
 			// Tones: deep steps (600, 700 for the warm ones, which wash out
 			// lighter), so each reads as ink on white; their washes the 500s,

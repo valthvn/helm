@@ -10,6 +10,7 @@ local ReplyPicture = require("@self/reply_picture")
 local FoldButton = require("@self/fold_button")
 local Tooltip = require("@self/tooltip")
 local motion = require("@self/motion")
+local Rule = require("@self/dots").Rule
 
 export type Kind = "exec" | "read" | "edit" | "write" | "search" | "glob" | "web" | "todo" | "agent" | "thought"
 export type Tool = {
@@ -1071,7 +1072,7 @@ return ui.component(function(props: Props): Node
 		local s = given or summary(tools:get())
 		local secs = if props.worked then props.worked() else nil
 		if secs and not live() then
-			return locale.s("ds.activity.worked_for", { secs = tostring(secs), summary = s })
+			return locale.s("ds.activity.worked_for", { time = locale.elapsed(secs), summary = s })
 		end
 		return s
 	end)
@@ -1267,39 +1268,33 @@ return ui.component(function(props: Props): Node
 				end,
 				on_press = function() end,
 				on_release = function() end,
+				if working
+					then ui.show(live, ui.div {
+						w = LOADER,
+						h = LOADER,
+						shrink = 0,
+						items = "center",
+						justify = "center",
+						status.StatusIcon { kind = "working", size = LOADER },
+					})
+					else nil,
+				FadeText { title, roll = working, glide = false, shrink = 1, min_w = 0, text_size = "$font.size.sm", font = "$font.mono" },
 				ui.div {
-					w = LOADER,
-					h = LOADER,
+					w = 12,
+					h = 12,
 					shrink = 0,
 					items = "center",
 					justify = "center",
-					if working
-						then ui.show(
-							live,
-							status.StatusIcon { kind = "working", size = LOADER },
-							ui.div {
-								w = 12,
-								h = 12,
-								items = "center",
-								justify = "center",
-								color = "$text.tertiary",
-								rotate = motion.spring(chevron_open, { from = 0, to = 90, stiffness = 380, damping = 30 }),
-								Icon { name = "alt-arrow-right", size = 12 },
-							}
-						)
-						else ui.div {
-							w = 12,
-							h = 12,
-							items = "center",
-							justify = "center",
-							color = "$text.tertiary",
-							rotate = motion.spring(chevron_open, { from = 0, to = 90, stiffness = 380, damping = 30 }),
-							Icon { name = "alt-arrow-right", size = 12 },
-						},
+					color = "$text.tertiary",
+					rotate = motion.spring(chevron_open, { from = 0, to = 90, stiffness = 380, damping = 30 }),
+					Icon { name = "alt-arrow-right", size = 12 },
 				},
-				FadeText { title, roll = working, glide = false, grow = 1, text_size = "$font.size.xs", font = "$font.mono" },
 			}
 		),
+		-- Under what a finished turn took, before its reply.
+		ui.show(function(): boolean
+			return count:get() > 0 and props.worked ~= nil and props.worked() ~= nil and not live()
+		end, Rule { mt = "$space.1", mb = "$space.1" }),
 		ui.show(tree_made, Tree {}),
 	}
 end)

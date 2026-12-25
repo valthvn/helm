@@ -36,7 +36,8 @@ fn every_resize_edge_shows_its_cursor_alone_and_in_a_split() {
     app.frames(60);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let check = |app: &mut TestApp, when: &str| {
         let sidebar = app.find("shell-sidebar").expect("the sidebar");

@@ -219,6 +219,7 @@ function M.registry_page(nav: Nav): Node
 	return sub_page(
 		back(ui.t("settings.providers.title"), "agents", nav),
 		ds.Settings.Page {
+			inner = true,
 			title = ui.t("settings.providers.add.title"),
 			description = function(): string
 				local n = count()
@@ -460,6 +461,7 @@ function M.agent_page(id: string, nav: Nav): Node
 		sub_page(
 			back(ui.t("settings.providers.add.title"), "add", nav),
 			ds.Settings.Page {
+			inner = true,
 				title = a.name,
 				description = a.about,
 				trail = ds.AgentMark { label = a.name, seed = a.id, icon = a.icon, size = 48 },
@@ -517,6 +519,7 @@ function M.own_page(nav: Nav): Node
 	return sub_page(
 		back(ui.t("settings.providers.add.title"), "add", nav),
 		ds.Settings.Page {
+			inner = true,
 			title = ui.t("settings.providers.add.own.title"),
 			description = ui.t("settings.providers.add.own.description", { device = device }),
 			ds.Settings.Group {

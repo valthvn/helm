@@ -30,10 +30,6 @@ impl Cache {
         (stamp, value)
     }
 
-    pub fn theme_file(&self, templates: &Path, id: &str) -> Json {
-        self.read(&templates.join(id).join(THEME_FILE), zeron_theme::luau_data::parse).1
-    }
-
     pub fn look(&self, templates: &Path, id: &str) -> Json {
         let zeron = templates.join(live::ZERON);
         let own = id == live::BUILTIN;
@@ -145,8 +141,6 @@ mod tests {
         assert_eq!((ink["light"]["palette"]["background"].as_str(), ink["dark"]["palette"]["background"].as_str()), (Some("#d5d6db"), Some("#1a1b26")));
         assert_eq!(ink["dark"]["palette"]["ansi"].as_array().unwrap().len(), 2);
         assert!(ink["dark"].get("theme").is_none());
-        assert_eq!(cache.theme_file(&t, "ink")["name"], "Ink");
-        assert!(cache.theme_file(&t, "copy").is_null());
     }
 
     #[test]

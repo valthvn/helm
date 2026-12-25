@@ -154,7 +154,7 @@ function M.Bar(which: () -> string?): Node
 		ui.row {
 			w_full = true,
 			max_w = function(): number
-				return prefs.conversation_width:get()
+				return prefs.conversation_width:get() + 24
 			end,
 			flex_wrap = true,
 			gap = "$space.3",

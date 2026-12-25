@@ -64,7 +64,7 @@ test("a plugin's page is listed under Advanced while it's on, and goes when it's
 	expect(app:tree(TAB)).to_contain('text "G"')
 	app:click(TAB)
 	app:frames(30)
-	for _, part in { 'heading "Greeter"', 'heading "Greeting"', 'heading "More"', 'switch "Show the greeting"', 'textbox "Greeting"', 'radio "Excited"', 'button "Where it shows"', 'textbox "Greet again every"', 'button "Choose Postcards folder"' } do
+	for _, part in { 'heading "Greeting"', 'heading "More"', 'switch "Show the greeting"', 'textbox "Greeting"', 'radio "Excited"', 'button "Where it shows"', 'textbox "Greet again every"', 'button "Choose Postcards folder"' } do
 		expect(app:tree(PAGE)).to_contain(part)
 	end
 	local page = app:tree(PAGE)
@@ -144,7 +144,7 @@ test("search finds a plugin's setting and opens its page at it, while it's on", 
 	expect(app:tree("#settings-search-results")).to_contain("Greeter · More")
 	app:key("Enter")
 	app:frames(30)
-	expect(app:tree(PAGE)).to_contain('heading "Greeter"')
+	expect(app:text("#page-title[1]")).to_be("Greeter")
 	expect(app:has("#setting-every")).to_be(true)
 	app:command("plugin_off")
 	app:frames(20)
@@ -168,7 +168,7 @@ test("the Plugins page links to a plugin's settings only while it has them", fun
 	expect(app:has(`{PAGE} >> role:button "Greeter settings"`)).to_be(true)
 	app:click(`{PAGE} >> role:button "Greeter settings"`)
 	app:frames(30)
-	expect(app:tree(PAGE)).to_contain('heading "Greeter"')
+	expect(app:text("#page-title[1]")).to_be("Greeter")
 	expect(app:tree(PAGE)).to_contain("Show the greeting")
 end)
 
@@ -322,7 +322,7 @@ test("a plugin's wallpaper is used from its own page, said on Appearance, and ta
 	expect((switch :: any).x > (name :: any).x + 300).to_be(true)
 	appearance_page(app)
 	expect(line(app, "From Parallax scenes.")).never.to_be("")
-	expect(app:count(`{NEW_CHAT} >> .settings-rule`)).to_be(0)
+	expect(app:count(`{NEW_CHAT} >> .settings-rule`)).to_be(1)
 	local words, select = box_of(app, NEW_CHAT, 'text "Wallpaper"'), box_of(app, NEW_CHAT, 'button "Wallpaper"')
 	expect((select :: any).x > (words :: any).x + 300).to_be(true)
 	expect(math.abs((select :: any).y - (words :: any).y) < 24).to_be(true)

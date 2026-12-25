@@ -448,7 +448,8 @@ fn a_reload_keeps_the_panel_where_it_was_scrolled() {
     app.frames(60);
     app.click("#shell-sidebar >> \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let tabs = |app: &mut TestApp| whole_tree(app).matches(" #panel-tab-tab").count();
     for n in 1..=9 {
@@ -897,7 +898,8 @@ fn a_panel_opening_and_closing_keeps_the_reading_place() {
     let mut trace = Vec::new();
     for (step, label) in [(0, "open"), (1, "close")] {
         let _ = step;
-        app.click("#titlebar >> role:button \"Panel\"");
+        assert!(app.host.run_command("shell.toggle_files"));
+        app.settle();
         for f in 1..=30 {
             std::thread::sleep(std::time::Duration::from_millis(16));
             app.frame();
@@ -1008,15 +1010,12 @@ const TWO_SESSIONS: &str = r#"{"state":"ready","here":"mac",
         {"id":"c2","title":"Write the docs","project":"atlas","device":"mac","updated":1,"created":1,"agent":"claude"}],
     "archived":[],"places":{"pinned":[],"sections":[]},"places_ready":true}"#;
 
-fn arrow(app: &mut TestApp, name: &str) -> String {
-    let tree = app.tree();
-    let line = tree
-        .lines()
-        .find(|l| l.contains(&format!("button \"{name}\"")))
-        .unwrap_or_else(|| panic!("no {name} button:\n{tree}"))
-        .trim();
-    let line = line.split_once(' ').filter(|_| line.starts_with('@')).map_or(line, |(_, rest)| rest);
-    line.replace(" focused", "")
+fn place(app: &TestApp) -> String {
+    let (_, at) = app.host.states().into_iter().find(|(n, _)| n.ends_with("::shell_route_path")).expect("the route");
+    match at {
+        Value::Str(s) => s.to_string(),
+        other => format!("{other:?}"),
+    }
 }
 
 #[test]
@@ -1030,23 +1029,26 @@ fn a_reload_keeps_the_history_behind_and_ahead() {
     app.frames(30);
     app.click("#shell-sidebar >> \"Fix the build\"");
     app.frames(30);
-    app.click("role:button \"Back\"");
+    assert!(app.host.run_command("shell.back"));
+    app.settle();
     app.frames(30);
-    let (back, forward) = (arrow(&mut app, "Back"), arrow(&mut app, "Forward"));
-    assert!(!back.contains("disabled") && !forward.contains("disabled"), "before the reload: {back} / {forward}");
+    let docs = place(&app);
     let _ = app.host.reload();
     app.frames(30);
     assert_eq!(app.error(), None, "the reload failed");
-    assert_eq!(arrow(&mut app, "Back"), back, "Back after the reload");
-    assert_eq!(arrow(&mut app, "Forward"), forward, "Forward after the reload");
-    app.click("role:button \"Forward\"");
-    app.frames(30);
-    assert!(arrow(&mut app, "Forward").contains("disabled"), "nothing ahead of the build: {}", arrow(&mut app, "Forward"));
-    app.click("role:button \"Back\"");
-    app.frames(30);
-    app.click("role:button \"Back\"");
-    app.frames(30);
-    assert!(arrow(&mut app, "Back").contains("disabled"), "where it opened is the first place: {}", arrow(&mut app, "Back"));
+    assert_eq!(place(&app), docs, "the same task after the reload");
+    let mut go = |command: &str| {
+        app.host.run_command(command);
+        app.frames(30);
+        place(&app)
+    };
+    let build = go("shell.forward");
+    assert_ne!(build, docs, "the build is ahead");
+    assert_eq!(go("shell.forward"), build, "nothing ahead of the build");
+    assert_eq!(go("shell.back"), docs, "the docs are behind it");
+    let first = go("shell.back");
+    assert_ne!(first, docs, "where it opened is behind the docs");
+    assert_eq!(go("shell.back"), first, "and is the first place");
 }
 
 #[test]

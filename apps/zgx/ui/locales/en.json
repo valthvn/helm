@@ -130,18 +130,18 @@
       "sending": "Sending…",
       "word": "{word}…",
       "words": {
-        "steering": "Steering",
         "thinking": "Thinking",
-        "charting": "Charting a course",
-        "sounding": "Sounding the depths",
-        "hoisting": "Hoisting sail",
-        "trimming": "Trimming the sails",
-        "tacking": "Tacking",
-        "rigging": "Rigging",
-        "anchoring": "Weighing anchor",
-        "navigating": "Navigating",
-        "lookout": "Keeping a lookout",
-        "stars": "Reading the stars"
+        "working": "Working",
+        "reading": "Reading the code",
+        "looking": "Looking around",
+        "sorting": "Sorting it out",
+        "following": "Following the thread",
+        "checking": "Checking",
+        "putting": "Putting it together",
+        "trying": "Trying something",
+        "comparing": "Comparing",
+        "noting": "Taking notes",
+        "almost": "Getting there"
       }
     },
     "badge": {
@@ -314,7 +314,7 @@
     },
     "look": {
       "accent": {
-        "default": "Theme default",
+        "default": "Helm’s own",
         "orange": "Orange",
         "amber": "Amber",
         "green": "Green",
@@ -512,9 +512,15 @@
         "yours": "Waiting for you",
         "finished": "Finished",
         "failed": "Failed",
-        "limited": "Out of quota"
+        "limited": "Out of quota",
+        "to_keep": "Ready to keep"
       },
-      "changed": "{added} lines added, {removed} removed"
+      "changed": "{added} lines added, {removed} removed",
+      "tally": {
+        "yours": "waiting",
+        "failed": "failed",
+        "limited": "out of quota"
+      }
     },
     "git": {
       "pull_request": "Pull request",
@@ -733,7 +739,7 @@
       "show_all_lines": "Show all {n} lines",
       "open_subagent": "Open subagent {title}",
       "subagent": "Subagent",
-      "worked_for": "Worked for {secs}s · {summary}",
+      "worked_for": "Worked for {time} · {summary}",
       "review": {
         "reviewing": "Reviewing…",
         "approved": "Auto-approved",
@@ -1285,15 +1291,6 @@
         "system": "System",
         "light": "Light",
         "dark": "Dark"
-      },
-      "theme": {
-        "light": "Light theme",
-        "dark": "Dark theme",
-        "one": "Theme",
-        "terms": "theme colors colours palette vscode dracula",
-        "more": "All themes",
-        "more_description": "Browse every theme, or import one from VS Code.",
-        "gallery": "Themes"
       },
       "accent": {
         "label": "Accent color",
@@ -2078,7 +2075,7 @@
         "listen": "Listen",
         "stop": "Stop",
         "shortcut": "Talk to Nemo",
-        "shortcut_description": "Hold to talk, let go to send. The microphone on Nemo's card does the same."
+        "shortcut_description": "Hold to talk, let go to send."
       },
       "language": {
         "ar": "Arabic",
@@ -2546,7 +2543,9 @@
         "shell_talk_to_nemo": "Hold to talk to Nemo",
         "shell_call_nemo": "Call Nemo or hang up",
         "shell_mute_nemo": "Mute or unmute the call",
-        "shell_focus_composer": "Focus composer"
+        "shell_focus_composer": "Focus composer",
+        "shell_back": "Back",
+        "shell_forward": "Forward"
       },
       "group": {
         "sessions": "Tasks",
@@ -2573,8 +2572,6 @@
       "theme": "Mode",
       "use_template": "Use template: {name}",
       "templates": "Templates",
-      "use_theme": "Use theme: {name}",
-      "themes": "Themes",
       "use": "Use",
       "recent_files": "Recent files",
       "files": "Files",
@@ -2764,7 +2761,7 @@
   "onboarding": {
     "skip_for_now": "Skip for now",
     "welcome": {
-      "title": "Welcome\naboard",
+      "title": "Welcome\nto Helm",
       "language": "Language",
       "lines": {
         "nemo": "Nemo is your captain: tell them what you want built, and they put coding agents to work.",
@@ -2935,7 +2932,7 @@
     },
     "composer": {
       "account_not_switched": "Couldn't switch accounts",
-      "placeholder": "Ask anything, @ to mention…",
+      "placeholder": "Ask for anything. @ files, / commands",
       "comments": "{n, plural, one {# comment} other {# comments}}",
       "edit_conflict": "The queued message changed meanwhile: your edit wasn't saved",
       "edit_not_saved": "Your edit wasn't saved",
@@ -3005,9 +3002,8 @@
     },
     "outcome": {
       "label": "What to do with this task's work",
-      "title": "Try the result, then decide.",
-      "one_file": "1 file changed (+{add} −{del}), apart from your project.",
-      "files": "{n} files changed (+{add} −{del}), apart from your project.",
+      "one_file": "1 file changed",
+      "files": "{n} files changed",
       "keep": "Keep",
       "keep_again": "Keep again",
       "change": "Change",
@@ -3030,7 +3026,9 @@
       "failed": {
         "title": "That didn't work. Nothing was lost."
       },
-      "title_paused": "Not finished, but you can already decide."
+      "title_paused": "Not finished, but you can already decide.",
+      "see": "See the code",
+      "apart": "In a copy of its own: your project hasn’t changed."
     },
     "nemo": {
       "brain": "Nemo's brain",
@@ -3041,7 +3039,7 @@
       "brain_next": "Nemo's next conversation will use it",
       "fresh": "New conversation",
       "placeholder": "Tell Nemo what you want done",
-      "hello": "Where are we heading?",
+      "hello": "What are we doing?",
       "what": "Say what you want done, in your own words. Nemo finds the project, puts agents to work and tells you when it's done.",
       "failed": "Couldn't open Nemo's conversation",
       "no_brain_title": "Nemo needs an agent to think with",
@@ -3844,59 +3842,6 @@
       "install": "Install",
       "unverified_body": "Helm can't confirm who made this. Install it only if you trust where it came from.",
       "unverified_body_from": "Helm can't confirm who made this. Install it only if you trust where it came from: {where}."
-    }
-  },
-  "themes": {
-    "page": {
-      "title": "Themes",
-      "description": "Colours for Helm. Your theme is worn with any template.",
-      "search": "Search themes",
-      "tabs": "Themes",
-      "all": "All",
-      "builtin": "Built in",
-      "from_templates": "From templates",
-      "yours": "Yours",
-      "import": "Import theme",
-      "hint": "A theme is only colours, so it works with any template, and it can't do anything else.",
-      "about": {
-        "default": "The default, light and dark",
-        "both": "Light and dark",
-        "light": "Light only",
-        "dark": "Dark only"
-      },
-      "byline": {
-        "builtin": "Built in",
-        "template": "From {name}",
-        "imported": "Imported"
-      },
-      "needs_fixing": "Something in this theme needs fixing.",
-      "in_use": "In use",
-      "for_light": "Light",
-      "for_dark": "Dark",
-      "use": "Use",
-      "couldnt_use": "Couldn't use the theme",
-      "use_light": "Use only for light",
-      "use_dark": "Use only for dark",
-      "show_template": "Show in Templates",
-      "more_for": "More for {name}",
-      "rename": "Rename",
-      "remove": "Remove",
-      "rename_title": "Rename theme",
-      "couldnt_rename": "Couldn't rename the theme",
-      "name": "Name",
-      "remove_title": "Remove this theme?",
-      "remove_body": "It's removed from Yours. Wherever it's in use, the default comes back.",
-      "none_yours": "None of yours yet",
-      "none_yours_body": "Import a VS Code colour theme: its .json file, or an extension's folder. You can drop one on this page too.",
-      "none_templates": "No template brings a theme",
-      "none_templates_body": "When a template has colours of its own, they show here, to use with any template.",
-      "choose_source": "Choose Theme",
-      "vscode_theme": "VS Code theme",
-      "drop": "Drop to import",
-      "import_failed": "This theme couldn't be imported",
-      "skipped": "Some of its themes didn't import: {names}",
-      "imported_toast": "{count, plural, one {Theme imported} other {# themes imported}}",
-      "imported_body": "It's under Yours."
     }
   }
 }

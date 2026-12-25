@@ -5,13 +5,14 @@ local api = require("@account/nemo")
 local control = require("@ds/control")
 local Captain = require("@ds/captain").Captain
 local locale = require("@ds/locale")
+local Rule = require("@ds/dots").Rule
 local route = require("@app/screens/shell/route")
 
 local M = {}
 
 -- How tall the column is, which decides how large the portrait can be.
 M.room = ui.state("shell_nemo_room", 800)
-local LARGE, MEDIUM, SMALL = 148, 96, 56
+local LARGE, MEDIUM, SMALL = 168, 112, 64
 
 local function side(): number
 	local h = M.room:get()
@@ -65,18 +66,23 @@ local function Answers(): Node
 		ui.show(function(): boolean
 			local ask = asked()
 			return ask ~= nil and ask.what == "discard"
-		end, ds.Button { ui.t("shell.nemo.yes"), id = "nemo-yes", tone = "danger", size = "sm", on_click = allow }, ds.Button {
+		end, ds.Button { ui.t("shell.nemo.yes"), id = "nemo-yes", tone = "danger", size = "md", on_click = allow }, ds.Button {
 			ui.t("shell.nemo.yes"),
 			id = "nemo-yes",
 			tone = "primary",
-			size = "sm",
+			size = "md",
 			on_click = allow,
 		}),
-		ds.Button { ui.t("shell.nemo.see"), id = "nemo-see", tone = "secondary", size = "sm", on_click = open },
+		ds.Button { ui.t("shell.nemo.see"), id = "nemo-see", tone = "secondary", size = "md", on_click = open },
 	}
 end
 
-function M.Card(): Node
+-- `quiet`: where the page is about something else, only their face, until they ask something or a call is on.
+function M.Card(props: { quiet: boolean? }?): Node
+	local quiet = props ~= nil and props.quiet == true
+	local function talks(): boolean
+		return not quiet or asked() ~= nil or require("@app/screens/shell/call").on:get()
+	end
 	local function here(): boolean
 		return route.is_nemo(route.chat:get().session)
 	end
@@ -84,9 +90,8 @@ function M.Card(): Node
 		id = "nemo-head",
 		w_full = true,
 		shrink = 0,
-		gap = "$space.2",
+		gap = "$space.3",
 		px = "$space.1",
-		pb = "$space.2",
 		ui.column {
 			id = "nemo-card",
 			role = "button",
@@ -109,7 +114,7 @@ function M.Card(): Node
 				return nil
 			end,
 			M.Portrait { size = side },
-			ui.text {
+			ui.show(talks, ui.text {
 				says,
 				id = "nemo-says",
 				literal = true,
@@ -118,17 +123,14 @@ function M.Card(): Node
 				px = "$space.1",
 				wrap = true,
 				lines = 3,
-				text_size = "$font.size.md",
+				text_size = "$zeron.list.text",
 				line_height = "$font.line.md",
-				weight = function(): string
-					return if asked() or here() then "$font.weight.medium" else "$font.weight.regular"
-				end,
 				color = function(): string
 					return if asked() or here() then "$text.primary" else "$text.secondary"
 				end,
-			},
+			}),
 		},
-		ui.row {
+		ui.show(talks, ui.row {
 			w_full = true,
 			px = "$space.1",
 			gap = "$space.2",
@@ -137,10 +139,11 @@ function M.Card(): Node
 			ui.show(function(): boolean
 				return asked() ~= nil
 			end, Answers, function(): Node
-				return ds.Button { ui.t("shell.nemo.write"), id = "nemo-write", tone = "secondary", size = "sm", on_click = open }
+				return ds.Button { ui.t("shell.nemo.write"), id = "nemo-write", tone = "secondary", size = "md", on_click = open }
 			end),
 			require("@app/screens/shell/call").Buttons(),
-		},
+		}),
+		Rule(),
 	}
 end
 

@@ -1,4 +1,4 @@
-local Dots = require("@self/dots").Dots
+local dots = require("@self/dots")
 local locale = require("@self/locale")
 local Links = require("@ds/links")
 local Icon = require("@self/icon")
@@ -20,18 +20,21 @@ local M = {}
 
 local MIN_TEXT = 180
 local CHEVRON = 14
+local RULE = 4
 local SEARCH_INK = 1.5
 
-M.TEXT_INSET = 17
+M.TEXT_INSET = 16
 
 function M.inset(pad: number?): any
-	return ui.raw(M.TEXT_INSET - (pad or 0), "a row's 16 inset, past the card's 1 edge")
+	return ui.raw(M.TEXT_INSET - (pad or 0), "a row's inset")
 end
 
 export type PageProps = {
 	title: control.Live<string> | Message,
 	description: (control.Live<string> | Message)?,
 	trail: Node?,
+	-- A page inside the open one: it says its own title.
+	inner: boolean?,
 	trail_top: boolean?,
 	aside: Node?,
 	aside_w: number?,
@@ -40,6 +43,9 @@ export type PageProps = {
 }
 
 local ASIDE = 180
+
+-- Set by a window whose top line says the open page's title.
+M.said_above = false
 
 function M.Page(props: PageProps): Node
 	local children: { any } = {}
@@ -82,21 +88,22 @@ function M.Page(props: PageProps): Node
 	else
 		body = groups
 	end
+	local said = M.said_above and not props.inner
 	return ui.column {
 		w_full = true,
 		max_w = ui.theme.get("zeron.settings.measure") :: number?,
 		gap = "$space.6",
-		ui.row {
+		if said and not props.description and not props.trail then nil else ui.row {
 			px = M.inset(),
 			gap = "$space.3",
-			items = "end",
+			items = if said then "center" else "end",
 			flex_wrap = true,
 			ui.column {
 				grow = 1,
 				basis = 0,
 				min_w = MIN_TEXT,
 				gap = "$space.1",
-				ui.text { props.title, literal = true, heading = 1, text_size = "$font.size.xl", line_height = "$font.line.xl", weight = "$font.weight.semibold", color = "$text.primary" },
+				if said then nil else ui.text { props.title, literal = true, heading = 1, text_size = "$font.size.xl", line_height = "$font.line.xl", weight = "$font.weight.semibold", color = "$text.primary" },
 				if props.description
 					then ui.text { props.description, literal = true, text_size = "$font.size.md", line_height = 20, color = "$text.secondary", wrap = true }
 					else nil,
@@ -148,16 +155,21 @@ end
 function M.Rule(): Node
 	return ui.div {
 		class = "settings-rule",
-		h = 1,
+		h = RULE,
 		w_full = true,
 		shrink = 0,
-		bg = "$zeron.settings.rule",
+		px = M.inset(),
 		aria_hidden = true,
+		dots.Rule(),
 	}
 end
 
+-- A row there only at times: it brings the rule before it, so that none is left doubled without it.
+local later: { [Node]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 function M.Later(on: () -> boolean, row: Node): Node
-	return ui.show(on, ui.column { w_full = true, M.Rule(), row })
+	local node = ui.show(on, ui.column { w_full = true, M.Rule(), row })
+	later[node] = true
+	return node
 end
 
 export type GroupProps = { [number]: Child }
@@ -166,19 +178,15 @@ function M.Group(props: GroupProps): Node
 	local items: { any } = {}
 	local n = 0
 	for _, c in ipairs(props :: any) do
-		if n > 0 then
+		if n > 0 and not later[c :: any] then
 			table.insert(items, M.Rule())
 		end
 		table.insert(items, c)
 		n += 1
 	end
+	table.insert(items, M.Rule())
 	return ui.column {
 		w_full = true,
-		rounded = "$radius.xl",
-		bg = material.pick("$zeron.settings.tint", "$zeron.settings.card"),
-		border = 1,
-		border_color = "$zeron.settings.edge",
-		overflow = "hidden",
 		table.unpack(items),
 	}
 end
@@ -213,11 +221,6 @@ function M.Each(list: State<{ any }>, row: (item: any, i: number, now: State<any
 		end,
 		ui.column {
 			w_full = true,
-			rounded = "$radius.xl",
-			bg = material.pick("$zeron.settings.tint", "$zeron.settings.card"),
-			border = 1,
-			border_color = "$zeron.settings.edge",
-			overflow = "hidden",
 			ui.each(list, function(item: any, i: number, now: State<any>): Node
 				return ui.column {
 					w_full = true,
@@ -298,18 +301,13 @@ function M.EachList(list: State<{ any }>, row: (item: any, i: State<number>, now
 		end,
 		ui.column {
 			w_full = true,
-			rounded = "$radius.xl",
-			bg = "$zeron.settings.card",
-			border = 1,
-			border_color = "$zeron.settings.edge",
-			overflow = "hidden",
 			ui.list {
 				data = unique,
 				key = opts.key,
 				heights = function(): { number }
 					local out: { number } = {}
 					for i, item in unique:get() do
-						out[i] = opts.height(item) + (if i > 1 then 1 else 0)
+						out[i] = opts.height(item) + (if i > 1 then RULE else 0)
 					end
 					return out
 				end,
@@ -580,17 +578,18 @@ function M.Nav(props: NavProps): Node
 				focusable = true,
 				cursor = "pointer",
 				w_full = true,
-				h = "$zeron.menu.row",
-				pl = if item.inner then "$space.5" else "$space.2",
+				h = ui.raw(34, "as the tasks' rows"),
+				pl = if item.inner then "$space.6" else "$space.3",
 				gap = "$space.2",
 				items = "center",
 				rounded = "$radius.md",
+				relative = true,
 				overflow = "hidden",
 				bg = function()
 					return if on() then "$zeron.selected.flat.bg" else "#00000000"
 				end,
 				color = function()
-					return if on() or item.open then "$text.primary" else "$text.secondary"
+					return if item.inner and not on() then "$text.secondary" else "$text.primary"
 				end,
 				hover = { color = "$text.primary" },
 				focus = { outline = "$zeron.focus.width", outline_color = "$zeron.focus.ring", outline_offset = -2 },
@@ -612,8 +611,8 @@ function M.Nav(props: NavProps): Node
 					}
 					elseif item.icon then ui.div { shrink = 0, y = -0.5, Icon { name = item.icon, size = 16 } }
 					else nil,
-				ui.text { item.label or "", literal = true, shrink = 0, text_size = "$font.size.md" },
-				ui.show(on, Dots { from = { 1, 0.5 }, reach = { 1, 1.4 }, ink = "$text.tertiary", grow = 1, h = 24, min_w = 0 }),
+				ui.text { item.label or "", literal = true, shrink = 0, text_size = "$zeron.list.text" },
+				ui.show(on, dots.Dots { class = "settings-shade", absolute = true, right = 0, top = 0, bottom = 0, w = "43%", from = { 1, 0.5 }, reach = { 1, 100 }, most = 0.75 }),
 			}
 		end
 	end
@@ -688,7 +687,7 @@ function M.Nav(props: NavProps): Node
 		w = if width
 			then function(): number
 				local w = math.clamp(width:get(), lo, hi)
-				return if props.card then ui.raw(math.max(w - 2, 0), "inside the settings card's 1-point edge") else w
+				return w
 			end
 			else props.w or 200,
 		h_full = true,
@@ -697,7 +696,7 @@ function M.Nav(props: NavProps): Node
 		relative = true,
 		px = "$space.2",
 		pb = "$space.2",
-		pt = if props.top then ui.raw(props.top + (ui.theme.get("space.2") :: number), "the title bar's strip over the rows, then the list's own inset") else "$space.2",
+		pt = if props.card then 0 elseif props.top then ui.raw(props.top + (ui.theme.get("space.2") :: number), "the title bar's strip over the rows, then the list's own inset") else "$space.2",
 		gap = "$zeron.list.gap",
 		ui.div {
 			absolute = true,
@@ -713,8 +712,9 @@ function M.Nav(props: NavProps): Node
 				return if props.card then "#00000000" else "$border.subtle"
 			end,
 		},
-		if #leads > 0 then ui.column { w_full = true, gap = "$zeron.list.gap", table.unpack(leads) } else nil,
-		props.head,
+		if props.card then dots.Rule { standing = true, absolute = true, right = 0, top = 0, bottom = 0 } else nil,
+		if #leads > 0 then ui.column { w_full = true, gap = if props.card then "$space.2" else "$zeron.list.gap", table.unpack(leads) } else nil,
+		if props.head then ui.div { w_full = true, shrink = 0, pt = if props.card then "$space.2" else 0, props.head } else nil,
 		if props.hide_rows
 			then ui.show(function(): boolean
 				return not (props.hide_rows :: () -> boolean)()
@@ -758,6 +758,8 @@ export type CatalogProps = {
 	title: string | Message,
 	description: (string | Message)?,
 	trail: Node?,
+	-- A page inside the open one: it says its own title.
+	inner: boolean?,
 	trail_top: boolean?,
 	search: { value: State<string>, placeholder: string | Message },
 	tabs: { value: State<string>, label: string | Message, options: { any } },
@@ -869,11 +871,6 @@ function M.Catalog(props: CatalogProps): Node
 		return ui.column {
 			id = "catalog-card",
 			w_full = true,
-			rounded = "$radius.xl",
-			bg = material.pick("$zeron.settings.tint", "$zeron.settings.card"),
-			border = 1,
-			border_color = "$zeron.settings.edge",
-			overflow = "hidden",
 			search,
 			M.Rule(),
 			ui.presence(function(): string

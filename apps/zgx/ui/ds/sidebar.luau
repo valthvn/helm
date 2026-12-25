@@ -11,7 +11,9 @@ local Switch = require("@self/switch")
 local Glass = require("@self/glass")
 local Menu = require("@self/menu")
 local icon_button = require("@self/icon_button")
-local Dots = require("@self/dots").Dots
+local dots = require("@self/dots")
+local SidebarIcon = require("@self/sidebar_icon")
+local Dots = dots.Dots
 local IconButton = icon_button.IconButton
 local ToggleButton = require("@self/toggle_button")
 local ContextMenu = require("@self/context_menu")
@@ -89,12 +91,12 @@ export type Props = {
 	on_reset: (() -> ())?,
 	selected: State<string?>,
 	pinned: Live<{ Session }>?,
-	card: boolean?,
 	projects: Live<{ Project }>,
 	user: Live<User>?,
 	top: (number | () -> number)?,
 	on_new: ((project: string?, device: string?) -> ())?,
 	on_search: (() -> ())?,
+	on_toggle: (() -> ())?,
 	pages: State<{ any }>?,
 	on_page: ((page: any) -> ())?,
 	on_archive: ((id: string) -> ())?,
@@ -127,10 +129,11 @@ export type Props = {
 	project_menu: ((id: string) -> { ContextMenu.Entry }?)?,
 }
 
-local WIDE, PAD, SLOT = 256, 8, 30
+local WIDE, PAD, SLOT = 256, 8, SessionRow.SLOT
 local MIN_W, MAX_W = 242, 400
-local TALL = 46
+local TALL = SessionRow.TALL
 local TITLE = 24
+local GROUP_GAP = 6
 local OPTICAL = -0.5
 local FLY_ROW = WIDE - PAD * 2
 local UNKNOWN = "Unknown device"
@@ -248,7 +251,8 @@ type Place = { wide: boolean?, on_pick: (() -> ())?, list: string?, list_now: ((
 type Group = {
 	key: string,
 	name: string | () -> string,
-	tile: (hidden: () -> boolean, sessions: Sessions?) -> Node,
+	-- `plain`: as a line of the list draws it, with no frame.
+	tile: (hidden: () -> boolean, sessions: Sessions?, plain: boolean?) -> Node,
 	sessions: Sessions,
 	new_in: boolean?,
 	project: string?,
@@ -712,12 +716,6 @@ return ui.component(function(props: Props): Node
 			end
 		end
 	end)
-	local function by_now(): Organize
-		return SessionRow.organize_key(organize:get())
-	end
-	local function by_peek(): Organize
-		return SessionRow.organize_key(organize:peek())
-	end
 	local function act_now(): boolean
 		return props.activity ~= nil and props.activity:get() == true
 	end
@@ -774,6 +772,23 @@ return ui.component(function(props: Props): Node
 		end
 		return out
 	end)
+	-- One computer alone needs no line of its own between a project and its tasks.
+	local function one_device(): boolean
+		return #index:get().devices <= 1
+	end
+	local function by_of(v: any): Organize
+		local levels = SessionRow.levels(v)
+		if #levels == 2 and one_device() then
+			levels = { "project" }
+		end
+		return SessionRow.organize_key(levels)
+	end
+	local function by_now(): Organize
+		return by_of(organize:get())
+	end
+	local function by_peek(): Organize
+		return by_of(organize:peek())
+	end
 	local function project_of(id: string): Project?
 		local all = index:get()
 		local stored = all.archived[id]
@@ -854,7 +869,7 @@ return ui.component(function(props: Props): Node
 	end
 	local function detail(s: Session, by: Organize): string
 		local p = project_of(s.id)
-		return SessionRow.detail(if p then p.name else nil, s.device, s.branch, by, details.location:get(), details.branch:get(), SessionRow.about(s))
+		return SessionRow.detail(if p then p.name else nil, if one_device() then nil else s.device, s.branch, by, details.location:get(), details.branch:get(), SessionRow.about(s))
 	end
 	local function session_h(s: Session, by: Organize): number
 		if compact:get() or detail(s, by) == "" then
@@ -1269,8 +1284,11 @@ return ui.component(function(props: Props): Node
 			})),
 			label(function(): string
 				return cur().title
-			end, strong, nil, nil, nil, true)
+			end, strong, "$font.weight.regular", nil, "$text.primary", true)
 		)
+		local function shaded(): boolean
+			return is_open() and not editing() and not (hovered:get() and not in_flyout)
+		end
 		local function tiled(): string?
 			if not details.project_icon:get() or SessionRow.groups_by(by_here:get(), "project") then
 				return nil
@@ -1279,7 +1297,7 @@ return ui.component(function(props: Props): Node
 			return if p then p.id else nil
 		end
 		title = ui.row {
-			grow = 1,
+			shrink = 1,
 			min_w = 0,
 			gap = "$zeron.space.tight",
 			items = "center",
@@ -1302,7 +1320,10 @@ return ui.component(function(props: Props): Node
 		}
 		title = ui.row {
 			class = "session-title",
-			grow = 1,
+			grow = function(): number
+				return if editing() then 1 else 0
+			end,
+			shrink = 1,
 			min_w = 0,
 			gap = "$zeron.space.tight",
 			items = "center",
@@ -1310,9 +1331,6 @@ return ui.component(function(props: Props): Node
 				return details.harness:get()
 			end, ui.div { shrink = 0, y = OPTICAL, agent(s, strong, cur) }),
 			title,
-			ui.show(function(): boolean
-				return is_open() and not editing() and not hovered:get()
-			end, Dots { class = "session-shade", from = { 1, 0.5 }, reach = { 1, 1.4 }, ink = "$text.tertiary", grow = 1, h = SLOT - 6, min_w = 0 }),
 		}
 		local body = row {
 			class = "session-row",
@@ -1351,34 +1369,75 @@ return ui.component(function(props: Props): Node
 				gap = "$zeron.space.hair",
 				line(
 					title,
-					if s.pr then ui.show(details.pr, pr_badge(s.pr)) else nil,
-					subagents_pill(function(): number
-						return cur().subagents or 0
-					end),
-					SessionRow.Corner {
-						cur = cur,
-						hovered = hovered,
-						jump = jump,
-						standing = SessionRow.tally(cur),
-						action = ui.show(
-							function(): boolean
-								return on_shelf:get()
-							end,
-							function(): Node
-								return corner("ds.sidebar.unarchive", "inbox", function()
-									if props.on_unarchive then
-										props.on_unarchive(s.id)
-									end
-								end)
-							end,
-							function(): Node
-								return corner("ds.sidebar.archive", "archive-minimalistic", function()
-									if props.on_archive then
-										props.on_archive(s.id)
-									end
-								end)
-							end
-						),
+					ui.row {
+						grow = function(): number
+							return if editing() then 0 else 1
+						end,
+						shrink = 0,
+						h_full = true,
+						relative = true,
+						gap = "$space.2",
+						items = "center",
+						justify = "end",
+						ui.show(shaded, ui.div {
+							absolute = true,
+							left = 0,
+							right = ui.raw(-8, "past the line's own inset, to its end"),
+							top = 0,
+							bottom = 0,
+							overflow = "hidden",
+							Dots {
+								class = "session-shade",
+								absolute = true,
+								right = 0,
+								top = 0,
+								bottom = 0,
+								w = function(): number
+									return ui.raw((room() - PAD * 2) / 2, "half the line, from its end")
+								end,
+								from = { 1, 0.5 },
+								reach = { 1, 100 },
+								most = 0.75,
+							},
+						}),
+						if s.pr then ui.show(details.pr, pr_badge(s.pr)) else nil,
+						subagents_pill(function(): number
+							return cur().subagents or 0
+						end),
+						SessionRow.Corner {
+							cur = cur,
+							hovered = hovered,
+							jump = jump,
+							standing = ui.div {
+								px = function(): any
+									return if shaded() then "$zeron.space.tight" else 0
+								end,
+								rounded = "$radius.sm",
+								bg = function(): string
+									return if shaded() then "$zeron.window" else "#00000000"
+								end,
+								SessionRow.tally(cur),
+							},
+							action = ui.show(
+								function(): boolean
+									return on_shelf:get()
+								end,
+								function(): Node
+									return corner("ds.sidebar.unarchive", "inbox", function()
+										if props.on_unarchive then
+											props.on_unarchive(s.id)
+										end
+									end)
+								end,
+								function(): Node
+									return corner("ds.sidebar.archive", "archive-minimalistic", function()
+										if props.on_archive then
+											props.on_archive(s.id)
+										end
+									end)
+								end
+							),
+						}
 					}
 				),
 				ui.div { mt = ui.raw(-8, "up a row's inset, under the title"), second },
@@ -1702,18 +1761,21 @@ return ui.component(function(props: Props): Node
 						shows_tile = function(): boolean
 							return details.project_icon:get()
 						end,
-						tile = function(hidden: () -> boolean, live: Sessions?): Node
+						tile = function(hidden: () -> boolean, live: Sessions?, plain: boolean?): Node
+							local function framed(inside: Node, src: any?, emoji: any?): Node
+								return group_tile(QUIET, inside, live or own, hidden, src, emoji, p.id)
+							end
 							if p.icon then
-								return group_tile(QUIET, Icon { name = p.icon, size = 12 }, live or own, hidden)
+								return if plain then SessionRow.glyph(p.icon) else framed(Icon { name = p.icon, size = 12 })
 							end
 							local _, src, emoji = look(p)
 							return ui.presence(function(): string
 								return if src() or emoji() then "own" else "folder"
 							end, function(kind: string): Node
-								if kind == "folder" then
-									return group_tile(QUIET, Icon { name = "folder", size = 14 }, live or own, hidden, nil, nil, p.id)
+								if kind == "own" then
+									return if plain then SessionRow.tile(ui.div {}, nil, src :: any, emoji :: any, p.id) else framed(ui.div {}, src, emoji)
 								end
-								return group_tile(QUIET, ui.div {}, live or own, hidden, src, emoji, p.id)
+								return if plain then ui.div { class = "project-icon", SessionRow.glyph("folder") } else framed(Icon { name = "folder", size = 14 })
 							end)
 						end,
 					})
@@ -1750,7 +1812,10 @@ return ui.component(function(props: Props): Node
 						project = if in_project then (outer :: Group).project else nil,
 						project_name = if in_project then (outer :: Group).name :: string else nil,
 						sessions = on,
-						tile = function(hidden: () -> boolean, live: Sessions?): Node
+						tile = function(hidden: () -> boolean, live: Sessions?, plain: boolean?): Node
+							if plain then
+								return SessionRow.glyph(if d == ix.here then "laptop" else "remote-server")
+							end
 							return group_tile(QUIET, Icon { name = if d == ix.here then "laptop" else "remote-server", size = 12 }, live or on, hidden)
 						end,
 					})
@@ -1893,17 +1958,50 @@ return ui.component(function(props: Props): Node
 		}, tall
 	end
 
-	local bar: Node? = nil
-	if not is_island then
-		bar = ui.row {
+	local near, bar_focus, view_open = ui.use_state(false), ui.use_state(false), ui.use_state(false)
+	local function title_line(view_menu: Node): Node
+		return ui.row {
 			id = "sidebar-bar",
 			w_full = true,
-			h = SLOT,
+			h = if props.top then props.top else SLOT,
 			shrink = 0,
-			pl = "$space.2",
+			pl = function(): number
+				return ui.raw(math.max(TitleBar.start() - PAD, 8), "level with its rows, or past the window's own buttons")
+			end,
+			pr = "$zeron.space.tight",
 			gap = "$zeron.list.gap",
 			items = "center",
+			window_drag = props.top ~= nil,
 			ui.text { "helm", literal = true, grow = 1, min_w = 0, text_size = "$font.size.lg", weight = "$font.weight.bold", color = "$text.primary" },
+			-- What is needed less often shows when the pointer comes near.
+			ui.row {
+				gap = "$zeron.list.gap",
+				items = "center",
+				opacity = motion.tween(ui.computed(function(): number
+					return if near:get() or bar_focus:get() or view_open:get() then 1 else 0
+				end), { duration = 120 }),
+				on_focus = function()
+					bar_focus:set(true)
+				end,
+				on_blur = function()
+					bar_focus:set(false)
+				end,
+				view_menu,
+				if props.on_toggle
+					then icon_button.IconButton {
+						id = "sidebar-toggle",
+						label = locale.t("ds.title_bar.toggle_sidebar"),
+						tooltip = `{locale.s("ds.title_bar.toggle_sidebar")} {ui.shortcut_text("cmd+b")}`,
+						on_click = props.on_toggle,
+						SidebarIcon {
+							open = ui.computed(function(): boolean
+								return not collapsed:get()
+							end) :: any,
+							size = 16,
+						},
+					}
+					else nil,
+			},
 			icon_button.IconButton {
 				icon = "search",
 				label = locale.t("ds.sidebar.search"),
@@ -1928,7 +2026,7 @@ return ui.component(function(props: Props): Node
 		w_full = true,
 		gap = "$zeron.list.gap",
 		shrink = 0,
-		if bar then nil else row {
+		if not is_island then nil else row {
 			name = function(): string
 				return locale.s("ds.sidebar.new_chat")
 			end,
@@ -1942,7 +2040,7 @@ return ui.component(function(props: Props): Node
 				end
 			end,
 		},
-		if bar then nil else row {
+		if not is_island then nil else row {
 			name = function(): string
 				return locale.s("ds.sidebar.search")
 			end,
@@ -2582,9 +2680,14 @@ return ui.component(function(props: Props): Node
 		end
 		local gf = fold.groups()
 		local count = if by == "none" then #listed(gs[1].sessions) else #gs + #empties
-		add({ kind = "title", key = "title:groups", place = "regular", chain = {}, title = title, n = count, fold = fold.groups, open = fold.groups_open, base = title_h })
-		if gf.present then
-			local base = { gf }
+		local shelf: { Session } = if props.archived and details.archived and details.archived:get()
+			then follow(props.archived, {} :: { Session })
+			else {}
+		-- The projects alone need no title over them.
+		local alone = #pins == 0 and #p.sections == 0 and #shelf == 0 and d == nil
+		if not alone then add({ kind = "title", key = "title:groups", place = "regular", chain = {}, title = title, n = count, fold = fold.groups, open = fold.groups_open, base = title_h }) end
+		if alone or gf.present then
+			local base: { Fold } = if alone then {} else { gf }
 			local function emit_group(g: Group, chain: { Fold }, only_peeks: boolean, outer: (() -> number)?)
 				local f = fold.group(g.key)
 				add({ kind = "group", key = `group:{g.key}`, place = "regular", chain = chain, g = g, trunk = outer, base = function(): number
@@ -2676,7 +2779,7 @@ return ui.component(function(props: Props): Node
 				local xf = if past > 0 then fold.more(g.key) else nil
 				local paged = past > 0 and open_now
 				local shown = folding(base, f)
-				sessions_rows(g.key, all, by, inside, "regular", trunk, function(sess: Session): { Fold }?
+				sessions_rows(g.key, all, by, inside, "regular", outer, function(sess: Session): { Fold }?
 					local c = shown(sess)
 					if only_peeks and not peeks(sess) then
 						return nil
@@ -2695,12 +2798,17 @@ return ui.component(function(props: Props): Node
 					return nil
 				end, paged)
 				if paged then
-					add({ kind = "pager", key = `more:{g.key}`, place = "regular", chain = inside, g = g, n = past, trunk = trunk, last = true, base = function(): number
+					add({ kind = "pager", key = `more:{g.key}`, place = "regular", chain = inside, g = g, n = past, trunk = outer, last = true, base = function(): number
 						return SLOT + gap_after
 					end })
 				end
 			end
-			for _, g in gs do
+			for i, g in gs do
+				if i > 1 then
+					add({ kind = "space", key = `space:before:{g.key}`, place = "regular", chain = base, base = function(): number
+						return GROUP_GAP
+					end })
+				end
 				if by == "none" then
 					sessions_rows(g.key, listed(g.sessions), by, base, "regular")
 				else
@@ -2713,16 +2821,14 @@ return ui.component(function(props: Props): Node
 					return TITLE + gap_after
 				end })
 				if ef.present then
-					local inner = { gf, ef }
+					local inner = table.clone(base)
+					table.insert(inner, ef)
 					for _, g in empties do
 						emit_group(g, inner, false, nil)
 					end
 				end
 			end
 		end
-		local shelf: { Session } = if props.archived and details.archived and details.archived:get()
-			then follow(props.archived, {} :: { Session })
-			else {}
 		if #shelf > 0 then
 			local af = fold.archived()
 			add({ kind = "title", key = "title:archived", place = "archived", chain = {}, title = "ds.sidebar.archived", n = #shelf, fold = fold.archived, open = fold.archived_open, base = title_h })
@@ -3055,7 +3161,7 @@ return ui.component(function(props: Props): Node
 			provide = if g.project then { project = g.project } else nil,
 			name = name,
 			hovered = hovered,
-			lead = g.tile(hidden, sessions),
+			lead = g.tile(hidden, sessions, true),
 			leads = g.shows_tile,
 			indent = if tree_of
 				then function(): number
@@ -3063,19 +3169,9 @@ return ui.component(function(props: Props): Node
 					return if t then gutter(t) else 0
 				end
 				else nil,
-			words = SessionRow.header_words(
-				name,
-				function(): string
-					return tostring(#sessions())
-				end,
-				hidden,
-				if g.new_in then new_corner(g, now) else nil,
-				if g.new_in
-					then function(): boolean
-						return hovered:get()
-					end
-					else nil
-			),
+			words = SessionRow.header_words(name, function(): status.Shape?
+				return if hidden() then SessionRow.pressing_shape(sessions() :: any) else nil
+			end, if g.new_in then new_corner(g, now) else nil),
 			on_click = function()
 				fold.set(fold.group(g.key), not open:peek())
 			end,
@@ -3874,7 +3970,7 @@ fn layer(input:LayerInput)->vec4<f32> {
 			ToggleButton {
 				on = on,
 				label = locale.s("ds.sidebar.settings"),
-				icon = "settings",
+				icon = "sliders",
 				tone = "quiet",
 				w = SLOT,
 				h = SLOT,
@@ -4069,7 +4165,6 @@ fn layer(input:LayerInput)->vec4<f32> {
 			end)
 			renaming:set(id)
 		end
-		local view_open = ui.use_state(false)
 		local SHOW: { { key: string, label: string, icon: Icon.Name } } = {
 			{ key = "branch", label = "ds.sidebar.view.branch", icon = "git-branch" },
 			{ key = "pr", label = "ds.sidebar.view.pr", icon = "pull-request" },
@@ -4103,7 +4198,7 @@ fn layer(input:LayerInput)->vec4<f32> {
 			open = view_open,
 			anchor = view_trigger,
 			label = locale.t("ds.sidebar.view.options"),
-			placement = if props.card then { side = "bottom", align = "start", offset = 4 } else { side = "right", align = "start", offset = PAD + 4 },
+			placement = { side = "bottom", align = "start", offset = 4 },
 			w = "$zeron.menu.width",
 			p = 0,
 			gap = 0,
@@ -4436,18 +4531,10 @@ fn layer(input:LayerInput)->vec4<f32> {
 				end
 			end)
 		end
-		local function top_inset(): number
-			local t = props.top
-			if type(t) == "function" then
-				return t()
-			end
-			return t or 0
-		end
-		local top_prop: any = if type(props.top) == "function" then props.top else (props.top or 0)
 		local body: { [any]: any } = {
 			id = if is_island then nil else "sidebar-content",
 			w = function(): number
-				return if props.card then ui.raw(math.max(room() - 2, 0), "the sidebar's width inside its card's 1-point edge") else room()
+				return room()
 			end,
 			on_mount = function(el: any)
 				body_el = el
@@ -4458,18 +4545,18 @@ fn layer(input:LayerInput)->vec4<f32> {
 			h_full = true,
 			shrink = 0,
 			px = ui.raw(PAD, "its inset, counted in its rows' widths"),
-			pt = if props.card
-				then ui.raw(PAD, "the card's own inset")
-				else function(): number
-					return ui.raw(top_inset() + 4, "the title bar's strip over it, then its own inset")
-				end,
+			pt = if is_island then ui.raw(PAD, "its own inset") else nil,
 			gap = "$space.2",
 		}
-		table.insert(body, bar :: Node)
+		if not is_island then
+			table.insert(body, title_line(view_menu))
+		end
 		if props.head then
 			table.insert(body, props.head)
 		end
-		table.insert(body, top)
+		if is_island then
+			table.insert(body, top)
+		end
 		if props.notice then
 			table.insert(body, props.notice)
 		end
@@ -4496,6 +4583,9 @@ fn layer(input:LayerInput)->vec4<f32> {
 			middle,
 		})
 		local feet: { any } = {}
+		if not is_island then
+			table.insert(feet, top)
+		end
 		if props.tip then
 			table.insert(feet, props.tip)
 		end
@@ -4557,9 +4647,7 @@ fn layer(input:LayerInput)->vec4<f32> {
 		end, resize.drag)
 		local root = ui.column {
 			id = if is_island then "rail" else nil,
-			w = if props.card
-				then "100%" :: any
-				else card_w,
+			w = card_w,
 			hidden = function(): boolean
 				return collapsed:get() and shown_w:get() <= 0
 			end,
@@ -4567,92 +4655,23 @@ fn layer(input:LayerInput)->vec4<f32> {
 			shrink = 0,
 			overflow = "hidden",
 			relative = true,
-			if props.card
-				then ui.div {
-					absolute = true,
-					left = 0,
-					right = 0,
-					top = top_prop,
-					bottom = 5,
-					overflow = "hidden",
-					rounded = "$zeron.inset.radius",
-					bg = "$zeron.inset.bg",
-					border = 1,
-					border_color = "$zeron.inset.edge",
-					ui.column(body),
-				}
-				else ui.column(body),
-			if props.top
-				then ui.div {
-					id = "sidebar-drag",
-					absolute = true,
-					left = 0,
-					right = 0,
-					top = 0,
-					h = top_prop,
-					window_drag = true,
-				}
-				else ui.div {},
-			ui.div {
-				absolute = true,
-				left = function(): number
-					if props.card then
-						return ui.raw(TitleBar.controls_end() - 10 + 8 - 5, "past the title bar's controls, by its group gap")
-					end
-					local button = (ui.theme.get("zeron.icon_button.md") :: number?) or 24
-					return room() - PAD - button
-				end,
-				top = if props.top
-					then function(): number
-						return TitleBar.middle() - 12
-					end
-					else PAD,
-				opacity = shown_wide,
-				pointer_events = function()
-					return if collapsed:get() then "none" else "auto"
-				end,
-				view_menu,
-			},
-			if props.card
-				then nil
-				else ui.div {
-					absolute = true,
-					right = 0,
-					top = 0,
-					bottom = 0,
-					w = 1,
-					pointer_events = "none",
-					bg = "$border.strong",
-					opacity = edge_lit,
-				},
-			if props.card then nil else edge_handle(0, 0, 0),
-		}
-		if not props.card then
-			return root
-		end
-		local gap = (ui.theme.get("zeron.inset.gap") :: number?) or 4
-		local card_top = top_prop
-		return ui.div {
-			relative = true,
-			w = card_w,
-			hidden = function(): boolean
-				return collapsed:get() and shown_w:get() <= 0
+			on_hover = function(inside: boolean)
+				near:set(inside)
 			end,
-			h_full = true,
-			shrink = 0,
-			root,
+			ui.column(body),
+			dots.Rule { standing = true, absolute = true, right = 0, top = 0 },
 			ui.div {
 				absolute = true,
-				right = ui.raw(-gap, "the gap beside it"),
-				top = card_top,
-				bottom = 5,
-				w = gap,
-				rounded = "$radius.full",
+				right = 1,
+				top = 0,
+				bottom = 0,
+				w = 2,
 				pointer_events = "none",
 				bg = "$border.strong",
 				opacity = edge_lit,
 			},
-			edge_handle(gap, card_top, 5),
+			edge_handle(0, 0, 0),
 		}
+		return root
 	end
 end)

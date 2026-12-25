@@ -190,6 +190,10 @@ local DEVICE_MAX, DEVICE_KEEP, DEVICE_MIN = 120, 72, 36
 local PLACE_CHEVRON = 14
 local CHIP_H, CHIP_RADIUS = 24, "$radius.lg"
 local ATTACH_W = 28 + 6
+-- From the box's corner to the middle of the round buttons in it.
+local CORNER = 25
+-- The bar of choices in the box.
+local BAR = 32
 local LIFT = "$zeron.space.hair"
 type Folded = { level: number, access_at: { [string]: number }, where_icon: number?, model_at: { [string]: number }? }
 local FOOTER_SIDES, FOOTER_GAP = 20, 4
@@ -977,7 +981,7 @@ return ui.component(function(props: Props): Node
 			width = pill_w:get(),
 			sample = metrics.sample:get(),
 			trailing_width = trailing_seen:get(),
-			control_corner = control.nest("$zeron.composer.radius", Layout.BORDER),
+			control_corner = CORNER,
 			header_height = head_h_seen:get(),
 			header_gap = head_gap(),
 			expanded = read(props.expanded) == true,
@@ -1051,7 +1055,7 @@ return ui.component(function(props: Props): Node
 		on_click = props.on_cancel_dictation,
 		Icon { name = "close", size = 16 },
 	}, Button {
-		tone = "secondary",
+		tone = "ghost",
 		shape = "pill",
 		size = "sm",
 		icon = true,
@@ -1244,6 +1248,7 @@ return ui.component(function(props: Props): Node
 			about = if props.agents then props.agents.about else nil,
 			on_more = if props.agents then props.agents.on_more else nil,
 			seek = props.model_seek,
+			tone = "outlined",
 			placement = { side = at, align = "start", offset = 6 },
 			open_with = props.open_model,
 			showing = props.model_open,
@@ -1271,6 +1276,10 @@ return ui.component(function(props: Props): Node
 				return ACCESS(props.access_auto ~= nil and props.access_auto(), chosen)
 			end,
 			tone = "chip",
+			-- What limits the agent is said in words; full access is the way it is.
+			terse = function(): boolean
+				return (props.access :: State<string>):get() == "full"
+			end,
 			label = locale.t("ds.composer.access.label") :: any,
 			search = false,
 			width = 300,
@@ -2045,6 +2054,9 @@ return ui.component(function(props: Props): Node
 					return nil
 				end
 				local v = props.device:get()
+				if #list_of(props.devices) < 2 then
+					return nil
+				end
 				for _, d in list_of(props.devices) :: { Device } do
 					if d.value == v then
 						return d.label
@@ -2123,15 +2135,8 @@ return ui.component(function(props: Props): Node
 							local f = fixed()
 							return locale.s("ds.composer.branch.fixed", { name = if f and f.name then f.name else "" })
 						end, {
-							device = function(): string?
-								local f = fixed()
-								return if f then f.device else nil
-							end,
+							-- The computer and the project are above the conversation, and in this chip's menu.
 							project = function(): Project?
-								local f = fixed()
-								if f and f.project then
-									return { value = f.project, label = f.project, hue = f.hue, src = f.src, emoji = f.emoji }
-								end
 								return nil
 							end,
 							in_project = function(): boolean
@@ -2139,7 +2144,7 @@ return ui.component(function(props: Props): Node
 							end,
 							branch = function(): string
 								local f = fixed()
-								return if f and f.name then f.name else locale.s("ds.composer.branch.no_ref")
+								return if f then f.name or f.project or locale.s("ds.composer.branch.no_ref") else ""
 							end,
 							glyph = function(): Icon.Name?
 								local f = fixed()
@@ -2172,7 +2177,9 @@ return ui.component(function(props: Props): Node
 			id = props.toolbar_id,
 			on_resize = measure(footer_w, "w"),
 			relative = true,
-			h = 24,
+			h = function(): number
+				return if inside() then BAR else 24
+			end,
 			shrink = 0,
 			hidden = function(): boolean
 				return inside() and (dictating() or asking())
@@ -2185,7 +2192,7 @@ return ui.component(function(props: Props): Node
 			end :: any,
 			mt = function(): any
 				if inside() then
-					return ui.raw(-(view_geometry:get().tray_inset + 2 + 24), "on the box's last line")
+					return ui.raw(-(view_geometry:get().tray_inset + 14 + BAR / 2), "on the box's last line")
 				end
 				return "$space.2"
 			end :: any,
@@ -2373,7 +2380,7 @@ return ui.component(function(props: Props): Node
 			local _ = ui.theme.current:get()
 			return Layout.calculate({
 				width = pill_w:peek(), sample = nil, trailing_width = trailing_seen:get(),
-				control_corner = control.nest("$zeron.composer.radius", Layout.BORDER),
+				control_corner = CORNER,
 				header_height = 0, header_gap = 0, expanded = read(props.expanded) == true,
 				cargo = false, asking = false, dictating = false, multiline = false,
 			}, false).height

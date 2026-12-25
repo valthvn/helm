@@ -423,7 +423,6 @@ local STRIP_H = CHIP_H + 8
 local PLACES_ROOMY = 350
 local STRIP_EDGE = (BAND_H - CHIP_H) / 2
 local STRIP_START = ui.raw(STRIP_EDGE, "a strip's tabs as far in from the card's side as from its top")
-local CARD_EDGE = 1
 local STRIP_FADE = 36
 
 local read = control.value :: (v: any) -> any
@@ -652,6 +651,35 @@ local function place_of(tab: Tab?): Place?
 		end
 	end
 	return nil
+end
+
+-- Opens the panel on one of them, from the page's own line.
+function M.show_place(id: Place)
+	local k = route_key()
+	if not k then
+		return
+	end
+	finish_before_open(k)
+	for _, seen in state.of(k).visited do
+		if place_of(state.find(k, seen)) == id then
+			state.activate(k, seen)
+			set_panel(true)
+			return
+		end
+	end
+	local chat = string.match(k, "^chat:(.+)$")
+	if id == "changes" then
+		if chat then
+			M.open_changes(chat)
+		end
+		return
+	end
+	for _, place in PLACES do
+		if place.id == id then
+			state.open(k, place.kind)
+		end
+	end
+	set_panel(true)
 end
 
 export type Props = { project: any?, session: any?, page: any?, visible: (() -> boolean)?, on_last_closed: (() -> ())?, content: { [any]: any }?, [any]: any }
@@ -1433,7 +1461,7 @@ M.Panel = ui.component(function(props: Props): Node
 			keys_on = function(): boolean
 				return visible() and (props.visible == nil or props.visible())
 			end,
-			above = BAND_H + CARD_EDGE,
+			above = BAND_H,
 			open_kind = function(kind: string)
 				open_kind(kind :: state.Kind)
 			end,
@@ -1770,10 +1798,7 @@ M.Panel = ui.component(function(props: Props): Node
 	if inner.w ~= nil then
 		local w = inner.w
 		inner.w_full = nil
-		inner.w = function(): number
-			local v = if type(w) == "function" then w() else w
-			return ui.raw(math.max(v - 2 * CARD_EDGE, 0), "the width the shell lays it out at, inside the card's edge")
-		end
+		inner.w = w
 	end
 	box[#box + 1] = ui.column {
 		w_full = true,
@@ -1781,10 +1806,6 @@ M.Panel = ui.component(function(props: Props): Node
 		min_h = 0,
 		relative = true,
 		overflow = "hidden",
-		rounded = "$zeron.inset.radius",
-		bg = "$zeron.inset.bg",
-		border = CARD_EDGE,
-		border_color = "$zeron.inset.edge",
 		ui.column(inner),
 	}
 	box[#box + 1] = question

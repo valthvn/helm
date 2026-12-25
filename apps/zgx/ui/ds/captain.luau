@@ -28,14 +28,12 @@ fn nemo_step(c:vec2<f32>)->f32 {
  var steps=array<f32,16>(0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
  return (steps[u32(c.y)%4u*4u+u32(c.x)%4u]+.8)/16.;
 }
-fn layer(input:LayerInput)->vec4<f32> {
- let pitch=max(round(input.size.x*input.scale/110.),1.);
- let at=input.p*input.scale;
+fn nemo_dot(input:LayerInput,at:vec2<f32>,pitch:f32)->f32 {
  let cell=floor(at/pitch);
  var light=0.; var there=0.;
- for(var i=0;i<9;i++) {
-  let s=zgx_sample((cell+(vec2(f32(i%3),f32(i/3))+.5)/3.)*pitch/input.scale);
-  light+=s.r*s.a/9.; there+=s.a/9.;
+ for(var i=0;i<4;i++) {
+  let s=zgx_sample((cell+(vec2(f32(i%2),f32(i/2))+.5)/2.)*pitch/input.scale);
+  light+=s.r*s.a/4.; there+=s.a/4.;
  }
  let stir=input.params[1];
  let across=(cell.x+cell.y*.6)*pitch/(input.size.x*input.scale)/1.6;
@@ -47,8 +45,15 @@ fn layer(input:LayerInput)->vec4<f32> {
  let edge=there>.08 && there<.92;
  let on=select(lit,shade||edge,input.params[2].x>.5);
  let within=at-cell*pitch;
- let dot=select(1.,clamp(pitch*.82-max(within.x,within.y)+.5,0.,1.),pitch>1.);
- return vec4(input.params[0].rgb,input.params[0].a*select(0.,dot,on));
+ return select(0.,1.,on && (pitch<=1. || max(within.x,within.y)<pitch*.82));
+}
+fn layer(input:LayerInput)->vec4<f32> {
+ let pitch=max(input.size.x*input.scale/110.,1.);
+ let at=input.p*input.scale;
+ // Dots fall between pixels: each pixel shows how much of it they cover.
+ var dot=0.;
+ for(var i=0;i<9;i++) { dot+=nemo_dot(input,at+(vec2(f32(i%3),f32(i/3))-1.)/3.,pitch)/9.; }
+ return vec4(input.params[0].rgb,input.params[0].a*dot);
 }
 ]], { fps = 24 })
 

@@ -1,224 +1,30 @@
-use std::cell::RefCell;
-use std::path::PathBuf;
-use std::rc::Rc;
-
-use serde_json::json;
 use zeron_theme::CustomThemeLibrary;
-pub use zeron_theme::catalog::{Choice, TemplateTheme, chosen, choice_of, find_builtin, save_choice};
-use zeron_theme::catalog::{self, describe};
+pub use zeron_theme::catalog::{Choice, chosen, choice_of, find_builtin, save_choice};
+use zeron_theme::catalog::describe;
 use zgx_desktop::WindowContext;
-use zgx_script::{ScriptHost, Shared, Value};
+use zgx_script::ScriptHost;
 
-use crate::auth::text;
 use crate::plugins::json_value;
 
-async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    let (tell, mut heard) = zgx::task::latest::<T>();
-    std::thread::spawn(move || {
-        tell.send(work());
-    });
-    heard.recv().await
-}
-
-fn data_dir() -> Option<PathBuf> {
-    crate::engine::data_dir()
-}
-
-thread_local! {
-    static LIBRARY: RefCell<Option<Rc<Shared>>> = const { RefCell::new(None) };
-    static TEMPLATES: RefCell<Vec<TemplateTheme>> = const { RefCell::new(Vec::new()) };
-    static WATCH: RefCell<Option<crate::engine::rpc::Watch>> = const { RefCell::new(None) };
-}
-
-fn publish() {
-    let Some(shared) = LIBRARY.with(|l| l.borrow().clone()) else { return };
-    let Some(dir) = data_dir() else { return };
-    let (library, warning) = match CustomThemeLibrary::load(&dir) {
-        Ok(library) => (library, None),
-        Err(error) => (CustomThemeLibrary::default(), Some(error.to_string())),
-    };
-    let described = TEMPLATES.with(|t| describe(&library, &t.borrow(), &chosen(&dir), warning.as_deref()));
-    shared.set(json_value(&described));
-}
-
-pub fn set_templates(themes: Vec<TemplateTheme>) {
-    let changed = TEMPLATES.with(|t| {
-        let mut t = t.borrow_mut();
-        let changed = *t != themes;
-        *t = themes;
-        changed
-    });
-    if changed {
-        publish();
-    }
-}
-
-fn said(error: impl std::fmt::Display) -> String {
-    error.to_string()
-}
-
+/// Helm has one look, light and dark: whatever theme was chosen before is no longer worn.
 pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
-    let shared = Rc::new(host.shared("themes.library", Value::record([("state", Value::from("loading"))])));
-    LIBRARY.with(|l| *l.borrow_mut() = Some(shared));
-    publish();
-    crate::engine::get().on_connect(|rpc| {
-        let watch = rpc.watch("WatchThemes", json!({}), |_| publish());
-        WATCH.with(|w| *w.borrow_mut() = Some(watch));
-        publish();
-    });
-    host.async_action("themes.import", move |arg| async move {
-        let dir = data_dir().ok_or("Themes aren't available right now")?;
-        let path = PathBuf::from(text(&arg));
-        if path.as_os_str().is_empty() {
-            return Err("Choose a theme file or an extension's folder.".into());
-        }
-        let imported = off_thread(move || catalog::import(&dir, &path).map_err(said)).await.ok_or("The import stopped")??;
-        publish();
-        Ok(json_value(&json!({ "entry": imported.entry, "variants": imported.variants, "skipped": imported.skipped })))
-    });
-    host.action("themes.remove", move |arg| {
-        let Some(dir) = data_dir() else { return };
-        if let Err(error) = catalog::remove(&dir, &text(&arg)) {
-            eprintln!("zeron-zgx: themes: {error}");
-        }
-        publish();
-    });
-    host.async_action("themes.rename", move |arg| async move {
-        let dir = data_dir().ok_or("Themes aren't available right now")?;
-        let id = arg.field("id").map(text).unwrap_or_default();
-        let name = arg.field("name").map(text).unwrap_or_default();
-        catalog::rename(&dir, &id, &name).map_err(said)?;
-        publish();
-        Ok(Value::Nil)
-    });
-    host.async_action("themes.choose", move |arg| async move {
-        let dir = data_dir().ok_or("Themes aren't available right now")?;
-        catalog::choose(&dir, &crate::plugins::value_json(&arg)).map_err(said)?;
-        publish();
-        Ok(Value::Nil)
-    });
+    let own = describe(&CustomThemeLibrary::default(), &[], &Choice::default(), None);
+    host.shared("themes.library", json_value(&own));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
-    use serde_json::Value as Json;
+    use std::path::{Path, PathBuf};
+    use serde_json::{Value as Json, json};
+    use zgx_script::Value;
     use zeron_theme::ThemeVariant;
-    use zeron_theme::catalog::{Builtin, Palette, builtin, import, legibility, remove, rename};
+    use zeron_theme::catalog::{Builtin, Palette, builtin, legibility};
 
     fn palette(v: &ThemeVariant, entry: &str) -> Json {
         let kind = if v.appearance.is_dark() { "dark" } else { "light" };
         Palette::of(v).to_json(Some((&v.id, &v.name, kind, entry)))
     }
-
-    fn fixture(name: &str) -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/tests/fixtures/themes").join(name)
-    }
-
-    fn data(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("zgx-themes-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    fn library(dir: &Path) -> CustomThemeLibrary {
-        CustomThemeLibrary::load(dir).unwrap()
-    }
-
-    #[test]
-    fn a_vs_code_theme_with_comments_imports_as_a_palette() {
-        let dir = data("import");
-        let imported = import(&dir, &fixture("Harbor Night.json")).unwrap();
-        assert_eq!(imported.variants.len(), 1, "{imported:?}");
-        let described = describe(&library(&dir), &[], &Choice::default(), None);
-        let p = described["list"].as_array().unwrap().iter().find(|p| p["entry"] == imported.entry).unwrap();
-        assert_eq!(p["kind"], "dark", "type: dark");
-        assert_eq!(p["name"], "Harbor Night");
-        assert_eq!(p["background"], "#14181f");
-        assert_eq!(p["text"], "#d8dee9");
-        assert_eq!(p["syntax"].as_array().unwrap().len(), 12);
-        assert_eq!(p["syntax"][0], "#5c6773", "comments, from tokenColors");
-        assert_eq!(p["syntax"][1], "#c792ea", "keywords");
-        let entry = described["entries"].as_array().unwrap().last().unwrap();
-        assert_eq!((entry["name"].as_str(), entry["source"].as_str()), (Some("Harbor Night"), Some("imported")));
-    }
-
-    #[test]
-    fn a_light_theme_is_told_light() {
-        let dir = data("light");
-        let imported = import(&dir, &fixture("Paper Mill.json")).unwrap();
-        let described = describe(&library(&dir), &[], &Choice::default(), None);
-        let p = described["list"].as_array().unwrap().iter().find(|p| p["entry"] == imported.entry).unwrap();
-        assert_eq!(p["kind"], "light");
-    }
-
-    #[test]
-    fn an_extension_folder_imports_too() {
-        let dir = data("folder");
-        let ext = dir.join("harbor-ext");
-        std::fs::create_dir_all(ext.join("themes")).unwrap();
-        std::fs::copy(fixture("Harbor Night.json"), ext.join("themes/harbor.json")).unwrap();
-        std::fs::write(
-            ext.join("package.json"),
-            r#"{ "name": "harbor-ext", "contributes": { "themes": [{ "label": "Harbor Night", "uiTheme": "vs-dark", "path": "./themes/harbor.json" }] } }"#,
-        )
-        .unwrap();
-        let imported = import(&dir, &ext).unwrap();
-        assert_eq!(imported.variants.len(), 1, "{imported:?}");
-        assert_eq!(library(&dir).entry(&imported.entry).unwrap().name, "harbor-ext");
-    }
-
-    #[test]
-    fn imports_rename_and_remove_and_are_kept() {
-        let dir = data("keep");
-        let first = import(&dir, &fixture("Harbor Night.json")).unwrap();
-        let again = import(&dir, &fixture("Harbor Night.json")).unwrap();
-        assert_ne!(first.entry, again.entry, "a second import is a second entry");
-        rename(&dir, &first.entry, "Harbor").unwrap();
-        assert_eq!(library(&dir).entry(&first.entry).unwrap().name, "Harbor");
-        let described = describe(&library(&dir), &[], &Choice::default(), None);
-        assert!(described["list"].as_array().unwrap().iter().any(|p| p["entry"] == first.entry && p["name"] == "Harbor"));
-        assert!(rename(&dir, &first.entry, "  ").is_err());
-        assert!(remove(&dir, &first.entry).unwrap());
-        assert!(!remove(&dir, &first.entry).unwrap());
-        assert_eq!(library(&dir).entries.len(), 1);
-    }
-
-    #[test]
-    fn a_broken_file_says_what_s_wrong_and_changes_nothing() {
-        let dir = data("broken");
-        let error = import(&dir, &fixture("Broken.json")).unwrap_err().to_string();
-        assert!(error.starts_with("could not parse JSONC theme"), "{error}");
-        let missing = import(&dir, &fixture("nowhere.json")).unwrap_err().to_string();
-        assert!(missing.starts_with("could not resolve"), "{missing}");
-        assert!(library(&dir).entries.is_empty());
-    }
-
-    use zeron_theme::Color;
-    use zgx_script::testing::TestApp;
-
-    const ROLES: &[&str] = &[
-        "zeron.window", "background", "glass.tint", "popover.bg", "surface.sunken", "surface.base", "surface.raised", "surface.overlay",
-        "text.primary", "text.secondary", "text.tertiary", "text.disabled", "border", "border.subtle", "border.strong", "zeron.edge",
-        "hover", "pressed", "selection", "selection.item", "focus.ring", "accent", "accent.hover", "accent.text", "zeron.accents.default",
-        "danger", "warning", "success", "info", "zeron.selected.flat.bg", "zeron.selected.bg", "zeron.menu.tint", "zeron.menu.solid",
-        "zeron.composer.tint", "zeron.composer.solid", "zeron.composer.edge", "zeron.island.tint", "zeron.panel.tint", "zeron.field.glass",
-        "zeron.field.glass_hover",
-        "zeron.sidebar.tint", "zeron.tab.selected", "zeron.tab.hover", "zeron.settings.tint", "zeron.settings.note", "zeron.settings.comment",
-        "zeron.bar.ink", "zeron.bar.hover", "zeron.bar.pressed", "caption.pressed", "zeron.primary.bg", "zeron.primary.text",
-        "zeron.destructive.bg", "zeron.destructive.text", "zeron.diff.added", "zeron.diff.removed", "zeron.git.modified",
-        "zeron.git.added", "zeron.git.deleted", "zeron.pr.open", "zeron.pr.merged", "zeron.status.approval", "zeron.status.dot.done",
-        "zeron.status.failed", "zeron.tone.accent.ink", "zeron.tone.danger.ink", "zeron.tone.success.ink", "zeron.tone.warning.ink",
-        "zeron.tone.info.ink", "zeron.visual.series.teal",
-    ];
-    const SYNTAX_ROLES: &[&str] = &[
-        "text", "keyword", "string", "escape", "regex", "number", "constant", "comment", "function", "macro", "type", "variable",
-        "property", "attribute", "label", "operator", "punctuation", "tag", "heading", "link", "url", "emphasis", "strong", "quote",
-        "inserted", "deleted", "hunk", "meta",
-    ];
-    const QUIET: &[&str] = &["comment", "url", "punctuation"];
 
     fn ui() -> PathBuf {
         std::env::var_os("HELM_ADE_ZGX_TEST_UI").map(PathBuf::from).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"))

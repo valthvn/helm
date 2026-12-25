@@ -47,7 +47,7 @@ fn the_pointer_reaches_the_page_the_title_bar_and_the_composer() {
     let mut app = mount();
     let mut wrong = Vec::new();
     let head = [
-        "#titlebar >> role:button \"Toggle sidebar\"",
+        "#sidebar-toggle",
         "#shell-sidebar >> role:button \"Sidebar view options\"",
         "#shell-sidebar >> role:button \"New task\"",
         "#shell-sidebar >> role:button \"Search\"",
@@ -62,8 +62,9 @@ fn the_pointer_reaches_the_page_the_title_bar_and_the_composer() {
         wrong.push(format!("a session: {e}"));
     }
     check(&mut app, "a session", &head, &mut wrong);
-    check(&mut app, "a session", &["#titlebar >> role:button \"Panel\"", "#titlebar >> role:button \"Back\"", "role:textbox \"Message\""], &mut wrong);
-    app.click("#titlebar >> role:button \"Panel\"");
+    check(&mut app, "a session", &["#titlebar-changes", "#titlebar-preview", "role:textbox \"Message\""], &mut wrong);
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(60);
     let panel = app.bounds("#shell-files");
     let at = (panel.x + panel.width / 2., panel.y + panel.height / 2.);

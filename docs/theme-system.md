@@ -1,5 +1,10 @@
 # Theme system
 
+Helm ships one look of its own, light and dark, with a choice of accent. The
+desktop app has no gallery and installs no other theme: what follows describes
+the `zeron-theme` crate, which still compiles palettes and is kept as it came
+from Zeron.
+
 Zeron themes are complete, source-neutral `ThemeVariant` values owned by the
 `zeron-theme` crate. Runtime components consume only Zeron semantic roles. VS
 Code workbench ids and TextMate selectors stop at the source compiler.

@@ -132,6 +132,8 @@ test("a collapsed group still lists its sessions in a state, each leaving as it 
 	expect(shows(app, "Atlas 6")).to_be(false)
 	expect(shows(app, "Fix the build")).to_be(true)
 
+	app:hover("#sidebar-bar")
+	app:frames(12)
 	app:click(`{SIDE} >> role:button "Sidebar view options"`)
 	app:frames(20)
 	expect(app:has('role:menuitem "Active when collapsed"') or app:has('"Active when collapsed"')).to_be(true)
@@ -153,6 +155,7 @@ test("a group taller than the list folds and opens around a session in a state f
 
 	local pitch = top(app, "Tidy the tests") - top(app, "Write the docs")
 	app:click(`{SIDE} >> role:button "Atlas"`)
+	local GROUPS = 6 -- between one group and the next
 	local measured = 0
 	for _ = 1, 60 do
 		app:frames(1)
@@ -161,7 +164,7 @@ test("a group taller than the list folds and opens around a session in a state f
 			local under = top(app, "Borealis") - top(app, "Atlas 45") - pitch
 			if under >= pitch / 2 then
 				measured += 1
-				expect(`over {over}, under {under}: 46 to 6 {math.abs(over / under - 46 / 6) < 1}`).to_be(`over {over}, under {under}: 46 to 6 true`)
+				expect(`over {over}, under {under}: 46 to 6 {math.abs(over / (under - GROUPS) - 46 / 6) < 1}`).to_be(`over {over}, under {under}: 46 to 6 true`)
 			end
 		end
 	end
@@ -171,7 +174,7 @@ test("a group taller than the list folds and opens around a session in a state f
 	expect(shows(app, "Write the docs")).to_be(false)
 	expect(shows(app, "Show less")).to_be(false)
 	expect(order(app)).to_be("a1,y45,b1,b2")
-	expect(top(app, "Atlas 45") - top(app, "Fix the build")).to_be(top(app, "Borealis") - top(app, "Atlas 45"))
+	expect(top(app, "Atlas 45") - top(app, "Fix the build")).to_be(top(app, "Borealis") - top(app, "Atlas 45") - GROUPS)
 
 	app:click(`{SIDE} >> role:button "Atlas"`)
 	for _ = 1, 60 do

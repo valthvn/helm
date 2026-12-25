@@ -1,11 +1,11 @@
--- What becomes of a finished task's work: a bar over its conversation to keep it (into the project's branch), have it changed, or discard it.
+-- What becomes of a finished task's work: under its last reply, what it changed, and the buttons to keep it (into the project's branch), have it changed, or discard it.
 
 local ds = require("@ds")
 local Rule = require("@ds/dots").Rule
 local sessions = require("@account/sessions")
 local task_changes = require("@account/task_changes")
 local shared = require("@app/screens/chat/shared")
-local prefs = require("@app/screens/settings/prefs")
+local boundary = require("@app/screens/shell/boundary")
 local locale = require("@ds/locale")
 
 local M = {}
@@ -109,28 +109,36 @@ local function listed(files: { string }): string
 	return if #files > 3 then locale.s("chat.outcome.and_more", { files = said, n = #files - 3 }) else said
 end
 
+-- The task's last turn, once it is over: what it changed can be decided on.
+local function over(id: string?): string?
+	local c = chat(id)
+	if not c or (c.status ~= nil and not OVER[c.status]) then
+		return nil
+	end
+	return `{c.id}\0{c.turn or ""}\0{c.status or ""}`
+end
+
+-- Asks what the task changed, again each time it ends a turn.
+function M.watch(which: () -> string?)
+	local ended = ui.computed(function(): string?
+		return over(which())
+	end)
+	ui.effect(function()
+		local now = ended:get()
+		if now then
+			M.refresh(string.match(now, "^[^%z]+") :: string)
+		end
+	end)
+end
+
 function M.Bar(which: () -> string?): Node
 	local function state(): State
 		local id = which()
 		return (id and M.by:get()[id]) or {}
 	end
-	-- Asked again each time the task ends a turn.
-	local over = ui.computed(function(): string?
-		local c = chat(which())
-		if not c or (c.status ~= nil and not OVER[c.status]) then
-			return nil
-		end
-		return `{c.id}\0{c.turn or ""}\0{c.status or ""}`
-	end)
-	ui.effect(function()
-		local now = over:get()
-		if now then
-			M.refresh(string.match(now, "^[^%z]+") :: string)
-		end
-	end)
 	local function shown(): boolean
 		local work = state().work
-		return over:get() ~= nil and work ~= nil and work.isolated and work.files > 0
+		return over(which()) ~= nil and work ~= nil and work.isolated and work.files > 0
 	end
 	local function act(run: (id: string) -> ()): () -> ()
 		return function()
@@ -147,102 +155,140 @@ function M.Bar(which: () -> string?): Node
 		local m = state().met
 		return if m then m.why else ""
 	end
+	local function paused(): boolean
+		local c = chat(which())
+		return c ~= nil and c.status == "limited"
+	end
+	-- What stands in the way, or that the task isn't finished.
 	local function title(): string
 		local m = state().met
-		if m then
-			return locale.s(`chat.outcome.{m.why}.title`, { branch = m.into or "" })
-		end
-		local c = chat(which())
-		return locale.s(if c and c.status == "limited" then "chat.outcome.title_paused" else "chat.outcome.title")
+		return if m then locale.s(`chat.outcome.{m.why}.title`, { branch = m.into or "" }) else locale.s("chat.outcome.title_paused")
 	end
 	local function detail(): string
-		local s = state()
-		local m = s.met
-		if m then
-			return if m.why == "failed" then m.message or "" else locale.s(`chat.outcome.{m.why}.body`, { files = listed(m.files) })
-		end
-		local work = s.work
-		if not work then
+		local m = state().met
+		if not m then
 			return ""
 		end
-		return if work.files == 1
-			then locale.s("chat.outcome.one_file", { add = work.additions, del = work.deletions })
-			else locale.s("chat.outcome.files", { n = work.files, add = work.additions, del = work.deletions })
+		return if m.why == "failed" then m.message or "" else locale.s(`chat.outcome.{m.why}.body`, { files = listed(m.files) })
 	end
-	return ui.show(shown, ui.row {
+	local function changed(): string
+		local work = state().work
+		local n = if work then work.files else 0
+		return if n == 1 then locale.s("chat.outcome.one_file") else locale.s("chat.outcome.files", { n = n })
+	end
+	local function lines(sign: string, of: "additions" | "deletions", color: string): Node
+		return ui.text {
+			function(): string
+				local work = state().work
+				return if work then `{sign}{work[of]}` else ""
+			end,
+			literal = true,
+			shrink = 0,
+			tabular = true,
+			font = "$font.mono",
+			text_size = "$font.size.sm",
+			color = color,
+		}
+	end
+	return ui.show(shown, ui.column {
 		id = "task-outcome",
 		role = "group",
 		label = ui.t("chat.outcome.label"),
 		w_full = true,
 		shrink = 0,
-		px = "$space.5",
-		pt = "$space.3",
-		justify = "center",
-		ui.column {
+		gap = "$space.2",
+		Rule(),
+		ui.row {
 			w_full = true,
-			max_w = function(): number
-				return prefs.conversation_width:get()
-			end,
-			Rule(),
-			ui.row {
-				w_full = true,
-				flex_wrap = true,
-				gap = "$space.3",
-				px = "$space.1",
-				py = "$space.3",
-				items = "center",
-				ui.column {
-					grow = 1,
-					basis = 220,
-					min_w = 0,
-					live = "polite",
-					gap = "$zeron.space.hair",
-					ui.text { title, literal = true, wrap = true, text_size = "$font.size.md", weight = "$font.weight.medium", color = "$text.primary" },
-					ui.text { detail, literal = true, wrap = true, text_size = "$font.size.sm", color = "$text.secondary" },
-				},
-				ui.row {
-					shrink = 0,
-					gap = "$space.2",
-					items = "center",
-					ui.show(function(): boolean
-						return met() == "conflict"
-					end, ds.Button {
-						ui.t("chat.outcome.conflict.ask"),
-						id = "task-merge",
-						tone = "accent",
-						size = "sm",
-						on_click = function()
-							local m = state().met
-							if m then
-								ask_to_merge(m)
-							end
-						end,
-					}),
-					ds.Button {
-						function(): string
-							return locale.s(if met() == "" then "chat.outcome.keep" else "chat.outcome.keep_again")
-						end,
-						id = "task-keep",
-						tone = "primary",
-						size = "sm",
-						disabled = busy,
-						on_click = act(M.keep),
-					},
-					ds.Button { ui.t("chat.outcome.change"), id = "task-change", tone = "secondary", size = "sm", disabled = busy, on_click = M.change },
-					ds.Button {
-						ui.t("chat.outcome.discard"),
-						id = "task-discard",
-						tone = "ghost",
-						size = "sm",
-						disabled = busy,
-						on_click = act(function(id: string)
-							discarding:set(id)
-							discard_open:set(true)
-						end),
-					},
-				},
+			gap = "$space.2",
+			items = "center",
+			ui.text {
+				changed,
+				id = "task-files",
+				literal = true,
+				shrink = 0,
+				text_size = "$zeron.list.text",
+				weight = "$font.weight.semibold",
+				color = "$text.primary",
+				tooltip = ds.Tooltip { ui.t("chat.outcome.apart") },
 			},
-			Rule(),
+			lines("+", "additions", "$text.primary"),
+			lines("−", "deletions", "$text.tertiary"),
+			ui.div { grow = 1 },
+			ds.Button {
+				ui.t("chat.outcome.see"),
+				id = "task-see",
+				tone = "ghost",
+				size = "sm",
+				mr = ui.raw(-8, "its words end where the line does"),
+				on_click = function()
+					local panel: any = boundary.load("@app/screens/panel")
+					if panel and panel.show_place then
+						panel.show_place("changes")
+					end
+				end,
+			},
+		},
+		Rule(),
+		ui.show(function(): boolean
+			return state().met ~= nil or paused()
+		end, ui.column {
+			w_full = true,
+			live = "polite",
+			pt = "$space.1",
+			gap = "$zeron.space.hair",
+			ui.text { title, literal = true, wrap = true, text_size = "$zeron.list.text", weight = "$font.weight.medium", color = "$text.primary" },
+			ui.show(function(): boolean
+				return detail() ~= ""
+			end, ui.text { detail, literal = true, wrap = true, text_size = "$font.size.md", color = "$text.secondary" }),
+		}),
+		ui.row {
+			w_full = true,
+			flex_wrap = true,
+			pt = "$space.1",
+			gap = "$space.2",
+			items = "center",
+			ui.show(function(): boolean
+				return met() == "conflict"
+			end, ds.Button {
+				ui.t("chat.outcome.conflict.ask"),
+				id = "task-merge",
+				tone = "primary",
+				on_click = function()
+					local m = state().met
+					if m then
+						ask_to_merge(m)
+					end
+				end,
+			}),
+			ui.show(function(): boolean
+				return met() == "conflict"
+			end, ds.Button {
+				ui.t("chat.outcome.keep_again"),
+				id = "task-keep",
+				tone = "secondary",
+				disabled = busy,
+				on_click = act(M.keep),
+			}, ds.Button {
+				function(): string
+					return locale.s(if met() == "" then "chat.outcome.keep" else "chat.outcome.keep_again")
+				end,
+				id = "task-keep",
+				tone = "primary",
+				disabled = busy,
+				on_click = act(M.keep),
+			}),
+			ds.Button { ui.t("chat.outcome.change"), id = "task-change", tone = "secondary", disabled = busy, on_click = M.change },
+			ds.Button {
+				ui.t("chat.outcome.discard"),
+				id = "task-discard",
+				tone = "secondary",
+				disabled = busy,
+				on_click = act(function(id: string)
+					discarding:set(id)
+					discard_open:set(true)
+				end),
+			},
 		},
 	})
 end

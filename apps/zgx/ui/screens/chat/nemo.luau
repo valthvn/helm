@@ -347,7 +347,7 @@ function M.Asks(which: () -> string?): Node
 		ui.column {
 			w_full = true,
 			max_w = function(): number
-				return prefs.conversation_width:get()
+				return prefs.conversation_width:get() + 24
 			end,
 			Rule(),
 			ui.each(ids, function(id: string): Node
@@ -388,7 +388,8 @@ function M.Welcome(): Node
 			end
 		end,
 		ui.show(function(): boolean
-			return side() > 0
+			-- Already at the top of the left column when it is open.
+			return side() > 0 and require("@app/screens/shell/view").collapsed:get()
 		end, Portrait { id = "nemo-portrait", size = side }),
 		ui.column {
 			items = "center",
@@ -408,15 +409,21 @@ function M.Welcome(): Node
 		}),
 		ui.show(function(): boolean
 			return not api.on_call() and not first_call.coming()
-		end, ds.Button {
-			ds.Icon { name = "phone", size = 16 },
-			ui.t("shell.nemo.call.start"),
-			id = "nemo-welcome-call",
-			tone = "primary",
-			on_click = function()
-				require("@app/screens/shell/call").start()
-			end,
-		}),
+		end, function(): Node
+			local call = require("@app/screens/shell/call")
+			return ui.row {
+				gap = "$space.2",
+				items = "center",
+				ds.Button {
+					ds.Icon { name = "phone", size = 16 },
+					ui.t("shell.nemo.call.start"),
+					id = "nemo-welcome-call",
+					tone = "primary",
+					on_click = call.start,
+				},
+				call.Microphone(),
+			}
+		end),
 	}
 end
 

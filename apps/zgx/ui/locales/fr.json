@@ -130,18 +130,18 @@
       "sending": "Envoi…",
       "word": "{word}…",
       "words": {
-        "steering": "À la barre",
         "thinking": "Réflexion",
-        "charting": "Tracé de la route",
-        "sounding": "Sondage des fonds",
-        "hoisting": "Voiles hissées",
-        "trimming": "Réglage des voiles",
-        "tacking": "Virement de bord",
-        "rigging": "Gréement",
-        "anchoring": "Ancre levée",
-        "navigating": "Navigation",
-        "lookout": "À la vigie",
-        "stars": "Lecture des étoiles"
+        "working": "Au travail",
+        "reading": "Lecture du code",
+        "looking": "Tour du sujet",
+        "sorting": "Remise en ordre",
+        "following": "Fil suivi",
+        "checking": "Vérification",
+        "putting": "Assemblage",
+        "trying": "Essai en cours",
+        "comparing": "Comparaison",
+        "noting": "Prise de notes",
+        "almost": "Ça avance"
       }
     },
     "badge": {
@@ -314,7 +314,7 @@
     },
     "look": {
       "accent": {
-        "default": "Celle du thème",
+        "default": "Celle de Helm",
         "orange": "Orange",
         "amber": "Ambre",
         "green": "Vert",
@@ -512,9 +512,15 @@
         "yours": "T’attend",
         "finished": "Finie",
         "failed": "Échec",
-        "limited": "Quota épuisé"
+        "limited": "Quota épuisé",
+        "to_keep": "À garder"
       },
-      "changed": "{added} lignes ajoutées, {removed} retirées"
+      "changed": "{added} lignes ajoutées, {removed} retirées",
+      "tally": {
+        "yours": "attend",
+        "failed": "échec",
+        "limited": "quota épuisé"
+      }
     },
     "git": {
       "pull_request": "Pull request",
@@ -733,7 +739,7 @@
       "show_all_lines": "Afficher les {n} lignes",
       "open_subagent": "Ouvrir le sous-agent {title}",
       "subagent": "Sous-agent",
-      "worked_for": "{secs} s de travail · {summary}",
+      "worked_for": "A travaillé {time} · {summary}",
       "review": {
         "reviewing": "Relecture…",
         "approved": "Autorisé automatiquement",
@@ -1285,15 +1291,6 @@
         "system": "Système",
         "light": "Clair",
         "dark": "Sombre"
-      },
-      "theme": {
-        "light": "Thème clair",
-        "dark": "Thème sombre",
-        "one": "Thème",
-        "terms": "thème couleurs palette theme colors colours palette vscode dracula",
-        "more": "Tous les thèmes",
-        "more_description": "Parcours tous les thèmes, ou importes-en un de VS Code.",
-        "gallery": "Thèmes"
       },
       "accent": {
         "label": "Couleur d’accent",
@@ -2078,7 +2075,7 @@
         "listen": "Écouter",
         "stop": "Arrêter",
         "shortcut": "Parler à Nemo",
-        "shortcut_description": "Maintiens pour parler, relâche pour envoyer. Le microphone sur la carte de Nemo fait pareil."
+        "shortcut_description": "Maintiens pour parler, relâche pour envoyer."
       },
       "language": {
         "ar": "arabe",
@@ -2546,7 +2543,9 @@
         "shell_talk_to_nemo": "Maintenir pour parler à Nemo",
         "shell_call_nemo": "Appeler Nemo ou raccrocher",
         "shell_mute_nemo": "Couper ou rétablir le micro de l’appel",
-        "shell_focus_composer": "Aller à la zone de saisie"
+        "shell_focus_composer": "Aller à la zone de saisie",
+        "shell_back": "Précédent",
+        "shell_forward": "Suivant"
       },
       "group": {
         "sessions": "Tâches",
@@ -2573,8 +2572,6 @@
       "theme": "Mode",
       "use_template": "Utiliser le gabarit : {name}",
       "templates": "Gabarits",
-      "use_theme": "Utiliser le thème : {name}",
-      "themes": "Thèmes",
       "use": "Utiliser",
       "recent_files": "Fichiers récents",
       "files": "Fichiers",
@@ -2764,7 +2761,7 @@
   "onboarding": {
     "skip_for_now": "Passer pour l’instant",
     "welcome": {
-      "title": "Bienvenue\nà bord",
+      "title": "Bienvenue\ndans Helm",
       "language": "Langue",
       "lines": {
         "nemo": "Nemo est ton capitaine : dis-lui ce que tu veux construire, il met des agents de code au travail.",
@@ -2935,7 +2932,7 @@
     },
     "composer": {
       "account_not_switched": "Impossible de changer de compte",
-      "placeholder": "Demande ce que tu veux, @ pour mentionner…",
+      "placeholder": "Demande quelque chose. @ fichiers, / commandes",
       "comments": "{n, plural, one {# commentaire} other {# commentaires}}",
       "edit_conflict": "Le message en attente a changé entre-temps : ta modification n’est pas enregistrée",
       "edit_not_saved": "Ta modification n’est pas enregistrée",
@@ -3005,9 +3002,8 @@
     },
     "outcome": {
       "label": "Que faire du travail de cette tâche",
-      "title": "Essaie le résultat, puis décide.",
-      "one_file": "1 fichier changé (+{add} −{del}), à part de ton projet.",
-      "files": "{n} fichiers changés (+{add} −{del}), à part de ton projet.",
+      "one_file": "1 fichier changé",
+      "files": "{n} fichiers changés",
       "keep": "Garder",
       "keep_again": "Garder de nouveau",
       "change": "Changer",
@@ -3030,7 +3026,9 @@
       "failed": {
         "title": "Ça n’a pas marché. Rien n’est perdu."
       },
-      "title_paused": "Pas terminé, mais tu peux déjà décider."
+      "title_paused": "Pas terminé, mais tu peux déjà décider.",
+      "see": "Voir le code",
+      "apart": "Dans une copie à part : ton projet n’a pas changé."
     },
     "nemo": {
       "brain": "Cerveau de Nemo",
@@ -3041,7 +3039,7 @@
       "brain_next": "La prochaine conversation de Nemo l’utilisera",
       "fresh": "Nouvelle conversation",
       "placeholder": "Dis à Nemo ce que tu veux faire",
-      "hello": "On met le cap où ?",
+      "hello": "On fait quoi ?",
       "what": "Dis ce que tu veux, avec tes mots. Nemo trouve le projet, met des agents au travail et te prévient quand c’est fini.",
       "failed": "Impossible d’ouvrir la conversation de Nemo",
       "no_brain_title": "Nemo a besoin d’un agent pour réfléchir",
@@ -3843,59 +3841,6 @@
       "install": "Installer",
       "unverified_body": "Helm ne peut pas confirmer qui l’a fait. Ne l’installe que si tu fais confiance à sa source.",
       "unverified_body_from": "Helm ne peut pas confirmer qui l’a fait. Ne l’installe que si tu fais confiance à sa source : {where}."
-    }
-  },
-  "themes": {
-    "page": {
-      "title": "Thèmes",
-      "description": "Des couleurs pour Helm. Ton thème s’applique avec n’importe quel gabarit.",
-      "search": "Rechercher des thèmes",
-      "tabs": "Thèmes",
-      "all": "Tous",
-      "builtin": "Intégré",
-      "from_templates": "Venus des gabarits",
-      "yours": "Les tiens",
-      "import": "Importer un thème",
-      "hint": "Un thème n’est fait que de couleurs : il marche avec n’importe quel gabarit, et ne peut rien faire d’autre.",
-      "about": {
-        "default": "Celui par défaut, clair et sombre",
-        "both": "Clair et sombre",
-        "light": "Clair seulement",
-        "dark": "Sombre seulement"
-      },
-      "byline": {
-        "builtin": "Intégré",
-        "template": "Vient de {name}",
-        "imported": "Importé"
-      },
-      "needs_fixing": "Quelque chose est à corriger dans ce thème.",
-      "in_use": "Utilisé",
-      "for_light": "Clair",
-      "for_dark": "Sombre",
-      "use": "Utiliser",
-      "couldnt_use": "Impossible d’utiliser le thème",
-      "use_light": "Utiliser pour le clair seulement",
-      "use_dark": "Utiliser pour le sombre seulement",
-      "show_template": "Afficher dans Gabarits",
-      "more_for": "Plus pour {name}",
-      "rename": "Renommer",
-      "remove": "Retirer",
-      "rename_title": "Renommer le thème",
-      "couldnt_rename": "Impossible de renommer le thème",
-      "name": "Nom",
-      "remove_title": "Retirer ce thème ?",
-      "remove_body": "Il disparaît de Les tiens. Là où il est utilisé, celui par défaut revient.",
-      "none_yours": "Aucun à toi pour l’instant",
-      "none_yours_body": "Importe un thème de couleurs VS Code : son fichier .json, ou le dossier d’une extension. Tu peux aussi le déposer sur cette page.",
-      "none_templates": "Aucun gabarit n’apporte de thème",
-      "none_templates_body": "Quand un gabarit a ses propres couleurs, elles s’affichent ici, utilisables avec n’importe quel gabarit.",
-      "choose_source": "Choisir un thème",
-      "vscode_theme": "Thème VS Code",
-      "drop": "Dépose pour importer",
-      "import_failed": "Impossible d’importer ce thème",
-      "skipped": "Certains de ses thèmes n’ont pas été importés : {names}",
-      "imported_toast": "{count, plural, one {Thème importé} other {# thèmes importés}}",
-      "imported_body": "Il est dans Les tiens."
     }
   }
 }

@@ -4,7 +4,7 @@ local recipe = ui.variants {
 		justify = "center",
 		gap = "$space.2",
 		font = "$font.sans",
-		weight = "$font.weight.medium",
+		weight = "$font.weight.semibold",
 		cursor = "pointer",
 		disabled = { opacity = 0.4 },
 	},
@@ -17,9 +17,11 @@ local recipe = ui.variants {
 				active = { bg = "$zeron.primary.active" },
 			},
 			secondary = {
-				bg = "$zeron.secondary.bg",
+				bg = "#00000000",
+				border = 1,
+				border_color = "$zeron.outline",
 				color = "$text.primary",
-				hover = { bg = "$zeron.secondary.hover" },
+				hover = { bg = "$zeron.secondary.bg" },
 				active = { bg = "$zeron.secondary.active" },
 			},
 			ghost = {
@@ -44,8 +46,8 @@ local recipe = ui.variants {
 		size = {
 			xs = { h = 24, px = "$zeron.space.tight", rounded = "$radius.lg", text_size = "$font.size.sm" },
 			sm = { h = 28, px = "$zeron.space.snug", rounded = "$radius.md", text_size = "$font.size.sm" },
-			md = { h = "$control.height", px = "$space.3", rounded = "$radius.lg", text_size = "$font.size.md" },
-			lg = { h = 40, px = "$space.5", rounded = "$radius.lg", text_size = "$font.size.lg" },
+			md = { h = "$control.height", px = "$space.3", rounded = "$radius.md", text_size = "$font.size.md" },
+			lg = { h = 40, px = "$space.5", rounded = "$radius.md", text_size = "$font.size.lg" },
 		},
 		shape = { rounded = {}, pill = {} },
 		icon = { [true] = {}, [false] = {} },

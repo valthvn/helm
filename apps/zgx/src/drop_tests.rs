@@ -309,48 +309,12 @@ fn the_columns_move_as_zerons_do() {
 }
 
 #[test]
-fn the_sidebars_view_options_never_pass_under_the_title_bars_controls() {
-    let mut app = mount();
-    app.frames(30);
-    let fwd = app.bounds("#titlebar >> role:button \"Forward\"");
-    let controls_end = fwd.x + fwd.width;
-    let target = zgx_script::driver::parse("role:button \"Sidebar view options\"").unwrap();
-    let mut faults = Vec::new();
-    let mut open_x: Option<f32> = None;
-    for what in ["closing", "opening", "closing again", "opening again"] {
-        assert!(app.host.run_command("shell.toggle_sidebar"));
-        for f in 1..=20 {
-            app.frame();
-            app.ui.prepare_frame();
-            let found = zgx_script::driver::find_all(&app.ui, &app.handle, &target).unwrap_or_default();
-            let Some(&id) = found.first() else { continue };
-            let scene = app.ui.scene.borrow();
-            if !scene.layout_visible(id) {
-                continue;
-            }
-            let x = scene.transformed_bounds(id).x;
-            let x0 = *open_x.get_or_insert(x);
-            if (x - x0).abs() > 5.5 {
-                faults.push(format!("{what}, frame {f}: the ⋯ moved, {x0} → {x}"));
-            }
-            if let Some(shows) = scene.visible_bounds(id)
-                && shows.width > 0.
-                && shows.x < controls_end
-            {
-                faults.push(format!("{what}, frame {f}: the ⋯ shows at {:.0}..{:.0}, under the controls (to {controls_end})", shows.x, shows.x + shows.width));
-            }
-        }
-        app.frames(30);
-    }
-    assert!(faults.is_empty(), "{}", faults.join("\n"));
-}
-
-#[test]
 fn the_panels_strip_never_passes_under_the_title_bars_toggle() {
     let mut app = mount();
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
     app.frames(20);
-    app.click("#titlebar >> role:button \"Panel\"");
+    assert!(app.host.run_command("shell.toggle_files"));
+    app.settle();
     app.frames(40);
     app.click("#panel-open-files");
     app.frames(40);

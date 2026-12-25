@@ -107,10 +107,11 @@ end)
 
 test("a press too short to speak says to hold", function()
 	local app = open()
+	app:click("#nemo-card")
+	app:frames(30)
 	app:click(MIC)
 	app:frames(10)
 	expect(app:has('"Hold it down while you speak, then let go."')).to_be(true)
-	expect(app:state("shell_route_path")).never.to_be("/session/nemo-1")
 	expect(app:has("#nemo-heard")).to_be(false)
 end)
 
