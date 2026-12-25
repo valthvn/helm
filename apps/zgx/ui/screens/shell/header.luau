@@ -26,6 +26,10 @@ local function words(): (string, string)
 	if route.is_nemo(now.session) then
 		return "", "Nemo"
 	end
+	if route.is_bot(now.session) then
+		local bot = require("@account/bots").by_chat(now.session)
+		return "bots", if bot then bot.name else "Bot"
+	end
 	if now.name ~= "session" then
 		return "", locale.s("ds.sidebar.new_chat")
 	end

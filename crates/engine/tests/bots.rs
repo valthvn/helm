@@ -349,3 +349,63 @@ async fn a_projectless_bot_runs_in_its_scratch_folder() {
     );
     core.shutdown().await;
 }
+
+#[tokio::test]
+async fn the_person_reads_and_removes_a_bots_memory() {
+    let temp = tempfile::tempdir().unwrap();
+    let registry = HarnessRegistry::new();
+    registry.register(Arc::new(Scripted {
+        stage: Arc::new(Stage::default()),
+    }));
+    let core = EngineCore::assemble(
+        &temp.path().join("data"),
+        Arc::new(registry),
+        HarnessId::Codex,
+    )
+    .unwrap();
+    core.sessions.set_no_ipc_port();
+    let rpc = core.rpc_service();
+    let bot = value(
+        rpc.handle(
+            methods::CREATE_BOT,
+            json!({
+                "name": "Scout",
+                "face": "veille",
+                "mission": "Watch changes and tell the person what matters.",
+                "harness": "codex"
+            }),
+        )
+        .await
+        .unwrap(),
+    );
+    let bot_id = bot["id"].as_str().unwrap();
+    let chat_id = bot["chatId"].as_str().unwrap();
+
+    core.bots
+        .remember_for_chat(chat_id, "Prefers short summaries")
+        .unwrap();
+    core.bots
+        .remember_for_chat(chat_id, "Ignores Codex release notes")
+        .unwrap();
+
+    let read = value(
+        rpc.handle(methods::BOT_MEMORY, json!({ "botId": bot_id }))
+            .await
+            .unwrap(),
+    );
+    assert_eq!(
+        read["lines"],
+        json!(["Prefers short summaries", "Ignores Codex release notes"])
+    );
+
+    let removed = value(
+        rpc.handle(
+            methods::BOT_MEMORY,
+            json!({ "botId": bot_id, "forget": "Ignores Codex release notes" }),
+        )
+        .await
+        .unwrap(),
+    );
+    assert_eq!(removed["lines"], json!(["Prefers short summaries"]));
+    core.shutdown().await;
+}

@@ -34,6 +34,120 @@
     "date_time": "{date} {time}",
     "clock_12": "{half, select, am {上午} other {下午}}{h}:{mm}"
   },
+  "bots": {
+    "title": "Bot",
+    "tabs": "Bot 页面",
+    "new": "新建 Bot",
+    "edit": "编辑 Bot",
+    "empty": "Bot 负责反复出现的工作：监测、审阅……",
+    "state": {
+      "working": "运行中",
+      "waiting": "等待中",
+      "paused": "已暂停"
+    },
+    "time": "{h}:{mm}",
+    "today_time": "今天 {time}",
+    "tomorrow_time": "明天 {time}",
+    "yesterday_time": "昨天 {time}",
+    "date_time": "{date} {time}",
+    "placeholder": "给 {name} 发消息",
+    "tab": {
+      "conversation": "对话",
+      "routines": "例行任务",
+      "memory": "记忆"
+    },
+    "routine": {
+      "line": "{when} · 例行任务",
+      "every_minutes": "每 {n} 分钟",
+      "every_hours": "每 {n} 小时",
+      "daily": "每天 {time}",
+      "weekly": "{days} {time}",
+      "none": "没有例行任务",
+      "run_now": "立即运行",
+      "enabled": "启用例行任务",
+      "last_failed": "无法启动该例行任务"
+    },
+    "marker": {
+      "nothing_new": "没有新内容",
+      "waiting": "等你回答"
+    },
+    "preview": {
+      "routine": "例行任务"
+    },
+    "panel": {
+      "mission": "使命",
+      "routines": "例行任务",
+      "memory": "记忆",
+      "auto": "无需询问",
+      "auto_body": "阅读网页和你的项目",
+      "ask": "经你同意",
+      "ask_body": "发送、发布、删除、付款"
+    },
+    "memory": {
+      "empty": "记忆中还没有内容",
+      "more": "还有 {n} 条",
+      "manage": "查看全部",
+      "remove": "移除这条记忆",
+      "remove_title": "移除这条记忆？",
+      "remove_body": "Bot 将不再看到这一行。",
+      "confirm": "移除",
+      "loading": "正在读取记忆……",
+      "unread": "无法读取这个 Bot 的记忆",
+      "undeleted": "无法移除这条记忆"
+    },
+    "face": {
+      "veille": "监测",
+      "relecture": "审阅",
+      "courrier": "邮件",
+      "atelier": "工坊",
+      "guet": "侦察",
+      "chronique": "纪事",
+      "sentinelle": "哨兵",
+      "messager": "信使"
+    },
+    "form": {
+      "new_title": "新建 Bot",
+      "edit_title": "编辑 {name}",
+      "name": "名称",
+      "name_placeholder": "例如：监测",
+      "face": "面孔",
+      "mission": "使命",
+      "mission_placeholder": "这个 Bot 要负责什么？",
+      "project": "项目",
+      "no_project": "无项目",
+      "agent": "智能体",
+      "model": "模型",
+      "routines": "例行任务",
+      "add_routine": "添加例行任务",
+      "remove_routine": "移除这个例行任务",
+      "routine": {
+        "instruction": "指令",
+        "instruction_placeholder": "每次要做什么",
+        "when": "时间",
+        "every": "每隔几分钟",
+        "weekly": "星期与小时",
+        "minutes": "分",
+        "hour": "时",
+        "enabled": "启用"
+      },
+      "error": {
+        "name": "请给这个 Bot 起个名字。",
+        "mission": "请写下它的使命。",
+        "routine": "每个例行任务都需要指令。",
+        "days": "至少选择一天。",
+        "failed": "无法保存这个 Bot。"
+      },
+      "create": "创建",
+      "save": "保存",
+      "pause": "暂停",
+      "resume": "继续",
+      "delete": "删除 Bot……",
+      "delete_title": "删除这个 Bot？",
+      "delete_body": "它的对话、例行任务和记忆将被永久删除。",
+      "delete_confirm": "删除"
+    },
+    "from_task": "设为 Bot"
+  },
   "ds": {
     "status": {
       "working": "运行中",
@@ -1271,6 +1385,13 @@
         "corners": "角落",
         "wave": "波浪"
       },
+      "bots": {
+        "label": "Bot",
+        "terms": "Bot 面孔 消息 布局 外观 侧边栏 faces messages layout appearance sidebar",
+        "description": "面孔网格，或显示最新消息的消息列表。",
+        "faces": "面孔",
+        "messages": "消息"
+      },
       "scheme": {
         "label": "模式",
         "terms": "配色方案 系统 浅色 深色 模式 color scheme system light dark mode",
@@ -1443,7 +1564,10 @@
         "untitled": "一个任务",
         "several": "{n} 个任务有新进展",
         "asks": "Nemo 需要你确认",
-        "updates": "智能体有可用更新"
+        "updates": "智能体有可用更新",
+        "bot_found_title": "{name} 发现了一些东西",
+        "bot_failed_title": "{name} 未能完成",
+        "bot_waiting_title": "{name} 在等你回答"
       }
     },
     "files": {

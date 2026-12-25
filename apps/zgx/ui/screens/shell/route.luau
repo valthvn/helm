@@ -20,6 +20,10 @@ local ROUTES = {
 function M.is_nemo(id: string?): boolean
 	return id ~= nil and string.sub(id, 1, 5) == "nemo-"
 end
+-- A Bot's conversation (zeron_proto::bots::BOT_CHAT_PREFIX): a Bot, not a task or Nemo.
+function M.is_bot(id: string?): boolean
+	return id ~= nil and string.sub(id, 1, 4) == "bot-"
+end
 type Route = { name: string, params: { [string]: string }, path: string }
 local router: any = nil
 local made = ui.state("shell_route_made", 0)
@@ -265,7 +269,14 @@ M.session = steady(function(): Session?
 	local c = chat_of(id)
 	if not c then
 		-- Nemo's conversation is in no list, and what Nemo shows opens beside it.
-		return if id and M.is_nemo(id) then { id = id } else nil
+		if id and M.is_nemo(id) then
+			return { id = id }
+		end
+		if id and M.is_bot(id) then
+			local bot = require("@account/bots").by_chat(id)
+			return if bot then { id = id, project = bot.project_id, title = bot.name } else { id = id }
+		end
+		return nil
 	end
 	return { id = c.id, device = c.device, cwd = c.cwd, title = c.title, project = c.project }
 end)
@@ -342,7 +353,7 @@ ui.effect(function()
 		return
 	end
 	local r = parse(from)
-	if from ~= "" and (r.name ~= "session" or M.is_nemo(r.params.id)) then
+	if from ~= "" and (r.name ~= "session" or M.is_nemo(r.params.id) or M.is_bot(r.params.id)) then
 		M.launched:set(true)
 		return
 	end

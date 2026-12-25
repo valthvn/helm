@@ -980,6 +980,22 @@ local function menu_of(wanted: { string }): { any }?
 				M.rename(ids[1])
 			end,
 		},
+		one ~= nil and not side and {
+			label = locale.s("bots.from_task"),
+			icon = "bot",
+			on_select = function()
+				if not one then
+					return
+				end
+				local task = one
+				local form = require("@app/screens/bots/form")
+				require("@account/bots").task_request(task.id):after(function(request: any)
+					form.from_task(task, if type(request) == "string" then request else "")
+				end, function()
+					form.from_task(task, "")
+				end)
+			end,
+		},
 		not side and {
 			label = locale.s(if pinned then "shell.sidebar.menu.unpin" else "shell.sidebar.menu.pin"),
 			icon = "pin",
@@ -1391,7 +1407,13 @@ M.Sidebar = ui.component(function(props: Props): Node
 		end,
 		notice = if props.island
 			then nil
-			else ui.column { w_full = true, gap = "$zeron.list.gap", project_filter(), filter_notice() },
+			else ui.column {
+				w_full = true,
+				gap = "$zeron.list.gap",
+				require("@app/screens/bots/section").Section(),
+				project_filter(),
+				filter_notice(),
+			},
 		head = if props.island then nil else require("@app/screens/shell/nemo").Card(),
 		tip = if props.island then nil else foot_notes(),
 		foot = if props.island then nil else require("@app/screens/shell/quotas").Quotas(),

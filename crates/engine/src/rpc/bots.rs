@@ -106,8 +106,16 @@ struct RoutineParams {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct BotMemoryParams {
+struct BotTextParams {
     text: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BotMemoryParams {
+    bot_id: String,
+    #[serde(default)]
+    forget: Option<String>,
 }
 
 fn failed(error: impl std::fmt::Display) -> RpcError {
@@ -252,16 +260,31 @@ impl EngineRpc {
                 )
             }
             methods::BOT_REMEMBER => {
-                let p: BotMemoryParams = parse_params(params)?;
+                let p: BotTextParams = parse_params(params)?;
                 let chat = self.bot_memory_chat()?;
                 let changed = bots.remember_for_chat(&chat, &p.text).map_err(failed)?;
                 RpcReply::value(&serde_json::json!({ "changed": changed }))
             }
             methods::BOT_FORGET => {
-                let p: BotMemoryParams = parse_params(params)?;
+                let p: BotTextParams = parse_params(params)?;
                 let chat = self.bot_memory_chat()?;
                 bots.forget_for_chat(&chat, &p.text).map_err(failed)?;
                 RpcReply::value(&serde_json::json!({ "changed": true }))
+            }
+            methods::BOT_MEMORY => {
+                let p: BotMemoryParams = parse_params(params)?;
+                let bot = bots.bot(&p.bot_id).ok_or_else(|| failed("no such Bot"))?;
+                let memory = self
+                    .memory
+                    .as_ref()
+                    .ok_or_else(|| failed("Bots' memory is unavailable"))?;
+                if let Some(text) = p.forget.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+                    let about = crate::memory::About::bot(&bot.id, &bot.name);
+                    memory.forget(&about, text, true).map_err(failed)?;
+                }
+                RpcReply::value(&serde_json::json!({
+                    "lines": memory.bot_lines(&bot.id).map_err(failed)?,
+                }))
             }
             _ => Err(RpcError::UnknownMethod(method.to_owned())),
         }

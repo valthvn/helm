@@ -4247,20 +4247,49 @@ pub(crate) fn built_entry(
     model: Option<&str>,
 ) -> Option<Value> {
     let settled = entry["status"].as_str() != Some("streaming");
+    let bot = zeron_proto::bots::is_bot_chat(doc);
     if settled {
         ROW_BUILD.set(Some(RowBuild::default()));
     } else {
         LIVE_PASS.set(Some(Default::default()));
-        if let Some(row) = live_row_patched(entry, model) {
+        if !bot && let Some(row) = live_row_patched(entry, model) {
             LIVE_PASS.set(None);
             return Some(row);
         }
     }
-    let mut row = match with_doc(entry, doc) {
-        Some(entry) => message(&entry, model),
-        None => message(entry, model),
-    };
-    if !settled && let Some(row) = &row {
+    let prepared = with_doc(entry, doc);
+    let source = prepared.as_ref().unwrap_or(entry);
+    let stripped = bot.then(|| strip_bot_marker(source)).flatten();
+    let marker = stripped.as_ref().map(|(_, kind)| *kind);
+    let source = stripped.as_ref().map(|(entry, _)| entry).unwrap_or(source);
+    let mut row = message(source, model);
+    if let Some(kind) = marker {
+        row = Some(match row {
+            Some(row) => with_fields(row, [("marker", Value::from(kind))]),
+            None => {
+                let created = source["createdAt"].as_f64().unwrap_or(0.) / 1000.;
+                let mut fields = vec![
+                    ("id", Value::from(source["id"].as_str().unwrap_or_default())),
+                    ("role", Value::from("assistant")),
+                    ("text", Value::from("")),
+                    ("tools", Value::List(Vec::<Value>::new().into())),
+                    ("blocks", Value::List(Vec::<Value>::new().into())),
+                    ("streaming", Value::Bool(false)),
+                    ("started", Value::Num(created)),
+                    ("at_seconds", Value::Num(created)),
+                ];
+                if let Some(at) = stamp(created as i64) {
+                    fields.push(("at", Value::from(at.as_str())));
+                }
+                if let Some(model) = model {
+                    fields.push(("model", Value::from(model)));
+                }
+                fields.push(("marker", Value::from(kind)));
+                Value::record(fields)
+            }
+        });
+    }
+    if !settled && !bot && let Some(row) = &row {
         live_row_keep(entry, row, model);
     }
     LIVE_PASS.set(None);
@@ -4814,6 +4843,39 @@ fn with_doc(entry: &Json, doc: &str) -> Option<Json> {
     Some(entry)
 }
 
+fn strip_marker(text: &str) -> Option<(String, &'static str)> {
+    let trimmed = text.trim_end();
+    for (kind, marker) in [("nothing_new", "(nothing new)"), ("waiting", "(waiting for you)")] {
+        let Some(before) = trimmed.strip_suffix(marker) else { continue };
+        if before.rsplit('\n').next().unwrap_or(before).trim().is_empty() {
+            return Some((before.trim_end().to_owned(), kind));
+        }
+    }
+    None
+}
+
+fn strip_bot_marker(entry: &Json) -> Option<(Json, &'static str)> {
+    if entry["role"].as_str() != Some("assistant") {
+        return None;
+    }
+    let parts = entry["parts"].as_array()?;
+    let (at, part) = parts
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, part)| part["kind"].as_str() == Some("text"))?;
+    let text = part["text"].as_str()?;
+    let (kept, marker) = strip_marker(text)?;
+    let mut next = entry.clone();
+    let parts = next["parts"].as_array_mut()?;
+    if kept.is_empty() {
+        parts.remove(at);
+    } else {
+        parts[at]["text"] = Json::String(kept);
+    }
+    Some((next, marker))
+}
+
 fn entry_text(entry: &Json) -> String {
     let mut out = String::new();
     for p in entry["parts"].as_array().into_iter().flatten() {
@@ -4925,6 +4987,16 @@ pub(crate) fn message(entry: &Json, model: Option<&str>) -> Option<Value> {
                 .filter_map(|p| p["text"].as_str())
                 .collect::<Vec<_>>()
                 .join("\n\n");
+            let created = entry["createdAt"].as_f64().unwrap_or(0.) / 1000.;
+            if text.starts_with("[Helm routine]") {
+                return Some(Value::record([
+                    ("id", Value::from(id)),
+                    ("role", Value::from("routine")),
+                    ("text", Value::from("")),
+                    ("at", stamp(created as i64).map_or(Value::Nil, |at| Value::from(at.as_str()))),
+                    ("at_seconds", Value::Num(created)),
+                ]));
+            }
             if image_note_only(entry) {
                 return None;
             }
@@ -4950,13 +5022,13 @@ pub(crate) fn message(entry: &Json, model: Option<&str>) -> Option<Value> {
                     paths.push(path.to_owned());
                 }
             }
-            let created = entry["createdAt"].as_f64().unwrap_or(0.) / 1000.;
             Some(Value::record([
                 ("id", Value::from(id)),
                 ("role", Value::from("user")),
                 ("text", Value::from(words.as_str())),
                 ("attachments", crate::appshots::tag_attachments(carried_value(&paths, &quotes, &picks, &comments, &chats), &shots)),
                 ("at", stamp(created as i64).map_or(Value::Nil, |at| Value::from(at.as_str()))),
+                ("at_seconds", Value::Num(created)),
                 ("copy", copy_value(&words)),
                 ("sender", sender),
             ]))
@@ -4991,6 +5063,7 @@ pub(crate) fn message(entry: &Json, model: Option<&str>) -> Option<Value> {
                 if let Some(at) = stamp(created as i64) {
                     fields.push(("at", Value::from(at.as_str())));
                 }
+                fields.push(("at_seconds", Value::Num(created)));
                 fields.push(("copy", copy_value(&reply_copy_text(entry))));
             }
             if let Some(ms) = entry["durationMs"].as_f64() {

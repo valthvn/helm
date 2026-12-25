@@ -147,6 +147,8 @@ pub mod methods {
     /// A Bot adds or removes a line of its own memory. The caller's chat chooses the memory.
     pub const BOT_REMEMBER: &str = "BotRemember";
     pub const BOT_FORGET: &str = "BotForget";
+    /// The person reads a Bot's memory, or removes one line of it.
+    pub const BOT_MEMORY: &str = "BotMemory";
     pub const PUSH_PROJECT: &str = "PushProject";
     pub const TASK_WORK: &str = "TaskWork";
     /// A task whose subscription ran out: when it comes back, and which other agents could go on.

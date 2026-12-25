@@ -171,6 +171,8 @@ test("many empty projects opened: the list builds only the rows in view", functi
 	app:command("many_empty_projects")
 	app:frames(30)
 	expect(shows(app, "60 empty projects")).to_be(true)
+	app:scroll("#sidebar", 4000)
+	app:frames(20)
 	toggle(app, "60 empty projects")
 	local function built(): number
 		local n = 0
@@ -217,6 +219,8 @@ test("the row reads Empty, a stack of project tiles (at most 5), and the count",
 	app:command("many_empty_projects")
 	app:frames(30)
 	expect(shows(app, "60 empty projects")).to_be(true)
+	app:scroll("#sidebar", 4000)
+	app:frames(20)
 	expect(app:has(`{SIDE} >> role:button "60 empty projects" >> "Empty"`)).to_be(true)
 	expect(app:has(`{SIDE} >> role:button "60 empty projects" >> "60"`)).to_be(true)
 	expect(stacked("60 empty projects")).to_be(5)

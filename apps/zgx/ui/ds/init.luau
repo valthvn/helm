@@ -72,6 +72,7 @@ return {
 	Tooltip = require("@self/tooltip"),
 	AccountRow = require("@self/account_row"),
 	Avatar = require("@self/avatar"),
+	BotFace = require("@self/bot_face").Component,
 	Tile = require("@self/tile"),
 	TitleBar = require("@self/title_bar"),
 	IconButton = require("@self/icon_button").IconButton,

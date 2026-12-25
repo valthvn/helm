@@ -20,6 +20,7 @@ M.TITLE = "Appearance"
 search.index(M.ID, ui.t("settings.appearance.title"), ui.t("settings.appearance.terms"), {
 	{ key = "scheme", title = ui.t("settings.appearance.scheme.label"), about = ui.t("settings.appearance.scheme.description"), terms = ui.t("settings.appearance.scheme.terms") },
 	{ key = "backdrop", title = ui.t("settings.appearance.backdrop.label"), about = ui.t("settings.appearance.backdrop.description"), terms = ui.t("settings.appearance.backdrop.terms") },
+	{ key = "bots", title = ui.t("settings.appearance.bots.label"), about = ui.t("settings.appearance.bots.description"), terms = ui.t("settings.appearance.bots.terms") },
 	{ key = "reduce_motion", title = ui.t("settings.appearance.reduce_motion.label"), about = ui.t("settings.appearance.reduce_motion.description"), section = ui.t("settings.appearance.motion"), terms = ui.t("settings.appearance.reduce_motion.terms") },
 	{ key = "glass", title = ui.t("settings.appearance.glass.label"), about = ui.t("settings.appearance.glass.description"), terms = ui.t("settings.appearance.glass.terms") },
 	{ key = "interface_font", title = ui.t("settings.appearance.interface_font.label"), about = ui.t("settings.appearance.interface_font.description"), section = ui.t("settings.appearance.fonts"), terms = ui.t("settings.appearance.interface_font.terms") },
@@ -282,6 +283,18 @@ function M.view(): Node
 						options = {
 							{ value = "corners", label = ui.t("settings.appearance.backdrop.corners") },
 							{ value = "wave", label = ui.t("settings.appearance.backdrop.wave") },
+						} :: any,
+					},
+				}),
+				row("bots", {
+					label = ui.t("settings.appearance.bots.label"),
+					description = ui.t("settings.appearance.bots.description"),
+					control = ds.Segmented {
+						value = appearance.bots,
+						label = ui.t("settings.appearance.bots.label"),
+						options = {
+							{ value = "faces", label = ui.t("settings.appearance.bots.faces") },
+							{ value = "messages", label = ui.t("settings.appearance.bots.messages") },
 						} :: any,
 					},
 				}),

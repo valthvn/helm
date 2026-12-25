@@ -96,7 +96,9 @@ local function same_pick(a: { [string]: any }?, b: { [string]: any }?): boolean
 end
 local TRAY = ui.state("chat_tray", nil :: ("todos" | "tasks" | "queue")?)
 
-local function Composer(): Node
+export type Props = { right: (() -> number)?, hidden: (() -> boolean)? }
+
+local function Composer(props: Props?): Node
 	local session_id = ui.computed(function(): string?
 		local now = route.current:get()
 		return if now.name == "session" then now.session else nil
@@ -912,6 +914,10 @@ local function Composer(): Node
 	local function with_nemo(): boolean
 		return route.is_nemo(session_id:get())
 	end
+	local function with_bot(): any?
+		local id = session_id:get()
+		return if route.is_bot(id) then require("@account/bots").by_chat(id) else nil
+	end
 	local composer_sizes = ui.state("chat_composer_sizes", nil :: ds.ComposerSizes?)
 	local function composer(): Node
 		return ds.Composer {
@@ -941,7 +947,14 @@ local function Composer(): Node
 			value = shared.text,
 			atoms = shared.atoms,
 			placeholder = ui.computed(function(): string
-				return locale.s(if with_nemo() then "chat.nemo.placeholder" else "chat.composer.placeholder")
+				if with_nemo() then
+					return locale.s("chat.nemo.placeholder")
+				end
+				local bot = with_bot()
+				if bot then
+					return locale.s("bots.placeholder", { name = bot.name })
+				end
+				return locale.s("chat.composer.placeholder")
 			end) :: any,
 			own_bar = { shown = with_nemo, node = Nemo.Bar(with_nemo) },
 			expanded = true,
@@ -1259,9 +1272,14 @@ local function Composer(): Node
 		end,
 		absolute = true,
 		left = 0,
-		right = 0,
+		right = function(): number
+			return if props ~= nil and props.right ~= nil then props.right() else 0
+		end,
 		top = 0,
 		bottom = 0,
+		hidden = function(): boolean
+			return props ~= nil and props.hidden ~= nil and props.hidden()
+		end,
 		pointer_events = "none",
 		ui.row {
 			absolute = true,

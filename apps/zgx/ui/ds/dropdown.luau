@@ -45,7 +45,7 @@ export type Menu = {
 }
 export type Action = { label: string | Message | () -> string, icon: Icon.Name, on_click: (() -> ())?, shown: (() -> boolean)?, keep_open: boolean? }
 export type Empty = { title: string | Message, hint: (string | Message)? }
-export type Tone = "filled" | "ghost" | "chip" | "outlined"
+export type Tone = "filled" | "ghost" | "chip" | "outlined" | "field"
 export type Props = {
 	value: State<string?>,
 	items: { Item } | State<{ Item }> | () -> { Item },
@@ -93,6 +93,7 @@ export type Props = {
 	-- The detail follows the label after a comma.
 	joined: boolean?,
 	label: Label?,
+	w_full: boolean?,
 	placement: { side: string?, align: string?, offset: number? }?,
 }
 
@@ -223,6 +224,21 @@ local TRIGGER = {
 		label = nil,
 		detail = "$text.primary",
 		glyph = 14,
+	},
+	field = {
+		h = 32,
+		px = "$zeron.space.snug",
+		gap = "$space.2",
+		rounded = "$radius.lg",
+		text_size = "$font.size.md",
+		bg = "$zeron.field.bg",
+		border = 1,
+		color = "$text.primary",
+		hover = { bg = "$zeron.field.hover" },
+		active = { bg = "$zeron.field.hover" },
+		label = "$text.primary",
+		detail = "$text.tertiary",
+		glyph = 16,
 	},
 	chip = {
 		h = 24,
@@ -877,16 +893,17 @@ return ui.component(function(props: Props): Node
 	}) else ui.button {
 		ref = trigger_ref,
 		label = props.label,
+		w_full = props.w_full,
 		h = trigger_props.h,
 		px = trigger_props.px,
 		gap = trigger_props.gap,
 		items = "center",
 		rounded = trigger_props.rounded,
 		text_size = trigger_props.text_size,
-		weight = if tone == "outlined" then "$font.weight.regular" else "$font.weight.medium",
+		weight = if tone == "outlined" or tone == "field" then "$font.weight.regular" else "$font.weight.medium",
 		min_w = 0,
 		border = trigger_props.border,
-		border_color = if trigger_props.border then "$zeron.outline" else nil,
+		border_color = if trigger_props.border then (if tone == "field" then "$zeron.field.edge" else "$zeron.outline") else nil,
 		bg = trigger_props.bg,
 		color = trigger_props.color,
 		hover = trigger_props.hover,
@@ -905,7 +922,13 @@ return ui.component(function(props: Props): Node
 			else label_node,
 		detail,
 		props.trail,
-		if tone == "filled" or tone == "outlined" then ui.div { shrink = 0, color = "$text.tertiary", Icon { name = "alt-arrow-down", size = 12 } } else nil,
+		if tone == "filled" or tone == "outlined" or tone == "field"
+			then ui.div {
+				shrink = 0,
+				color = "$text.tertiary",
+				Icon { name = "alt-arrow-down", size = if tone == "field" then 14 else 12 },
+			}
+			else nil,
 	}
 
 	local panel = Menu.panel {

@@ -14,6 +14,12 @@ end)
 -- What the page is drawn over, while the two are being compared: shaded corners, or a wave at its foot.
 M.backdrop = ui.persist("shell_backdrop", "corners")
 
+-- How Bots sit in the left column: Faces in a grid, or Messages with the latest news.
+M.bots = ui.persist("shell_bots_layout", "messages")
+if M.bots:peek() ~= "faces" and M.bots:peek() ~= "messages" then
+	M.bots:set("messages")
+end
+
 M.SLOT = "new-chat-background"
 M.SELECTOR = `#{M.SLOT}`
 

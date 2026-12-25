@@ -578,6 +578,9 @@ return function(): Node
 			boundary.screen(boundary.named("shell.boundary.screen.new_project"), "@app/screens/shell/add_project", function(AddProject): Node
 				return AddProject()
 			end),
+			boundary.screen(boundary.named("shell.boundary.screen.bot_form"), "@app/screens/bots/form", function(Form): Node
+				return Form.Dialog()
+			end, { pass = true }),
 		},
 	}
 end

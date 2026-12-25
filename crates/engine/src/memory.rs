@@ -338,6 +338,22 @@ impl Memory {
         }
     }
 
+    /// The lines the person sees in one Bot's memory, without the file's heading or preamble.
+    pub fn bot_lines(&self, bot_id: &str) -> Result<Vec<String>, EngineError> {
+        let path = self.inner.bots_folder.join(format!("{}.md", file_key(bot_id)));
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error.into()),
+        };
+        Ok(text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#') && *line != BOT_ABOUT_FILE)
+            .map(|line| words(line).to_owned())
+            .collect())
+    }
+
     /// What a conversation is told at its start, and again until it has `begun`: the same from then on, for a change of
     /// instructions restarts its agent.
     pub(crate) fn told(&self, chat: &str, begun: bool) -> String {
