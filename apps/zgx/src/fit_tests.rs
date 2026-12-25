@@ -203,7 +203,7 @@ fn the_panels_strip_settles_where_a_fresh_one_stands() {
     app.click("#panel-open-files");
     app.frames(60);
     let fresh = strip_rest(&mut app);
-    assert_eq!(fresh.0, 1., "a fresh strip stands at the panel's start");
+    assert_eq!(fresh.0, 0., "a fresh strip stands at the panel's start");
     assert_eq!(fresh.2, fresh.3, "a fresh strip's first tab shows whole");
     let mut faults = Vec::new();
     let mut check = |app: &mut TestApp, what: &str| {
@@ -535,7 +535,7 @@ fn double_clicking_a_seam_puts_it_back() {
         if label == "Resize files" {
             assert!((b.width - 20.).abs() < 0.5, "{label} takes the pointer 10 either side: {}", b.width);
         } else {
-            assert!(b.width > 10. && b.width < 20., "{label} takes the pointer on its own side: {}", b.width);
+            assert!(b.width >= 10. && b.width < 20., "{label} takes the pointer on its own side: {}", b.width);
         }
         assert!(b.y >= 42. - 0.5, "{label} starts under the top bar: {}", b.y);
     }

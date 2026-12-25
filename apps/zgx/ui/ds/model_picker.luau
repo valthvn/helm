@@ -932,7 +932,8 @@ return ui.component(function(props: Props): Node
 			local e = shown_effort()
 			for _, l in levels() do
 				if l.value == e then
-					return if said_plain then lower(l.label) else l.label
+					local word = l.label or ""
+					return if said_plain then lower(word) else word
 				end
 			end
 			return ""

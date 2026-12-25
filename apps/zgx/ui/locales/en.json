@@ -2543,9 +2543,7 @@
         "shell_talk_to_nemo": "Hold to talk to Nemo",
         "shell_call_nemo": "Call Nemo or hang up",
         "shell_mute_nemo": "Mute or unmute the call",
-        "shell_focus_composer": "Focus composer",
-        "shell_back": "Back",
-        "shell_forward": "Forward"
+        "shell_focus_composer": "Focus composer"
       },
       "group": {
         "sessions": "Tasks",

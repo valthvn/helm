@@ -46,12 +46,18 @@ fn check(app: &mut TestApp, when: &str, checks: &[&str], wrong: &mut Vec<String>
 fn the_pointer_reaches_the_page_the_title_bar_and_the_composer() {
     let mut app = mount();
     let mut wrong = Vec::new();
+    // Some of the left column's buttons show only with the pointer over it.
+    let over_bar = |app: &mut TestApp| {
+        app.hover("#sidebar-bar");
+        app.frames(30);
+    };
     let head = [
         "#sidebar-toggle",
         "#shell-sidebar >> role:button \"Sidebar view options\"",
         "#shell-sidebar >> role:button \"New task\"",
         "#shell-sidebar >> role:button \"Search\"",
     ];
+    over_bar(&mut app);
     check(&mut app, "a new task", &head, &mut wrong);
     check(&mut app, "a new task", &["role:textbox \"Message\""], &mut wrong);
     app.click("#shell-sidebar >> role:button \"Fix the build\"");
@@ -61,6 +67,7 @@ fn the_pointer_reaches_the_page_the_title_bar_and_the_composer() {
     if let Err(e) = reaches(&mut app, at, "#shell-page") {
         wrong.push(format!("a session: {e}"));
     }
+    over_bar(&mut app);
     check(&mut app, "a session", &head, &mut wrong);
     check(&mut app, "a session", &["#titlebar-changes", "#titlebar-preview", "role:textbox \"Message\""], &mut wrong);
     assert!(app.host.run_command("shell.toggle_files"));
@@ -71,6 +78,7 @@ fn the_pointer_reaches_the_page_the_title_bar_and_the_composer() {
     if let Err(e) = reaches(&mut app, at, "#shell-files") {
         wrong.push(format!("the panel open: {e}"));
     }
+    over_bar(&mut app);
     check(&mut app, "the panel open", &head, &mut wrong);
     check(
         &mut app,

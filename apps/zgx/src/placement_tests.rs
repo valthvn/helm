@@ -41,7 +41,7 @@ fn a_sessions_composer_sits_on_the_page_foot_and_its_menu_opens_at_the_click() {
         let d = app.ui.scene.borrow().transformed_bounds(dock);
         let page = app.find("#shell-page").expect("the page");
         let p = app.ui.scene.borrow().transformed_bounds(page);
-        assert!((h - (p.y + p.height) - 5.).abs() < 1., "at {zoom}: the page's card stands the window's edge above its bottom");
+        assert!((h - (p.y + p.height)).abs() < 1., "at {zoom}: the page reaches the window's bottom");
         let gap = (p.y + p.height - 1.) - (d.y + d.height);
         assert!((gap - 8.).abs() < 1., "at {zoom}: the dock ends {gap} above the page's foot ({p:?})");
 

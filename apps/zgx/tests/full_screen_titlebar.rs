@@ -137,6 +137,9 @@ fn off_macos_the_controls_stay_where_they_are() {
     app.frames(60);
     assert_eq!(app.error(), None);
     let full = slot.borrow_mut().take().unwrap();
+    // The bar's own toggle stands there once the left column is away.
+    assert!(app.host.run_command("shell.toggle_sidebar"));
+    app.frames(60);
     assert_eq!(toggle_x(&mut app), 88.);
     full.set(true);
     app.frames(30);

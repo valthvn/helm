@@ -1962,13 +1962,13 @@ return ui.component(function(props: Props): Node
 	local function title_line(view_menu: Node): Node
 		return ui.row {
 			id = "sidebar-bar",
-			w_full = true,
+			mx = ui.raw(-PAD, "to the window's edge, which moves it too"),
 			h = if props.top then props.top else SLOT,
 			shrink = 0,
 			pl = function(): number
-				return ui.raw(math.max(TitleBar.start() - PAD, 8), "level with its rows, or past the window's own buttons")
+				return ui.raw(math.max(TitleBar.start(), PAD + 8), "level with its rows, or past the window's own buttons")
 			end,
-			pr = "$zeron.space.tight",
+			pr = ui.raw(PAD + ((ui.theme.get("zeron.space.tight") :: number?) or 4), "as far in as its rows"),
 			gap = "$zeron.list.gap",
 			items = "center",
 			window_drag = props.top ~= nil,

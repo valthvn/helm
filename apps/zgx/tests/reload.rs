@@ -1029,7 +1029,7 @@ fn a_reload_keeps_the_history_behind_and_ahead() {
     app.frames(30);
     app.click("#shell-sidebar >> \"Fix the build\"");
     app.frames(30);
-    assert!(app.host.run_command("shell.back"));
+    assert!(app.host.run_command("router.back"));
     app.settle();
     app.frames(30);
     let docs = route(&app);
@@ -1042,13 +1042,13 @@ fn a_reload_keeps_the_history_behind_and_ahead() {
         app.frames(30);
         route(&app)
     };
-    let build = go("shell.forward");
+    let build = go("router.forward");
     assert_ne!(build, docs, "the build is ahead");
-    assert_eq!(go("shell.forward"), build, "nothing ahead of the build");
-    assert_eq!(go("shell.back"), docs, "the docs are behind it");
-    let first = go("shell.back");
+    assert_eq!(go("router.forward"), build, "nothing ahead of the build");
+    assert_eq!(go("router.back"), docs, "the docs are behind it");
+    let first = go("router.back");
     assert_ne!(first, docs, "where it opened is behind the docs");
-    assert_eq!(go("shell.back"), first, "and is the first place");
+    assert_eq!(go("router.back"), first, "and is the first place");
 }
 
 #[test]

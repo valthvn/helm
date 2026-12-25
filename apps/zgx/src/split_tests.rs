@@ -461,13 +461,13 @@ fn zeron_v2_is_installed_as_zeron_s_and_runs_one_page() {
     let mut app = mount_at(&live_dir.join("shell_fixture.luau"), &storage);
     open(&mut app, "Fix the build");
     let v3 = app.bounds("shell-page");
-    assert!(near(v3.y, 42.), "v3's page is a card under the top bar: {v3:?}");
+    assert!(near(v3.y, 42.), "v3's page starts under the top line: {v3:?}");
 
     compose(&t, "zeron-v2");
     app.host.reload().expect("v2 didn't load");
     app.frames(30);
     let v2 = app.bounds("shell-page");
-    assert!(near(v2.y, 0.) && v2.width > v3.width, "v2's page fills its room: {v2:?} (v3's {v3:?})");
+    assert!(near(v2.y, 0.) && v2.height > v3.height, "v2's page fills its room: {v2:?} (v3's {v3:?})");
     split_right(&mut app, "Tidy the tests");
     assert_eq!(panes(&mut app), 0, "v2 has no split chats");
     assert!(app.error().is_none(), "{:?}", app.error());
@@ -1154,16 +1154,14 @@ fn a_panel_toggle_reflows_a_chat_of_visuals_live() {
 
 
 #[test]
-fn a_new_chat_s_page_stays_a_card_as_the_sidebar_folds() {
+fn a_new_chat_s_page_stays_under_the_top_line_as_the_sidebar_folds() {
     let mut app = mount(&scratch("card"));
     app.frames(30);
     let sample = |app: &mut TestApp, what: &str| {
         for f in 0..40 {
             std::thread::sleep(std::time::Duration::from_millis(8));
             app.frame();
-            let fill = app.opacity("shell-page-card");
             let top = app.bounds("shell-page").y;
-            assert!((fill - 1.).abs() < 0.01, "{what}, frame {f}: the card's fill at {fill}");
             assert!(near(top, 42.), "{what}, frame {f}: the page's top at {top}");
         }
     };
@@ -1171,7 +1169,7 @@ fn a_new_chat_s_page_stays_a_card_as_the_sidebar_folds() {
     assert!(app.host.run_command("shell.toggle_sidebar"));
     app.settle();
     sample(&mut app, "folding");
-    assert_eq!(app.bounds("shell-page").width, W - 10., "the window's edge each side of it");
+    assert_eq!(app.bounds("shell-page").width, W, "it takes the whole window");
     assert!(app.host.run_command("shell.toggle_sidebar"));
     app.settle();
     sample(&mut app, "coming back");
@@ -1490,7 +1488,7 @@ fn a_divider_bounces_at_a_pane_s_least_and_double_clicked_evens_the_panes() {
         let id = app.find(divider).expect("the divider");
         app.ui.prepare_frame();
         let scene = app.ui.scene.borrow();
-        scene.effects(*scene.children(id).first().expect("its light")).opacity
+        scene.effects(*scene.children(id).last().expect("its light")).opacity
     };
     let (button, m) = (PointerButton::Primary, Modifiers::default());
     let (x, y) = middle(app.bounds(divider));

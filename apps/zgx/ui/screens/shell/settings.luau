@@ -294,12 +294,12 @@ function M.View(props: { inset: boolean?, collapsed: State<boolean>? }?): Node
 				top = if inset then nil else TITLE_H,
 				lead = {
 					ui.row {
-						w_full = true,
+						mx = if inset then ui.raw(-8, "to the window's edge, which moves it too") else nil,
 						shrink = 0,
 						h = if inset then bar else nil,
 						pl = if inset
 							then function(): number
-								return ui.raw(math.max(ds.TitleBar.start() - 8, 0), "past the window's own buttons")
+								return ui.raw(math.max(ds.TitleBar.start(), 8), "past the window's own buttons")
 							end
 							else nil,
 						window_drag = inset,

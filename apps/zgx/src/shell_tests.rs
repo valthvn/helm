@@ -62,6 +62,7 @@ const BAR: &[&str] = &[
     "#titlebar-terminal",
     "#titlebar-preview",
     "role:button \"Sidebar view options\"",
+    "role:button \"Back to tasks\"",
     "role:button \"Panel\"",
     "#session-tabs >> role:tab",
     "role:button \"Expand panel\"",
@@ -108,7 +109,7 @@ fn the_title_bar_moves_the_window_across_its_width() {
     assert!(app.host.run_command("shell.new_chat"));
     app.frames(40);
     collapsed_alone(&mut app, "a new task");
-    assert!(app.host.run_command("shell.back"));
+    assert!(app.host.run_command("router.back"));
     app.settle();
     app.frames(40);
     assert!(app.host.run_command("shell.toggle_sidebar"));

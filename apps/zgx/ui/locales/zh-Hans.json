@@ -2543,9 +2543,7 @@
         "shell_talk_to_nemo": "按住与 Nemo 说话",
         "shell_call_nemo": "呼叫 Nemo 或挂断",
         "shell_mute_nemo": "通话静音或取消静音",
-        "shell_focus_composer": "聚焦输入框",
-        "shell_back": "后退",
-        "shell_forward": "前进"
+        "shell_focus_composer": "聚焦输入框"
       },
       "group": {
         "sessions": "任务",

@@ -144,7 +144,7 @@ test("search finds a plugin's setting and opens its page at it, while it's on", 
 	expect(app:tree("#settings-search-results")).to_contain("Greeter · More")
 	app:key("Enter")
 	app:frames(30)
-	expect(app:text("#page-title[1]")).to_be("Greeter")
+	expect(app:text("#page-name[1]")).to_be("Greeter")
 	expect(app:has("#setting-every")).to_be(true)
 	app:command("plugin_off")
 	app:frames(20)
@@ -168,7 +168,7 @@ test("the Plugins page links to a plugin's settings only while it has them", fun
 	expect(app:has(`{PAGE} >> role:button "Greeter settings"`)).to_be(true)
 	app:click(`{PAGE} >> role:button "Greeter settings"`)
 	app:frames(30)
-	expect(app:text("#page-title[1]")).to_be("Greeter")
+	expect(app:text("#page-name[1]")).to_be("Greeter")
 	expect(app:tree(PAGE)).to_contain("Show the greeting")
 end)
 

@@ -2,6 +2,7 @@
 
 local ds = require("@ds")
 local locale = require("@ds/locale")
+local motion = require("@ds/motion")
 local route = require("@app/screens/shell/route")
 local sessions = require("@account/sessions")
 
@@ -54,10 +55,24 @@ function M.Header(props: Props): Node
 		local _, t = words()
 		return t
 	end
+	local function in_session(): boolean
+		return route.current:get().name == "session"
+	end
+	local function name(): Node
+		return ds.FadeText { title, id = "page-name", min_w = 0, text_size = "$zeron.list.text", weight = "$font.weight.semibold", color = "$text.primary" }
+	end
+	-- It glides with the left column as that folds.
+	local left = motion.tween(ui.computed(props.left), motion.sidebar)
 	return ui.row {
 		id = "session-header",
+		provide = {
+			session = ui.computed(function(): string?
+				local now = route.current:get()
+				return if now.name == "session" then now.session else nil
+			end),
+		},
 		absolute = true,
-		left = props.left,
+		left = left,
 		right = props.right,
 		top = 0,
 		h = props.h,
@@ -77,7 +92,10 @@ function M.Header(props: Props): Node
 			ds.FadeText { place, id = "page-project", font = "$font.mono", text_size = "$font.size.sm", color = "$text.secondary" },
 			ui.text { "/", literal = true, shrink = 0, text_size = "$zeron.list.text", color = "$text.tertiary", aria_hidden = true },
 		}),
-		ds.FadeText { title, id = "page-title", grow = 1, min_w = 0, text_size = "$zeron.list.text", weight = "$font.weight.semibold", color = "$text.primary" },
+		-- A task's title has the name plugins place by; another page's hasn't, having no task to give them.
+		ui.show(in_session, function(): Node
+			return ui.row { id = "page-title", min_w = 0, shrink = 1, name() }
+		end, name),
 	}
 end
 

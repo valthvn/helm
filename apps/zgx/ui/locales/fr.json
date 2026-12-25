@@ -2543,9 +2543,7 @@
         "shell_talk_to_nemo": "Maintenir pour parler à Nemo",
         "shell_call_nemo": "Appeler Nemo ou raccrocher",
         "shell_mute_nemo": "Couper ou rétablir le micro de l’appel",
-        "shell_focus_composer": "Aller à la zone de saisie",
-        "shell_back": "Précédent",
-        "shell_forward": "Suivant"
+        "shell_focus_composer": "Aller à la zone de saisie"
       },
       "group": {
         "sessions": "Tâches",

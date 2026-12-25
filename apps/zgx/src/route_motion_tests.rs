@@ -795,7 +795,7 @@ fn the_sidebar_s_content_stands_still_and_only_fades_as_it_folds() {
             if side.1 > 10. {
                 rows.push(row.expect("its row").0);
                 assert!(
-                    (page.0 - (side.0 + side.1) - 4.).abs() < 0.05,
+                    (page.0 - (side.0 + side.1)).abs() < 0.05,
                     "{what}: the gap beside it, {}",
                     page.0 - side.0 - side.1
                 );

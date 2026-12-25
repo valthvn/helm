@@ -153,8 +153,6 @@ return function(): Node
 		local i = if at then (at - 1 + by) % #ids + 1 elseif by > 0 then 1 else #ids
 		route.open_session(ids[i])
 	end
-	runs["shell.back"] = route.back
-	runs["shell.forward"] = route.forward
 	runs["shell.next_session"] = function()
 		step(1)
 	end
