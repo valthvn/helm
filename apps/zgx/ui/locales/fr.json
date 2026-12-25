@@ -3031,7 +3031,9 @@
         "message": "Écrire à ta tâche « {title} » ?",
         "answer": "Répondre à ta tâche « {title} » ?",
         "stop": "Arrêter ta tâche « {title} » ?",
-        "rename": "Renommer ta tâche « {title} » ?"
+        "rename": "Renommer ta tâche « {title} » ?",
+        "deleteBot": "Supprimer le bot « {title} » ?",
+        "frequentRoutine": "Faire tourner une routine de « {title} » plus souvent que toutes les 30 minutes ?"
       },
       "memory": {
         "button": "Mémoire",

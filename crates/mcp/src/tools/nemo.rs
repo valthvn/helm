@@ -10,6 +10,7 @@ use zeron_rpc::methods;
 use super::{
     ActArgs, AnswerArg, ChatKind, CreateChatArgs, ReadChatArgs, RespondArgs, SendArgs, ToolDef, Tools, parse,
 };
+use super::nemo_bots;
 use crate::zeron::{resolve_chat_in, session_for, short};
 
 const STOP_LIMIT: Duration = Duration::from_secs(15);
@@ -39,7 +40,7 @@ const SMALL_JOB_REUSE_NOTE: &str = "New small job, separate from the ones before
 pub(super) fn catalog() -> Vec<ToolDef> {
     let task = json!({ "type": "string", "description": "The task's id, or its exact title." });
     let about = json!({ "type": "string", "description": "The project it is about (id or name). Omit it for what holds everywhere: the person's preferences." });
-    vec![
+    let mut tools = vec![
         ToolDef {
             name: LIST_PROJECTS,
             description: "The person's projects: id, name and folder.",
@@ -175,7 +176,9 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "person_asked": { "type": "boolean", "default": false, "description": "True when the person told you to forget this." }
             }, "required": ["text"] }),
         },
-    ]
+    ];
+    tools.extend(nemo_bots::catalog());
+    tools
 }
 
 #[derive(Deserialize)]
@@ -302,6 +305,7 @@ impl Tools {
             READ_MEMORY => self.nemo_memory().await,
             REMEMBER => self.nemo_note(methods::REMEMBER, parse(args)?).await,
             FORGET => self.nemo_note(methods::FORGET, parse(args)?).await,
+            other if nemo_bots::handles(other) => nemo_bots::call(self, other, args).await,
             other => return Err(format!("unknown tool: {other}")),
         };
         result.map_err(|e| format!("{e:#}"))
