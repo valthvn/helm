@@ -779,13 +779,42 @@ async fn nemo_creates_lists_and_looks_after_bots_with_routines() {
     assert_eq!(scout["paused"], true);
     ship.uses("pause_bot", json!({ "bot": bot_id, "paused": false })).await;
 
-    let sent = ship
+    let held = ship
+        .uses(
+            "message_bot",
+            json!({ "bot": "scout", "text": "hold bot conversation" }),
+        )
+        .await;
+    assert_eq!(held["delivery"], "sent", "{held}");
+    ship.working("hold bot conversation").await;
+    let listed = ship.uses("list_bots", json!({})).await;
+    let scout = listed["bots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|bot| bot["id"] == bot_id.as_str())
+        .unwrap();
+    assert_eq!(scout["busy"], true, "a Bot in a turn is busy: {scout}");
+
+    let queued = ship
         .uses(
             "message_bot",
             json!({ "bot": "scout", "text": "Please watch the changelog too." }),
         )
         .await;
-    assert_eq!(sent["delivery"], "sent", "{sent}");
+    assert_eq!(queued["delivery"], "queued", "{queued}");
+    assert_eq!(queued["busy"], true, "{queued}");
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert!(
+        ship.stage
+            .worked
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|(body, _)| body != "Please watch the changelog too."),
+        "a message for a busy Bot waits for its turn to end"
+    );
+    ship.stage.open("bot conversation");
     ship.working("Please watch the changelog too.").await;
     let prompt = ship
         .stage
@@ -935,12 +964,15 @@ async fn deleting_a_bot_waits_for_the_person_and_obeys_them() {
         (approval.what, approval.target.as_str(), approval.title.as_str()),
         (Asking::DeleteBot, bot_id.as_str(), "Scout")
     );
+    let replies_before = ship.said(&ship.nemo).len();
     ship.answer(&approval.id, false).await.unwrap();
     assert!(ship.core.bots.bot(&bot_id).is_some(), "a refusal leaves the Bot");
     ship.until("Nemo is told no", |s| {
-        s.told()
-            .iter()
-            .any(|(_, _, body)| body.contains("may not delete the Bot"))
+        s.said(&s.nemo).len() > replies_before
+            && !s.core.sessions.turn_in_flight(&s.nemo)
+            && s.told()
+                .iter()
+                .any(|(_, _, body)| body.contains("may not delete the Bot"))
     })
     .await;
 
@@ -971,11 +1003,14 @@ async fn a_frequent_routine_waits_for_the_person() {
     assert_eq!(approval.what, Asking::FrequentRoutine);
     assert_eq!(approval.title, "Scout");
     assert!(approval.detail.as_deref().unwrap().contains("Every 10 minutes"), "{approval:?}");
+    let replies_before = ship.said(&ship.nemo).len();
     ship.answer(&approval.id, false).await.unwrap();
     ship.until("Nemo is told the frequent Routine was refused", |s| {
-        s.told()
-            .iter()
-            .any(|(_, _, body)| body.contains("may not run a Routine more often than every 30 minutes"))
+        s.said(&s.nemo).len() > replies_before
+            && !s.core.sessions.turn_in_flight(&s.nemo)
+            && s.told()
+                .iter()
+                .any(|(_, _, body)| body.contains("may not run a Routine more often than every 30 minutes"))
     })
     .await;
     assert_eq!(ship.uses("list_bots", json!({})).await["total"], 0);
@@ -983,11 +1018,14 @@ async fn a_frequent_routine_waits_for_the_person() {
     ship.uses("create_bot", frequent).await;
     let approval = ship.asked().pop().unwrap();
     assert_eq!(approval.what, Asking::FrequentRoutine);
+    let replies_before = ship.said(&ship.nemo).len();
     ship.answer(&approval.id, true).await.unwrap();
     ship.until("Nemo is told the frequent Routine was allowed", |s| {
-        s.told()
-            .iter()
-            .any(|(_, _, body)| body.contains("agreed to run a Routine more often than every 30 minutes"))
+        s.said(&s.nemo).len() > replies_before
+            && !s.core.sessions.turn_in_flight(&s.nemo)
+            && s.told()
+                .iter()
+                .any(|(_, _, body)| body.contains("agreed to run a Routine more often than every 30 minutes"))
     })
     .await;
     let listed = ship.uses("list_bots", json!({})).await;
@@ -1002,6 +1040,7 @@ async fn a_frequent_routine_waits_for_the_person() {
         )
         .await;
     assert_eq!(thirty["routine"]["when"], "every 30 minutes", "{thirty}");
+    let half_hour = thirty["routine"]["id"].as_str().unwrap().to_owned();
     assert!(ship.asked().is_empty(), "every 30 minutes needs no approval");
 
     let too_often = ship
@@ -1014,8 +1053,38 @@ async fn a_frequent_routine_waits_for_the_person() {
     assert_eq!(ship.core.bots.list_routines(Some(&bot_id)).len(), 2);
     let approval = ship.asked().pop().unwrap();
     assert_eq!(approval.what, Asking::FrequentRoutine);
+    let replies_before_refusal = ship.said(&ship.nemo).len();
+    let told_before_refusal = ship.told().len();
     ship.answer(&approval.id, false).await.unwrap();
     assert_eq!(ship.core.bots.list_routines(Some(&bot_id)).len(), 2);
+    ship.until("Nemo is told the frequent add was refused", |s| {
+        s.said(&s.nemo).len() > replies_before_refusal
+            && !s.core.sessions.turn_in_flight(&s.nemo)
+            && s.told().len() > told_before_refusal
+            && s.told().last().is_some_and(|(_, _, body)| {
+                body.contains("may not run a Routine more often than every 30 minutes")
+            })
+    })
+    .await;
+
+    let changed = ship
+        .uses(
+            "change_routine",
+            json!({ "bot": bot_id, "routine": half_hour, "when": { "every_minutes": 10 } }),
+        )
+        .await;
+    assert_eq!(changed["changed"], false, "{changed}");
+    let approval = ship.asked().pop().unwrap();
+    assert_eq!(approval.what, Asking::FrequentRoutine);
+    ship.answer(&approval.id, false).await.unwrap();
+    let half_hour = ship
+        .core
+        .bots
+        .list_routines(Some(&bot_id))
+        .into_iter()
+        .find(|routine| routine.id == half_hour)
+        .unwrap();
+    assert_eq!(half_hour.when, zeron_proto::bots::When::Every { minutes: 30 });
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
