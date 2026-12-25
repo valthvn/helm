@@ -144,28 +144,35 @@ test("a thought that fits shows no button", function()
 end)
 
 test("a thought's label follows the interface language", function()
+	local english = "Thought process · ran 2 commands · read 1 file · 1 failed"
+	local french = "Réflexion · a lancé 2 commandes · a lu 1 fichier · 1 en échec"
 	local app = mount("shell_fixture.luau")
 	app:resize(1200, 800)
 	app:frames(30)
 	app:set_state("fixture.chats", {
 		a1 = { session = { id = "a1", state = "ready", device = "mac", harness = "claude-code", model = "claude-code/sonnet", model_label = "Sonnet" }, messages = { { id = "th", role = "assistant", text = "", blocks = {
-			{ id = "g:th", kind = "tools", summary = "Thought process", tools = {
+			{ id = "g:th", kind = "tools", summary = english, tools = {
 				{ id = "th-r", kind = "thought", verb = "Thought process" },
 			} },
 		} } } },
 	})
 	app:click('#shell-sidebar >> role:button "Fix the build"')
 	app:frames(40)
-	expect(app:has('#chat-session >> role:button "Thought process"')).to_be(true)
+	expect(app:has(`#chat-session >> role:button "{english}"`)).to_be(true)
 	app:set_state("settings_language", "fr")
 	app:frames(20)
-	expect(app:has('#chat-session >> role:button "Réflexion"')).to_be(true)
-	app:click('#chat-session >> role:button "Réflexion"')
-	app:frames(30)
-	expect(app:count('#chat-session >> "Réflexion"')).to_be(2)
+	expect(app:has(`#chat-session >> role:button "{french}"`)).to_be(true)
 	expect(app:has('#chat-session >> "Thought process"')).to_be(false)
+	expect(app:has('#chat-session >> "ran 2 commands"')).to_be(false)
+	expect(app:has('#chat-session >> "read 1 file"')).to_be(false)
+	expect(app:has('#chat-session >> "1 failed"')).to_be(false)
+	app:click(`#chat-session >> role:button "{french}"`)
+	app:frames(30)
+	expect(app:count('#chat-session >> "Réflexion"')).to_be(1)
 	app:set_state("settings_language", "en")
 	app:frames(20)
-	expect(app:has('#chat-session >> role:button "Thought process"')).to_be(true)
+	expect(app:has(`#chat-session >> role:button "{english}"`)).to_be(true)
+	expect(app:has('#chat-session >> "Thought process"')).to_be(true)
+	expect(app:has('#chat-session >> "Réflexion"')).to_be(false)
 	expect(app:error()).to_be(nil)
 end)

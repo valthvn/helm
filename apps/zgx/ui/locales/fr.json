@@ -732,7 +732,9 @@
         "write": "{n, plural, one {a écrit 1 fichier} other {a écrit # fichiers}}",
         "web": "{n, plural, one {a cherché sur le web} other {a cherché sur le web # fois}}",
         "todo": "{n, plural, one {a mis le plan à jour} other {a mis le plan à jour # fois}}",
-        "agent": "{n, plural, one {a lancé un sous-agent} other {a lancé # sous-agents}}"
+        "agent": "{n, plural, one {a lancé un sous-agent} other {a lancé # sous-agents}}",
+        "called": "{n, plural, one {a utilisé 1 outil} other {a utilisé # outils}}",
+        "tools": "{n, plural, one {1 outil} other {# outils}}"
       },
       "failed": "{n} en échec",
       "show_fewer_lines": "Afficher moins de lignes",

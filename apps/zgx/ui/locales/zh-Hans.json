@@ -732,7 +732,9 @@
         "write": "{n, plural, other {写入了 # 个文件}}",
         "web": "{n, plural, =1 {搜索了网页} other {搜索了 # 次网页}}",
         "todo": "{n, plural, =1 {更新了计划} other {更新了 # 次计划}}",
-        "agent": "{n, plural, other {运行了 # 个子智能体}}"
+        "agent": "{n, plural, other {运行了 # 个子智能体}}",
+        "called": "{n, plural, =1 {调用了 1 个工具} other {调用了 # 个工具}}",
+        "tools": "{n, plural, =1 {1 个工具} other {# 个工具}}"
       },
       "failed": "{n} 个失败",
       "show_fewer_lines": "显示更少行",

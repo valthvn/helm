@@ -104,6 +104,43 @@ local PHRASES: { { kind: Kind, key: string } } = {
 	{ kind = "agent", key = "ds.activity.phrase.agent" },
 }
 
+local SEGMENTS: { { pattern: string, key: string } } = {
+	{ pattern = "^thought process$", key = "ds.activity.thought_process" },
+	{ pattern = "^thought (%d+) times$", key = "ds.activity.phrase.thought" },
+	{ pattern = "^ran (%d+) command", key = "ds.activity.phrase.exec" },
+	{ pattern = "^edited (%d+) file", key = "ds.activity.phrase.edit" },
+	{ pattern = "^read (%d+) file", key = "ds.activity.phrase.read" },
+	{ pattern = "^searched (%d+) time", key = "ds.activity.phrase.search" },
+	{ pattern = "^fetched (%d+) page", key = "ds.activity.phrase.web" },
+	{ pattern = "^updated todos$", key = "ds.activity.phrase.todo" },
+	{ pattern = "^called (%d+) tool", key = "ds.activity.phrase.called" },
+	{ pattern = "^(%d+) tool", key = "ds.activity.phrase.tools" },
+	{ pattern = "^(%d+) failed$", key = "ds.activity.failed" },
+}
+
+local function translated(given: string): string
+	local thought = locale.s("ds.activity.thought_process")
+	if thought == "Thought process" then
+		return given
+	end
+	local segments = string.split(given, " · ")
+	segments[1] = string.lower(string.sub(segments[1], 1, 1)) .. string.sub(segments[1], 2)
+	local out: { string } = {}
+	for _, segment in segments do
+		local kept = segment
+		for _, r in SEGMENTS do
+			local found = string.match(segment, r.pattern)
+			if found then
+				kept = if r.key == "ds.activity.thought_process" then thought else locale.s(r.key, { n = tonumber(found) or 1 })
+				break
+			end
+		end
+		table.insert(out, kept)
+	end
+	local s = table.concat(out, " · ")
+	return string.upper(string.sub(s, 1, 1)) .. string.sub(s, 2)
+end
+
 local function summary(tools: { Tool }): string
 	local counts: { [string]: number } = {}
 	local failed = 0
@@ -1069,11 +1106,7 @@ return ui.component(function(props: Props): Node
 	end)
 	local title = ui.computed(function(): string
 		local given = if props.summary then props.summary() else nil
-		local s = given or summary(tools:get())
-		local rest = string.match(s, "^Thought process(.*)$")
-		if rest then
-			s = locale.s("ds.activity.thought_process") .. rest
-		end
+		local s = if given then translated(given) else summary(tools:get())
 		local secs = if props.worked then props.worked() else nil
 		if secs and not live() then
 			return locale.s("ds.activity.worked_for", { time = locale.elapsed(secs), summary = s })
