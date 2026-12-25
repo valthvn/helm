@@ -305,7 +305,7 @@ impl SessionsEngine {
                     .env
                     .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
                 if let Some(config) =
-                    self.inner.bots.get().and_then(crate::bots::Bots::ripgrep_config)
+                    self.inner.bots.get().and_then(crate::bots::WeakBots::ripgrep_config)
                 {
                     request.env.insert(
                         crate::bots::RIPGREP_CONFIG_ENV.into(),

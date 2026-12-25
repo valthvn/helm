@@ -456,9 +456,9 @@ pub(crate) fn spawn(core: &crate::EngineCore, data_dir: PathBuf) -> tokio::task:
     let mut updates = core.harness_updates.watch();
     let mut asks = core.nemo.watch_approvals();
     let (nemo, workspace, device) = (core.nemo.clone(), core.workspace.clone(), core.device_id.clone());
-    let bots = core.bots.clone();
+    let bots = core.bots.downgrade();
     let is_routine_chat: Arc<dyn Fn(&str) -> bool + Send + Sync> =
-        Arc::new(move |chat_id| bots.routine_active(chat_id));
+        Arc::new(move |chat_id| bots.upgrade().is_some_and(|bots| bots.routine_active(chat_id)));
     let mut notifier = Notifier::new(
         data_dir,
         core.device_id.clone(),

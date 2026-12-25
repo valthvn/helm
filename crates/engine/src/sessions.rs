@@ -386,7 +386,7 @@ struct Inner {
     scratch_root: OnceLock<std::path::PathBuf>,
     memory: OnceLock<crate::memory::Memory>,
     nemo: OnceLock<crate::nemo::Nemo>,
-    bots: OnceLock<crate::bots::Bots>,
+    bots: OnceLock<crate::bots::WeakBots>,
     turn_listener: OnceLock<TurnListener>,
     plugins: OnceLock<crate::plugins::Plugins>,
     mcp_servers: OnceLock<Arc<crate::mcp_servers::McpServers>>,
@@ -810,7 +810,7 @@ impl SessionsEngine {
     }
 
     pub(crate) fn set_bots(&self, bots: crate::bots::Bots) {
-        let _ = self.inner.bots.set(bots);
+        let _ = self.inner.bots.set(bots.downgrade());
     }
 
     pub(crate) fn set_scratch_root(&self, root: std::path::PathBuf) {
@@ -3641,6 +3641,7 @@ impl Inner {
             return Some(
                 self.bots
                     .get()
+                    .and_then(crate::bots::WeakBots::upgrade)
                     .and_then(|bots| bots.instructions_for_chat(chat_id))
                     .unwrap_or_else(|| "This conversation's Bot no longer exists. Do not act.".into()),
             );
@@ -6320,7 +6321,7 @@ async fn drive_run(
                         .env
                         .insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
                     if let Some(config) =
-                        inner.bots.get().and_then(crate::bots::Bots::ripgrep_config)
+                        inner.bots.get().and_then(crate::bots::WeakBots::ripgrep_config)
                     {
                         wire_request.env.insert(
                             crate::bots::RIPGREP_CONFIG_ENV.into(),

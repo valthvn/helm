@@ -73,6 +73,28 @@ pub struct Bots {
     ripgrep_config: Option<PathBuf>,
 }
 
+/// What the sessions keep of the Bots, which hold the sessions: a full handle would keep both alive after a shutdown.
+#[derive(Clone)]
+pub(crate) struct WeakBots {
+    inner: Weak<Inner>,
+    scheduler: Weak<Mutex<Option<JoinHandle<()>>>>,
+    ripgrep_config: Option<PathBuf>,
+}
+
+impl WeakBots {
+    pub(crate) fn upgrade(&self) -> Option<Bots> {
+        Some(Bots {
+            inner: self.inner.upgrade()?,
+            scheduler: self.scheduler.upgrade()?,
+            ripgrep_config: self.ripgrep_config.clone(),
+        })
+    }
+
+    pub(crate) fn ripgrep_config(&self) -> Option<&Path> {
+        self.ripgrep_config.as_deref()
+    }
+}
+
 struct Inner {
     path: PathBuf,
     parts: Parts,
@@ -82,6 +104,8 @@ struct Inner {
     changed: watch::Sender<BotsSnapshot>,
     /// Bots with a Routine run being started or watched right now.
     running: Mutex<HashSet<String>>,
+    /// The runs being followed, stopped with the engine.
+    followers: Mutex<Vec<tokio::task::AbortHandle>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -268,6 +292,7 @@ impl Bots {
                 blocked,
                 changed,
                 running: Mutex::default(),
+                followers: Mutex::default(),
             }),
             scheduler: Arc::new(Mutex::new(None)),
             ripgrep_config,
@@ -276,6 +301,14 @@ impl Bots {
 
     pub(crate) fn ripgrep_config(&self) -> Option<&Path> {
         self.ripgrep_config.as_deref()
+    }
+
+    pub(crate) fn downgrade(&self) -> WeakBots {
+        WeakBots {
+            inner: Arc::downgrade(&self.inner),
+            scheduler: Arc::downgrade(&self.scheduler),
+            ripgrep_config: self.ripgrep_config.clone(),
+        }
     }
 
     pub fn snapshot(&self) -> BotsSnapshot {
@@ -447,6 +480,9 @@ impl Bots {
         if let Some(task) = task {
             task.abort();
             let _ = task.await;
+        }
+        for follower in lock(&self.inner.followers).drain(..) {
+            follower.abort();
         }
     }
 }
@@ -1174,7 +1210,10 @@ impl Inner {
             };
             let this = Arc::clone(self);
             let clock = Arc::clone(clock);
-            tokio::spawn(async move { this.execute(claim, clock).await });
+            let follower = tokio::spawn(async move { this.execute(claim, clock).await });
+            let mut followers = lock(&self.followers);
+            followers.retain(|one| !one.is_finished());
+            followers.push(follower.abort_handle());
         }
         Ok(())
     }
