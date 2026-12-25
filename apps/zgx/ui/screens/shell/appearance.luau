@@ -11,6 +11,9 @@ ui.effect(function()
 	actions.apply_scheme(state.appearance:get())
 end)
 
+-- What the page is drawn over, while the two are being compared: shaded corners, or a wave at its foot.
+M.backdrop = ui.persist("shell_backdrop", "corners")
+
 M.SLOT = "new-chat-background"
 M.SELECTOR = `#{M.SLOT}`
 

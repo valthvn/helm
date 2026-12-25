@@ -1284,6 +1284,13 @@
       "new_chat_description": "新建任务时显示的内容。",
       "pt": "{n} 磅",
       "pt_default": "{n} 磅（默认）",
+      "backdrop": {
+        "label": "背景",
+        "terms": "背景 圆点 角落 波浪 background wave corners",
+        "description": "用于比较：角落的圆点，或输入框后面的波浪。",
+        "corners": "角落",
+        "wave": "波浪"
+      },
       "scheme": {
         "label": "模式",
         "terms": "配色方案 系统 浅色 深色 模式 color scheme system light dark mode",

@@ -1284,6 +1284,13 @@
       "new_chat_description": "What a new task opens on.",
       "pt": "{n} pt",
       "pt_default": "{n} pt (default)",
+      "backdrop": {
+        "label": "Backdrop",
+        "terms": "background dots corners wave shade compare",
+        "description": "To compare: dots in the corners, or a wave behind where you write.",
+        "corners": "Corners",
+        "wave": "Wave"
+      },
       "scheme": {
         "label": "Mode",
         "terms": "color scheme system light dark mode",

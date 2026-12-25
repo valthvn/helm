@@ -1284,6 +1284,13 @@
       "new_chat_description": "Ce qu’une nouvelle tâche affiche en s’ouvrant.",
       "pt": "{n} pt",
       "pt_default": "{n} pt (par défaut)",
+      "backdrop": {
+        "label": "Fond",
+        "terms": "arrière-plan points coins ombre vague comparer background",
+        "description": "À comparer : des points dans les coins, ou une vague derrière la zone où tu écris.",
+        "corners": "Coins",
+        "wave": "Vague"
+      },
       "scheme": {
         "label": "Mode",
         "terms": "couleurs système clair sombre color scheme system light dark mode",

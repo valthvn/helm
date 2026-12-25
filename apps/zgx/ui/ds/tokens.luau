@@ -33,7 +33,7 @@ function M.setup()
 			sidebar = { tint = "{zeron.inset.bg}", solid = "{zeron.inset.bg}" },
 			list = { gap = 2, text = 14, ring = 1.3 },
 			rule = "alpha({text.primary}, 0.44)",
-			shade = { message = "alpha({text.primary}, 0.6)", corner = "alpha({text.primary}, 0.42)" },
+			shade = { message = "alpha({text.primary}, 0.6)", corner = "alpha({text.primary}, 0.42)", wave = "alpha({text.primary}, 0.47)" },
 			outline = "alpha({text.primary}, 0.3)",
 			icon_button = {
 				sm = 22,
