@@ -215,7 +215,7 @@ end)
 test("the interface text size scales the window's text and lines, at once and back", function()
 	local app = open("Appearance")
 	local function height(): number
-		local _, _, _, h = box(app, `{PAGE} >> "Mode"`)
+		local _, _, _, h = box(app, `{PAGE} >> role:text "Mode"`)
 		return h
 	end
 	expect(app:state("text_size")).to_be(13)
