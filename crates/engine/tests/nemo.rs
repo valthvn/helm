@@ -1085,6 +1085,19 @@ async fn a_frequent_routine_waits_for_the_person() {
         .find(|routine| routine.id == half_hour)
         .unwrap();
     assert_eq!(half_hour.when, zeron_proto::bots::When::Every { minutes: 30 });
+
+    let often = ship
+        .core
+        .bots
+        .list_routines(Some(&bot_id))
+        .into_iter()
+        .find(|routine| routine.when == zeron_proto::bots::When::Every { minutes: 10 })
+        .unwrap();
+    ship.core.bots.set_routine_enabled(&often.id, false, chrono::Utc::now()).unwrap();
+    let nemo = zeron_rpc::memory_client(zeron_rpc::agent_service(ship.core.rpc_service(), ship.nemo.clone()));
+    nemo.call(methods::SET_ROUTINE_ENABLED, json!({ "routineId": often.id, "enabled": true })).await.unwrap();
+    assert_eq!(ship.asked().pop().unwrap().what, Asking::FrequentRoutine);
+    assert!(!ship.core.bots.list_routines(Some(&bot_id)).iter().any(|r| r.id == often.id && r.enabled));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1398,11 +1411,13 @@ async fn a_paused_task_goes_on_by_itself_only_once_told_to_wait() {
     assert!(itself.call(methods::CONTINUE_TASK, json!({ "chatId": "mine", "when": "now" })).await.is_err());
 
     let soon = || chrono::Utc::now() + chrono::Duration::milliseconds(500);
-    let waits = go_on(json!({ "when": "later", "at": soon() })).await.unwrap();
+    // Far enough ahead for a slow computer to read the accounts before it comes.
+    let later = chrono::Utc::now() + chrono::Duration::seconds(5);
+    let waits = go_on(json!({ "when": "later", "at": later })).await.unwrap();
     assert!(waits["waitsUntil"].is_string(), "{waits}");
     let waits = go_on(json!({ "when": "never" })).await.unwrap();
     assert!(waits["waitsUntil"].is_null(), "{waits}");
-    tokio::time::sleep(Duration::from_millis(900)).await;
+    tokio::time::sleep((later - chrono::Utc::now()).to_std().unwrap_or_default() + Duration::from_millis(400)).await;
     assert_eq!(ship.stage.worked.lock().unwrap().len(), 1, "a wait that was given up starts nothing");
 
     ship.stage.dry.lock().unwrap().clear();

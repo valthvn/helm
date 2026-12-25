@@ -178,7 +178,7 @@ impl EngineRpc {
                 );
             }
         }
-        if method == methods::CHANGE_ROUTINE {
+        if matches!(method, methods::CHANGE_ROUTINE | methods::SET_ROUTINE_ENABLED) {
             let Some(bots) = self.bots.as_ref() else {
                 return Ok(None);
             };

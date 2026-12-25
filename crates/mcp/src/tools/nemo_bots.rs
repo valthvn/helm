@@ -23,7 +23,16 @@ const CHANGE_ROUTINE: &str = "change_routine";
 const REMOVE_ROUTINE: &str = "remove_routine";
 
 const ASKED: &str = "Helm asks the person: this isn't done yet. Tell them in one sentence what waits for them, then end your turn: you're told what they decided.";
-const DEFAULT_FACE: &str = "default";
+/// The faces the interface draws (apps/zgx/ui/ds/bot_face.luau).
+const FACES: [&str; 8] = [
+    "veille", "relecture", "courrier", "atelier", "guet", "chronique", "sentinelle", "messager",
+];
+
+/// A face for a Bot given none: always the same for a name, and varied between names.
+fn face_for(name: &str) -> &'static str {
+    let sum: usize = name.trim().to_lowercase().bytes().map(usize::from).sum();
+    FACES[sum % FACES.len()]
+}
 
 pub(super) fn handles(name: &str) -> bool {
     matches!(
@@ -115,7 +124,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "agent": { "type": "string", "description": "An agent's id (list_agents). Omit to use the same default as start_task." },
                 "model": { "type": "string", "description": "A model id offered by the agent. Omit to use the same default as start_task." },
                 "effort": { "type": "string", "description": "Reasoning effort, only when the person asked for one." },
-                "face": { "type": "string", "description": "Optional face key for Helm's interface." },
+                "face": { "type": "string", "enum": FACES, "description": "Its face; Helm picks one if omitted." },
                 "routines": { "type": "array", "description": "Routines created with the Bot.", "items": {
                     "type": "object",
                     "properties": {
@@ -146,7 +155,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "agent": { "type": "string", "description": "A different agent's id (list_agents)." },
                 "model": { "type": "string", "description": "A model id offered by the chosen agent." },
                 "effort": { "type": "string", "description": "Reasoning effort for the chosen model." },
-                "face": { "type": "string", "description": "A new face key." }
+                "face": { "type": "string", "enum": FACES, "description": "A new face." }
             }, "required": ["bot"] }),
         },
         ToolDef {
@@ -729,7 +738,7 @@ async fn create(tools: &Tools, args: CreateBotArgs) -> anyhow::Result<Value> {
         .as_deref()
         .map(str::trim)
         .filter(|face| !face.is_empty())
-        .unwrap_or(DEFAULT_FACE)
+        .unwrap_or_else(|| face_for(&args.name))
         .to_owned();
     let created = tools
         .zeron

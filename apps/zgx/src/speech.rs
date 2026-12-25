@@ -371,9 +371,9 @@ fn question(what: &str, title: &str, language: Language) -> Option<String> {
         "answer" => format!("Je réponds à ta tâche « {title} » ? Oui ou non ?"),
         "stop" => format!("J'arrête ta tâche « {title} » ? Oui ou non ?"),
         "rename" => format!("Je renomme ta tâche « {title} » ? Oui ou non ?"),
-        "deleteBot" => format!("Je supprime le Bot « {title} » ? Oui ou non ?"),
+        "deleteBot" => format!("Je supprime le bot « {title} » ? Oui ou non ?"),
         "frequentRoutine" => format!(
-            "Je fais tourner une Routine de « {title} » plus souvent que toutes les 30 minutes ? Oui ou non ?"
+            "Je fais tourner une routine de « {title} » plus souvent que toutes les 30 minutes ? Oui ou non ?"
         ),
         _ => return None,
     };
