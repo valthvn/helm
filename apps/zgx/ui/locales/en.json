@@ -611,7 +611,8 @@
       "tally": {
         "yours": "waiting",
         "failed": "failed",
-        "limited": "out of quota"
+        "limited": "out of quota",
+        "approval": "asks"
       }
     },
     "git": {
@@ -754,7 +755,6 @@
       "placeholder": {
         "answer_picked": "Type your own answer, or leave this blank to use the selected option",
         "answer": "Type your own answer, or pick an option above",
-        "instead": "Or say what to do instead…",
         "default": "Do anything…"
       },
       "message": "Message",
@@ -774,6 +774,11 @@
         "capacity": "{n} token capacity",
         "waiting": "Waiting for context usage",
         "unreported": "Context usage not reported by this agent yet"
+      },
+      "allowed": {
+        "title": "Allowed for this Task",
+        "withdraw": "Withdraw",
+        "withdraw_one": "Withdraw {what}"
       }
     },
     "markdown": {
@@ -939,7 +944,16 @@
       "approval": "Approval",
       "close": "Close without answering",
       "close_esc": "Close without answering · Esc",
-      "multi": "Select one or more options."
+      "multi": "Select one or more options.",
+      "from": "Request from {agent}",
+      "refused_in": "refused in {n} min if unanswered",
+      "why": "Why",
+      "where": "Where",
+      "what": {
+        "command": "Run this command?",
+        "edit": "Make this change?",
+        "other": "Allow this?"
+      }
     },
     "composer_cargo": {
       "remove": "Remove {name}",
@@ -2850,7 +2864,8 @@
       },
       "yes": "Yes",
       "see": "See",
-      "write": "Write"
+      "write": "Write",
+      "waiting": "{n, plural, one {A request is waiting for you} other {# requests are waiting for you}}"
     },
     "quota": {
       "title": "What is left of your subscriptions",
@@ -3067,7 +3082,8 @@
         "appshot": "Appshot",
         "image": "Image",
         "file": "File"
-      }
+      },
+      "didnt_withdraw": "This couldn't be withdrawn. Try again."
     },
     "dictation": {
       "failed": "Dictation stopped",

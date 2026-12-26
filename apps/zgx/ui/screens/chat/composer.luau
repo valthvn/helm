@@ -472,6 +472,7 @@ local function Composer(props: Props?): Node
 		session = open,
 		chosen = shared.chosen,
 		asked = ui.state("chat_asked_by", nil :: any),
+		allowed = ui.state("chat_allowed", {} :: { any }),
 		say = function(tone: string, key: string)
 			own_notice:set { tone = tone, key = key, dismissable = true }
 		end,
@@ -1137,6 +1138,8 @@ local function Composer(props: Props?): Node
 			on_back = asks.on_back,
 			approval = asks.approval,
 			can_always = asks.can_always,
+			allowed = asks.allowed,
+			on_withdraw = asks.on_withdraw,
 			on_approve = asks.on_approve,
 			on_deny = asks.on_deny,
 			notice = notice,

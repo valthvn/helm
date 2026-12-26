@@ -1,4 +1,4 @@
-use zeron_proto::{AccessMode, ApprovalKind, ApprovalSubject, UserInputAnswer, UserInputQuestion};
+use zeron_proto::{AccessMode, ApprovalContext, ApprovalKind, ApprovalSubject, UserInputAnswer, UserInputQuestion};
 
 pub const ALLOW: &str = "Yes";
 pub const DENY: &str = "No";
@@ -22,6 +22,7 @@ pub fn allowed_without_asking(access: AccessMode, action: Action) -> bool {
 
 pub fn question(header: impl Into<String>, question: impl Into<String>) -> UserInputQuestion {
     UserInputQuestion {
+        context: None,
         subject: None,
         note: None,
         id: uuid::Uuid::new_v4().to_string(),
@@ -42,6 +43,14 @@ pub fn approved(question: &UserInputQuestion, answers: &[UserInputAnswer]) -> bo
 
 fn about(mut question: UserInputQuestion, kind: ApprovalKind, target: &str) -> UserInputQuestion {
     question.subject = (!target.is_empty()).then(|| ApprovalSubject { kind, target: target.to_owned(), content: None });
+    question
+}
+
+/// The same request, with why the agent wants it and where it runs, when it says so.
+pub fn because(mut question: UserInputQuestion, reason: Option<&str>, cwd: Option<&str>) -> UserInputQuestion {
+    let said = |text: Option<&str>| text.map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+    let context = ApprovalContext { reason: said(reason), cwd: said(cwd) };
+    question.context = (context != ApprovalContext::default()).then_some(context);
     question
 }
 
@@ -152,6 +161,10 @@ mod tests {
             assert_eq!(ask_state(&[q.clone()], &answer(&q, ALLOW_FOR_TASK)), AskState::AcceptedForTask);
             assert!(!needs_click(&[q]));
         }
+        let told = because(test.clone(), Some(" Check the retries "), Some(""));
+        assert_eq!(told.context.as_ref().unwrap().reason.as_deref(), Some("Check the retries"));
+        assert_eq!((told.context.unwrap().cwd, told.subject), (None, test.subject.clone()), "its reason is no part of what is allowed");
+        assert_eq!(because(test.clone(), None, Some("  ")), test);
         let mail = act("Scout", ApprovalKind::Send, "ana@example.com", "Hello");
         assert!(is_approval(&[mail.clone()]));
         assert!(mail.question.contains("ana@example.com") && mail.question.contains("Hello"));

@@ -389,6 +389,7 @@ local function project_row(_p: Row, _i: number, p: State<Row>): Node
 				bare = true,
 				role = "radio",
 				label = locale.s(`ds.composer.access.{level}`),
+				description = locale.s(`ds.composer.access.{level}_hint`),
 				checked = function(): boolean
 					return p:get().access == level
 				end,

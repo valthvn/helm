@@ -1782,6 +1782,7 @@ mod tests {
             let (tx, rx) = tokio::sync::mpsc::channel(8);
             tokio::spawn(async move {
                 let question = UserInputQuestion {
+                    context: None,
                     subject: None,
                     note: None,
                     id: "q1".into(),

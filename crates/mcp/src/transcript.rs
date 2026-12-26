@@ -311,6 +311,7 @@ mod tests {
     #[test]
     fn answered_questions_join_the_tool_ledger() {
         let question = |id: &str, header: &str| zeron_proto::UserInputQuestion {
+            context: None,
             subject: None,
             note: None,
             id: id.into(),

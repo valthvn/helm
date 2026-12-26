@@ -4,6 +4,7 @@ local LINE, ONE_LINE = 22, 47
 local TEXT_TOP, TEXT_BOTTOM, TEXT_MIN, TEXT_MAX = 16, 4, 76, 260
 local CONTROL, TEXT_SIDE, TEXT_OPEN_SIDE = 28, 8, 16
 local INSET_LINE = (ONE_LINE - CONTROL) / 2
+local APPROVAL_BOTTOM = 14
 local ACTIONS, ACTIONS_OVER, HYSTERESIS = 42, 3, 32
 M.BORDER = 1
 M.TEXT_MIN_VIEWPORT = TEXT_MIN - TEXT_TOP - TEXT_BOTTOM
@@ -20,6 +21,8 @@ export type Input = {
 	expanded: boolean,
 	cargo: boolean,
 	asking: boolean,
+	-- A request for leave, which holds its own answers: the box has no line to write on under it.
+	approval: boolean?,
 	dictating: boolean,
 	multiline: boolean,
 }
@@ -134,6 +137,10 @@ function M.calculate(p: Input, previous_text_expanded: boolean): Geometry
 	local head_adjustment = if head > 0 then head + p.header_gap - TEXT_TOP else 0
 	local height = if expanded then box + head_adjustment + chrome.actions_height + M.BORDER * 2 else ONE_LINE + M.BORDER * 2
 	local natural_height = if expanded then natural_box + head_adjustment + chrome.actions_height + M.BORDER * 2 else height
+	if p.approval then
+		height = head + APPROVAL_BOTTOM + M.BORDER * 2
+		natural_height = height
+	end
 	local left = if expanded then TEXT_OPEN_SIDE else line_left
 	local right = if expanded then TEXT_OPEN_SIDE else line_right
 	local inset = if expanded then chrome.inset else INSET_LINE
@@ -154,7 +161,7 @@ function M.calculate(p: Input, previous_text_expanded: boolean): Geometry
 			right = right,
 			width = math.max(0, p.width - M.BORDER * 2 - left - right),
 			top = if expanded then (if head > 0 then head + p.header_gap else TEXT_TOP) else (ONE_LINE - compact_line) / 2,
-			height = if expanded then box - TEXT_TOP - TEXT_BOTTOM else compact_line,
+			height = if p.approval then 0 elseif expanded then box - TEXT_TOP - TEXT_BOTTOM else compact_line,
 		},
 		controls = {
 			leading = { left = inset, bottom = inset, height = CONTROL },

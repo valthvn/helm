@@ -7,6 +7,8 @@ local Captain = require("@ds/captain").Captain
 local locale = require("@ds/locale")
 local Rule = require("@ds/dots").Rule
 local route = require("@app/screens/shell/route")
+local sessions = require("@account/sessions")
+local pending = ui.shared("chat.asks", {} :: { [string]: string })
 
 local M = {}
 
@@ -38,6 +40,35 @@ local function asked(): api.Ask?
 	return api.asks:get()[1]
 end
 
+-- The tasks that wait for the person's answer, in the order of the list.
+local waiting = ui.computed(function(): { string }
+	local kinds = pending:get()
+	local out = {}
+	if next(kinds) == nil then
+		return out
+	end
+	for _, c in sessions.now:get().chats do
+		if kinds[c.id] then
+			table.insert(out, c.id)
+		end
+	end
+	return out
+end)
+
+-- The first one, or the one after it when it is already open.
+local function open_waiting()
+	local list = waiting:peek()
+	local at = table.find(list, route.chat:peek().session or "") or 0
+	local id = list[at % math.max(1, #list) + 1]
+	if id then
+		route.open_session(id)
+	end
+end
+
+local function resting(): boolean
+	return api.mood() == "idle" and not api.on_call()
+end
+
 local function says(): string
 	local ask = asked()
 	if ask then
@@ -46,6 +77,9 @@ local function says(): string
 	local mood = api.mood()
 	if mood == "idle" and api.on_call() then
 		return locale.s(if api.line:get().muted then "shell.nemo.muted" else "shell.nemo.listening")
+	end
+	if resting() and #waiting:get() > 0 then
+		return locale.s("shell.nemo.waiting", { n = #waiting:get() })
 	end
 	return locale.s(`shell.nemo.{MOODS[mood]}`)
 end
@@ -81,7 +115,7 @@ end
 function M.Card(props: { quiet: boolean? }?): Node
 	local quiet = props ~= nil and props.quiet == true
 	local function talks(): boolean
-		return not quiet or asked() ~= nil or require("@app/screens/shell/call").on:get()
+		return not quiet or asked() ~= nil or #waiting:get() > 0 or require("@app/screens/shell/call").on:get()
 	end
 	local function here(): boolean
 		return route.is_nemo(route.chat:get().session)
@@ -126,7 +160,7 @@ function M.Card(props: { quiet: boolean? }?): Node
 				text_size = "$zeron.list.text",
 				line_height = "$font.line.md",
 				color = function(): string
-					return if asked() or here() then "$text.primary" else "$text.secondary"
+					return if asked() or here() or #waiting:get() > 0 then "$text.primary" else "$text.secondary"
 				end,
 			}),
 		},
@@ -139,7 +173,15 @@ function M.Card(props: { quiet: boolean? }?): Node
 			ui.show(function(): boolean
 				return asked() ~= nil
 			end, Answers, function(): Node
-				return ds.Button { ui.t("shell.nemo.write"), id = "nemo-write", tone = "secondary", size = "md", on_click = open }
+				return ui.show(function(): boolean
+					return resting() and #waiting:get() > 0
+				end, ds.Button { ui.t("shell.nemo.see"), id = "nemo-waiting", tone = "primary", size = "md", on_click = open_waiting }, ds.Button {
+					ui.t("shell.nemo.write"),
+					id = "nemo-write",
+					tone = "secondary",
+					size = "md",
+					on_click = open,
+				})
 			end),
 			require("@app/screens/shell/call").Buttons(),
 		}),

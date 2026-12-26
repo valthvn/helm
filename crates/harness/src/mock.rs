@@ -245,6 +245,7 @@ fn fanout_settle(i: usize) -> Vec<AgentEvent> {
 fn question_script() -> Vec<UserInputQuestion> {
     vec![
         UserInputQuestion {
+            context: None,
             subject: None,
             note: None,
             id: "q-sync".into(),
@@ -260,6 +261,7 @@ fn question_script() -> Vec<UserInputQuestion> {
             multi_select: false,
         },
         UserInputQuestion {
+            context: None,
             subject: None,
             note: None,
             id: "q-gates".into(),

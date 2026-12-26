@@ -53,6 +53,7 @@ pub mod methods {
     pub const QUEUE_COMMAND: &str = "QueueCommand";
     pub const WARM_START: &str = "WarmStart";
     pub const WARM_STOP: &str = "WarmStop";
+    pub const LIST_ALLOWED: &str = "ListAllowed";
     pub const TAKE_PROJECT_ACTION_SETUP: &str = "TakeProjectActionSetup";
     pub const RETRY_DELIVERY: &str = "RetryDelivery";
     pub const FORK_SIDE_CHAT: &str = "ForkSideChat";

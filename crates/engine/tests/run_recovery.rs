@@ -483,6 +483,7 @@ async fn a_crash_while_waiting_for_an_answer_is_not_revived() {
             },
             AgentEvent::InputRequested {
                 asked_at: 0,
+                until: None,
                 request_id: "q-1".into(),
                 questions: vec![],
             },

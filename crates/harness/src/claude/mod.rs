@@ -332,7 +332,8 @@ fn approval_question(
     }
     let field = |key: &str| input.get(key).and_then(Value::as_str);
     Some(if tool == "Bash" {
-        approval::command("Claude", field("command").unwrap_or_default())
+        let command = approval::command("Claude", field("command").unwrap_or_default());
+        approval::because(command, field("description"), None)
     } else if edit {
         let paths: Vec<&str> = field("file_path")
             .or_else(|| field("notebook_path"))
@@ -2197,6 +2198,7 @@ fn parse_questions(input: &Value) -> Vec<UserInputQuestion> {
             let field =
                 |keys: [&str; 2]| keys.iter().find_map(|k| q.get(*k).and_then(Value::as_str));
             UserInputQuestion {
+                context: None,
                 subject: None,
                 note: None,
                 id: uuid::Uuid::new_v4().to_string(),

@@ -266,6 +266,7 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 		end,
 		chosen = chosen,
 		asked = ui.state(`chat_split_asked_{chat}`, nil :: any),
+		allowed = ui.state(`chat_split_allowed_{chat}`, {} :: { any }),
 		name = name,
 		say = function(tone: string, key: string)
 			notice:set({ tone = tone, text = locale.s(key), dismissable = true })
@@ -803,6 +804,8 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 		on_back = asks.on_back,
 		approval = asks.approval,
 		can_always = asks.can_always,
+		allowed = asks.allowed,
+		on_withdraw = asks.on_withdraw,
 		on_approve = asks.on_approve,
 		on_deny = asks.on_deny,
 		queue = asks.queue,

@@ -1213,6 +1213,20 @@ impl SessionDoc {
         answers: &[zeron_proto::UserInputAnswer],
         outcome: zeron_proto::AskOutcome,
     ) -> Result<bool, DocError> {
+        self.stamp_input(request_id, Some(answers), outcome)
+    }
+
+    /// The same request with another outcome, its answers kept.
+    pub fn settle_input(&self, request_id: &str, outcome: zeron_proto::AskOutcome) -> Result<bool, DocError> {
+        self.stamp_input(request_id, None, outcome)
+    }
+
+    fn stamp_input(
+        &self,
+        request_id: &str,
+        answers: Option<&[zeron_proto::UserInputAnswer]>,
+        outcome: zeron_proto::AskOutcome,
+    ) -> Result<bool, DocError> {
         let messages = self.doc.get_list("messages");
         for i in 0..messages.len() {
             let Some(loro::ValueOrContainer::Container(loro::Container::Map(entry))) =
@@ -1250,10 +1264,12 @@ impl SessionDoc {
                     record.settle(outcome);
                     part.insert("record", loro_value_from_json(&serde_json::to_value(record)?))?;
                     part.insert("resolved", true)?;
-                    part.insert(
-                        "answers",
-                        loro_value_from_json(&serde_json::to_value(answers)?),
-                    )?;
+                    if let Some(answers) = answers {
+                        part.insert(
+                            "answers",
+                            loro_value_from_json(&serde_json::to_value(answers)?),
+                        )?;
+                    }
                     self.commit();
                     return Ok(true);
                 }

@@ -51,6 +51,38 @@ pub(crate) fn allowed_for_task(entries: &[impl Borrow<SessionMessageEntry>]) -> 
         .collect()
 }
 
+/// What the person allowed for this Task, each with the last request that did, oldest first.
+pub(crate) fn allowed_list(entries: &[impl Borrow<SessionMessageEntry>]) -> Vec<(String, ApprovalSubject)> {
+    let live = allowed_for_task(entries);
+    let mut found: Vec<(String, ApprovalSubject)> = Vec::new();
+    for part in entries.iter().rev().flat_map(|entry| entry.borrow().parts.iter().rev()) {
+        if let MessagePart::Input { request_id, questions, record: Some(record), .. } = part
+            && record.state == AskState::AcceptedForTask
+            && let Some(subject) = questions.first().and_then(|q| q.subject.as_ref())
+            && live.contains(subject)
+            && !found.iter().any(|(_, known)| known == subject)
+        {
+            found.push((request_id.clone(), subject.clone()));
+        }
+    }
+    found.reverse();
+    found
+}
+
+/// The requests that allow the same thing for the Task as `request` does: taking it back takes back each.
+pub(crate) fn allowing_the_same(entries: &[impl Borrow<SessionMessageEntry>], request: &str) -> Option<(ApprovalSubject, Vec<String>)> {
+    let asked = |part: &MessagePart| match part {
+        MessagePart::Input { request_id, questions, record: Some(record), .. } if record.state == AskState::AcceptedForTask => {
+            Some((request_id.clone(), questions.first()?.subject.clone()?))
+        }
+        _ => None,
+    };
+    let all: Vec<_> = entries.iter().flat_map(|entry| &entry.borrow().parts).filter_map(asked).collect();
+    let subject = all.iter().find(|(id, _)| id == request)?.1.clone();
+    let same = all.into_iter().filter(|(_, s)| *s == subject).map(|(id, _)| id).collect();
+    Some((subject, same))
+}
+
 /// Whether nobody answered something this conversation asked since the message `since`.
 pub(crate) fn went_unanswered(entries: &[impl Borrow<SessionMessageEntry>], since: &str) -> bool {
     entries
@@ -127,6 +159,7 @@ mod tests {
 
     fn asked(target: &str, kind: ApprovalKind, state: AskState) -> MessagePart {
         let question = UserInputQuestion {
+            context: None,
             subject: Some(ApprovalSubject { kind, target: target.into(), content: None }),
             note: None,
             id: "q".into(),
@@ -143,7 +176,7 @@ mod tests {
             questions: vec![question],
             resolved: true,
             answers: None,
-            record: Some(AskRecord { state, asked_at: 1, by: None, at: None }),
+            record: Some(AskRecord { state, asked_at: 1, until: None, by: None, at: None }),
         }
     }
 
@@ -160,6 +193,12 @@ mod tests {
         );
         let kept = allowed_for_task(std::slice::from_ref(&first));
         assert_eq!(kept.iter().map(|s| s.target.as_str()).collect::<Vec<_>>(), ["cargo test"]);
+        assert_eq!(allowed_list(std::slice::from_ref(&first))[0].0, "cargo test");
+        let again = entry("a2", vec![asked("cargo test", ApprovalKind::Command, AcceptedForTask)]);
+        assert_eq!(allowed_list(&[first.clone(), again.clone()]).len(), 1, "listed once");
+        let (_, same) = allowing_the_same(&[first.clone(), again], "cargo test").unwrap();
+        assert_eq!(same.len(), 2, "and taken back everywhere");
+        assert!(allowing_the_same(std::slice::from_ref(&first), "cargo run").is_none());
         let fork = entry(
             "fork:b",
             vec![MessagePart::Fork { id: "f".into(), source_chat_id: "a".into(), source_title: "A".into() }],

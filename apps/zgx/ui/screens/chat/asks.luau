@@ -1,5 +1,6 @@
 -- What a chat's composer shows of its session beyond its draft, and what's done with it, for one chat by its id: what the agent asks (a question, an approval), th
 
+local sessions = require("@account/sessions")
 local store = require("@app/screens/chat/store")
 local Carried = require("@app/screens/chat/carried")
 local ComposerAtoms = require("@ds/composer_atoms")
@@ -103,9 +104,30 @@ export type Bind = {
 	session: () -> any,
 	chosen: State<{ [string]: boolean }>,
 	asked: State<any>,
+	-- What the person allowed for the whole task.
+	allowed: State<{ any }>,
 	say: ((tone: string, key: string) -> ())?,
 	name: (string | () -> string?)?,
 }
+
+local function agent_name(harness: string?): string?
+	for _, h in (store.catalog:get() :: any).harnesses do
+		if h.id == harness then
+			return h.label
+		end
+	end
+	return nil
+end
+
+-- The computer it runs on, when it isn't this one.
+local function other_device(id: string?): string?
+	for _, d in sessions.devices:get() do
+		if d.id == id then
+			return if d.here or d.id == sessions.here:get() then nil else d.name
+		end
+	end
+	return nil
+end
 
 function M.bind(b: Bind): { [string]: any }
 	local ask = ui.computed(function(): store.Ask?
@@ -118,7 +140,42 @@ function M.bind(b: Bind): { [string]: any }
 	end)
 	local approval = ui.computed(function(): any
 		local a = ask:get()
-		return if a and a.kind == "approval" then a.approval else nil
+		if not a or a.kind ~= "approval" then
+			return nil
+		end
+		local s = b.session()
+		local shown = table.clone(a.approval)
+		shown.agent = agent_name(if s then s.harness else nil)
+		shown.device = other_device(if s then s.device else nil)
+		return shown
+	end)
+	local allowed = b.allowed
+	local function look(id: string?)
+		if not id then
+			allowed:set({})
+			return
+		end
+		local reading = store.allowed(id)
+		if reading then
+			reading:after(function(list: any)
+				local s = b.session()
+				if s and s.id == id then
+					allowed:set(list or {})
+				end
+			end, function() end)
+		end
+	end
+	-- Read again when another chat opens, and once an answer has had the time to be written down.
+	local moment = ui.computed(function(): { id: string?, request: string? }
+		local s, a = b.session(), ask:get()
+		return { id = if s then s.id else nil, request = if a then a.request else nil }
+	end)
+	ui.effect(function()
+		local id = moment:get().id
+		look(id)
+		ui.on_cleanup(ui.after(1200, function()
+			look(id)
+		end))
 	end)
 	ui.effect(function()
 		local a = ask:get()
@@ -188,6 +245,26 @@ function M.bind(b: Bind): { [string]: any }
 			end
 		end,
 		on_deny = on_ask(store.deny),
+		allowed = allowed,
+		on_withdraw = function(request: string)
+			local id = b.id()
+			if not id then
+				return
+			end
+			local kept = {}
+			for _, item in allowed:peek() do
+				if item.request ~= request then
+					table.insert(kept, item)
+				end
+			end
+			allowed:set(kept)
+			store.withdraw(id, request):after(function() end, function()
+				look(id)
+				if b.say then
+					b.say("danger", "chat.composer.didnt_withdraw")
+				end
+			end)
+		end,
 		queue = queue,
 		on_queue_send = function(item: string)
 			local id = b.id()

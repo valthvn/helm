@@ -187,7 +187,7 @@ function M.tally(cur: () -> Session): Node
 		if what == "yours" then
 			return small(function(): string
 				local kind = cur().status
-				return locale.s(`ds.sidebar.tally.{if kind == "failed" or kind == "limited" then kind else "yours"}`)
+				return locale.s(`ds.sidebar.tally.{if kind == "failed" or kind == "limited" or kind == "approval" then kind else "yours"}`)
 			end, "$text.primary", "$font.weight.bold")
 		elseif what == "changed" then
 			return ui.row {

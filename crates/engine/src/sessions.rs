@@ -1746,18 +1746,20 @@ impl SessionsEngine {
                     );
                     turn_gen
                 };
-                let _ = engine_tx.send(AgentEvent::InputRequested {
-                    request_id: request_id.clone(),
-                    questions,
-                    asked_at: now_ms(),
-                });
-                let pending = pending.clone();
-                let engine_tx = engine_tx.clone();
-                let gave_up_in = gave_up_in.clone();
                 let patience = (approval || bot)
                     .then(|| inner.upgrade())
                     .flatten()
                     .map(|inner| inner.patience.get(gave_up_in.load(std::sync::atomic::Ordering::Relaxed) == turn_gen));
+                let asked_at = now_ms();
+                let _ = engine_tx.send(AgentEvent::InputRequested {
+                    request_id: request_id.clone(),
+                    questions,
+                    asked_at,
+                    until: patience.map(|patience| asked_at + patience.as_millis() as i64),
+                });
+                let pending = pending.clone();
+                let engine_tx = engine_tx.clone();
+                let gave_up_in = gave_up_in.clone();
                 tokio::spawn(async move {
                     let nobody_there = async {
                         match patience {
@@ -2558,6 +2560,30 @@ impl SessionsEngine {
             answers: Some(answers),
             outcome: Some(AskOutcome { state, by, at: now_ms() }),
         });
+        Ok(true)
+    }
+
+    /// Takes back what the person allowed for the whole Task: asked again from now on. What already ran, ran.
+    pub(crate) fn withdraw_approval(&self, handle: &ChatDocHandle, request_id: &str) -> Result<bool, EngineError> {
+        let entries = handle.doc().read_entries_shared()?;
+        let Some((subject, requests)) = crate::asks::allowing_the_same(&entries, request_id) else {
+            return Ok(false);
+        };
+        let once = AskOutcome { state: AskState::Accepted, by: AnsweredBy::Person, at: now_ms() };
+        let run = lock(&self.inner.runs)
+            .get(handle.chat_id())
+            .map(|h| (h.engine_tx.clone(), h.allowed_for_task.clone()));
+        if let Some((_, allowed)) = &run {
+            lock(allowed).remove(&subject);
+        }
+        for id in requests {
+            // The turn under way writes its own parts again: it has to know too.
+            if let Some((tx, _)) = &run {
+                let _ = tx.send(AgentEvent::InputResolved { request_id: id.clone(), answers: None, outcome: Some(once) });
+            }
+            handle.doc().settle_input(&id, once)?;
+        }
+        handle.publish_messages();
         Ok(true)
     }
 
@@ -9679,6 +9705,7 @@ mod tests {
     fn turn_tail_flags_open_questions_and_finished_turns() {
         let asked = |id: &str| AgentEvent::InputRequested {
             asked_at: 0,
+            until: None,
             request_id: id.into(),
             questions: vec![],
         };

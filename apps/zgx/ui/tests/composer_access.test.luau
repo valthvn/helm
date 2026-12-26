@@ -25,3 +25,13 @@ test("read only comes first, and a press takes it where the agent has it", funct
 	app:frames(20)
 	expect(app:state("test_composer_access")).to_be("read_only")
 end)
+
+test("Auto stays listed with the reason where the agent has none", function()
+	local app = mount("auto_access_fixture.luau")
+	app:set_state("test_composer_access", "full")
+	app:set_state("test_composer_offered", { full = true, supervised = true })
+	menu(app)
+	app:click('role:option ~"Auto This agent"')
+	app:frames(20)
+	expect(app:state("test_composer_access")).to_be("full")
+end)

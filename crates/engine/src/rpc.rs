@@ -2378,6 +2378,16 @@ impl RpcService for EngineRpc {
                 self.sessions.warm_stop(&p.chat_id).await;
                 RpcReply::value(&serde_json::json!({}))
             }
+            methods::LIST_ALLOWED => {
+                let p: ChatParams = parse_params(params)?;
+                let handle = self.doc_host.open(&p.chat_id).map_err(|e| RpcError::Failed(e.to_string()))?;
+                let entries = handle.doc().read_entries_shared().map_err(|e| RpcError::Failed(e.to_string()))?;
+                let allowed: Vec<_> = crate::asks::allowed_list(&entries)
+                    .into_iter()
+                    .map(|(request, subject)| serde_json::json!({ "request": request, "kind": subject.kind, "target": subject.target }))
+                    .collect();
+                RpcReply::value(&allowed)
+            }
             methods::TAKE_PROJECT_ACTION_SETUP => {
                 let p: TakeProjectActionSetupParams = parse_params(params)?;
                 let outcome = self
