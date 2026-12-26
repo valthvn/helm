@@ -1917,6 +1917,22 @@ ui.command {
 	end,
 }
 ui.command {
+	id = "guard_atlas",
+	title = "Atlas asks first",
+	run = function()
+		local now = table.clone(sessions.now:peek())
+		local projects = table.clone(now.projects)
+		for i, p in projects do
+			if p.id == "atlas" then
+				projects[i] = table.clone(p)
+				projects[i].access = "supervised"
+			end
+		end
+		now.projects = projects
+		sessions.now:set(now)
+	end,
+}
+ui.command {
 	id = "go_home",
 	title = "A new chat",
 	run = function()

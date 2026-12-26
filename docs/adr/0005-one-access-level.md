@@ -6,6 +6,12 @@ What an agent may do without asking was three settings that didn't agree: `acces
 
 Read only is made of what the agent can't do, not of an instruction: the tools that change things are taken away or its own sandbox holds them, the person's MCP servers and Helm's own tools are left out, and whatever still asks is refused without bothering anyone. An agent that Helm can't hold that way doesn't offer it.
 
+## A project's own level
+
+The person can give a project a level. Their new Tasks there start with it, and they can still choose another for one Task. For Nemo, and for a Task of another project, it is the widest a new Task can have: the engine caps what they ask, so it doesn't depend on what an agent was told. A Task's own children in its own project follow the Task, whose level the person chose. Agents can't change a project's level.
+
+The level belongs to one copy of the project. Its name and picture are shared between a repository's copies, but a level given on one device says nothing of another. A project with no level leaves things as they were: the person's last pick for them, Full access for Nemo.
+
 ## What we kept
 
 - **Older builds.** They require a `sandbox` in what they receive, so it is still written, derived from the level. It is never read, and neither is `autoApprove`: an old value can't widen a level.

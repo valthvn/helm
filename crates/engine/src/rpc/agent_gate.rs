@@ -262,13 +262,28 @@ impl EngineRpc {
         match method {
             methods::MUTATE => match params["op"].as_str().unwrap_or_default() {
                 "createChat" => {
+                    let project = params["spaceId"].as_str().map(str::to_owned);
+                    let own = chat.as_deref().and_then(|id| chats.iter().find(|c| c.id == id));
+                    // In its own project a Task has the level the person gave it. Anywhere else, the project's.
+                    let project_level = if project.is_some() && own.and_then(|c| c.space_id.as_ref()) == project.as_ref() && !nemo {
+                        None
+                    } else {
+                        self.workspace
+                            .space_access(project.as_deref())
+                            .map_err(|e| RpcError::Failed(e.to_string()))?
+                    };
                     let Some(config) = params.get_mut("config").filter(|c| c.is_object()) else {
                         return Err(refused("An agent's new chat names its config (harness, access)"));
                     };
-                    if let Some(max) = calling.as_ref().and_then(|c| c.ceiling) {
+                    let ceiling = calling.as_ref().and_then(|c| c.ceiling);
+                    let max = match (ceiling, project_level) {
+                        (Some(ceiling), Some(project)) => Some(ceiling.capped_at(project)),
+                        (ceiling, project) => ceiling.or(project),
+                    };
+                    if let Some(max) = max {
                         let asked = asked_access(&config["access"]);
                         if asked.capped_at(max) != asked {
-                            tracing::info!(chat = ?chat, "agents: a new chat's access capped at its creator's");
+                            tracing::info!(chat = ?chat, "agents: a new chat's access capped at its creator's or its project's");
                         }
                         config["access"] = json!(asked.capped_at(max));
                     }
@@ -439,6 +454,59 @@ mod tests {
         .unwrap();
         let theirs = core.workspace.chat("theirs").unwrap().unwrap().config.unwrap();
         assert!(theirs.access.is_full_access(), "the person's own chats aren't capped");
+        core.sessions.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_projects_level_holds_nemo_and_only_the_person_sets_it() {
+        use zeron_proto::AccessMode;
+        let (_temp, core) = core().await;
+        let rpc = core.rpc_service();
+        for id in ["guarded", "open"] {
+            core.workspace
+                .create_space(id, &core.device_id, &format!("/work/{id}"), None, false)
+                .unwrap();
+        }
+        rpc.handle(methods::MUTATE, json!({"op":"setSpaceAccess", "spaceId":"guarded", "access":"supervised"}))
+            .await
+            .unwrap();
+        for (id, space) in [("inside", "guarded"), ("outside", "open")] {
+            rpc.handle(
+                methods::MUTATE,
+                json!({"op":"createChat", "chatId":id, "spaceId":space, "config":{"harness":"codex"}}),
+            )
+            .await
+            .unwrap();
+        }
+        let nemo = "nemo-1";
+        let asks = [
+            (nemo, "guarded", "full-access", AccessMode::Supervised),
+            (nemo, "guarded", "read-only", AccessMode::ReadOnly),
+            (nemo, "open", "full-access", AccessMode::FullAccess),
+            ("outside", "guarded", "full-access", AccessMode::Supervised),
+            ("inside", "guarded", "full-access", AccessMode::FullAccess),
+        ];
+        for (from, space, asked, given) in asks {
+            let gated = with_caller(agent(from), async {
+                rpc.agent_gate(
+                    methods::MUTATE,
+                    json!({"op":"createChat", "chatId":"new", "spaceId":space,
+                        "config":{"harness":"codex","access":asked}}),
+                )
+            })
+            .await
+            .unwrap();
+            assert_eq!(gated["config"]["access"], json!(given), "{from} asks {asked} in {space}");
+        }
+        for from in [nemo, "inside", "outside"] {
+            let widened = with_caller(
+                agent(from),
+                rpc.handle(methods::MUTATE, json!({"op":"setSpaceAccess", "spaceId":"guarded"})),
+            )
+            .await;
+            assert!(widened.is_err(), "{from} can't change a project's level");
+        }
+        assert_eq!(core.workspace.space_access(Some("guarded")).unwrap(), Some(AccessMode::Supervised));
         core.sessions.shutdown().await;
     }
 

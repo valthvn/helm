@@ -42,7 +42,7 @@ export type Child = {
 	since: number?,
 }
 export type ProjectIcon = { emoji: string?, image: string?, hue: string? }
-export type Project = { id: string, name: string, device: string, path: string, git: boolean, github: string?, repository: string?, created: number?, icon: ProjectIcon? }
+export type Project = { id: string, name: string, device: string, path: string, git: boolean, github: string?, repository: string?, created: number?, icon: ProjectIcon?, access: string? }
 export type Device = { id: string, name: string, platform: string, here: boolean, online: boolean?, seen: number?, version: string? }
 export type Section = { id: string, name: string, sessions: { string }, collapsed: boolean? }
 export type Places = { pinned: { string }, sections: { Section } }
@@ -152,6 +152,20 @@ end
 function M.set_project_icon(id: string, icon: ProjectIcon?): any
 	local i = icon or {}
 	return ui.call("sessions.set_project_icon", { id = id, emoji = i.emoji, image = i.image, hue = i.hue })
+end
+
+-- The level a project's new tasks start with, and the widest Nemo's can have; nil for none of its own.
+function M.set_project_access(id: string, access: string?): any
+	return ui.call("sessions.set_project_access", { id = id, access = access })
+end
+
+function M.project_access(id: string?): string?
+	for _, p in M.projects:get() do
+		if p.id == id then
+			return p.access
+		end
+	end
+	return nil
 end
 
 function M.rename_project_or_say(id: string, name: string): any

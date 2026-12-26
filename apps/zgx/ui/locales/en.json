@@ -1875,7 +1875,14 @@
       "empty_body": "Add a folder to start tasks in it.",
       "nothing_found": "No projects match",
       "nothing_found_body": "Try another name or folder.",
-      "offline_title": "Can't show your projects"
+      "offline_title": "Can't show your projects",
+      "access": {
+        "label": "Access level",
+        "terms": "access level permission supervised read only full ask",
+        "heading": "New tasks start with",
+        "none": "The last one you picked",
+        "couldnt": "Couldn't change the access level"
+      }
     },
     "about": {
       "title": "About & updates",

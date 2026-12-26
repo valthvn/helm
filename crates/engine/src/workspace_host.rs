@@ -424,6 +424,7 @@ impl WorkspaceHost {
             repository_id: None,
             github_repo: None,
             icon: None,
+            access: None,
             created_at: Utc::now(),
         };
         self.mutate(|doc| doc.upsert_space(&space))?;
@@ -643,6 +644,7 @@ impl WorkspaceHost {
                 repository_id: None,
                 github_repo: None,
                 icon: None,
+                access: None,
                 created_at: Utc::now(),
             })
         })?;
@@ -655,6 +657,18 @@ impl WorkspaceHost {
 
     pub fn set_space_icon(&self, space_id: &str, icon: Option<&zeron_proto::SpaceIcon>) -> Result<bool, EngineError> {
         Ok(self.mutate(|doc| doc.set_space_icon(space_id, icon))?)
+    }
+
+    pub fn set_space_access(&self, space_id: &str, access: Option<zeron_proto::AccessMode>) -> Result<bool, EngineError> {
+        Ok(self.mutate(|doc| doc.set_space_access(space_id, access))?)
+    }
+
+    /// The level the person gave a project, if they gave one.
+    pub fn space_access(&self, space_id: Option<&str>) -> Result<Option<zeron_proto::AccessMode>, EngineError> {
+        let Some(space_id) = space_id else {
+            return Ok(None);
+        };
+        Ok(self.read(|doc| doc.space(space_id))?.and_then(|space| space.access))
     }
 
     pub fn delete_space(&self, space_id: &str) -> Result<DeletedSpace, EngineError> {

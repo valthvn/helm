@@ -119,13 +119,21 @@ impl AgentHost for EngineAgentHost {
     }
 
     fn create_chat(&self, new: &NewChat) -> Result<(), String> {
+        let mut config = new.config.clone();
+        if let Some(access) = self
+            .workspace
+            .space_access(new.project.as_deref())
+            .map_err(|e| e.to_string())?
+        {
+            config.access = config.access.capped_at(access);
+        }
         self.workspace
             .create_chat_hosted(
                 &new.chat_id,
                 new.project.as_deref(),
                 new.device.as_deref(),
                 None,
-                Some(new.config.clone()),
+                Some(config),
                 new.cwd.clone(),
                 None,
                 None,

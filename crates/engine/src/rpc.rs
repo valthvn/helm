@@ -739,6 +739,12 @@ enum MutateParams {
         icon: Option<zeron_proto::SpaceIcon>,
     },
     #[serde(rename_all = "camelCase")]
+    SetSpaceAccess {
+        space_id: String,
+        #[serde(default)]
+        access: Option<zeron_proto::AccessMode>,
+    },
+    #[serde(rename_all = "camelCase")]
     DeleteSpace { space_id: String },
     #[serde(rename_all = "camelCase")]
     RenameChat { chat_id: String, title: String },
@@ -1366,6 +1372,13 @@ impl EngineRpc {
                     Err(part) => return Err(RpcError::BadParams(format!("invalid icon: {part}"))),
                 };
                 match self.workspace.set_space_icon(&space_id, icon.as_ref()) {
+                    Ok(true) => Ok(()),
+                    Ok(false) => Err(RpcError::Failed(format!("no such project: {space_id}"))),
+                    Err(e) => Err(failed(e)),
+                }
+            }
+            MutateParams::SetSpaceAccess { space_id, access } => {
+                match self.workspace.set_space_access(&space_id, access) {
                     Ok(true) => Ok(()),
                     Ok(false) => Err(RpcError::Failed(format!("no such project: {space_id}"))),
                     Err(e) => Err(failed(e)),

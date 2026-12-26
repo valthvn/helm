@@ -580,6 +580,8 @@ pub(crate) struct RawSpace {
     github_repo: Option<String>,
     #[serde(default)]
     icon: Option<serde_json::Value>,
+    #[serde(default, deserialize_with = "zeron_proto::agent::project_access")]
+    access: Option<zeron_proto::AccessMode>,
     #[serde(default)]
     created_at: i64,
 }
@@ -592,6 +594,7 @@ impl From<RawSpace> for Space {
             .and_then(|icon| icon.normalized().ok().flatten());
         Space {
             icon,
+            access: raw.access,
             id: raw.id,
             device_id: raw.device_id,
             path: raw.path,
@@ -851,6 +854,7 @@ mod tests {
             repository_id: None,
             github_repo: None,
             icon: None,
+            access: None,
             created_at: ts(1_500),
         }
     }
