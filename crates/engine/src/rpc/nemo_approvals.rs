@@ -9,7 +9,7 @@ use zeron_proto::{WakeKind, WakeNotice, agent_messages, delegation as wakes};
 use zeron_rpc::{Caller, methods};
 
 use super::*;
-use crate::nemo::{Asked, names};
+use crate::nemo::{Asked, has_short_title, names};
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -141,12 +141,18 @@ impl EngineRpc {
         let word = said.filter(|at| entries[*at].created_at > asked_at).and_then(|at| {
             let words = text(&entries[at]);
             let mut before = entries[..at].iter().rev().take_while(|e| e.role == MessageRole::Assistant).map(|e| text(e));
-            let named = names(&words, task, title) || before.any(|said| names(&said, task, title));
+            let command = questions[0].subject.as_ref().map(|s| s.target.as_str()).filter(|c| !c.is_empty());
+            let named = names(&words, task, title)
+                || has_short_title(&words, title)
+                || before.any(|said| {
+                    let quoted = command.is_some_and(|c| said.contains(c));
+                    names(&said, task, title) || (quoted && has_short_title(&said, title))
+                });
             crate::asks::plain_answer(&words).filter(|_| named)
         });
         let Some(yes) = word else {
             return Err(failed(format!(
-                "Only the person can answer this. Tell them the task's whole title and what it asks: {}. Then end your turn, \
+                "Only the person can answer this. Tell them the task's whole title and, word for word, what it asks: {}. Then end your turn, \
                  and call this again once they have plainly said yes or no",
                 wakes::quoted_result(&questions[0].question)
             )));

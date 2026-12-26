@@ -295,6 +295,12 @@ pub(crate) fn names(request: &str, task: &str, title: Option<&str>) -> bool {
     title.len() >= 2 && said.windows(title.len()).any(|w| w == title)
 }
 
+/// Whether `text` has the task's title of one word. Only with something else to go by: see `names`.
+pub(crate) fn has_short_title(text: &str, title: Option<&str>) -> bool {
+    let title = title.unwrap_or_default();
+    matches!(words(title).as_slice(), [one] if crate::asks::plain_answer(title).is_none() && words(text).contains(one))
+}
+
 /// A subscription whose quota Helm can't read ranks like one that is nearly used up, never like a full one.
 const UNKNOWN_LEFT: f32 = 0.1;
 

@@ -12,7 +12,7 @@ An approval left alone for 30 minutes is a refusal, and the agent is told that n
 
 ## The person's word through Nemo
 
-Nemo doesn't answer, it carries. The engine reads the person's own last message to Nemo and accepts only a plain yes or no, said after the request was made, with the Task named by them or by Nemo just before. What Nemo writes as the answer is dropped. A request that may send, publish or delete something, or that doesn't say exactly what it does, needs a click in the Task.
+Nemo doesn't answer, it carries. The engine reads the person's own last message to Nemo and accepts only a plain yes or no, said after the request was made, with the Task named by them or by Nemo just before. A title of one word is easily said by chance: from Nemo, it counts only next to the exact command. What Nemo writes as the answer is dropped. A request that may send, publish or delete something, or that doesn't say exactly what it does, needs a click in the Task.
 
 ## Limits we accept
 

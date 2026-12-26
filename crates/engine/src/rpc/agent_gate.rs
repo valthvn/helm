@@ -880,6 +880,25 @@ mod tests {
         says("nemo-1", "n8", User, 170, words("no, not Fix the page"));
         let gated = answer("build").await.unwrap();
         assert_eq!(gated["command"]["answers"][0]["labels"], json!(["No"]), "a no is a no, whatever Nemo wrote");
+
+        chat(&core, "short", "Essai", "workspace-write", "supervised").await;
+        says("short", "s1", Assistant, 200, vec![asked("touch", "touch a.txt")]);
+        let answer = || {
+            with_caller(agent("nemo-1"), async move {
+                rpc.agent_gate(
+                    methods::QUEUE_COMMAND,
+                    json!({"chatId":"short", "command":{"kind":"respondInput", "requestId":"touch", "answers":[]}}),
+                )
+            })
+        };
+        says("nemo-1", "n9", Assistant, 210, words("An essai went well."));
+        says("nemo-1", "n10", User, 220, words("ok"));
+        assert!(answer().await.is_err(), "a title of one word is said by chance");
+        says("nemo-1", "n11", User, 230, words("Oui, vas-y pour Essai"));
+        assert!(answer().await.is_ok(), "the person named it");
+        says("nemo-1", "n12", Assistant, 240, words("Essai wants to run `touch a.txt`."));
+        says("nemo-1", "n13", User, 250, words("oui"));
+        assert!(answer().await.is_ok(), "Nemo named it with its command");
         core.sessions.shutdown().await;
     }
 
