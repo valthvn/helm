@@ -107,6 +107,16 @@ local function publish(id: string, patch: { [string]: any }?)
 end
 
 local stub = store :: any
+local allowed_now = ui.shared("test_allowed", {} :: { any })
+stub.allowed = function(_id: string): any
+	return { after = function(_: any, done: (any) -> ())
+		done(allowed_now:peek())
+	end }
+end
+stub.withdraw = function(id: string, request: string): any
+	note(`withdraw:{id}:{request}`)
+	return { after = function() end }
+end
 ui.command {
 	id = "task_running",
 	title = "A background process runs",
@@ -861,7 +871,7 @@ ui.command {
 				ask = {
 					request = "r1",
 					kind = "approval",
-					approval = { title = "Run this command?", command = "cargo test", for_task = true },
+					approval = { what = "command", command = "cargo test", for_task = true, reason = "Check that the retries stop", cwd = "~/atlas", ["until"] = os.time() + 28 * 60 },
 				},
 			})
 		end

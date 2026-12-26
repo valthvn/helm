@@ -611,7 +611,8 @@
       "tally": {
         "yours": "等待你",
         "failed": "失败",
-        "limited": "额度用尽"
+        "limited": "额度用尽",
+        "approval": "请求"
       }
     },
     "git": {
@@ -754,7 +755,6 @@
       "placeholder": {
         "answer_picked": "输入自己的回答，或留空以使用所选选项",
         "answer": "输入自己的回答，或选择上方的选项",
-        "instead": "或说明要改做什么…",
         "default": "想做什么都可以…"
       },
       "message": "消息",
@@ -774,6 +774,11 @@
         "capacity": "容量 {n} tokens",
         "waiting": "正在等待上下文用量",
         "unreported": "此智能体尚未报告上下文用量"
+      },
+      "allowed": {
+        "title": "已在此任务中允许",
+        "withdraw": "撤回",
+        "withdraw_one": "撤回 {what}"
       }
     },
     "markdown": {
@@ -939,7 +944,16 @@
       "approval": "批准",
       "close": "关闭而不回答",
       "close_esc": "关闭而不回答 · Esc",
-      "multi": "选择一个或多个选项。"
+      "multi": "选择一个或多个选项。",
+      "from": "来自 {agent} 的请求",
+      "refused_in": "{n} 分钟内未答复则拒绝",
+      "why": "原因",
+      "where": "位置",
+      "what": {
+        "command": "运行此命令？",
+        "edit": "进行此更改？",
+        "other": "允许此操作？"
+      }
     },
     "composer_cargo": {
       "remove": "移除 {name}",
@@ -2850,7 +2864,8 @@
       },
       "yes": "好",
       "see": "查看",
-      "write": "写消息"
+      "write": "写消息",
+      "waiting": "{n, plural, other {# 个请求在等你}}"
     },
     "quota": {
       "title": "订阅剩余额度",
@@ -3067,7 +3082,8 @@
         "appshot": "应用截图",
         "image": "图片",
         "file": "文件"
-      }
+      },
+      "didnt_withdraw": "无法撤回，请重试。"
     },
     "dictation": {
       "failed": "听写已停止",

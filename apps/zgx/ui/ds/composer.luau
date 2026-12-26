@@ -159,6 +159,9 @@ export type Props = {
 	on_approve: ((scope: "once" | "always") -> ())?,
 	on_deny: (() -> ())?,
 	can_always: (boolean | () -> boolean)?,
+	-- What the person allowed for the whole task, listed under the access levels to take back.
+	allowed: State<{ Allowed }>?,
+	on_withdraw: ((request: string) -> ())?,
 
 	notice: State<Notice?>?,
 	on_notice_action: (() -> ())?,
@@ -226,23 +229,86 @@ local ACCESS_MODES = {
 	{ value = "full", icon = "access-full" },
 }
 
--- A mode the agent can't run in stays listed, disabled with the reason; Auto, which few have, only shows where it is.
+-- A mode the agent can't run in stays listed, disabled with the reason.
 local function ACCESS(refused: (string) -> string?, chosen: string?): { Dropdown.Item }
 	local items = {}
 	for _, mode in ACCESS_MODES do
 		local why = refused(mode.value)
-		if mode.value ~= "auto" or not why or chosen == "auto" then
-			local key = `ds.composer.access.{mode.value}`
-			table.insert(
-				items,
-				worded({ value = mode.value, icon = mode.icon, disabled = why ~= nil }, {
-					label = if why and mode.value == "auto" then "ds.composer.access.auto_unavailable" else key,
-					description = why or `{key}_hint`,
-				})
-			)
-		end
+		local key = `ds.composer.access.{mode.value}`
+		table.insert(
+			items,
+			worded({ value = mode.value, icon = mode.icon, disabled = why ~= nil }, {
+				label = if why and mode.value == "auto" and chosen == "auto" then "ds.composer.access.auto_unavailable" else key,
+				description = why or `{key}_hint`,
+			})
+		)
 	end
 	return items
+end
+
+export type Allowed = { request: string, target: string }
+
+local function allowed_rows(list: State<{ Allowed }>, on_withdraw: ((request: string) -> ())?, ruled: boolean): Node
+	local function row(item: Allowed): Node
+		return ui.row {
+			w_full = true,
+			px = "$space.2",
+			gap = "$space.2",
+			items = "center",
+			ui.column {
+				grow = 1,
+				min_w = 0,
+				ui.text {
+					item.target,
+					literal = true,
+					truncate = true,
+					tooltip = item.target,
+					font = "$font.mono",
+					text_size = "$font.size.sm",
+					line_height = "$font.line.sm",
+					color = "$text.primary",
+				},
+			},
+			Button {
+				locale.t("ds.composer.allowed.withdraw"),
+				label = locale.t("ds.composer.allowed.withdraw_one", { what = item.target }) :: any,
+				size = "sm",
+				tone = "ghost",
+				on_click = function()
+					if on_withdraw then
+						on_withdraw(item.request)
+					end
+				end,
+			},
+		}
+	end
+	return ui.show(function(): boolean
+		return #list:get() > 0
+	end, ui.column {
+		w_full = true,
+		role = "group",
+		label = locale.t("ds.composer.allowed.title"),
+		if ruled then ui.column { w_full = true, py = "$space.1", Menu.Rule() } else nil,
+		ui.text {
+			locale.t("ds.composer.allowed.title"),
+			px = "$space.2",
+			text_size = "$font.size.sm",
+			line_height = "$font.line.sm",
+			color = "$text.tertiary",
+		},
+		ui.scroll {
+			w_full = true,
+			max_h = 132,
+			ui.column {
+				w_full = true,
+				ui.each(list, row, {
+					key = function(item: Allowed): string
+						return item.request
+					end,
+				}),
+			},
+		},
+	})
 end
 
 local function plan_row(plan: State<boolean>): Node
@@ -1001,6 +1067,7 @@ return ui.component(function(props: Props): Node
 			expanded = read(props.expanded) == true,
 			cargo = has_cargo(),
 			asking = asking(),
+			approval = approval() ~= nil,
 			dictating = dictating(),
 			multiline = Draft.multiline(value),
 		}
@@ -1275,6 +1342,7 @@ return ui.component(function(props: Props): Node
 	local access: Node? = nil
 	if props.access then
 		local plan = props.plan
+		local allowed = props.allowed
 		access = Dropdown {
 			fold = function()
 				return math.min(left_fold(fold:get()), 2)
@@ -1302,7 +1370,19 @@ return ui.component(function(props: Props): Node
 					return if plan:get() then locale.s("ds.composer.plan.short") else ""
 				end
 				else nil,
-			extra = if plan then plan_row(plan) else nil,
+			extra = if plan or allowed
+				then ui.column {
+					w_full = true,
+					gap = "$zeron.list.gap",
+					if plan then plan_row(plan) else nil,
+					if allowed then allowed_rows(allowed, props.on_withdraw, plan ~= nil) else nil,
+				}
+				else nil,
+			extra_when = if plan or not allowed
+				then nil
+				else function(): boolean
+					return #allowed:get() > 0
+				end,
 			placement = { side = "bottom", align = "start", offset = 6 },
 		}
 	end
@@ -1389,42 +1469,6 @@ return ui.component(function(props: Props): Node
 					function()
 						local q = question()
 						return locale.s(if q and q.pages and (q.page or 1) < q.pages then "ds.composer.next" else "ds.composer.submit")
-					end,
-				},
-			}),
-			ui.show(function()
-				return approval() ~= nil
-			end, ui.row {
-				gap = "$space.2",
-				items = "center",
-				Button { locale.t("ds.composer.deny"), size = "sm", tone = "ghost", on_click = props.on_deny },
-				ui.show(
-					function(): boolean
-						local always = props.can_always
-						if type(always) == "function" then
-							return always()
-						end
-						return always ~= false
-					end,
-					Button {
-						locale.t("ds.composer.always_allow"),
-						size = "sm",
-						tone = "secondary",
-						on_click = function()
-							if props.on_approve then
-								props.on_approve("always")
-							end
-						end,
-					}
-				),
-				Button {
-					locale.t("ds.composer.allow"),
-					size = "sm",
-					shape = "pill",
-					on_click = function()
-						if props.on_approve then
-							props.on_approve("once")
-						end
 					end,
 				},
 			}),
@@ -1613,7 +1657,14 @@ return ui.component(function(props: Props): Node
 					end,
 				}
 			end
-			return ask.Approval { approval = approval() :: ask.Approval }
+			return ask.Approval {
+				approval = approval() :: ask.Approval,
+				can_always = function(): boolean
+					return read(props.can_always :: any) == true
+				end,
+				on_approve = props.on_approve,
+				on_deny = props.on_deny,
+			}
 		end, {
 			w_full = true,
 			enter = { opacity = { 0, 1 }, duration = 200, ease = "outCubic" },
@@ -1625,8 +1676,6 @@ return ui.component(function(props: Props): Node
 	local function placeholder(): string
 		if question() then
 			return locale.s(if picked() > 0 then "ds.composer.placeholder.answer_picked" else "ds.composer.placeholder.answer")
-		elseif approval() then
-			return locale.s("ds.composer.placeholder.instead")
 		end
 		local own = props.placeholder :: any
 		if own == nil then

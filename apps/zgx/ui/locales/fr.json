@@ -611,7 +611,8 @@
       "tally": {
         "yours": "attend",
         "failed": "échec",
-        "limited": "quota épuisé"
+        "limited": "quota épuisé",
+        "approval": "demande"
       }
     },
     "git": {
@@ -754,7 +755,6 @@
       "placeholder": {
         "answer_picked": "Écris ta réponse, ou laisse vide pour garder l’option choisie",
         "answer": "Écris ta réponse, ou choisis une option ci-dessus",
-        "instead": "Ou dis quoi faire à la place…",
         "default": "Demande ce que tu veux…"
       },
       "message": "Message",
@@ -774,6 +774,11 @@
         "capacity": "Capacité de {n} tokens",
         "waiting": "En attente du contexte utilisé",
         "unreported": "Cet agent n’indique pas encore le contexte utilisé"
+      },
+      "allowed": {
+        "title": "Autorisé pour cette tâche",
+        "withdraw": "Retirer",
+        "withdraw_one": "Retirer {what}"
       }
     },
     "markdown": {
@@ -939,7 +944,16 @@
       "approval": "Accord",
       "close": "Fermer sans répondre",
       "close_esc": "Fermer sans répondre · Échap",
-      "multi": "Choisis une ou plusieurs options."
+      "multi": "Choisis une ou plusieurs options.",
+      "from": "Demande de {agent}",
+      "refused_in": "refusée dans {n} min sans réponse",
+      "why": "Pourquoi",
+      "where": "Où",
+      "what": {
+        "command": "Lancer cette commande ?",
+        "edit": "Faire cette modification ?",
+        "other": "Autoriser ceci ?"
+      }
     },
     "composer_cargo": {
       "remove": "Retirer {name}",
@@ -2850,7 +2864,8 @@
       },
       "yes": "Oui",
       "see": "Voir",
-      "write": "Écrire"
+      "write": "Écrire",
+      "waiting": "{n, plural, one {Une demande t’attend} other {# demandes t’attendent}}"
     },
     "quota": {
       "title": "Ce qu’il reste de tes abonnements",
@@ -3067,7 +3082,8 @@
         "appshot": "Appshot",
         "image": "Image",
         "file": "Fichier"
-      }
+      },
+      "didnt_withdraw": "L’autorisation n’a pas pu être retirée. Réessaie."
     },
     "dictation": {
       "failed": "La dictée s’est arrêtée",

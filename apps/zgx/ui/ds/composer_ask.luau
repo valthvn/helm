@@ -1,6 +1,7 @@
 local Icon = require("@self/icon")
 local IconButton = require("@self/icon_button").IconButton
 local Badge = require("@self/badge").Badge
+local Button = require("@self/button")
 local control = require("@self/control")
 local SelectionMenu = require("@self/selection_menu")
 local locale = require("@self/locale")
@@ -25,12 +26,25 @@ export type QuestionProps = {
 }
 
 export type Approval = {
-	title: string,
+	-- Which kind it is, unless it brings its own title.
+	what: ("command" | "edit" | "other")?,
+	title: string?,
 	command: string?,
 	cwd: string?,
+	device: string?,
 	detail: string?,
+	agent: string?,
+	reason: string?,
+	-- When nobody's answer becomes a refusal, in seconds.
+	["until"]: number?,
+	for_task: boolean?,
 }
-export type ApprovalProps = { approval: Approval }
+export type ApprovalProps = {
+	approval: Approval,
+	can_always: () -> boolean,
+	on_approve: ((scope: "once" | "always") -> ())?,
+	on_deny: (() -> ())?,
+}
 
 local function head(kind: string | () -> string, page: string?, on_close: (() -> ())?, close_hint: (() -> string)?): Node
 	return ui.row {
@@ -199,58 +213,141 @@ M.Question = ui.component(function(props: QuestionProps): Node
 	}
 end)
 
+-- One thing the request says of itself: its name, then its words.
+local function fact(name: Message, words: string, mono: boolean?): Node
+	return ui.row {
+		w_full = true,
+		gap = "$space.3",
+		items = "start",
+		ui.text { name, w = 72, shrink = 0, text_size = "$font.size.sm", line_height = "$font.line.sm", color = "$text.tertiary" },
+		ui.text {
+			words,
+			literal = true,
+			wrap = true,
+			grow = 1,
+			min_w = 0,
+			font = if mono then "$font.mono" else nil,
+			text_size = "$font.size.sm",
+			line_height = "$font.line.sm",
+			color = "$text.secondary",
+		},
+	}
+end
+
+-- What becomes of it when nobody answers, said again as time goes.
+local function deadline(at: number): Node
+	local now = ui.use_state(os.time())
+	ui.every(15000, function()
+		now:set(os.time())
+	end)
+	return ui.text {
+		function(): string
+			return locale.s("ds.composer_ask.refused_in", { n = math.max(1, math.ceil((at - now:get()) / 60)) })
+		end,
+		literal = true,
+		shrink = 0,
+		font = "$font.mono",
+		text_size = "$font.size.sm",
+		line_height = "$font.line.sm",
+		color = "$text.tertiary",
+		tabular = true,
+	}
+end
+
+-- What the agent asks leave for, in place of the box to write in: what, why, where, and the answers.
 M.Approval = ui.component(function(props: ApprovalProps): Node
 	local a = props.approval
+	local what = a.what or "other"
 	return ui.column {
 		w_full = true,
 		px = "$space.4",
-		pt = "$space.2",
-		gap = "$space.1",
-		head(function(): string
-			return locale.s("ds.composer_ask.approval")
-		end, nil, nil, nil),
-		ui.column {
-			pb = "$space.2",
+		pt = "$space.3",
+		gap = "$space.2",
+		role = "group",
+		label = locale.t("ds.composer_ask.approval"),
+		ui.row {
+			w_full = true,
 			gap = "$space.2",
+			justify = "between",
+			items = "center",
 			ui.text {
-				a.title,
+				if a.agent then locale.s("ds.composer_ask.from", { agent = a.agent }) else locale.s("ds.composer_ask.approval"),
 				literal = true,
-				wrap = true,
-				text_size = "$font.size.lg",
-				line_height = "$font.line.lg",
-				weight = "$font.weight.medium",
-				color = "$text.primary",
+				truncate = true,
+				min_w = 0,
+				font = "$font.mono",
+				text_size = "$font.size.sm",
+				line_height = "$font.line.sm",
+				color = "$text.tertiary",
 			},
-			if a.command
-				then ui.column {
-					w_full = true,
-					px = "$space.3",
-					py = "$space.2",
-					rounded = "$zeron.composer.chip.radius",
-					bg = "$zeron.code.wash",
-					border = 1,
-					border_color = "$zeron.prose.code.edge",
-					SelectionMenu { w_full = true, ui.text {
-						a.command,
-						literal = true,
-						wrap = true,
-						font = "$font.mono",
-						text_size = "$zeron.prose.code.size",
-						line_height = "$zeron.prose.code.line",
-						color = "$text.primary",
-					} },
-				}
-				else nil,
-			ui.row {
-				gap = "$space.2",
-				items = "center",
-				if a.cwd
-					then ui.text { a.cwd, literal = true, truncate = true, shrink = 1, min_w = 0, font = "$font.mono", text_size = "$font.size.xs", color = "$text.tertiary" }
-					else nil,
-				if a.detail
-					then ui.text { a.detail, literal = true, wrap = true, grow = 1, min_w = 0, text_size = "$font.size.sm", line_height = "$font.line.sm", color = "$text.secondary" }
-					else nil,
+			if a["until"] then deadline(a["until"]) else nil,
+		},
+		ui.text {
+			a.title or locale.s(`ds.composer_ask.what.{what}`),
+			literal = true,
+			wrap = true,
+			live = "polite",
+			text_size = "$font.size.lg",
+			line_height = "$font.line.lg",
+			weight = "$font.weight.bold",
+			color = "$text.primary",
+		},
+		if a.command
+			then ui.scroll {
+				w_full = true,
+				max_h = 176,
+				px = "$space.3",
+				py = "$space.2",
+				rounded = "$zeron.composer.chip.radius",
+				bg = "$zeron.code.wash",
+				border = 1,
+				border_color = "$zeron.prose.code.edge",
+				SelectionMenu { w_full = true, ui.text {
+					a.command,
+					literal = true,
+					wrap = true,
+					font = "$font.mono",
+					text_size = "$zeron.prose.code.size",
+					line_height = "$zeron.prose.code.line",
+					color = "$text.primary",
+				} },
+			}
+			else nil,
+		if a.detail
+			then ui.text { a.detail, literal = true, wrap = true, text_size = "$font.size.sm", line_height = "$font.line.sm", color = "$text.secondary" }
+			else nil,
+		ui.column {
+			w_full = true,
+			gap = "$zeron.space.hair",
+			if a.reason then fact(locale.t("ds.composer_ask.why"), a.reason) else nil,
+			if a.cwd then fact(locale.t("ds.composer_ask.where"), if a.device then `{a.cwd} · {a.device}` else a.cwd) else nil,
+		},
+		ui.row {
+			w_full = true,
+			pt = "$space.1",
+			gap = "$space.2",
+			wrap = true,
+			Button {
+				locale.t("ds.composer.allow"),
+				size = "md",
+				tone = "primary",
+				on_click = function()
+					if props.on_approve then
+						props.on_approve("once")
+					end
+				end,
 			},
+			ui.show(props.can_always, Button {
+				locale.t("ds.composer.always_allow"),
+				size = "md",
+				tone = "secondary",
+				on_click = function()
+					if props.on_approve then
+						props.on_approve("always")
+					end
+				end,
+			}),
+			Button { locale.t("ds.composer.deny"), size = "md", tone = "secondary", on_click = props.on_deny },
 		},
 	}
 end)

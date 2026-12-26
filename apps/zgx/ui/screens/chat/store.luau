@@ -172,6 +172,15 @@ function M.deny(id: string, request: string)
 	quietly(ui.call("chat.respond", { id = id, request = request, decision = "deny" }))
 end
 
+-- What the person allowed for the whole task, each with the request that did.
+function M.allowed(id: string): any
+	return ui.call("chat.allowed", id)
+end
+
+function M.withdraw(id: string, request: string): any
+	return ui.call("chat.withdraw", { id = id, request = request })
+end
+
 function M.question_back(id: string, request: string): any
 	return ui.call("chat.question_back", { id = id, request = request })
 end

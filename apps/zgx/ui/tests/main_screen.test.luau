@@ -163,6 +163,18 @@ test("what Nemo may not do alone waits for a yes or a no, each for that one thin
 	expect(app:error()).to_be_nil()
 end)
 
+test("what tasks wait for is said under Nemo, and See opens each in turn", function()
+	local app = open()
+	app:command("ask")
+	app:frames(20)
+	expect(app:has('#nemo-card >> "A request is waiting for you"')).to_be(true)
+	expect(app:has('#shell-sidebar >> "asks"')).to_be(true)
+	expect(app:has("#chat-session")).to_be(false)
+	app:click("#nemo-waiting")
+	app:frames(40)
+	expect(app:has("#chat-session")).to_be(true)
+end)
+
 test("a question from Nemo is answered from the left column, whatever page is open", function()
 	local app = open()
 	app:command("fixture.nemo_asks")

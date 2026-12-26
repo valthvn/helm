@@ -1550,6 +1550,7 @@ impl Harness for EchoAnswerHarness {
         let (tx, rx) = tokio::sync::mpsc::channel::<Result<AgentEvent, HarnessError>>(16);
         tokio::spawn(async move {
             let answers = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                context: None,
                 subject: None,
                 note: None,
                 id: "q1".into(),
@@ -1684,6 +1685,7 @@ async fn closing_a_dead_runs_question_records_it_without_a_new_turn() {
                 id: "req-dead".into(),
                 request_id: "req-dead".into(),
                 questions: vec![zeron_proto::UserInputQuestion {
+                    context: None,
                     subject: None,
                     note: None,
                     id: "q1".into(),
@@ -1857,6 +1859,7 @@ async fn wrong_id_respond_is_rejected_and_correct_answer_still_resumes() {
             let (tx, rx) = tokio::sync::mpsc::channel::<Result<AgentEvent, HarnessError>>(16);
             tokio::spawn(async move {
                 let answers = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                    context: None,
                     subject: None,
                     note: None,
                     id: "q1".into(),
@@ -2041,6 +2044,7 @@ async fn interrupt_unblocks_a_run_awaiting_input() {
                 let interrupt = controls.interrupt.clone();
                 tokio::spawn(async move {
                     let _ = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                        context: None,
                         subject: None,
                         note: None,
                         id: "q1".into(),
@@ -2180,6 +2184,7 @@ async fn harness_emitted_input_twin_is_dropped_and_answer_resumes() {
             let (tx, rx) = tokio::sync::mpsc::channel::<Result<AgentEvent, HarnessError>>(16);
             tokio::spawn(async move {
                 let question = zeron_proto::UserInputQuestion {
+                    context: None,
                     subject: None,
                     note: None,
                     id: "q1".into(),
@@ -2193,6 +2198,7 @@ async fn harness_emitted_input_twin_is_dropped_and_answer_resumes() {
                 let _ = tx
                     .send(Ok(AgentEvent::InputRequested {
                         asked_at: 0,
+                        until: None,
                         request_id: "claude-ctrl-1".into(),
                         questions: vec![question.clone()],
                     }))
@@ -3898,6 +3904,7 @@ async fn a_commands_whole_output_is_read_from_its_hosts_journal() {
 
 fn leave_question(command: &str) -> zeron_proto::UserInputQuestion {
     zeron_proto::UserInputQuestion {
+        context: None,
         subject: Some(zeron_proto::ApprovalSubject {
             kind: zeron_proto::ApprovalKind::Command,
             target: command.into(),
@@ -4035,6 +4042,45 @@ async fn what_is_allowed_for_a_task_isnt_asked_again_and_the_rest_is() {
     answer_open(&core, "test", "No").await;
     wait_for(|| said(&core, "heard No Yes"), "the second turn").await;
     assert_eq!(all_asked(&core).len(), 3, "only what wasn't allowed for the Task is asked again");
+    core.shutdown().await;
+}
+
+#[tokio::test]
+async fn what_the_person_takes_back_is_asked_again_even_in_the_same_turn() {
+    use zeron_proto::{ALLOW_FOR_TASK, AskState};
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), Arc::new(LeaveHarness));
+    let take_back = |command: &str, request_id: String| {
+        let handle = core.doc_host.open(CHAT).unwrap();
+        queue_as_viewer(handle.doc(), command, SessionCommandPayload::WithdrawApproval { request_id });
+    };
+    let applied = |command: &str| command_status(&core, command).is_some_and(|(s, _)| s == SessionCommandStatus::Applied);
+    let idle = || core.sessions.session_status(CHAT).map(|s| s.status) == Some(SessionStatus::Idle);
+
+    run_words(&core, "m-1", "build test build");
+    answer_open(&core, "build", ALLOW_FOR_TASK).await;
+    wait_for(|| all_asked(&core).len() == 2, "the second request").await;
+    let asked = all_asked(&core);
+    let waiting = asked[1].2.as_ref().unwrap();
+    assert!(waiting.until.is_some_and(|until| until > waiting.asked_at), "it says when it expires");
+    take_back("back-1", asked[0].0.clone());
+    wait_for(|| applied("back-1"), "the first withdrawal").await;
+    answer_open(&core, "test", "Yes").await;
+    answer_open(&core, "build", ALLOW_FOR_TASK).await;
+    wait_for(|| said(&core, "heard Yes Yes Yes"), "the first turn").await;
+    wait_for(idle, "session to settle idle").await;
+    let asked = all_asked(&core);
+    let states: Vec<_> = asked.iter().map(|(_, _, r)| r.as_ref().unwrap().state).collect();
+    assert_eq!(states, [AskState::Accepted, AskState::Accepted, AskState::AcceptedForTask]);
+
+    take_back("back-2", asked[2].0.clone());
+    wait_for(|| applied("back-2"), "the second withdrawal").await;
+    run_words(&core, "m-2", "build");
+    answer_open(&core, "build", "No").await;
+    wait_for(|| said(&core, "heard No"), "the second turn").await;
+
+    take_back("back-3", asked[2].0.clone());
+    wait_for(|| command_status(&core, "back-3").is_some_and(|(s, _)| s == SessionCommandStatus::Rejected), "nothing left to take back").await;
     core.shutdown().await;
 }
 

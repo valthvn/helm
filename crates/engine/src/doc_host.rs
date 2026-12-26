@@ -2732,6 +2732,13 @@ impl DocHost {
                 self.interrupt_and_pause_queue(sessions, handle).await?;
                 Ok((SessionCommandStatus::Applied, None))
             }
+            SessionCommandPayload::WithdrawApproval { request_id } => {
+                if sessions.withdraw_approval(handle, request_id)? {
+                    Ok((SessionCommandStatus::Applied, None))
+                } else {
+                    Ok((SessionCommandStatus::Rejected, Some("nothing is allowed by this request".into())))
+                }
+            }
             SessionCommandPayload::RespondInput {
                 request_id,
                 answers,

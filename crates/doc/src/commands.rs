@@ -11,6 +11,7 @@ pub enum SessionCommandKind {
     Steer,
     Interrupt,
     RespondInput,
+    WithdrawApproval,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +47,9 @@ pub enum SessionCommandPayload {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         by: Option<zeron_proto::AnsweredBy>,
     },
+    /// The person takes back what they allowed for the Task with their answer to this request.
+    #[serde(rename_all = "camelCase")]
+    WithdrawApproval { request_id: String },
 }
 
 impl SessionCommandPayload {
@@ -55,6 +59,7 @@ impl SessionCommandPayload {
             SessionCommandPayload::Steer { .. } => SessionCommandKind::Steer,
             SessionCommandPayload::Interrupt {} => SessionCommandKind::Interrupt,
             SessionCommandPayload::RespondInput { .. } => SessionCommandKind::RespondInput,
+            SessionCommandPayload::WithdrawApproval { .. } => SessionCommandKind::WithdrawApproval,
         }
     }
 }

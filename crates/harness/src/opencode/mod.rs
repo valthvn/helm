@@ -4062,10 +4062,10 @@ fn permission_question(props: &Value, dir: Option<&str>) -> UserInputQuestion {
             .and_then(Value::as_str)
     };
     match permission {
-        "bash" | "shell" => crate::approval::command(
-            AGENT,
-            &metadata("command").map_or_else(|| patterns.join(" && "), str::to_owned),
-        ),
+        "bash" | "shell" => {
+            let command = metadata("command").map_or_else(|| patterns.join(" && "), str::to_owned);
+            crate::approval::because(crate::approval::command(AGENT, &command), metadata("description"), None)
+        }
         edit if is_edit_permission(edit) => match metadata("filepath") {
             Some(path) => {
                 let relative = dir
@@ -4106,6 +4106,7 @@ fn map_questions(props: &Value) -> Vec<(String, UserInputQuestion)> {
                     Some((
                         key,
                         UserInputQuestion {
+                            context: None,
                             subject: None,
                             note: None,
                             id: new_message_id(),

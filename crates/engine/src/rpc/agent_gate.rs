@@ -354,6 +354,9 @@ impl EngineRpc {
                         let prompt = command["prompt"].as_str().unwrap_or_default();
                         command["prompt"] = json!(attributed(&target_id, prompt));
                     }
+                    "withdrawApproval" => {
+                        return Err(refused("What the person allowed is theirs to take back"));
+                    }
                     "respondInput" => {
                         let request = command["requestId"].as_str().unwrap_or_default().to_owned();
                         let mut by = AnsweredBy::Agent;
@@ -754,6 +757,7 @@ mod tests {
         chat(&core, "child", "Child", "workspace-write", "supervised").await;
         chat(&core, "bold", "Bold", "workspace-write", "full-access").await;
         let question = |id: &str, header: &str, options: &[&str]| UserInputQuestion {
+            context: None,
             subject: None,
             id: id.into(),
             header: header.into(),
@@ -771,7 +775,7 @@ mod tests {
         ] {
             zeron_doc::fold_event_into_parts(
                 &mut parts,
-                &AgentEvent::InputRequested { asked_at: 0, request_id: request_id.into(), questions: vec![asked] },
+                &AgentEvent::InputRequested { asked_at: 0, until: None, request_id: request_id.into(), questions: vec![asked] },
             );
         }
         let open = core.doc_host.open("child").unwrap();
@@ -801,6 +805,11 @@ mod tests {
                 assert!(refused.is_err(), "{who:?} {label}");
             }
         }
+        for who in [agent("bold"), Caller::Agent { chat: None }] {
+            let take_back = json!({"chatId":"child", "command":{"kind":"withdrawApproval", "requestId":"leave"}});
+            let refused = with_caller(who, async { rpc.agent_gate(methods::QUEUE_COMMAND, take_back) }).await;
+            assert!(refused.is_err(), "only the person takes back what they allowed");
+        }
         with_caller(agent("bold"), async { rpc.agent_gate(methods::QUEUE_COMMAND, answer("choice", "Red")) })
             .await
             .unwrap();
@@ -815,6 +824,7 @@ mod tests {
         chat(&core, "child", "Fix the page", "workspace-write", "supervised").await;
         let asked = |request: &str, command: &str| {
             let question = UserInputQuestion {
+                context: None,
                 subject: Some(ApprovalSubject { kind: ApprovalKind::Command, target: command.into(), content: None }),
                 id: "q".into(),
                 header: "Approve command".into(),

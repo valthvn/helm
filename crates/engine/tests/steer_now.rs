@@ -1797,6 +1797,7 @@ async fn stop_turn_never_cancels_preserved_post_stop_turn_input_request() {
                     .await;
                 // Turn 1 (gen 1) opens input question Q1.
                 let q1_rx = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                    context: None,
                     subject: None,
                     id: "q1".into(),
                     header: "Q1".into(),
@@ -1834,6 +1835,7 @@ async fn stop_turn_never_cancels_preserved_post_stop_turn_input_request() {
                     }))
                     .await;
                 let q2_rx = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                    context: None,
                     subject: None,
                     id: "q2".into(),
                     header: "Q2".into(),

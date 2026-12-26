@@ -73,6 +73,7 @@ impl Dialogs {
         let title = string(frame, "title");
         let message = string(frame, "message");
         let question = UserInputQuestion {
+            context: None,
             subject: None,
             note: None,
             id: uuid::Uuid::new_v4().to_string(),

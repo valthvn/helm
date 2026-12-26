@@ -977,6 +977,19 @@ pub fn install(_cx: &mut WindowContext, host: &ScriptHost) {
             chats.respond_child(args).await.map(|_| Value::Nil).map_err(String::from)
         }
     });
+    host.async_action("chat.allowed", |id| async move {
+        let list = engine::get().call("ListAllowed", json!({ "chatId": text(&id) })).await.map_err(|e| e.to_string())?;
+        Ok::<Value, String>(crate::plugins::json_value(&list))
+    });
+    host.async_action("chat.withdraw", |args| {
+        let allowed = crate::plugins::preview::refuse("chat.withdraw");
+        async move {
+            allowed?;
+            let id = args.field("id").map(text).unwrap_or_default();
+            let request = args.field("request").map(text).unwrap_or_default();
+            command(&id, json!({ "kind": "withdrawApproval", "requestId": request })).await.map(|_| Value::Nil).map_err(String::from)
+        }
+    });
     let back = which.clone();
     host.async_action("chat.question_back", move |args| {
         let v = back(&args);
@@ -6052,19 +6065,27 @@ fn approval_parts<'a>(words: &'a str, note: Option<&str>) -> (Option<&'a str>, O
     (command, Some(detail))
 }
 
-fn ask_value(part: &Json, answered: usize) -> Option<Value> {
+/// A folder as people write it, its home as `~`.
+fn under_home(path: &str, home: Option<&str>) -> String {
+    match home.filter(|h| !h.is_empty()).and_then(|h| path.strip_prefix(h)) {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("~{rest}"),
+        _ => path.to_owned(),
+    }
+}
+
+fn ask_value(part: &Json, answered: usize, cwd: Option<&str>) -> Option<Value> {
     let request = part["requestId"].as_str()?;
     let questions = part["questions"].as_array()?;
     if is_approval(questions) {
         let q = &questions[0];
         let words = q["question"].as_str().unwrap_or_default();
-        let title = match q["header"].as_str().unwrap_or_default() {
-            "Approve command" => "Run this command?",
-            "Approve file change" => "Make this change?",
-            _ => "Allow this?",
+        let what = match q["header"].as_str().unwrap_or_default() {
+            "Approve command" => "command",
+            "Approve file change" => "edit",
+            _ => "other",
         };
         let (command, detail) = approval_parts(words, q["note"].as_str());
-        let mut fields = vec![("title", Value::from(title))];
+        let mut fields = vec![("what", Value::from(what))];
         if let Some(c) = command {
             fields.push(("command", Value::from(c)));
         }
@@ -6073,6 +6094,15 @@ fn ask_value(part: &Json, answered: usize) -> Option<Value> {
         }
         if matches!(q["subject"]["kind"].as_str(), Some("command" | "edit")) {
             fields.push(("for_task", Value::Bool(true)));
+        }
+        if let Some(reason) = q["context"]["reason"].as_str() {
+            fields.push(("reason", Value::from(reason)));
+        }
+        if let Some(cwd) = q["context"]["cwd"].as_str().or(cwd) {
+            fields.push(("cwd", Value::from(under_home(cwd, std::env::var("HOME").ok().as_deref()).as_str())));
+        }
+        if let Some(until) = part["record"]["until"].as_f64() {
+            fields.push(("until", Value::Num(until / 1000.)));
         }
         return Some(Value::record([
             ("request", Value::from(request)),
@@ -6137,7 +6167,7 @@ fn session_value(chats: &Chats, open: &Open, offline: bool) -> Value {
     let fast = fast_in(&config["modelOptions"]);
     let options = options_value(&config["modelOptions"]);
     let answered = if open.answering.is_some() { open.answers.len() } else { 0 };
-    let ask = asked(open.entries.iter().rev().filter_map(|e| e.json.as_ref())).and_then(|p| ask_value(p, answered)).unwrap_or(Value::Nil);
+    let ask = asked(open.entries.iter().rev().filter_map(|e| e.json.as_ref())).and_then(|p| ask_value(p, answered, chat["cwd"].as_str())).unwrap_or(Value::Nil);
     let session = chats.sessions.borrow().get(&open.id).cloned().unwrap_or(Json::Null);
     let live = chats.running(&open.id);
     let tasks = background_tasks(&session);
@@ -6548,6 +6578,15 @@ mod tests {
         assert!(["Nov", "Dec"].contains(&month), "{at}");
         assert!(rest.ends_with(" AM") || rest.ends_with(" PM"), "{at}");
         assert_eq!(super::stamp(0), None);
+    }
+
+    #[test]
+    fn a_folder_under_home_reads_from_its_tilde() {
+        use super::under_home;
+        assert_eq!(under_home("/home/ann/work", Some("/home/ann")), "~/work");
+        assert_eq!(under_home("/home/ann", Some("/home/ann")), "~");
+        assert_eq!(under_home("/home/anna/work", Some("/home/ann")), "/home/anna/work");
+        assert_eq!(under_home("/srv", None), "/srv");
     }
 
     #[test]

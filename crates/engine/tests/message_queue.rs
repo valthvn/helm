@@ -94,6 +94,7 @@ impl Harness for HeldHarness {
         self.requests.lock().unwrap().push(request.clone());
         let answer = self.asks.then(|| {
             (controls.request_input)(vec![UserInputQuestion {
+                context: None,
                 subject: None,
                 note: None,
                 id: "q1".into(),

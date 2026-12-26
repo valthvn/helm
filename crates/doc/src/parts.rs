@@ -584,6 +584,7 @@ pub fn fold_event_into_parts(out: &mut Vec<MessagePart>, event: &AgentEvent) {
             request_id,
             questions,
             asked_at,
+            until,
         } => {
             let id = format!("in-{request_id}");
             if !out.iter().any(|p| p.id() == id) {
@@ -593,7 +594,7 @@ pub fn fold_event_into_parts(out: &mut Vec<MessagePart>, event: &AgentEvent) {
                     questions: questions.clone(),
                     resolved: false,
                     answers: None,
-                    record: (*asked_at > 0).then(|| AskRecord::pending(*asked_at)),
+                    record: (*asked_at > 0).then(|| AskRecord { until: *until, ..AskRecord::pending(*asked_at) }),
                 });
             }
         }
@@ -1011,6 +1012,7 @@ mod tests {
     fn input_resolution_records_what_the_run_received() {
         let asked = |id: &str| AgentEvent::InputRequested {
             asked_at: 0,
+            until: None,
             request_id: id.into(),
             questions: vec![],
         };

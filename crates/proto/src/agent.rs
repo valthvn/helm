@@ -1008,6 +1008,19 @@ pub struct UserInputQuestion {
     /// Exactly what an approval is about, when it can be said. The words shown are made from it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<ApprovalSubject>,
+    /// What the agent says around it. Shown as its own words, and no part of what was allowed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<ApprovalContext>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalContext {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The folder it runs in, when the agent says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
 }
 
 pub fn is_approval(questions: &[UserInputQuestion]) -> bool {
@@ -1104,6 +1117,9 @@ pub struct AskRecord {
     pub state: AskState,
     #[serde(default)]
     pub asked_at: i64,
+    /// When nobody's answer becomes a refusal, while it is pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<AnsweredBy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1112,11 +1128,11 @@ pub struct AskRecord {
 
 impl AskRecord {
     pub fn pending(asked_at: i64) -> Self {
-        Self { state: AskState::Pending, asked_at, by: None, at: None }
+        Self { state: AskState::Pending, asked_at, until: None, by: None, at: None }
     }
 
     pub fn settle(&mut self, outcome: AskOutcome) {
-        *self = Self { state: outcome.state, asked_at: self.asked_at, by: Some(outcome.by), at: Some(outcome.at) };
+        *self = Self { state: outcome.state, asked_at: self.asked_at, until: None, by: Some(outcome.by), at: Some(outcome.at) };
     }
 }
 
@@ -1252,6 +1268,8 @@ pub enum AgentEvent {
         /// When, in milliseconds. 0 in what was written before it was kept.
         #[serde(default)]
         asked_at: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until: Option<i64>,
     },
     #[serde(rename_all = "camelCase")]
     InputResolved {

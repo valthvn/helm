@@ -3501,6 +3501,7 @@ fn user_input_questions(params: &Value) -> Vec<(String, UserInputQuestion)> {
                 if id.is_empty() { format!("q{ix}") } else { id }
             };
             let question = UserInputQuestion {
+                context: None,
                 subject: None,
                 note: None,
                 id: new_message_id(),
@@ -3552,7 +3553,8 @@ fn approval_question(method: &str, params: &Value) -> UserInputQuestion {
                 .join(" "),
             _ => String::new(),
         };
-        crate::approval::command("Codex", &command)
+        let asked = crate::approval::command("Codex", &shown_command(&command));
+        crate::approval::because(asked, params["reason"].as_str(), params["cwd"].as_str())
     } else if method.contains("permissions") {
         let permissions = &params["permissions"];
         let mut asks = Vec::new();
@@ -3602,7 +3604,7 @@ fn approval_question(method: &str, params: &Value) -> UserInputQuestion {
             .iter()
             .filter_map(|c| c.get("path").and_then(Value::as_str))
             .collect();
-        crate::approval::edit("Codex", &paths)
+        crate::approval::because(crate::approval::edit("Codex", &paths), params["reason"].as_str(), None)
     }
 }
 
