@@ -50,7 +50,11 @@ impl Default for Origin {
 
 impl Origin {
     pub fn allows_external_pool_calls(&self) -> bool {
-        self.allow_external_pool_calls
+        !self
+            .chat_id
+            .as_deref()
+            .is_some_and(zeron_proto::bots::is_bot_chat)
+            && self.allow_external_pool_calls
             && (!self.compact_bridge || self.access == zeron_proto::AccessMode::FullAccess)
     }
 }

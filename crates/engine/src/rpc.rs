@@ -4031,6 +4031,7 @@ impl RpcService for EngineRpc {
             | methods::RUN_ROUTINE_NOW
             | methods::BOT_REMEMBER
             | methods::BOT_FORGET
+            | methods::BOT_READ_PAGE
             | methods::BOT_MEMORY => self.bot_rpc(method, params).await,
             methods::PAUSED_TASK => {
                 let p: TaskParams = parse_params(params)?;

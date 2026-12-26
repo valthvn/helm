@@ -14,7 +14,7 @@ use zeron_proto::bots::{Outcome, When};
 use zeron_proto::{
     AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SteeringMode,
 };
-use zeron_rpc::{RpcReply, RpcService, methods};
+use zeron_rpc::{Caller, RpcReply, RpcService, methods, with_caller};
 
 #[derive(Default)]
 struct Stage {
@@ -87,6 +87,13 @@ fn value(reply: RpcReply) -> Value {
     }
 }
 
+fn failure(reply: Result<RpcReply, zeron_rpc::RpcError>) -> String {
+    match reply {
+        Ok(_) => panic!("expected the call to be refused"),
+        Err(error) => error.to_string(),
+    }
+}
+
 fn message_text(entry: &zeron_doc::SessionMessageEntry) -> String {
     entry
         .parts
@@ -145,6 +152,40 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
     );
     let bot_id = bot["id"].as_str().unwrap();
     let chat_id = bot["chatId"].as_str().unwrap();
+
+    let refused = with_caller(
+        Caller::Agent {
+            chat: Some(chat_id.to_owned()),
+        },
+        rpc.handle(
+            methods::BOT_READ_PAGE,
+            json!({ "url": "ftp://example.com/page" }),
+        ),
+    )
+    .await;
+    assert!(failure(refused).contains("http and https"));
+    let refused = with_caller(
+        Caller::Agent {
+            chat: Some(chat_id.to_owned()),
+        },
+        rpc.handle(
+            methods::BOT_READ_PAGE,
+            json!({ "url": "http://127.0.0.1/" }),
+        ),
+    )
+    .await;
+    assert!(failure(refused).contains("public internet"));
+    let refused = with_caller(
+        Caller::Agent {
+            chat: Some("task-1".into()),
+        },
+        rpc.handle(
+            methods::BOT_READ_PAGE,
+            json!({ "url": "https://example.com/" }),
+        ),
+    )
+    .await;
+    assert!(failure(refused).contains("only to a Bot"));
 
     let routine = value(
         rpc.handle(
@@ -210,6 +251,17 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
     assert!(instructions.contains("exactly `(nothing new)`"));
     assert!(instructions.contains("exactly `(waiting for you)`"));
     assert!(instructions.contains("You remember nothing yet."));
+    assert!(instructions.contains("`read_page` reads public web pages"));
+    assert!(instructions.contains("built-in web search"));
+    assert!(instructions.contains("never try to reach the web through the shell"));
+    assert!(request.extra_mcp.is_empty(), "Bots get no external MCP servers");
+    if let Some(mcp) = &request.mcp {
+        assert_eq!(
+            mcp.env.get("HELM_ADE_RESTRICT_EXTERNAL_POOL").map(String::as_str),
+            Some("1"),
+            "a Bot's MCP bridge refuses the external server pool",
+        );
+    }
 
     let entries = core
         .doc_host

@@ -112,6 +112,14 @@ struct BotTextParams {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BotReadPageParams {
+    url: String,
+    #[serde(default)]
+    offset: usize,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct BotMemoryParams {
     bot_id: String,
     #[serde(default)]
@@ -141,10 +149,10 @@ impl EngineRpc {
             .ok_or_else(|| failed("Bots are unavailable"))
     }
 
-    fn bot_memory_chat(&self) -> Result<String, RpcError> {
+    fn bot_chat(&self) -> Result<String, RpcError> {
         let zeron_rpc::Caller::Agent { chat: Some(chat) } = zeron_rpc::caller() else {
             return Err(failed(
-                "A Bot's memory is available only while that Bot is running",
+                "A Bot's tools are available only while that Bot is running",
             ));
         };
         if self.bots()?.bot_for_chat(&chat).is_none() {
@@ -261,15 +269,23 @@ impl EngineRpc {
             }
             methods::BOT_REMEMBER => {
                 let p: BotTextParams = parse_params(params)?;
-                let chat = self.bot_memory_chat()?;
+                let chat = self.bot_chat()?;
                 let changed = bots.remember_for_chat(&chat, &p.text).map_err(failed)?;
                 RpcReply::value(&serde_json::json!({ "changed": changed }))
             }
             methods::BOT_FORGET => {
                 let p: BotTextParams = parse_params(params)?;
-                let chat = self.bot_memory_chat()?;
+                let chat = self.bot_chat()?;
                 bots.forget_for_chat(&chat, &p.text).map_err(failed)?;
                 RpcReply::value(&serde_json::json!({ "changed": true }))
+            }
+            methods::BOT_READ_PAGE => {
+                let p: BotReadPageParams = parse_params(params)?;
+                self.bot_chat()?;
+                let text = crate::read_page::read_page(&p.url, p.offset)
+                    .await
+                    .map_err(failed)?;
+                RpcReply::value(&text)
             }
             methods::BOT_MEMORY => {
                 let p: BotMemoryParams = parse_params(params)?;

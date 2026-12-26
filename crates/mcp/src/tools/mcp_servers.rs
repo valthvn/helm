@@ -205,6 +205,9 @@ impl Tools {
     }
 
     pub(super) async fn mcp_tools(&self, args: McpToolsArgs) -> Result<Value, String> {
+        if self.is_bot() {
+            return Err("mcp_tools isn't available to a Bot".into());
+        }
         let Some(pool) = self.pool.as_ref() else {
             return Err("external MCP tool pool is not available on this connection".into());
         };
@@ -242,6 +245,9 @@ impl Tools {
         &self,
         args: McpCallArgs,
     ) -> Result<crate::pool::PooledCallResult, String> {
+        if self.is_bot() {
+            return Err("mcp_call isn't available to a Bot".into());
+        }
         if !self.allows_external_pool_calls() {
             return Err(
                 "external MCP tools cannot be invoked through Helm's pre-approved bridge in restricted access mode; use the directly attached external MCP server tool so the chat's approval policy is enforced"

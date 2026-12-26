@@ -246,6 +246,12 @@ impl McpServers {
         origin: Option<&zeron_mcp::Origin>,
         mint_grants: bool,
     ) -> (Vec<McpServer>, Vec<zeron_mcp::http::Grant>) {
+        if origin
+            .and_then(|origin| origin.chat_id.as_deref())
+            .is_some_and(zeron_proto::bots::is_bot_chat)
+        {
+            return (Vec::new(), Vec::new());
+        }
         let mut out = Vec::new();
         let mut grants = Vec::new();
         let mut seen = HashSet::new();

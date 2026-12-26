@@ -333,6 +333,9 @@ impl PluginState {
 impl Tools {
     pub async fn list_all(&self) -> Vec<ListedTool> {
         let mut tools: Vec<ListedTool> = self.list().into_iter().map(ListedTool::from).collect();
+        if self.is_bot() {
+            return tools;
+        }
         let reply = tokio::time::timeout(
             LIST_TIMEOUT,
             self.zeron.call_rpc(methods::LIST_PLUGIN_TOOLS, json!({})),
@@ -359,6 +362,9 @@ impl Tools {
     }
 
     pub async fn watch_plugin_tools(&self, changed: mpsc::Sender<()>) {
+        if self.is_bot() {
+            return;
+        }
         let mut retry = FIRST_RETRY;
         loop {
             match self

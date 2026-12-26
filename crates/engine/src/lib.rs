@@ -56,6 +56,7 @@ mod model_catalogs;
 pub mod memory;
 pub mod nemo;
 pub mod quota;
+pub(crate) mod read_page;
 mod plugin_agents;
 mod private_file;
 pub mod plugins;

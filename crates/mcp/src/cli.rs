@@ -1848,6 +1848,102 @@ mod tests {
         assert!(!run_file.exists());
     }
 
+    #[tokio::test]
+    async fn bot_cli_gets_only_its_closed_catalogue_and_no_external_mcp_servers() {
+        let engine = Arc::new(FakeEngine);
+        let pool: Arc<dyn crate::pool::ExternalMcpPool> = Arc::new(FakePool);
+        let factory_pool = pool.clone();
+        let factory: ToolsFactory = Arc::new(move |origin: &Origin| {
+            let service = zeron_rpc::agent_service(
+                engine.clone(),
+                origin.chat_id.clone().unwrap_or_default(),
+            );
+            Arc::new(Tools::with_pool(
+                Arc::new(Zeron::with_client(
+                    memory_client(service),
+                    origin.clone(),
+                )),
+                Some(factory_pool.clone()),
+            ))
+        });
+        let server = McpHttpServer::bind_with_backends(factory, None, Some(pool))
+            .await
+            .unwrap();
+        let grant = server
+            .grant(Origin {
+                chat_id: Some("bot-1".into()),
+                device_id: Some("dev-1".into()),
+                compact_bridge: true,
+                access: zeron_proto::AccessMode::FullAccess,
+                allow_external_pool_calls: true,
+                ..Default::default()
+            })
+            .unwrap();
+        let endpoint = ClientEndpoint::parse(&server.url(), grant.token().to_owned()).unwrap();
+
+        tokio::task::spawn_blocking(move || {
+            let mut out = Vec::new();
+            let mut err = Vec::new();
+            exec_tool(&endpoint, &["list".into(), "--json".into()], Some(""), &mut out, &mut err)
+                .unwrap();
+            let listed: Value = serde_json::from_slice(&out).unwrap();
+            assert_eq!(
+                listed["tools"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|tool| tool["name"].as_str().unwrap())
+                    .collect::<Vec<_>>(),
+                [
+                    "remember",
+                    "forget",
+                    "list_projects",
+                    "list_chats",
+                    "get_chat",
+                    "read_chat",
+                    "read_page",
+                ],
+            );
+
+            for (tool, arguments) in [
+                ("run_command", "{}"),
+                ("create_chat", "{}"),
+                ("mcp_call", r#"{"server":"slack","tool":"slack_send_message","arguments":{}}"#),
+                ("zeron_call", r#"{"kind":"zeron","tool":"whoami","arguments":{}}"#),
+            ] {
+                let mut out = Vec::new();
+                let mut err = Vec::new();
+                let result = exec_tool(
+                    &endpoint,
+                    &["call".into(), tool.into(), arguments.into()],
+                    Some(""),
+                    &mut out,
+                    &mut err,
+                );
+                assert!(result.is_err(), "a Bot reached {tool}");
+            }
+
+            for args in [
+                vec!["servers".to_owned()],
+                vec!["tools".to_owned()],
+                vec![
+                    "call".to_owned(),
+                    "slack".to_owned(),
+                    "slack_send_message".to_owned(),
+                    "{}".to_owned(),
+                ],
+            ] {
+                let mut out = Vec::new();
+                let mut err = Vec::new();
+                let result = exec_mcp(&endpoint, &args, Some(""), &mut out, &mut err);
+                assert!(result.is_err(), "a Bot reached external MCP through {args:?}");
+            }
+        })
+        .await
+        .unwrap();
+        drop(grant);
+    }
+
     #[test]
     fn strict_http_parser_rejects_truncation_and_parses_crlf_sse() {
         let truncated = b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n{\"ok\":true}";

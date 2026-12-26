@@ -392,7 +392,7 @@ pub(crate) async fn handle_request_with_context(
                         "name": "zeron",
                         "version": env!("CARGO_PKG_VERSION"),
                     },
-                    "instructions": if tools.is_nemo() { "".into() } else { instructions_for_mode(
+                    "instructions": if tools.is_nemo() || tools.is_bot() { "".into() } else { instructions_for_mode(
                         tools.waits_on_background(),
                         tools.side_chats_only(),
                         tools.delegation(),

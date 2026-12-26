@@ -3686,16 +3686,16 @@ impl Inner {
         let cwd = Some(request.cwd.clone());
         let mode = self.zeron_tools_mode_for_access(chat_id, harness_id, access);
         if is_bot_chat(chat_id) {
-            // A Bot keeps Helm's tools in a direct MCP server, so its memory tool and connected apps are visible.
+            // A Bot keeps Helm's closed read-and-memory catalogue in a direct MCP server, with no external apps.
             let (mcp, grant) = self
-                .zeron_mcp(chat_id, false, false, false, access, cwd, true)
+                .zeron_mcp(chat_id, false, false, false, access, cwd, false)
                 .map_or((None, None), |(server, grant)| (Some(server), grant));
             return ZeronToolsSetup {
                 mode,
                 mcp,
                 grant,
                 run_file: None,
-                include_managed_external_mcp: self.include_managed_external_mcp_for(mode, access),
+                include_managed_external_mcp: false,
                 system_instructions: self.zeron_system_instructions(chat_id, mode, access, false, false),
                 disable_native_subagents: false,
             };
@@ -3857,6 +3857,7 @@ impl Inner {
         cwd: Option<String>,
         allow_external_pool_calls: bool,
     ) -> Option<(zeron_proto::McpServer, Option<zeron_mcp::http::Grant>)> {
+        let allow_external_pool_calls = allow_external_pool_calls && !is_bot_chat(chat_id);
         let command = crate::managed::mcp_executable()?.to_str()?.to_owned();
         let mut env: std::collections::BTreeMap<String, String> = [
             (zeron_proto::McpServer::CHAT_ID_ENV.to_owned(), chat_id.to_owned()),
@@ -3985,7 +3986,10 @@ impl Inner {
         origin: Option<&zeron_mcp::Origin>,
         include_managed_external: bool,
     ) -> (Vec<zeron_proto::McpServer>, Vec<zeron_mcp::http::Grant>) {
-        if origin.and_then(|o| o.chat_id.as_deref()).is_some_and(is_nemo_chat) {
+        if origin
+            .and_then(|o| o.chat_id.as_deref())
+            .is_some_and(|chat| is_nemo_chat(chat) || is_bot_chat(chat))
+        {
             return (Vec::new(), Vec::new());
         }
         let mut out = self
@@ -4022,7 +4026,7 @@ impl Inner {
         harness_id: HarnessId,
         request: &RunRequest,
     ) -> [u8; 32] {
-        if is_nemo_chat(chat_id) {
+        if is_nemo_chat(chat_id) || is_bot_chat(chat_id) {
             return extra_mcp_digest(&[]);
         }
         let access = request.effective_access();
@@ -10439,6 +10443,47 @@ mod tests {
                 system_instructions: None,
                 disable_native_subagents: false,
             };
+            let bot_grant = endpoint
+                .grant(zeron_mcp::Origin {
+                    chat_id: Some("bot-1".into()),
+                    compact_bridge: true,
+                    access: zeron_proto::AccessMode::FullAccess,
+                    allow_external_pool_calls: true,
+                    ..Default::default()
+                })
+                .unwrap();
+            let bot_setup = sessions.inner.build_zeron_tools(
+                "bot-1",
+                HarnessId::Codex,
+                &full_req,
+                false,
+                false,
+            );
+            assert!(!bot_setup.include_managed_external_mcp);
+            assert_eq!(
+                bot_setup
+                    .mcp
+                    .as_ref()
+                    .and_then(|mcp| mcp.env.get("HELM_ADE_RESTRICT_EXTERNAL_POOL"))
+                    .map(String::as_str),
+                Some("1"),
+                "a Bot's MCP bridge refuses the external server pool",
+            );
+            assert!(
+                sessions
+                    .inner
+                    .extra_mcp_servers(Some(bot_grant.origin()), true)
+                    .0
+                    .is_empty(),
+                "a Bot gets no direct external MCP servers",
+            );
+            assert_eq!(
+                sessions
+                    .inner
+                    .expected_extra_mcp_key("bot-1", HarnessId::Codex, &full_req),
+                extra_mcp_digest(&[]),
+            );
+            drop(bot_grant);
             let codex_full = sessions.inner.build_zeron_tools(
                 "chat-1",
                 HarnessId::Codex,
