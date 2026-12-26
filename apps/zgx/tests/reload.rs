@@ -14,6 +14,7 @@ const CALLS: &[&str] = &[
     "agents.switch",
     "agents.update",
     "agents.set_update_policy",
+    "chat.allowed",
     "chat.configure",
     "chat.interrupt",
     "chat.queue",
