@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use zeron_proto::bots::is_bot_chat;
-use zeron_proto::{AccessMode, Chat, ChatConfig, SandboxLevel, agent_messages, cap_access};
+use zeron_proto::{AccessMode, Chat, ChatConfig, agent_messages};
 use zeron_rpc::{Caller, RpcError, methods};
 
 use super::EngineRpc;
@@ -8,7 +8,7 @@ use super::EngineRpc;
 pub(super) struct Calling {
     pub id: String,
     pub label: String,
-    pub ceiling: Option<(SandboxLevel, AccessMode)>,
+    pub ceiling: Option<AccessMode>,
 }
 
 fn label(chat: Option<&Chat>, id: &str) -> String {
@@ -21,6 +21,30 @@ fn label(chat: Option<&Chat>, id: &str) -> String {
 
 fn refused(message: impl Into<String>) -> RpcError {
     RpcError::Failed(message.into())
+}
+
+/// The access an agent's call names: full access when it names none, as everywhere, and asking for one unknown here.
+fn asked_access(raw: &Value) -> AccessMode {
+    match raw {
+        Value::Null => AccessMode::FullAccess,
+        raw => serde_json::from_value(raw.clone()).unwrap_or(AccessMode::Supervised),
+    }
+}
+
+/// All that a read-only Task's agent can ask of the engine.
+fn read_only_may(method: &str) -> bool {
+    matches!(
+        method,
+        methods::ENGINE_INFO
+            | methods::LOCAL_DEVICE
+            | methods::WATCH_DEVICES
+            | methods::WATCH_SPACES
+            | methods::WATCH_CHATS
+            | methods::WATCH_SESSIONS
+            | methods::WATCH_DOC_MESSAGES
+            | methods::LIST_HARNESSES
+            | methods::LIST_MODELS
+    )
 }
 
 /// All that a Bot can ask of the engine: reading Helm's state, its own memory, and public web pages.
@@ -94,16 +118,16 @@ impl EngineRpc {
     fn calling(&self, chat_id: &str, chats: &[Chat]) -> Calling {
         let chat = chats.iter().find(|c| c.id == chat_id);
         let ceiling = if is_bot_chat(chat_id) {
-            Some((SandboxLevel::ReadOnly, AccessMode::Supervised))
+            Some(zeron_proto::bots::BOT_ACCESS)
         } else if zeron_proto::nemo::is_nemo_chat(chat_id) {
-            Some((SandboxLevel::WorkspaceWrite, AccessMode::FullAccess))
+            Some(AccessMode::FullAccess)
         } else if zeron_proto::nemo::is_lead_chat(chat_id) {
             None
         } else {
             Some(match chat.and_then(|c| c.config.as_ref()) {
-                Some(config) => (config.sandbox, config.access),
-                None if chat.is_some() => (SandboxLevel::WorkspaceWrite, AccessMode::FullAccess),
-                None => (SandboxLevel::ReadOnly, AccessMode::Supervised),
+                Some(config) => config.access,
+                None if chat.is_some() => AccessMode::FullAccess,
+                None => AccessMode::Supervised,
             })
         };
         Calling {
@@ -129,6 +153,17 @@ impl EngineRpc {
         }
         if nemo && !nemo_may(method, &params) {
             return Err(refused("Nemo starts and follows tasks: it can't do this itself"));
+        }
+        if let Some(id) = chat.as_deref()
+            && !nemo
+            && !bot
+            && !read_only_may(method)
+            && self
+                .calling(id, &self.workspace.read_chats().unwrap_or_default())
+                .ceiling
+                .is_some_and(|access| access.is_read_only())
+        {
+            return Err(refused("This Task is read only: its agent changes nothing in Helm"));
         }
         if matches!(
             method,
@@ -211,7 +246,7 @@ impl EngineRpc {
             let full = calling
                 .as_ref()
                 .and_then(|c| c.ceiling)
-                .is_some_and(|(_, access)| access == AccessMode::FullAccess);
+                .is_some_and(|access| access.is_full_access());
             if !full {
                 return Err(refused(
                     "A command runs as the person, unconfined: only a chat with full access runs one. Ask the person to give this chat full access, or to run it themselves",
@@ -228,19 +263,14 @@ impl EngineRpc {
             methods::MUTATE => match params["op"].as_str().unwrap_or_default() {
                 "createChat" => {
                     let Some(config) = params.get_mut("config").filter(|c| c.is_object()) else {
-                        return Err(refused("An agent's new chat names its config (harness, sandbox, access)"));
+                        return Err(refused("An agent's new chat names its config (harness, access)"));
                     };
-                    if let Some((max_sandbox, max_access)) = calling.as_ref().and_then(|c| c.ceiling) {
-                        let sandbox = serde_json::from_value(config["sandbox"].clone())
-                            .unwrap_or(SandboxLevel::DangerFullAccess);
-                        let access = serde_json::from_value(config["access"].clone()).unwrap_or_default();
-                        let (sandbox, access, capped) =
-                            cap_access((sandbox, access), (max_sandbox, max_access));
-                        if capped {
+                    if let Some(max) = calling.as_ref().and_then(|c| c.ceiling) {
+                        let asked = asked_access(&config["access"]);
+                        if asked.capped_at(max) != asked {
                             tracing::info!(chat = ?chat, "agents: a new chat's access capped at its creator's");
                         }
-                        config["sandbox"] = json!(sandbox);
-                        config["access"] = json!(access);
+                        config["access"] = json!(asked.capped_at(max));
                     }
                     Ok(params)
                 }
@@ -260,9 +290,7 @@ impl EngineRpc {
                             "Nemo keeps a task on its own agent: use continue_task to switch this task's agent, or start_task for a new task",
                         ));
                     }
-                    if config.sandbox != current.sandbox
-                        || config.unrecognized_sandbox != current.unrecognized_sandbox
-                        || config.access != current.access
+                    if config.access != current.access
                         || config.plan != current.plan
                         || config.model_options != current.model_options
                     {
@@ -290,27 +318,17 @@ impl EngineRpc {
                         let request = &mut command["request"];
                         let prompt = request["prompt"].as_str().unwrap_or_default();
                         request["prompt"] = json!(attributed(&target_id, prompt));
-                        request["autoApprove"] = json!(false);
                         request["mcp"] = Value::Null;
                         request["extraMcp"] = json!([]);
                         match target.and_then(|c| c.config.as_ref()) {
                             Some(config) => {
                                 request["harness"] = json!(config.harness);
-                                request["sandbox"] = json!(config.sandbox);
                                 request["access"] = json!(config.access);
                                 request["plan"] = json!(config.plan);
                             }
                             None => {
-                                let ceiling = calling
-                                    .as_ref()
-                                    .and_then(|c| c.ceiling)
-                                    .unwrap_or((SandboxLevel::DangerFullAccess, AccessMode::FullAccess));
-                                let sandbox = serde_json::from_value(request["sandbox"].clone())
-                                    .unwrap_or(SandboxLevel::DangerFullAccess);
-                                let access = serde_json::from_value(request["access"].clone()).unwrap_or_default();
-                                let (sandbox, access, _) = cap_access((sandbox, access), ceiling);
-                                request["sandbox"] = json!(sandbox);
-                                request["access"] = json!(access);
+                                let ceiling = calling.as_ref().and_then(|c| c.ceiling).unwrap_or_default();
+                                request["access"] = json!(asked_access(&request["access"]).capped_at(ceiling));
                             }
                         }
                         if let Some(cwd) = target.and_then(|c| c.cwd.as_deref()) {
@@ -389,7 +407,6 @@ mod tests {
         .await
         .unwrap();
         let child = core.workspace.chat("child").unwrap().unwrap().config.unwrap();
-        assert_eq!(child.sandbox, zeron_proto::SandboxLevel::ReadOnly);
         assert_eq!(child.access, zeron_proto::AccessMode::Supervised);
 
         let gated = with_caller(agent("careful"), async {
@@ -412,7 +429,7 @@ mod tests {
         })
         .await
         .unwrap();
-        assert_eq!((gated["config"]["sandbox"].as_str(), gated["config"]["access"].as_str()), (Some("read-only"), Some("supervised")));
+        assert_eq!(gated["config"]["access"], "supervised");
 
         rpc.handle(
             methods::MUTATE,
@@ -422,7 +439,7 @@ mod tests {
         .await
         .unwrap();
         let theirs = core.workspace.chat("theirs").unwrap().unwrap().config.unwrap();
-        assert_eq!(theirs.sandbox, zeron_proto::SandboxLevel::DangerFullAccess);
+        assert!(theirs.access.is_full_access(), "the person's own chats aren't capped");
         core.sessions.shutdown().await;
     }
 
@@ -604,7 +621,27 @@ mod tests {
             assert!(refused.is_err(), "{op}");
         }
         let config = core.workspace.chat("careful").unwrap().unwrap().config.unwrap();
-        assert_eq!(config.sandbox, zeron_proto::SandboxLevel::ReadOnly);
+        assert_eq!(config.access, zeron_proto::AccessMode::Supervised);
+        core.sessions.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_read_only_tasks_agent_reads_and_changes_nothing() {
+        let (_temp, core) = core().await;
+        chat(&core, "reader", "Reader", "read-only", "read-only").await;
+        let rpc = core.rpc_service();
+        with_caller(agent("reader"), async {
+            assert!(rpc.agent_gate(methods::LIST_HARNESSES, json!({})).is_ok());
+            for (method, params) in [
+                (methods::MUTATE, json!({"op":"createChat", "chatId":"c", "config":{"harness":"codex"}})),
+                (methods::QUEUE_MESSAGE, json!({"chatId":"reader", "text":"go"})),
+                (methods::RUN_COMMAND, json!({"command":"id"})),
+            ] {
+                let refused = rpc.agent_gate(method, params).unwrap_err();
+                assert!(refused.to_string().contains("read only"), "{method}: {refused}");
+            }
+        })
+        .await;
         core.sessions.shutdown().await;
     }
 
@@ -626,9 +663,7 @@ mod tests {
         .await
         .unwrap();
         let request = &gated["command"]["request"];
-        assert_eq!(request["sandbox"], "workspace-write");
         assert_eq!(request["access"], "supervised");
-        assert_eq!(request["autoApprove"], false);
         assert_eq!(request["harness"], "codex");
         assert_eq!(request["extraMcp"], json!([]));
         let (sender, body) = agent_messages::agent_message_sender(request["prompt"].as_str().unwrap()).unwrap();
@@ -822,10 +857,7 @@ mod tests {
         let chats = core.workspace.read_chats().unwrap();
         assert_eq!(
             rpc.calling("bot-1", &chats).ceiling,
-            Some((
-                zeron_proto::SandboxLevel::ReadOnly,
-                zeron_proto::AccessMode::Supervised
-            )),
+            Some(zeron_proto::AccessMode::Supervised),
             "a Bot's stored chat config never widens its ceiling",
         );
 

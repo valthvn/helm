@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use zeron_doc::{SessionCommandPayload, TranscriptWindow};
 use zeron_proto::{
-    AccessMode, Chat, ChatConfig, HarnessId, ReasoningLevel, RunRequest, SandboxLevel, Session, SessionStatus,
+    AccessMode, Chat, ChatConfig, HarnessId, ReasoningLevel, RunRequest, Session, SessionStatus,
     Space, UserInputAnswer,
 };
 
@@ -177,7 +177,6 @@ fn catalog() -> Vec<ToolDef> {
                     "harness": { "type": "string", "description": "Harness id (see list_harnesses). Prefers a connected provider, claude-code first." },
                     "model": { "type": "string", "description": "Model id from list_models. Omit to use this chat's model when the harness is the same and still offers it, else the harness default." },
                     "reasoning": { "type": "string", "description": "Reasoning level the model supports (e.g. low, medium, high, max)." },
-                    "sandbox": { "type": "string", "enum": ["read-only", "workspace-write", "danger-full-access"], "default": "workspace-write", "description": "Never wider than the sandbox of the chat you are speaking from: more is lowered to it (accessCapped)." },
                     "access": { "type": "string", "enum": ["supervised", "auto-accept-edits", "auto", "full-access"], "description": "What the agent may do without asking: supervised asks before commands and file changes, auto-accept-edits applies edits and asks before the rest, auto lets the agent's own reviewer (Claude Code's auto mode, Codex's auto-review) approve safe actions and ask about the rest, full-access asks nothing. Questions go to the person in the chat. Must be one of the harness's accessModes (list_harnesses). Defaults to the access of the chat you are speaking from, and never exceeds it: more is lowered to it (the reply's accessCapped says so)." },
                     "plan": { "type": "boolean", "default": false, "description": "Plan mode: explore and propose a plan before changing anything. Only for harnesses with supportsPlan." },
                     "title": { "type": "string", "description": "Sidebar title. Otherwise the engine titles it from the first exchange." },
@@ -772,8 +771,8 @@ struct CreateChatArgs {
     harness: Option<String>,
     model: Option<String>,
     reasoning: Option<String>,
-    sandbox: Option<String>,
     access: Option<String>,
+    sandbox: Option<String>,
     #[serde(default)]
     plan: bool,
     title: Option<String>,
@@ -1528,6 +1527,7 @@ impl Tools {
                 "steersMidTurn": h.steers_mid_turn(),
                 "reasoningLevels": h.reasoning_levels,
                 "accessModes": h.access_modes,
+                "accessLacks": h.access_lacks,
                 "supportsPlan": h.supports_plan,
             })).collect::<Vec<_>>()
         }))
@@ -1636,7 +1636,6 @@ impl Tools {
         };
 
         let mut ceiling = AccessMode::FullAccess;
-        let mut sandbox_ceiling = SandboxLevel::DangerFullAccess;
         let mut own: Option<Chat> = None;
         if let Some(origin) = self.zeron.origin().chat_id.as_deref()
             && !zeron_proto::nemo::is_lead_chat(origin)
@@ -1648,7 +1647,6 @@ impl Tools {
             );
             if let Some(config) = &origin.config {
                 ceiling = config.access;
-                sandbox_ceiling = config.sandbox;
             }
             own = Some(origin);
         }
@@ -1722,10 +1720,6 @@ impl Tools {
             Some(raw) => Some(parse_enum("reasoning level", raw).map_err(anyhow::Error::msg)?),
             None => None,
         };
-        let asked_sandbox: SandboxLevel = match args.sandbox.as_deref() {
-            Some(raw) => parse_enum("sandbox", raw).map_err(anyhow::Error::msg)?,
-            None => SandboxLevel::WorkspaceWrite,
-        };
         let modes = harnesses
             .iter()
             .find(|h| h.id == harness)
@@ -1733,19 +1727,16 @@ impl Tools {
             .unwrap_or_default();
         let asked_access: AccessMode = match args.access.as_deref() {
             Some(raw) => parse_enum("access", raw).map_err(anyhow::Error::msg)?,
+            // The separate setting older callers still send.
+            None if args.sandbox.as_deref() == Some("read-only") => AccessMode::ReadOnly,
             None => delegation::inherited_access(ceiling, modes),
         };
-        let (sandbox, access, capped) =
-            zeron_proto::cap_access((asked_sandbox, asked_access), (sandbox_ceiling, ceiling));
-        let capped = capped.then(|| {
+        let access = asked_access.capped_at(ceiling);
+        let capped = (access != asked_access).then(|| {
             format!(
-                "This chat runs {} in a {} sandbox, so the new chat runs with no more: {}, {} sandbox (asked {}, {}).",
+                "This chat runs in {}, so the new chat runs with no more (asked {}).",
                 ceiling.label(),
-                sandbox_ceiling.label(),
-                access.label(),
-                sandbox.label(),
                 asked_access.label(),
-                asked_sandbox.label(),
             )
         });
         if let Some(info) = harnesses.iter().find(|h| h.id == harness) {
@@ -1766,9 +1757,7 @@ impl Tools {
             model: model.clone(),
             reasoning,
             unrecognized_reasoning: None,
-            unrecognized_sandbox: None,
             model_options: Default::default(),
-            sandbox,
             access,
             plan: args.plan,
         };
@@ -2297,11 +2286,6 @@ impl Tools {
                         .map(|c| c.model_options.clone())
                         .unwrap_or_default(),
                     cwd,
-                    sandbox: config
-                        .as_ref()
-                        .map(|c| c.sandbox)
-                        .unwrap_or(SandboxLevel::WorkspaceWrite),
-                    auto_approve: false,
                     access: config.as_ref().map(|c| c.access).unwrap_or_default(),
                     plan: config.as_ref().is_some_and(|c| c.plan),
                     code_mode: false,
@@ -3768,7 +3752,6 @@ mod tests {
         assert_eq!(created[0]["config"]["access"], "supervised", "inherited");
         assert_eq!(created[1]["config"]["plan"], true);
         assert_eq!(created[2]["config"]["access"], "supervised", "capped");
-        assert_eq!(created[2]["config"]["sandbox"], "workspace-write", "capped");
         drop(writes);
         tools_from(&world, "chat-alpha-1")
             .call("create_chat", json!({}))

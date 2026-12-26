@@ -15,3 +15,13 @@ test("a mode the agent can't run in is listed with the reason, and a press doesn
 	app:frames(20)
 	expect(app:state("test_composer_access")).to_be("full")
 end)
+
+test("read only comes first, and a press takes it where the agent has it", function()
+	local app = mount("auto_access_fixture.luau")
+	app:set_state("test_composer_access", "full")
+	app:set_state("test_composer_offered", { full = true, read_only = true })
+	expect(menu(app)).to_contain("Read and search the project")
+	app:click('role:option ~"Read only"')
+	app:frames(20)
+	expect(app:state("test_composer_access")).to_be("read_only")
+end)

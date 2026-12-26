@@ -5,7 +5,7 @@ use zeron_doc::{MessagePart, MessageRole, MessageStatus, SessionMessageEntry, Su
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SteeringMode, ToolCall,
 };
 use zeron_rpc::methods;
@@ -170,8 +170,6 @@ async fn fork_is_frozen_durable_idempotent_and_has_an_independent_provider_sessi
                 reasoning: None,
                 model_options: Default::default(),
                 cwd: "/tmp".into(),
-                sandbox: SandboxLevel::WorkspaceWrite,
-                auto_approve: true,
                 access: Default::default(),
                 plan: false,
                 code_mode: false,
@@ -540,8 +538,6 @@ async fn side_turn(
                 reasoning: None,
                 model_options: Default::default(),
                 cwd: "/tmp".into(),
-                sandbox: SandboxLevel::WorkspaceWrite,
-                auto_approve: true,
                 access: Default::default(),
                 plan: false,
                 code_mode: false,
@@ -744,8 +740,6 @@ async fn warm_side_chat_sends_owed_fork_history_once() {
         reasoning: None,
         model_options: Default::default(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -927,8 +921,6 @@ async fn orphaned_history_steer_still_owes_the_history() {
         reasoning: None,
         model_options: Default::default(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -1045,8 +1037,6 @@ async fn a_side_chat_keeps_its_subagent_tools_when_native_subagents_are_off() {
                     reasoning: None,
                     model_options: Default::default(),
                     cwd: "/tmp".into(),
-                    sandbox: SandboxLevel::WorkspaceWrite,
-                    auto_approve: true,
                     access: Default::default(),
                     plan: false,
                     code_mode: false,

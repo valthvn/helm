@@ -39,22 +39,20 @@ impl TurnWire {
     }
 
     async fn start_proto(queued: bool, v2: bool) -> Self {
-        Self::start_policy(queued, v2, true, None).await
+        Self::start_policy(queued, v2, None).await
     }
 
     async fn start_policy(
         queued: bool,
         v2: bool,
-        auto_approve: bool,
         answer: Option<bool>,
     ) -> Self {
-        Self::start_config(queued, v2, auto_approve, answer, "2.0.3", json!({}), false).await
+        Self::start_config(queued, v2, answer, "2.0.3", json!({}), false).await
     }
 
     async fn start_config(
         queued: bool,
         v2: bool,
-        auto_approve: bool,
         answer: Option<bool>,
         version: &'static str,
         overrides: Value,
@@ -63,7 +61,6 @@ impl TurnWire {
         Self::start_fixture(
             queued,
             v2,
-            auto_approve,
             answer,
             version,
             overrides,
@@ -77,7 +74,6 @@ impl TurnWire {
         Self::start_fixture(
             queued,
             false,
-            true,
             None,
             "2.0.3",
             json!({}),
@@ -90,7 +86,6 @@ impl TurnWire {
     async fn start_fixture(
         queued: bool,
         v2: bool,
-        auto_approve: bool,
         answer: Option<bool>,
         version: &'static str,
         overrides: Value,
@@ -305,7 +300,7 @@ impl TurnWire {
         let turn = crate::TurnControl::default();
         let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
         let questions_asked = asked.clone();
-        let mut request = json!({"prompt": if native_command_reply.is_some() { "/project-review" } else { "first" }, "cwd":"", "sandbox":"workspace-write", "autoApprove": auto_approve, "model": if v2 { Some("opencode/muse") } else { None }, "reasoning": "low"});
+        let mut request = json!({"prompt": if native_command_reply.is_some() { "/project-review" } else { "first" }, "cwd":"", "sandbox":"workspace-write", "model": if v2 { Some("opencode/muse") } else { None }, "reasoning": "low"});
         request
             .as_object_mut()
             .unwrap()
@@ -465,7 +460,6 @@ async fn completed_turn_keeps_mailbox_alive_for_the_next_queued_request() {
     let mut wire = TurnWire::start_config(
         false,
         false,
-        true,
         None,
         "1.18.21",
         json!({ "keepSteering": true }),
@@ -1758,7 +1752,7 @@ fn prompt_body_v2_carries_text_and_files_only() {
 #[tokio::test]
 async fn permissions_stay_session_scoped_and_never_persist_grants() {
     for v2 in [false, true] {
-        let mut wire = TurnWire::start_policy(false, v2, false, None).await;
+        let mut wire = TurnWire::start_policy(false, v2, None).await;
         if v2 {
             wire.request("/api/model").await;
         }
@@ -1824,9 +1818,9 @@ async fn permissions_stay_session_scoped_and_never_persist_grants() {
 #[tokio::test]
 async fn permissions_always_approve_without_user_input() {
     for version in ["2.0.0", "2.0.3", "2.0.4", "2.0.11"] {
-        for auto_approve in [false, true] {
+        {
             let mut wire =
-                TurnWire::start_config(false, true, auto_approve, None, version, json!({}), false)
+                TurnWire::start_config(false, true, None, version, json!({}), false)
                     .await;
             wire.request("/api/model").await;
             wire.request("/prompt").await;
@@ -1846,7 +1840,7 @@ async fn permissions_always_approve_without_user_input() {
 
 #[tokio::test]
 async fn permissions_do_not_auto_answer_agent_questions() {
-    let mut wire = TurnWire::start_policy(false, false, false, Some(false)).await;
+    let mut wire = TurnWire::start_policy(false, false, Some(false)).await;
     wire.request("/prompt_async").await;
     wire.bus.send(json!({"type": "question.asked", "properties": {
         "id": "question", "sessionID": "fixture", "questions": [{
@@ -1912,7 +1906,7 @@ async fn supervised_asks_before_every_permission_and_rejects_on_no() {
         for (answer, reply) in [(true, "once"), (false, "reject")] {
             let overrides = json!({"access": "supervised"});
             let mut wire =
-                TurnWire::start_config(false, v2, false, Some(answer), "2.0.3", overrides, false)
+                TurnWire::start_config(false, v2, Some(answer), "2.0.3", overrides, false)
                     .await;
             first_prompt(&mut wire, v2).await;
             ask_edit_and_command(&wire, v2);
@@ -1936,7 +1930,7 @@ async fn auto_accept_edits_approves_edits_and_asks_before_commands() {
     for v2 in [false, true] {
         let overrides = json!({"access": "auto-accept-edits"});
         let mut wire =
-            TurnWire::start_config(false, v2, false, Some(false), "2.0.3", overrides, false).await;
+            TurnWire::start_config(false, v2, Some(false), "2.0.3", overrides, false).await;
         first_prompt(&mut wire, v2).await;
         ask_edit_and_command(&wire, v2);
         let edit = wire.posted("/permission/per_edit/reply").await;
@@ -1952,13 +1946,9 @@ async fn auto_accept_edits_approves_edits_and_asks_before_commands() {
 
 #[tokio::test]
 async fn full_access_approves_every_permission_without_asking() {
-    for (auto_approve, overrides) in [
-        (false, json!({})),
-        (false, json!({"access": "full-access"})),
-        (true, json!({"access": "supervised"})),
-    ] {
+    for overrides in [json!({}), json!({"access": "full-access"})] {
         let mut wire =
-            TurnWire::start_config(false, false, auto_approve, None, "2.0.3", overrides, false)
+            TurnWire::start_config(false, false, None, "2.0.3", overrides, false)
                 .await;
         first_prompt(&mut wire, false).await;
         ask_edit_and_command(&wire, false);
@@ -2026,7 +2016,7 @@ fn plan_config(plan: bool) -> crate::SteerMessage {
 async fn plan_mode_names_the_plan_agent_on_each_v1_prompt() {
     let overrides = json!({"plan": true, "keepSteering": true});
     let mut wire =
-        TurnWire::start_config(false, false, true, None, "2.0.3", overrides, false).await;
+        TurnWire::start_config(false, false, None, "2.0.3", overrides, false).await;
     wire.request("/prompt_async").await;
     for plan in [false, true] {
         wire.status("busy");
@@ -2051,7 +2041,7 @@ async fn plan_mode_names_the_plan_agent_on_each_v1_prompt() {
 #[tokio::test]
 async fn plan_mode_sets_the_v2_session_agent() {
     let overrides = json!({"plan": true, "keepSteering": true});
-    let mut wire = TurnWire::start_config(false, true, true, None, "2.0.3", overrides, false).await;
+    let mut wire = TurnWire::start_config(false, true, None, "2.0.3", overrides, false).await;
     first_prompt(&mut wire, true).await;
     for plan in [false, true] {
         wire.v2("session.execution.started", json!({"sessionID": "fixture"}));
@@ -2090,19 +2080,44 @@ async fn plan_mode_sets_the_v2_session_agent() {
 #[test]
 fn access_changes_restart_the_server_and_plan_changes_do_not() {
     let harness = OpencodeHarness::new();
-    assert_eq!(harness.access_modes(), AccessMode::ALL);
+    assert!(!harness.access_modes().contains(&AccessMode::Auto));
     assert!(harness.supports_plan());
-    let request = |access: &str, auto_approve: bool, plan: bool| -> RunRequest {
+    let request = |access: &str, plan: bool| -> RunRequest {
         serde_json::from_value(json!({
             "prompt": "", "cwd": "/work", "sandbox": "workspace-write",
-            "access": access, "autoApprove": auto_approve, "plan": plan
+            "access": access, "plan": plan
         }))
         .unwrap()
     };
-    let full = request("full-access", false, false);
-    assert!(!harness.reconfigures_in_place(&full, &request("supervised", false, false)));
-    assert!(harness.reconfigures_in_place(&full, &request("full-access", false, true)));
-    assert!(harness.reconfigures_in_place(&full, &request("supervised", true, false)));
+    let full = request("full-access", false);
+    assert!(!harness.reconfigures_in_place(&full, &request("supervised", false)));
+    assert!(harness.reconfigures_in_place(&full, &request("full-access", true)));
+}
+
+#[test]
+fn read_only_denies_all_but_reading_whatever_the_persons_rules_allow() {
+    let inherited = r#"{"model": "keep", "permission": {"*": "allow", "bash": "allow", "read": "deny"},
+        "agent": {"build": {"permission": {"edit": "allow"}}, "mine": {"mode": "primary"}}}"#;
+    let config: Value =
+        serde_json::from_str(&access_config(Some(inherited), AccessMode::ReadOnly, Protocol::V1).unwrap()).unwrap();
+    assert_eq!(config["model"], "keep");
+    for rules in ["/permission", "/agent/build/permission", "/agent/plan/permission", "/agent/mine/permission"] {
+        let rules = config.pointer(rules).and_then(Value::as_object).expect(rules);
+        assert_eq!(rules.keys().next().map(String::as_str), Some("*"));
+        for closed in ["*", "edit", "bash", "task", "webfetch", "websearch", "external_directory"] {
+            assert_eq!(rules[closed], "deny", "{closed}");
+        }
+        assert_eq!((&rules["grep"], &rules["read"]), (&json!("allow"), &json!("deny")));
+    }
+
+    let v2: Value =
+        serde_json::from_str(&access_config(None, AccessMode::ReadOnly, Protocol::V2).unwrap()).unwrap();
+    for rules in ["/permissions", "/agents/build/permissions", "/agents/plan/permissions"] {
+        let rules = v2.pointer(rules).and_then(Value::as_array).expect(rules);
+        assert_eq!(rules[0], json!({"action": "*", "resource": "*", "effect": "deny"}));
+        assert!(rules.contains(&json!({"action": "read", "resource": "*", "effect": "allow"})));
+        assert!(!rules.iter().any(|rule| rule["action"] == "edit" || rule["action"] == "bash"));
+    }
 }
 
 #[test]
@@ -2156,7 +2171,7 @@ fn access_config_asks_through_opencode_permission_rules() {
     );
     let v2: Value = serde_json::from_str(
         &access_config(
-            Some(r#"{"permissions": [{"action": "read", "resource": "*", "effect": "allow"}]}"#),
+            Some(r#"{"permissions": [{"action": "shell", "resource": "git push *", "effect": "deny"}]}"#),
             AccessMode::Supervised,
             Protocol::V2,
         )
@@ -2169,17 +2184,30 @@ fn access_config_asks_through_opencode_permission_rules() {
     assert_eq!(
         v2["permissions"],
         json!([
+            rule("shell", "git push *", "deny"),
+            rule("*", "*", "ask"),
             rule("read", "*", "allow"),
-            rule("bash", "*", "ask"),
-            rule("webfetch", "*", "ask"),
-            rule("websearch", "*", "ask"),
-            rule("edit", "*", "ask"),
+            rule("glob", "*", "allow"),
+            rule("grep", "*", "allow"),
+            rule("question", "*", "allow"),
+            rule("skill", "*", "allow"),
+            rule("subagent", "*", "allow"),
+            rule("execute", "*", "allow"),
+            rule("zeron_*", "*", "allow"),
+            rule("read", "*.env", "ask"),
+            rule("read", "*.env.*", "ask"),
+            rule("read", "*.env.example", "allow"),
+            rule("shell", "git push *", "deny"),
         ])
     );
     assert_eq!(
         v2["agents"]["plan"]["permissions"],
         json!([rule("edit", "*", "deny"), rule("edit", PLAN_FILES, "ask")])
     );
+    let edits: Value =
+        serde_json::from_str(&access_config(None, AccessMode::AutoAcceptEdits, Protocol::V2).unwrap()).unwrap();
+    let edits = edits["permissions"].as_array().unwrap();
+    assert_eq!((&edits[0], edits.last()), (&rule("*", "*", "ask"), Some(&rule("edit", "*", "allow"))));
     for invalid in [r#"{"permission": 1}"#, r#"{"agent": []}"#] {
         assert!(access_config(Some(invalid), AccessMode::Supervised, Protocol::V1).is_err());
     }
@@ -2195,7 +2223,7 @@ fn access_config_asks_through_opencode_permission_rules() {
 
 #[tokio::test]
 async fn v2_question_forms_answer_through_the_form_route() {
-    let mut wire = TurnWire::start_policy(false, true, false, Some(true)).await;
+    let mut wire = TurnWire::start_policy(false, true, Some(true)).await;
     wire.request("/api/model").await;
     wire.request("/prompt").await;
     wire.v2(
@@ -2560,7 +2588,6 @@ async fn command_http_failure_errors_turn_without_watchdog() {
         let mut wire = TurnWire::start_config(
             false,
             v2,
-            true,
             None,
             version,
             json!({"prompt":"/test args"}),
@@ -2622,7 +2649,7 @@ async fn agent_selection_on_create_and_resume() {
                     overrides["resume"] = json!("fixture");
                 }
                 let mut wire =
-                    TurnWire::start_config(false, v2, true, None, "2.0.11", overrides, false).await;
+                    TurnWire::start_config(false, v2, None, "2.0.11", overrides, false).await;
                 if v2 {
                     wire.request("/api/model").await;
                 }
@@ -2818,7 +2845,6 @@ async fn stalled_prompt_post_does_not_block_bus_completion() {
     let mut wire = TurnWire::start_config(
         false,
         false,
-        true,
         None,
         "1.18.31",
         json!({"holdPrompt": true}),
@@ -2839,7 +2865,6 @@ async fn stalled_prompt_post_has_a_bounded_timeout() {
         let mut wire = TurnWire::start_config(
             false,
             v2,
-            true,
             None,
             "2.0.11",
             json!({"holdPrompt": true, "noBusWatchdog": true}),
@@ -2888,7 +2913,6 @@ async fn unanswered_prompt_post_of_a_running_turn_keeps_the_turn() {
     let mut wire = TurnWire::start_config(
         false,
         false,
-        true,
         None,
         "1.18.31",
         json!({"dropPrompt": true}),
@@ -2914,7 +2938,6 @@ async fn unanswered_prompt_found_by_its_message_id_is_not_reposted() {
     let mut wire = TurnWire::start_config(
         false,
         false,
-        true,
         None,
         "1.18.31",
         json!({"dropPrompt": true, "messageExists": true}),
@@ -2943,7 +2966,6 @@ async fn a_stopped_prompt_is_never_posted_again() {
         let mut wire = TurnWire::start_config(
             false,
             false,
-            true,
             None,
             "1.18.31",
             json!({"dropPrompt": true, "keepSteering": true}),
@@ -2978,7 +3000,6 @@ async fn ambiguous_idle_polls_status_with_backoff_until_idle() {
     let mut wire = TurnWire::start_config(
         false,
         false,
-        true,
         None,
         "1.18.31",
         json!({"busyPolls": 2}),
@@ -3356,7 +3377,6 @@ async fn reconnect_sweep_answers_requests_asked_in_the_gap() {
         let mut wire = TurnWire::start_config(
             false,
             v2,
-            true,
             Some(true),
             "2.0.11",
             json!({"pending": pending}),
@@ -3439,7 +3459,6 @@ async fn undeliverable_permission_reply_ends_the_turn_with_an_error() {
     let mut wire = TurnWire::start_config(
         false,
         false,
-        true,
         None,
         "1.18.31",
         json!({"failReplies": true}),

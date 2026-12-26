@@ -695,6 +695,8 @@
     "composer": {
       "access": {
         "label": "访问权限",
+        "read_only": "只读",
+        "read_only_hint": "只读取和搜索项目，其他操作一律拒绝。",
         "supervised": "需批准",
         "supervised_hint": "运行命令和更改文件前先询问。",
         "edits": "自动接受编辑",

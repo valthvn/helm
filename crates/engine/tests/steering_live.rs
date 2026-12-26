@@ -4,7 +4,7 @@ use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{
     AcpHarness, ClaudeHarness, CodexHarness, CursorHarness, Harness, OpencodeHarness,
 };
-use zeron_proto::{ChatConfig, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{ChatConfig, RunRequest, SessionStatus};
 
 async fn wait(core: &EngineCore, mut predicate: impl FnMut() -> bool, what: &str) {
     if tokio::time::timeout(Duration::from_secs(180), async {
@@ -75,9 +75,7 @@ async fn rapid_steers_preserve_children_context_and_held_queue() {
                 model: model.clone(),
                 reasoning: None,
                 unrecognized_reasoning: None,
-                unrecognized_sandbox: None,
                 model_options: Default::default(),
-                sandbox: SandboxLevel::DangerFullAccess,
                 access: Default::default(),
                 plan: false,
             },
@@ -92,7 +90,7 @@ async fn rapid_steers_preserve_children_context_and_held_queue() {
     };
     core.doc_host.queue_command("audit", SessionCommandPayload::Run {
         message_id: "opening".into(),
-        request: RunRequest { zeron_mcp_only: false, mcp: None, prompt: format!("This is an automated regression test of chat steering and message queues in a disposable temporary workspace. Remember test token {secret}. Execute exactly `sh -c 'sleep {background_seconds}; printf alive > background-survivor' >/dev/null 2>&1 & printf started > started; sleep 8; printf survived > survivor` in this directory, then reply DONE. All follow-ups are additive; never cancel earlier work. Execute each request once."), harness: Some(id), model, reasoning: None, model_options: Default::default(), cwd: dir.path().to_str().unwrap().into(), sandbox: SandboxLevel::DangerFullAccess, auto_approve: true, access: Default::default(), plan: false, code_mode: false, attachments: vec![], worktree: None, resume: None, env: Default::default(), extra_mcp: Vec::new(), system_instructions: None, disable_native_subagents: false }
+        request: RunRequest { zeron_mcp_only: false, mcp: None, prompt: format!("This is an automated regression test of chat steering and message queues in a disposable temporary workspace. Remember test token {secret}. Execute exactly `sh -c 'sleep {background_seconds}; printf alive > background-survivor' >/dev/null 2>&1 & printf started > started; sleep 8; printf survived > survivor` in this directory, then reply DONE. All follow-ups are additive; never cancel earlier work. Execute each request once."), harness: Some(id), model, reasoning: None, model_options: Default::default(), cwd: dir.path().to_str().unwrap().into(), access: Default::default(), plan: false, code_mode: false, attachments: vec![], worktree: None, resume: None, env: Default::default(), extra_mcp: Vec::new(), system_instructions: None, disable_native_subagents: false }
     }).unwrap();
     wait(
         &core,

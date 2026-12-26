@@ -16,7 +16,7 @@ use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::delegation::wake_notice;
 use zeron_proto::{
     AccessMode, AgentEvent, ChatConfig, ChildKind, DelegatedStatus, DelegatedTaskView, DeliveryState, DoneStatus,
-    HarnessId, Model, NativeTurnOutcome, ReasoningLevel, RunRequest, SandboxLevel, Session, SessionStatus,
+    HarnessId, Model, NativeTurnOutcome, ReasoningLevel, RunRequest, Session, SessionStatus,
     SteeringMode, UserInputAnswer, UserInputQuestion, WaitingKind, WakeKind, WakeNotice,
 };
 use zeron_rpc::methods;
@@ -210,9 +210,7 @@ fn config(harness: HarnessId) -> ChatConfig {
         model: None,
         reasoning: None,
         unrecognized_reasoning: None,
-        unrecognized_sandbox: None,
         model_options: Default::default(),
-        sandbox: SandboxLevel::WorkspaceWrite,
         access: AccessMode::FullAccess,
         plan: false,
     }
@@ -226,8 +224,6 @@ fn run_request(harness: HarnessId, prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: std::env::temp_dir().display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: AccessMode::FullAccess,
         plan: false,
         code_mode: false,

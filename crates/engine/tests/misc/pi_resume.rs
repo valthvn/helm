@@ -2,7 +2,7 @@
 use std::{sync::Arc, time::Duration};
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::PiHarness;
-use zeron_proto::{HarnessId, RunRequest, SandboxLevel};
+use zeron_proto::{HarnessId, RunRequest};
 
 #[tokio::test]
 async fn pi_idle_crash_next_dispatch_loads_stored_session() {
@@ -28,8 +28,6 @@ async fn pi_idle_crash_next_dispatch_loads_stored_session() {
             reasoning: None,
             model_options: Default::default(),
             cwd: dir.path().display().to_string(),
-            sandbox: SandboxLevel::WorkspaceWrite,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -86,8 +84,6 @@ async fn timed_out_native_question_resolves_and_finishes_without_user_input() {
                 reasoning: None,
                 model_options: Default::default(),
                 cwd: dir.path().display().to_string(),
-                sandbox: SandboxLevel::WorkspaceWrite,
-                auto_approve: true,
                 access: Default::default(),
                 plan: false,
                 code_mode: false,

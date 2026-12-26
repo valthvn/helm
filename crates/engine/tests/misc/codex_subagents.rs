@@ -5,7 +5,7 @@ use std::time::Duration;
 use zeron_doc::{MessagePart, MessageRole, MessageStatus, SessionMessageEntry, SubagentStatus};
 use zeron_engine::{EngineCore, EngineProfile, HarnessRegistry};
 use zeron_harness::CodexHarness;
-use zeron_proto::{HarnessId, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{HarnessId, RunRequest, SessionStatus};
 
 const CHAT: &str = "codex-subagents";
 
@@ -57,8 +57,6 @@ async fn check_persistence(
         reasoning: None,
         model_options: Default::default(),
         cwd: dir.path().display().to_string(),
-        sandbox: SandboxLevel::ReadOnly,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

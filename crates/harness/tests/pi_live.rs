@@ -3,7 +3,7 @@ use futures::StreamExt;
 use std::{os::unix::fs::PermissionsExt, time::Duration};
 use tokio::sync::{mpsc, oneshot};
 use zeron_harness::{CancellationToken, Harness, PiHarness, RunControls, SteerMessage};
-use zeron_proto::{AgentEvent, DoneStatus, RunRequest, SandboxLevel, UserInputAnswer};
+use zeron_proto::{AgentEvent, DoneStatus, RunRequest, UserInputAnswer};
 
 fn isolated_pi() -> (tempfile::TempDir, PiHarness) {
     let dir = tempfile::tempdir().unwrap();
@@ -89,8 +89,6 @@ async fn real_pi_mock_lifecycle() {
             reasoning: None,
             model_options: Default::default(),
             cwd: cwd.display().to_string(),
-            sandbox: SandboxLevel::WorkspaceWrite,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -195,8 +193,6 @@ async fn real_pi_mock_lifecycle() {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -276,8 +272,6 @@ async fn real_pi_steering_bursts_share_the_next_model_call() {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

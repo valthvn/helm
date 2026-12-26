@@ -757,7 +757,7 @@ impl From<RawSession> for Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use zeron_proto::{HarnessId, SandboxLevel};
+    use zeron_proto::{HarnessId};
 
     fn ts(ms: i64) -> DateTime<Utc> {
         dt(ms)
@@ -820,9 +820,7 @@ mod tests {
                 model: Some("mock-1".into()),
                 reasoning: None,
                 unrecognized_reasoning: None,
-                unrecognized_sandbox: None,
                 model_options: Default::default(),
-                sandbox: SandboxLevel::WorkspaceWrite,
                 access: Default::default(),
                 plan: false,
             }),
@@ -901,9 +899,7 @@ mod tests {
             model: Some("claude-fable-5".into()),
             reasoning: Some(zeron_proto::ReasoningLevel::XHigh),
             unrecognized_reasoning: None,
-            unrecognized_sandbox: None,
             model_options: options,
-            sandbox: SandboxLevel::WorkspaceWrite,
             access: Default::default(),
             plan: false,
         };
@@ -953,7 +949,7 @@ mod tests {
     }
 
     #[test]
-    fn chat_config_keeps_its_model_when_the_provider_or_sandbox_is_from_a_newer_peer() {
+    fn chat_config_keeps_its_model_when_the_provider_is_from_a_newer_peer() {
         let ws = WorkspaceDoc::new();
         ws.upsert_chat(&chat("chat-1", "dev-a")).unwrap();
         let raw = serde_json::json!({
@@ -973,11 +969,10 @@ mod tests {
             .unwrap()
             .unwrap()
             .config
-            .expect("an unknown provider or sandbox must not drop the whole config");
+            .expect("an unknown provider must not drop the whole config");
         assert_eq!(config.harness.as_str(), "nova-code");
         assert_eq!(config.model.as_deref(), Some("nova-2"));
         assert_eq!(config.reasoning_wire().as_deref(), Some("persistent"));
-        assert_eq!(config.sandbox_wire(), "network-jail");
         assert_eq!(config.access, zeron_proto::AccessMode::Supervised);
         assert!(config.plan);
 

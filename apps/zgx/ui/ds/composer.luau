@@ -219,6 +219,7 @@ local function worded(t: { [string]: any }, words: { [string]: string }): any
 end
 
 local ACCESS_MODES = {
+	{ value = "read_only", icon = "eye" },
 	{ value = "supervised", icon = "access-supervised" },
 	{ value = "edits", icon = "access-edits" },
 	{ value = "auto", icon = "shield-check" },

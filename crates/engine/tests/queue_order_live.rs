@@ -4,7 +4,7 @@ use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{
     AcpHarness, ClaudeHarness, CodexHarness, CursorHarness, Harness, OpencodeHarness,
 };
-use zeron_proto::{ChatConfig, HarnessId, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{ChatConfig, HarnessId, RunRequest, SessionStatus};
 
 const CHAT: &str = "order";
 
@@ -95,9 +95,7 @@ impl Rig {
                     model: model.clone(),
                     reasoning: None,
                     unrecognized_reasoning: None,
-                    unrecognized_sandbox: None,
                     model_options: Default::default(),
-                    sandbox: SandboxLevel::DangerFullAccess,
                     access: Default::default(),
                     plan: false,
                 },
@@ -122,8 +120,6 @@ impl Rig {
             reasoning: None,
             model_options: Default::default(),
             cwd: self.dir.path().to_str().unwrap().into(),
-            sandbox: SandboxLevel::DangerFullAccess,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,

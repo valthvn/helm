@@ -374,10 +374,8 @@ fn config_for(bot: &Bot) -> ChatConfig {
         model: bot.model.clone(),
         reasoning: bot.reasoning,
         unrecognized_reasoning: None,
-        unrecognized_sandbox: None,
         model_options: Default::default(),
-        sandbox: BOT_ACCESS.0,
-        access: BOT_ACCESS.1,
+        access: BOT_ACCESS,
         plan: false,
     }
 }
@@ -1625,8 +1623,8 @@ mod tests {
             true
         }
 
-        fn access_modes(&self) -> &[AccessMode] {
-            &[AccessMode::Supervised]
+        fn access_modes(&self) -> Vec<AccessMode> {
+            vec![AccessMode::Supervised]
         }
 
         async fn models(&self) -> Result<Vec<Model>, HarnessError> {
@@ -1682,8 +1680,8 @@ mod tests {
             true
         }
 
-        fn access_modes(&self) -> &[AccessMode] {
-            &[AccessMode::Supervised]
+        fn access_modes(&self) -> Vec<AccessMode> {
+            vec![AccessMode::Supervised]
         }
 
         async fn models(&self) -> Result<Vec<Model>, HarnessError> {
@@ -1747,8 +1745,8 @@ mod tests {
             true
         }
 
-        fn access_modes(&self) -> &[AccessMode] {
-            &[AccessMode::Supervised]
+        fn access_modes(&self) -> Vec<AccessMode> {
+            vec![AccessMode::Supervised]
         }
 
         async fn models(&self) -> Result<Vec<Model>, HarnessError> {
@@ -1825,8 +1823,8 @@ mod tests {
             true
         }
 
-        fn access_modes(&self) -> &[AccessMode] {
-            &[AccessMode::Supervised]
+        fn access_modes(&self) -> Vec<AccessMode> {
+            vec![AccessMode::Supervised]
         }
 
         async fn models(&self) -> Result<Vec<Model>, HarnessError> {

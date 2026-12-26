@@ -695,6 +695,8 @@
     "composer": {
       "access": {
         "label": "Accès",
+        "read_only": "Lecture seule",
+        "read_only_hint": "Lit et cherche dans le projet ; tout le reste est refusé.",
         "supervised": "Surveillé",
         "supervised_hint": "Demande avant les commandes et les modifications de fichiers.",
         "edits": "Modifications acceptées",

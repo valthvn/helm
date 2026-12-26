@@ -10,7 +10,7 @@ use zeron_doc::{
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{AcpHarness, Harness};
 use zeron_proto::{
-    AccessMode, HarnessId, ReasoningLevel, RunRequest, SandboxLevel, SessionStatus,
+    AccessMode, HarnessId, ReasoningLevel, RunRequest, SessionStatus,
 };
 
 const CHAT: &str = "chat-agy-live";
@@ -121,8 +121,6 @@ fn make_request(
         reasoning: Some(reasoning),
         model_options: Default::default(),
         cwd: cwd.display().to_string(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: AccessMode::FullAccess,
         plan: false,
         code_mode: false,

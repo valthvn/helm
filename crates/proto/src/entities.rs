@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::{AccessMode, HarnessId, ReasoningLevel, SandboxLevel};
+use crate::{AccessMode, HarnessId, ReasoningLevel};
 
 pub const MAX_SIDEBAR_PINS: usize = 200;
 
@@ -174,25 +174,11 @@ pub struct ChatConfig {
     /// A level set by a newer peer that this build has no variant for; shown and written back as-is.
     pub unrecognized_reasoning: Option<String>,
     pub model_options: serde_json::Map<String, serde_json::Value>,
-    /// [`SandboxLevel::ReadOnly`] when the peer's value is unrecognized, the most restrictive.
-    pub sandbox: SandboxLevel,
-    /// A sandbox value set by a newer peer that this build has no variant for; written back as-is.
-    pub unrecognized_sandbox: Option<String>,
     pub access: AccessMode,
     pub plan: bool,
 }
 
 impl ChatConfig {
-    pub fn sandbox_wire(&self) -> String {
-        match &self.unrecognized_sandbox {
-            Some(raw) => raw.clone(),
-            None => serde_json::to_value(self.sandbox)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_owned))
-                .unwrap_or_default(),
-        }
-    }
-
     pub fn reasoning_wire(&self) -> Option<String> {
         match self.reasoning {
             Some(level) => serde_json::to_value(level)
@@ -211,34 +197,16 @@ struct WireChatConfig {
     reasoning: Option<WireReasoning>,
     #[serde(default)]
     model_options: serde_json::Map<String, serde_json::Value>,
-    sandbox: WireSandbox,
-    #[serde(
-        default,
-        skip_serializing_if = "AccessMode::is_full_access",
-        deserialize_with = "access_or_supervised"
-    )]
+    #[serde(flatten, with = "crate::agent::access_wire")]
     access: AccessMode,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     plan: bool,
-}
-
-/// A mode this build doesn't know, set by a newer peer, asks before everything: it never becomes full access.
-fn access_or_supervised<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<AccessMode, D::Error> {
-    let raw = serde_json::Value::deserialize(deserializer)?;
-    Ok(serde_json::from_value(raw).unwrap_or(AccessMode::Supervised))
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum WireReasoning {
     Known(ReasoningLevel),
-    Unrecognized(String),
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(untagged)]
-enum WireSandbox {
-    Known(SandboxLevel),
     Unrecognized(String),
 }
 
@@ -253,18 +221,12 @@ impl TryFrom<WireChatConfig> for ChatConfig {
             Some(WireReasoning::Unrecognized(raw)) => (None, Some(raw)),
             None => (None, None),
         };
-        let (sandbox, unrecognized_sandbox) = match w.sandbox {
-            WireSandbox::Known(level) => (level, None),
-            WireSandbox::Unrecognized(raw) => (SandboxLevel::ReadOnly, Some(raw)),
-        };
         Ok(ChatConfig {
             harness,
             model: w.model,
             reasoning,
             unrecognized_reasoning,
             model_options: w.model_options,
-            sandbox,
-            unrecognized_sandbox,
             access: w.access,
             plan: w.plan,
         })
@@ -281,10 +243,6 @@ impl From<ChatConfig> for WireChatConfig {
                 .map(WireReasoning::Known)
                 .or(c.unrecognized_reasoning.map(WireReasoning::Unrecognized)),
             model_options: c.model_options,
-            sandbox: match c.unrecognized_sandbox {
-                Some(raw) => WireSandbox::Unrecognized(raw),
-                None => WireSandbox::Known(c.sandbox),
-            },
             access: c.access,
             plan: c.plan,
         }

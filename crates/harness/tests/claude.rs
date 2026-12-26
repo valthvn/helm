@@ -11,7 +11,7 @@ use zeron_harness::{
     CancellationToken, ClaudeHarness, Harness, HarnessError, RunControls, SteerMessage,
 };
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, RunRequest, SandboxLevel, ToolCall, UserInputAnswer,
+    AgentEvent, DoneStatus, HarnessId, RunRequest, ToolCall, UserInputAnswer,
     UserInputQuestion,
 };
 
@@ -41,8 +41,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: String::new(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -951,7 +949,6 @@ async fn live_real_cli_single_turn() {
     let mut req = request("Reply with exactly the word: pong");
     req.model = Some("haiku".into());
     req.cwd = std::env::temp_dir().display().to_string();
-    req.auto_approve = false;
     let (controls, _steer, _token) = controls("A");
     let mut stream = harness.run(req, controls).await.expect("run starts");
     let events = tokio::time::timeout(Duration::from_secs(120), async {
@@ -993,7 +990,6 @@ async fn live_plan_mode_asks_before_implementing() {
     );
     req.model = Some("haiku".into());
     req.cwd = dir.path().display().to_string();
-    req.auto_approve = false;
     req.access = zeron_proto::AccessMode::Supervised;
     req.plan = true;
     let (controls, _steer, asked) = approving(&["Approve plan", "Approve command"]);
@@ -1797,15 +1793,13 @@ async fn access_modes_decide_what_is_asked() {
     assert_eq!(
         done_result(&events).as_deref(),
         Some(
-            "bypassPermissions --dangerously-skip-permissions bash=allow edit=allow \
-             plan=allow:bypassPermissions"
+            "default none bash=allow edit=allow plan=allow:default"
         )
     );
     assert!(asked.lock().unwrap().is_empty());
 
     let (controls, _steer, asked) = approving(&[]);
     let mut req = request("scenario:approvals");
-    req.auto_approve = false;
     req.access = AccessMode::AutoAcceptEdits;
     let events = run_to_end(&harness(), req, controls).await;
     assert_eq!(
@@ -1829,7 +1823,6 @@ async fn access_modes_decide_what_is_asked() {
     let (controls, _steer, asked) =
         approving(&["Approve command", "Approve file change", "Approve plan"]);
     let mut req = request("scenario:approvals");
-    req.auto_approve = false;
     req.access = AccessMode::Supervised;
     req.plan = true;
     let events = run_to_end(&harness(), req, controls).await;
@@ -1855,7 +1848,6 @@ async fn plan_and_access_modes_switch_on_the_live_process() {
 
     let (controls, steer, asked) = approving(&["Approve plan"]);
     let mut launch = request("scenario:mode-switch");
-    launch.auto_approve = false;
     launch.access = AccessMode::Supervised;
     launch.plan = true;
     let mut stream = harness()
@@ -2549,7 +2541,7 @@ async fn a_warm_start_launched_otherwise_is_never_used() {
         ("fast", |r| {
             r.model_options.insert("fastMode".into(), true.into());
         }),
-        ("access", |r| r.auto_approve = false),
+        ("access", |r| r.access = zeron_proto::AccessMode::Supervised),
         ("plan", |r| r.plan = true),
         ("folder", |r| r.cwd = std::env::temp_dir().to_string_lossy().into_owned()),
         ("mcp", |r| {

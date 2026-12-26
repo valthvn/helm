@@ -2,7 +2,7 @@ use futures::StreamExt;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use zeron_harness::{CancellationToken, CursorHarness, Harness, RunControls, SteerMessage};
-use zeron_proto::{AgentEvent, DoneStatus, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, DoneStatus, RunRequest};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -17,7 +17,6 @@ async fn main() -> anyhow::Result<()> {
         prompt: "This is a conversational steering test. Start writing 200 numbered lines explaining how rain forms, with a full sentence on each line. Do not use tools. If I send a bare digit while you write, that REPLACES the prior request: stop explaining and reply only LATEST:<digit>, using the latest digit received. Do not respond separately to superseded digits.".into(),
         harness: None, model: Some(model), reasoning: None,
         model_options: Default::default(), cwd: workspace.path().to_string_lossy().into_owned(),
-        sandbox: SandboxLevel::DangerFullAccess, auto_approve: true,
         access: Default::default(), plan: false,
  code_mode: false,
  zeron_mcp_only: false,

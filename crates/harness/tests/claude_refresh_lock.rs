@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 use zeron_harness::claude::refresh_lock;
 use zeron_harness::{CancellationToken, ClaudeHarness, Harness, RunControls};
-use zeron_proto::{RunRequest, SandboxLevel};
+use zeron_proto::{RunRequest};
 
 const FAKE_CLAUDE: &str = r#"#!/bin/sh
 dir="$(dirname "$0")"
@@ -76,8 +76,6 @@ async fn a_run_is_torn_down_only_once_no_login_refresh_is_in_flight() {
         reasoning: None,
         model_options: Default::default(),
         cwd: dir.path().display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

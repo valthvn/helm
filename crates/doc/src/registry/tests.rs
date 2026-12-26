@@ -1,5 +1,5 @@
 use super::*;
-use zeron_proto::{HarnessId, SandboxLevel, SessionStatus};
+use zeron_proto::{HarnessId, SessionStatus};
 
 fn ts(ms: i64) -> DateTime<Utc> {
     DateTime::from_timestamp_millis(ms).unwrap_or(DateTime::UNIX_EPOCH)
@@ -251,9 +251,7 @@ fn chat(id: &str, device_id: &str) -> Chat {
             model: Some("mock-1".into()),
             reasoning: None,
             unrecognized_reasoning: None,
-            unrecognized_sandbox: None,
             model_options: Default::default(),
-            sandbox: SandboxLevel::WorkspaceWrite,
             access: Default::default(),
             plan: false,
         }),

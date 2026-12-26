@@ -5,7 +5,7 @@ use futures::StreamExt;
 
 use zeron_harness::{CancellationToken, RunControls, SteerMessage};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     UserInputAnswer, UserInputQuestion,
 };
 
@@ -190,8 +190,6 @@ impl TitleGenerator {
                 reasoning: Some(ReasoningLevel::Minimal),
                 model_options: serde_json::Map::new(),
                 cwd: scratch.path().to_string_lossy().into_owned(),
-                sandbox: SandboxLevel::ReadOnly,
-                auto_approve: false,
                 access: Default::default(),
                 plan: false,
                 code_mode: false,
@@ -409,8 +407,6 @@ mod tests {
             reasoning: None,
             model_options: Default::default(),
             cwd: String::new(),
-            sandbox: SandboxLevel::ReadOnly,
-            auto_approve: false,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -518,8 +514,6 @@ mod tests {
             let request = &requests[0];
             assert_eq!(request.harness, Some(HarnessId::ClaudeCode));
             assert_eq!(request.model.as_deref(), Some("chosen-title-model"));
-            assert_eq!(request.sandbox, SandboxLevel::ReadOnly);
-            assert!(!request.auto_approve);
             assert!(request.resume.is_none());
             assert_ne!(std::path::Path::new(&request.cwd), dir.path());
             assert!(

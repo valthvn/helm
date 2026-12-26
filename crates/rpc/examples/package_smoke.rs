@@ -68,7 +68,7 @@ async fn complete_a_task(client: &RpcClient, project: &Path) -> Outcome {
                     "reasoning": null,
                     "cwd": project,
                     "sandbox": "workspace-write",
-                    "autoApprove": true,
+                    "access": "full-access",
                     "resume": null,
                 },
             },

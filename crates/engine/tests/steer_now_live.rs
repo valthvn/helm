@@ -7,7 +7,7 @@ use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{
     AcpHarness, ClaudeHarness, CodexHarness, CursorHarness, Harness, OpencodeHarness,
 };
-use zeron_proto::{ChatConfig, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{ChatConfig, RunRequest, SessionStatus};
 
 const CHAT: &str = "steer-now";
 
@@ -98,9 +98,7 @@ async fn steer_now_interrupts_a_streaming_answer() {
                 model: model.clone(),
                 reasoning: None,
                 unrecognized_reasoning: None,
-                unrecognized_sandbox: None,
                 model_options: Default::default(),
-                sandbox: SandboxLevel::DangerFullAccess,
                 access: Default::default(),
                 plan: false,
             },
@@ -137,8 +135,6 @@ async fn steer_now_interrupts_a_streaming_answer() {
                     reasoning: None,
                     model_options: Default::default(),
                     cwd: cwd.clone(),
-                    sandbox: SandboxLevel::DangerFullAccess,
-                    auto_approve: true,
                     access: Default::default(),
                     plan: false,
                     code_mode: false,

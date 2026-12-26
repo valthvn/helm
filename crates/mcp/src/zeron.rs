@@ -136,6 +136,8 @@ pub struct HarnessInfo {
     #[serde(default)]
     pub access_modes: Vec<zeron_proto::AccessMode>,
     #[serde(default)]
+    pub access_lacks: serde_json::Value,
+    #[serde(default)]
     pub supports_plan: bool,
     #[serde(skip)]
     pub signed_in: Option<bool>,

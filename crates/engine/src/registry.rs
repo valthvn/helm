@@ -23,6 +23,9 @@ pub struct HarnessDescriptor {
     pub enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub access_modes: Vec<AccessMode>,
+    /// The access levels it doesn't have, and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub access_lacks: Vec<AccessLack>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub supports_plan: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -53,6 +56,23 @@ pub fn descriptor_enabled(descriptor: &HarnessDescriptor) -> bool {
         .unwrap_or_else(|| descriptor.installed && auto_enabled(descriptor.id))
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AccessLack {
+    pub access: AccessMode,
+    /// The slug of a [`zeron_harness::access::Lacks`].
+    pub lacks: String,
+}
+
+fn access_lacks(id: HarnessId) -> Vec<AccessLack> {
+    AccessMode::ALL
+        .into_iter()
+        .filter_map(|access| match zeron_harness::access::support(id, access) {
+            zeron_harness::access::Support::Native(_) => None,
+            zeron_harness::access::Support::Lacks(lacks) => Some(AccessLack { access, lacks: lacks.slug().into() }),
+        })
+        .collect()
+}
+
 fn describe(harness: &dyn Harness) -> HarnessDescriptor {
     HarnessDescriptor {
         id: harness.id(),
@@ -63,7 +83,8 @@ fn describe(harness: &dyn Harness) -> HarnessDescriptor {
         installed: harness.installed(),
         can_install: false,
         enabled: None,
-        access_modes: harness.access_modes().to_vec(),
+        access_modes: harness.access_modes(),
+        access_lacks: access_lacks(harness.id()),
         supports_plan: harness.supports_plan(),
         icon: None,
         probe_inconclusive: false,
@@ -640,11 +661,13 @@ impl HarnessRegistry {
 
     pub fn register_lazy(
         &self,
-        descriptor: HarnessDescriptor,
+        mut descriptor: HarnessDescriptor,
         installed: InstalledProbe,
         factory: Factory,
     ) {
         let id = descriptor.id;
+        descriptor.access_modes = zeron_harness::access::offered(id);
+        descriptor.access_lacks = access_lacks(id);
         if self
             .slots()
             .insert(
@@ -854,7 +877,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: AccessMode::WITH_AUTO.to_vec(),
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: true,
         },
         Box::new(|| zeron_harness::ClaudeHarness::new().installed()),
@@ -882,7 +906,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: AccessMode::WITH_AUTO.to_vec(),
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: true,
         },
         Box::new(|| zeron_harness::CodexHarness::new().installed()),
@@ -901,7 +926,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::CursorHarness::new().installed()),
@@ -920,7 +946,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::AcpHarness::devin().installed()),
@@ -943,7 +970,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::Auto, AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::AcpHarness::grok().installed()),
@@ -962,7 +990,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::AcpHarness::hermes().installed()),
@@ -981,7 +1010,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::Supervised, AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::AcpHarness::fx().installed()),
@@ -1000,7 +1030,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::PiHarness::new().installed()),
@@ -1019,7 +1050,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::OmpHarness::new().installed()),
@@ -1044,7 +1076,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: AccessMode::ALL.to_vec(),
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: true,
         },
         Box::new(|| zeron_harness::OpencodeHarness::new().installed()),
@@ -1063,7 +1096,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: AccessMode::WITH_AUTO.to_vec(),
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::AcpHarness::antigravity().installed()),
@@ -1082,7 +1116,8 @@ pub fn default_registry() -> HarnessRegistry {
             installed: true,
             can_install: false,
             enabled: None,
-            access_modes: vec![AccessMode::Supervised, AccessMode::FullAccess],
+            access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         },
         Box::new(|| zeron_harness::MuseHarness::new().installed()),
@@ -1110,6 +1145,7 @@ mod tests {
             can_install: false,
             enabled: Some(true),
             access_modes: Vec::new(),
+            access_lacks: Vec::new(),
             supports_plan: false,
         };
         assert!(descriptor.steers_mid_turn());
@@ -1142,6 +1178,7 @@ mod tests {
                 can_install: false,
                 enabled: None,
                 access_modes: Vec::new(),
+                access_lacks: Vec::new(),
                 supports_plan: false,
             },
             Box::new(|| false),
@@ -1170,7 +1207,7 @@ mod tests {
             let harness = registry.resolve(described.id).unwrap();
             assert_eq!(
                 (described.access_modes.as_slice(), described.supports_plan),
-                (harness.access_modes(), harness.supports_plan()),
+                (harness.access_modes().as_slice(), harness.supports_plan()),
                 "{:?}",
                 described.id
             );
@@ -1307,6 +1344,7 @@ mod tests {
                 can_install: false,
                 enabled: None,
                 access_modes: Vec::new(),
+                access_lacks: Vec::new(),
                 supports_plan: false,
             },
             Box::new(move || installed),
@@ -1381,6 +1419,7 @@ mod tests {
                 can_install: false,
                 enabled: None,
                 access_modes: Vec::new(),
+                access_lacks: Vec::new(),
                 supports_plan: false,
             },
             Box::new(move || probe.load(Ordering::SeqCst)),
@@ -2001,6 +2040,7 @@ mod gate_tests {
                 can_install: false,
                 enabled: None,
                 access_modes: Vec::new(),
+                access_lacks: Vec::new(),
                 supports_plan: false,
             },
             Box::new(move || counted.fetch_add(1, Ordering::SeqCst) >= 1),

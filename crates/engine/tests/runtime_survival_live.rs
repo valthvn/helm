@@ -5,7 +5,7 @@ use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{
     AcpHarness, ClaudeHarness, CodexHarness, CursorHarness, Harness, OpencodeHarness,
 };
-use zeron_proto::{AgentEvent, ChatConfig, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{AgentEvent, ChatConfig, RunRequest, SessionStatus};
 
 const CHAT: &str = "survival";
 
@@ -93,8 +93,6 @@ fn run(
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.into(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -146,9 +144,7 @@ async fn agent_process_survives_sends_and_cancel() {
                 model: model.clone(),
                 reasoning: None,
                 unrecognized_reasoning: None,
-                unrecognized_sandbox: None,
                 model_options: Default::default(),
-                sandbox: SandboxLevel::DangerFullAccess,
                 access: Default::default(),
                 plan: false,
             },

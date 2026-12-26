@@ -10,17 +10,20 @@ const SCHEMA_VERSION: u64 = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Mode {
-    Session { sandbox: bool, code_mode: bool },
+    Session { sandbox: bool, read_only: bool, code_mode: bool },
     ReadOnly,
 }
 
 impl Mode {
     fn args(self) -> Vec<&'static str> {
         match self {
-            Mode::Session { sandbox, code_mode } => {
+            Mode::Session { sandbox, read_only, code_mode } => {
                 let mut args = vec!["serve", "--trust-workspace"];
                 if !sandbox {
                     args.push("--disable-sandbox");
+                }
+                if read_only {
+                    args.extend(["--disable-shell", "--disable-write"]);
                 }
                 if code_mode {
                     args.push("-c");

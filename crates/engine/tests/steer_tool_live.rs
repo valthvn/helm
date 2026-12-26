@@ -7,7 +7,7 @@ use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{
     AcpHarness, ClaudeHarness, CodexHarness, CursorHarness, Harness, OpencodeHarness,
 };
-use zeron_proto::{ChatConfig, McpServer, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{ChatConfig, McpServer, RunRequest, SessionStatus};
 
 const CHAT: &str = "steer-tool";
 
@@ -108,9 +108,7 @@ async fn steering_never_aborts_a_running_tool() {
                 model: model.clone(),
                 reasoning: None,
                 unrecognized_reasoning: None,
-                unrecognized_sandbox: None,
                 model_options: Default::default(),
-                sandbox: SandboxLevel::DangerFullAccess,
                 access: Default::default(),
                 plan: false,
             },
@@ -148,8 +146,6 @@ async fn steering_never_aborts_a_running_tool() {
                     reasoning: None,
                     model_options: Default::default(),
                     cwd: cwd.clone(),
-                    sandbox: SandboxLevel::DangerFullAccess,
-                    auto_approve: true,
                     access: Default::default(),
                     plan: false,
                     code_mode: false,

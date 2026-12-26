@@ -11,7 +11,7 @@ use zeron_doc::{MessageStatus, SessionCommandPayload};
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls, TurnControl};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SessionStatus, SteeringMode, ToolCall,
 };
 
@@ -225,8 +225,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: Some(ReasoningLevel::Medium),
         model_options: Default::default(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -600,8 +598,6 @@ async fn steer_writes_user_message_first_and_unsolicited_interrupted_preserves_s
                     reasoning: None,
                     model_options: Default::default(),
                     cwd,
-                    sandbox: SandboxLevel::DangerFullAccess,
-                    auto_approve: true,
                     access: Default::default(),
                     plan: false,
                     code_mode: false,
@@ -839,8 +835,6 @@ async fn background_tool_result_after_steer_persists_to_opening_segment_and_idle
                     reasoning: None,
                     model_options: Default::default(),
                     cwd: cwd.clone(),
-                    sandbox: SandboxLevel::DangerFullAccess,
-                    auto_approve: true,
                     access: Default::default(),
                     plan: false,
                     code_mode: false,

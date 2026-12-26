@@ -7,7 +7,7 @@ use futures::StreamExt;
 use tokio::sync::{mpsc, oneshot};
 
 use zeron_harness::{AcpHarness, CancellationToken, Harness, RunControls, SteerMessage};
-use zeron_proto::{AgentEvent, DoneStatus, McpServer, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, DoneStatus, McpServer, RunRequest};
 
 const STUB_MCP: &str = r#"#!/usr/bin/env python3
 import json, os, sys
@@ -76,8 +76,6 @@ fn request(prompt: &str, cwd: &Path, env: &[(&str, &str)]) -> RunRequest {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: cwd.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

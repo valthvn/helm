@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::claude::refresh_lock;
 use zeron_harness::{CancellationToken, ClaudeHarness, Harness, RunControls};
-use zeron_proto::{HarnessId, RunRequest, SandboxLevel};
+use zeron_proto::{HarnessId, RunRequest};
 
 const ROLE: &str = "HELM_ADE_AGENTS_DIE_ROLE";
 const TEST: &str = "agents_a_killed_engine_left_running_are_ended_by_the_next";
@@ -77,8 +77,6 @@ fn request(mode: &str, work: &Path) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: work.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

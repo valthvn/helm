@@ -2,7 +2,7 @@
 use std::{sync::Arc, time::Duration};
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::OmpHarness;
-use zeron_proto::{HarnessId, RunRequest, SandboxLevel};
+use zeron_proto::{HarnessId, RunRequest};
 
 fn core(dir: &std::path::Path) -> EngineCore {
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -27,8 +27,6 @@ fn request(prompt: &str, cwd: &std::path::Path) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

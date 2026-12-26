@@ -3,7 +3,7 @@ use futures::StreamExt;
 use std::{os::unix::fs::PermissionsExt, time::Duration};
 use tokio::sync::{mpsc, oneshot};
 use zeron_harness::{CancellationToken, Harness, OmpHarness, RunControls, SteerMessage};
-use zeron_proto::{AgentEvent, DoneStatus, RunRequest, SandboxLevel, UserInputAnswer};
+use zeron_proto::{AgentEvent, DoneStatus, RunRequest, UserInputAnswer};
 
 fn isolated_omp() -> (tempfile::TempDir, OmpHarness) {
     let dir = tempfile::tempdir().unwrap();
@@ -78,8 +78,6 @@ fn request(cwd: &std::path::Path, prompt: &str, resume: Option<String>) -> RunRe
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use zeron_doc::{MessagePart, MessageRole};
 use zeron_engine::{EngineCore, default_registry};
-use zeron_proto::{HarnessId, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{HarnessId, RunRequest, SessionStatus};
 
 const CHAT: &str = "live-switch";
 const CODEWORD: &str = "TANGERINE-4417";
@@ -16,8 +16,6 @@ fn request(harness: HarnessId, prompt: &str, cwd: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.into(),
-        sandbox: SandboxLevel::ReadOnly,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

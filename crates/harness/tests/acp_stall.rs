@@ -7,7 +7,7 @@ use futures::StreamExt;
 use tokio::sync::{mpsc, oneshot};
 
 use zeron_harness::{AcpHarness, CancellationToken, Harness, RunControls};
-use zeron_proto::{AgentEvent, DoneStatus, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, DoneStatus, RunRequest};
 
 fn fixture_path() -> PathBuf {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -49,8 +49,6 @@ async fn silent_agent_errors_via_the_prompt_stall_watchdog() {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: String::new(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -152,8 +150,6 @@ for raw in sys.stdin:
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: String::new(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -279,8 +275,6 @@ for raw in sys.stdin:
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: String::new(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -412,8 +406,6 @@ for raw in sys.stdin:
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: String::new(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

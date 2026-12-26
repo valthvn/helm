@@ -89,12 +89,10 @@ fn same_ask(a: &RunRequest, b: &RunRequest) -> bool {
         && a.reasoning == b.reasoning
         && a.model_options == b.model_options
         && a.cwd == b.cwd
-        && a.sandbox == b.sandbox
         && a.access == b.access
         && a.plan == b.plan
         && a.code_mode == b.code_mode
         && a.zeron_mcp_only == b.zeron_mcp_only
-        && a.auto_approve == b.auto_approve
 }
 
 fn next_generation() -> u64 {
@@ -282,7 +280,7 @@ impl SessionsEngine {
                 .unwrap_or_else(|| zeron_mcp::Origin {
                     chat_id: Some(chat_id.to_owned()),
                     device_id: Some(self.inner.device_id.clone()),
-                    access: request.effective_access(),
+                    access: request.access,
                     cwd: Some(request.cwd.clone()),
                     ..Default::default()
                 });

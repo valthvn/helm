@@ -11,7 +11,7 @@ use zeron_doc::{MessageStatus, SessionCommandPayload};
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls, TurnControl};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SessionStatus, SteeringMode,
 };
 
@@ -216,8 +216,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: Some(ReasoningLevel::High),
         model_options: serde_json::Map::from_iter([("fastMode".into(), serde_json::json!(true))]),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -270,7 +268,6 @@ async fn sends_with_images_or_respelled_options_join_the_live_runtime() {
     let mut follow_up = request("what is in this screenshot?");
     follow_up.model_options =
         serde_json::Map::from_iter([("fastMode".into(), serde_json::json!("true"))]);
-    follow_up.sandbox = SandboxLevel::WorkspaceWrite;
     follow_up.attachments = vec!["/tmp/shot.png".into()];
     rig.core
         .sessions

@@ -46,7 +46,7 @@ async fn an_approved_device_login_runs_real_turns_and_signs_out() {
     use zeron_harness::{
         CancellationToken, Harness, MuseHarness, RunControls, SteerMessage, TurnControl,
     };
-    use zeron_proto::{AgentEvent, RunRequest, SandboxLevel};
+    use zeron_proto::{AgentEvent, RunRequest};
     let Some((bin, root, env)) = live() else {
         return;
     };
@@ -72,8 +72,6 @@ async fn an_approved_device_login_runs_real_turns_and_signs_out() {
         reasoning: None,
         model_options: Default::default(),
         cwd: work.path().display().to_string(),
-        sandbox: SandboxLevel::ReadOnly,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -154,7 +152,7 @@ async fn an_approved_device_login_runs_real_turns_and_signs_out() {
 async fn a_real_turn_reports_the_subscriptions_usage() {
     use futures::StreamExt;
     use zeron_harness::{CancellationToken, Harness, MuseHarness, RunControls, TurnControl};
-    use zeron_proto::{AgentEvent, RunRequest, SandboxLevel};
+    use zeron_proto::{AgentEvent, RunRequest};
     let (Some(bin), Some(root)) = (
         std::env::var_os("MUSE_LIVE_BIN"),
         std::env::var_os("MUSE_LIVE_ROOT"),
@@ -189,8 +187,6 @@ async fn a_real_turn_reports_the_subscriptions_usage() {
         reasoning: None,
         model_options: Default::default(),
         cwd: work.path().display().to_string(),
-        sandbox: SandboxLevel::ReadOnly,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,

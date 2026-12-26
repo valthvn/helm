@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use zeron_harness::{AcpHarness, CancellationToken, Harness, RunControls};
-use zeron_proto::{AgentEvent, DoneStatus, HarnessId, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, DoneStatus, HarnessId, RunRequest};
 
 #[test]
 fn managed_process_protocol_progresses_with_one_blocking_worker() {
@@ -206,8 +206,6 @@ fn request(cwd: &Path, prompt: &str, resume: Option<&str>) -> RunRequest {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: cwd.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,

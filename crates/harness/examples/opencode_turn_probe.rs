@@ -1,7 +1,7 @@
 use futures::StreamExt;
 use tokio::sync::mpsc;
 use zeron_harness::{CancellationToken, Harness, OpencodeHarness, RunControls};
-use zeron_proto::{AgentEvent, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, RunRequest};
 
 #[tokio::main]
 async fn main() {
@@ -37,8 +37,6 @@ async fn main() {
         reasoning: None,
         model_options,
         cwd,
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: !answer_yes,
         access: Default::default(),
         plan: false,
         code_mode: false,

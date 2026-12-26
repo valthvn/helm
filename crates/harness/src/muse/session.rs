@@ -158,10 +158,15 @@ impl Runner {
             .filter(|m| !m.is_empty() && *m != "default")
     }
 
+    /// Whether what it isn't allowed is refused rather than asked.
+    fn refuses(&self) -> bool {
+        self.read_only || self.request.access.is_read_only()
+    }
+
     fn approval_mode(&self) -> &'static str {
-        if self.read_only {
+        if self.refuses() {
             "denyUnmatched"
-        } else if super::full_access(&self.request) {
+        } else if self.request.access.is_full_access() {
             "allowAll"
         } else {
             "promptUnmatched"
@@ -169,8 +174,10 @@ impl Runner {
     }
 
     fn permission_profile(&self) -> &'static str {
-        if super::full_access(&self.request) {
+        if self.request.access.is_full_access() {
             ":unrestricted"
+        } else if self.request.access.is_read_only() {
+            ":read-only"
         } else {
             ":ask-me"
         }
@@ -736,9 +743,9 @@ impl Runner {
             }
         };
         let input = self.input.clone();
-        let ask = !self.read_only && !super::full_access(&self.request);
+        let ask = !self.refuses() && !self.request.access.is_full_access();
         let Some(input) = input.filter(|_| ask) else {
-            let choice = if self.read_only || ask {
+            let choice = if self.refuses() || ask {
                 deny
             } else {
                 once.or_else(|| pick("approvedForSession", None))

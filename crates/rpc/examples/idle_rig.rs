@@ -29,7 +29,7 @@ async fn queue_run(client: &RpcClient, chat: &str, prompt: &str) {
                         "reasoning": null,
                         "cwd": "/tmp",
                         "sandbox": "workspace-write",
-                        "autoApprove": true,
+                        "access": "full-access",
                         "resume": null,
                     },
                 },
