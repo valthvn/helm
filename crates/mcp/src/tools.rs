@@ -3794,16 +3794,20 @@ mod tests {
             ..Default::default()
         });
         let nemo = tools_from(&world, "nemo-dev-local");
-        let usual = json!({ "kind": "chat", "project": "space-unique" });
-        let usual = nemo.call("create_chat", usual).await.unwrap();
+        let start = |project: &str, access: Option<&str>| {
+            let mut args = json!({ "project": project, "title": "T", "prompt": "Do it" });
+            if let Some(access) = access {
+                args["access"] = json!(access);
+            }
+            args
+        };
+        let usual = nemo.call("start_task", start("space-unique", None)).await.unwrap();
         assert_eq!(usual["access"], "supervised", "{usual}");
-        assert!(usual.get("accessCapped").is_none(), "nothing wider was asked: {usual}");
-        let wider = json!({ "kind": "chat", "project": "space-unique", "access": "full-access" });
-        let wider = nemo.call("create_chat", wider).await.unwrap();
+        assert!(usual["accessCapped"].is_null(), "nothing wider was asked: {usual}");
+        let wider = nemo.call("start_task", start("space-unique", Some("full-access"))).await.unwrap();
         assert_eq!(wider["access"], "supervised");
         assert!(wider["accessCapped"].as_str().unwrap().contains("this project"), "{wider}");
-        let elsewhere = json!({ "kind": "chat", "project": "space-1" });
-        let elsewhere = nemo.call("create_chat", elsewhere).await.unwrap();
+        let elsewhere = nemo.call("start_task", start("space-1", None)).await.unwrap();
         assert_eq!(elsewhere["access"], "full-access");
         let own = tools_from(&world, "chat-inside").call("create_chat", json!({})).await.unwrap();
         assert_eq!(own["access"], "full-access", "the person gave this Task more than its project's usual");

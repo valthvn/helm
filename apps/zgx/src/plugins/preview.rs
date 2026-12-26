@@ -52,6 +52,7 @@ pub const BLOCKED: &[&str] = &[
     "home.run_action",
     "home.save_action",
     "sessions.delete",
+    "sessions.set_project_access",
     "tasks.continue",
     "tasks.keep",
     "tasks.discard",

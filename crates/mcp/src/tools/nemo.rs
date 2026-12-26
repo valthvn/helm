@@ -519,6 +519,7 @@ impl Tools {
             "agent": created["harness"],
             "access": created["access"],
             "state": if waits { "waits for the person" } else { "working" },
+            "accessCapped": created["accessCapped"],
             "stopped": replaced,
             "warning": created["warning"],
             "note": if waits { ASKED } else { "Under way. Tell the person in one sentence, then end your turn: you're told when it ends." },
