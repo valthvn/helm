@@ -23,6 +23,24 @@ fn refused(message: impl Into<String>) -> RpcError {
     RpcError::Failed(message.into())
 }
 
+/// All that a Bot can ask of the engine: reading Helm's state, its own memory, and public web pages.
+fn bot_may(method: &str, _params: &Value) -> bool {
+    matches!(
+        method,
+        methods::ENGINE_INFO
+            | methods::LOCAL_DEVICE
+            | methods::WATCH_DEVICES
+            | methods::DEVICE_STATS
+            | methods::WATCH_SPACES
+            | methods::WATCH_CHATS
+            | methods::WATCH_SESSIONS
+            | methods::WATCH_DOC_MESSAGES
+            | methods::BOT_REMEMBER
+            | methods::BOT_FORGET
+            | methods::BOT_READ_PAGE
+    )
+}
+
 /// All that Nemo's agent can ask of the engine, whatever tools it was given.
 fn nemo_may(method: &str, params: &Value) -> bool {
     match method {
@@ -75,7 +93,9 @@ fn nemo_may(method: &str, params: &Value) -> bool {
 impl EngineRpc {
     fn calling(&self, chat_id: &str, chats: &[Chat]) -> Calling {
         let chat = chats.iter().find(|c| c.id == chat_id);
-        let ceiling = if zeron_proto::nemo::is_nemo_chat(chat_id) {
+        let ceiling = if is_bot_chat(chat_id) {
+            Some((SandboxLevel::ReadOnly, AccessMode::Supervised))
+        } else if zeron_proto::nemo::is_nemo_chat(chat_id) {
             Some((SandboxLevel::WorkspaceWrite, AccessMode::FullAccess))
         } else if zeron_proto::nemo::is_lead_chat(chat_id) {
             None
@@ -102,6 +122,11 @@ impl EngineRpc {
         if method == methods::DELETE_BOT {
             return Err(refused("Deleting a Bot is the person's decision"));
         }
+        if bot && !bot_may(method, &params) {
+            return Err(refused(
+                "A Bot can only read chats, projects, spaces and public web pages and keep its own memory; ask the person to do anything else",
+            ));
+        }
         if nemo && !nemo_may(method, &params) {
             return Err(refused("Nemo starts and follows tasks: it can't do this itself"));
         }
@@ -123,14 +148,14 @@ impl EngineRpc {
         {
             return Err(refused("Only the person or Nemo manages Bots and Routines"));
         }
+        if method == methods::BOT_READ_PAGE && !bot {
+            return Err(refused("Web page reading is available only to a Bot"));
+        }
         if matches!(method, methods::BOT_REMEMBER | methods::BOT_FORGET) && !bot {
             return Err(refused("A Bot's memory tool works only in that Bot's own conversation"));
         }
         if method == methods::BOT_MEMORY {
             return Err(refused("Only the person reads or changes a Bot's memory"));
-        }
-        if bot && method == methods::QUEUE_MESSAGE {
-            return Err(refused("A Bot asks the person before sending a message"));
         }
         if !nemo && matches!(method, methods::NEMO_MEMORY | methods::REMEMBER | methods::FORGET) {
             return Err(refused("This memory is Nemo's and the person's"));
@@ -713,6 +738,14 @@ mod tests {
         })
         .await
         .is_err());
+        assert!(with_caller(agent("task-1"), async {
+            rpc.agent_gate(
+                methods::BOT_READ_PAGE,
+                json!({ "url": "https://example.com/" }),
+            )
+        })
+        .await
+        .is_err());
         assert!(with_caller(agent("bot-1"), async {
             rpc.agent_gate(methods::CREATE_BOT, json!({}))
         })
@@ -746,6 +779,82 @@ mod tests {
         })
         .await
         .is_err());
+        core.sessions.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_bot_cannot_use_full_access_or_power_tools_from_its_stored_config() {
+        let (_temp, core) = core().await;
+        chat(&core, "bot-1", "Scout", "danger-full-access", "full-access").await;
+        let rpc = core.rpc_service();
+
+        let chats = core.workspace.read_chats().unwrap();
+        assert_eq!(
+            rpc.calling("bot-1", &chats).ceiling,
+            Some((
+                zeron_proto::SandboxLevel::ReadOnly,
+                zeron_proto::AccessMode::Supervised
+            )),
+            "a Bot's stored chat config never widens its ceiling",
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        let ran = with_caller(
+            agent("bot-1"),
+            rpc.handle(
+                methods::RUN_COMMAND,
+                json!({"command": "echo hi", "cwd": dir.path(), "chatId": "bot-1"}),
+            ),
+        )
+        .await;
+        assert!(ran.is_err(), "a Bot cannot run a command as the person");
+
+        let created = with_caller(
+            agent("bot-1"),
+            rpc.handle(
+                methods::MUTATE,
+                json!({"op": "createChat", "chatId": "bot-child", "deviceId": core.device_id,
+                    "config": {"harness": "codex", "sandbox": "danger-full-access", "access": "full-access"}}),
+            ),
+        )
+        .await;
+        assert!(created.is_err(), "a Bot cannot create a full-access chat");
+        assert!(core.workspace.chat("bot-child").unwrap().is_none());
+        core.sessions.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_bot_is_refused_every_agent_method_outside_its_allowlist() {
+        const BOT_METHODS: &[&str] = &[
+            methods::ENGINE_INFO,
+            methods::LOCAL_DEVICE,
+            methods::WATCH_DEVICES,
+            methods::DEVICE_STATS,
+            methods::WATCH_SPACES,
+            methods::WATCH_CHATS,
+            methods::WATCH_SESSIONS,
+            methods::WATCH_DOC_MESSAGES,
+            methods::BOT_REMEMBER,
+            methods::BOT_FORGET,
+            methods::BOT_READ_PAGE,
+        ];
+
+        let (_temp, core) = core().await;
+        let rpc = core.rpc_service();
+        for method in zeron_rpc::AGENT_ALLOWED_METHODS {
+            let answer = with_caller(agent("bot-1"), async {
+                rpc.agent_gate(method, json!({}))
+            })
+            .await;
+            if BOT_METHODS.contains(method) {
+                assert!(answer.is_ok(), "Bot method {method} was refused: {answer:?}");
+            } else {
+                assert!(
+                    matches!(&answer, Err(zeron_rpc::RpcError::Failed(message)) if !message.is_empty()),
+                    "Bot reached {method}: {answer:?}",
+                );
+            }
+        }
         core.sessions.shutdown().await;
     }
 }

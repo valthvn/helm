@@ -141,7 +141,7 @@ impl SessionsEngine {
         }
         request.harness = Some(harness_id);
         request.code_mode = self.inner.registry.code_mode(harness_id);
-        request.zeron_mcp_only = self.inner.zeron_mcp_only(harness_id);
+        request.zeron_mcp_only = self.inner.zeron_mcp_only(chat_id, harness_id);
         request.prompt.clear();
         request.attachments.clear();
         request.mcp = None;

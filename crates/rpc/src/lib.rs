@@ -147,6 +147,8 @@ pub mod methods {
     /// A Bot adds or removes a line of its own memory. The caller's chat chooses the memory.
     pub const BOT_REMEMBER: &str = "BotRemember";
     pub const BOT_FORGET: &str = "BotForget";
+    /// A Bot reads one public web page. The engine enforces the network and address limits.
+    pub const BOT_READ_PAGE: &str = "BotReadPage";
     /// The person reads a Bot's memory, or removes one line of it.
     pub const BOT_MEMORY: &str = "BotMemory";
     pub const PUSH_PROJECT: &str = "PushProject";
@@ -286,85 +288,88 @@ pub mod methods {
     pub const REFRESH_MCP_SERVERS: &str = "RefreshMcpServers";
 }
 
+/// Every method an agent connection may reach. Bot and Nemo gates narrow this further.
+pub const AGENT_ALLOWED_METHODS: &[&str] = &[
+    methods::ENGINE_INFO,
+    methods::LOCAL_DEVICE,
+    methods::WATCH_DEVICES,
+    methods::DEVICE_STATS,
+    methods::WATCH_SPACES,
+    methods::WATCH_CHATS,
+    methods::WATCH_SESSIONS,
+    methods::WATCH_DOC_MESSAGES,
+    methods::LIST_HARNESSES,
+    methods::LIST_MODELS,
+    methods::LIST_AGENT_ACCOUNTS,
+    methods::MUTATE,
+    methods::QUEUE_MESSAGE,
+    methods::QUEUE_COMMAND,
+    methods::PUBLISH_VISUAL,
+    methods::PUBLISH_IMAGE,
+    methods::AWAIT_BACKGROUND,
+    methods::REGISTER_DELEGATED_TASK,
+    methods::UPDATE_DELEGATED_TASK,
+    methods::NOTE_HANDED,
+    methods::LIST_DELEGATED_TASKS,
+    // Nemo's, and only to be put to the person.
+    methods::SHOW_PERSON,
+    methods::NEMO_MEMORY,
+    methods::REMEMBER,
+    methods::FORGET,
+    methods::CONTINUE_TASK,
+    methods::KEEP_TASK,
+    methods::DISCARD_TASK,
+    methods::PUSH_PROJECT,
+    methods::LIST_BOTS,
+    methods::WATCH_BOTS,
+    methods::CREATE_BOT,
+    methods::CHANGE_BOT,
+    methods::SET_BOT_PAUSED,
+    methods::DELETE_BOT,
+    methods::LIST_ROUTINES,
+    methods::ADD_ROUTINE,
+    methods::CHANGE_ROUTINE,
+    methods::SET_ROUTINE_ENABLED,
+    methods::DELETE_ROUTINE,
+    methods::RUN_ROUTINE_NOW,
+    methods::BOT_REMEMBER,
+    methods::BOT_FORGET,
+    methods::BOT_READ_PAGE,
+    methods::RUN_COMMAND,
+    methods::READ_COMMAND_OUTPUT,
+    methods::STOP_COMMAND,
+    methods::LIST_BACKGROUND_COMMANDS,
+    methods::LIST_PLUGINS,
+    methods::PLUGIN_STATUS,
+    methods::NEW_PLUGIN,
+    methods::INSTALL_PLUGIN,
+    methods::CHECK_PLUGIN_UPDATES,
+    methods::EXPORT_PLUGIN,
+    methods::LIST_PLUGIN_TOOLS,
+    methods::WATCH_PLUGIN_TOOLS,
+    methods::CALL_PLUGIN_TOOL,
+    methods::DESCRIBE_ELEMENTS,
+    methods::LIST_TEMPLATES,
+    methods::DESCRIBE_APP,
+    methods::CREATE_TEMPLATE,
+    methods::USE_TEMPLATE,
+    methods::TEMPLATE_STATUS,
+    methods::DELETE_TEMPLATE,
+    methods::EXPORT_TEMPLATE,
+    methods::IMPORT_TEMPLATE,
+    methods::LIST_MCP_SERVERS,
+    methods::REQUEST_MCP_CHANGE,
+    methods::GET_MCP_REQUEST,
+    methods::LIST_THEMES,
+    methods::GET_THEME,
+    methods::CREATE_THEME,
+    methods::UPDATE_THEME,
+    methods::DELETE_THEME,
+    methods::USE_THEME,
+];
+
 pub fn agent_allowed(method: &str) -> bool {
-    matches!(
-        method,
-        methods::ENGINE_INFO
-            | methods::LOCAL_DEVICE
-            | methods::WATCH_DEVICES
-            | methods::DEVICE_STATS
-            | methods::WATCH_SPACES
-            | methods::WATCH_CHATS
-            | methods::WATCH_SESSIONS
-            | methods::WATCH_DOC_MESSAGES
-            | methods::LIST_HARNESSES
-            | methods::LIST_MODELS
-            | methods::LIST_AGENT_ACCOUNTS
-            | methods::MUTATE
-            | methods::QUEUE_MESSAGE
-            | methods::QUEUE_COMMAND
-            | methods::PUBLISH_VISUAL
-            | methods::PUBLISH_IMAGE
-            | methods::AWAIT_BACKGROUND
-            | methods::REGISTER_DELEGATED_TASK
-            | methods::UPDATE_DELEGATED_TASK
-            | methods::NOTE_HANDED
-            | methods::LIST_DELEGATED_TASKS
-            // Nemo's, and only to be put to the person.
-            | methods::SHOW_PERSON
-            | methods::NEMO_MEMORY
-            | methods::REMEMBER
-            | methods::FORGET
-            | methods::CONTINUE_TASK
-            | methods::KEEP_TASK
-            | methods::DISCARD_TASK
-            | methods::PUSH_PROJECT
-            | methods::LIST_BOTS
-            | methods::WATCH_BOTS
-            | methods::CREATE_BOT
-            | methods::CHANGE_BOT
-            | methods::SET_BOT_PAUSED
-            | methods::DELETE_BOT
-            | methods::LIST_ROUTINES
-            | methods::ADD_ROUTINE
-            | methods::CHANGE_ROUTINE
-            | methods::SET_ROUTINE_ENABLED
-            | methods::DELETE_ROUTINE
-            | methods::RUN_ROUTINE_NOW
-            | methods::BOT_REMEMBER
-            | methods::BOT_FORGET
-            | methods::RUN_COMMAND
-            | methods::READ_COMMAND_OUTPUT
-            | methods::STOP_COMMAND
-            | methods::LIST_BACKGROUND_COMMANDS
-            | methods::LIST_PLUGINS
-            | methods::PLUGIN_STATUS
-            | methods::NEW_PLUGIN
-            | methods::INSTALL_PLUGIN
-            | methods::CHECK_PLUGIN_UPDATES
-            | methods::EXPORT_PLUGIN
-            | methods::LIST_PLUGIN_TOOLS
-            | methods::WATCH_PLUGIN_TOOLS
-            | methods::CALL_PLUGIN_TOOL
-            | methods::DESCRIBE_ELEMENTS
-            | methods::LIST_TEMPLATES
-            | methods::DESCRIBE_APP
-            | methods::CREATE_TEMPLATE
-            | methods::USE_TEMPLATE
-            | methods::TEMPLATE_STATUS
-            | methods::DELETE_TEMPLATE
-            | methods::EXPORT_TEMPLATE
-            | methods::IMPORT_TEMPLATE
-            | methods::LIST_MCP_SERVERS
-            | methods::REQUEST_MCP_CHANGE
-            | methods::GET_MCP_REQUEST
-            | methods::LIST_THEMES
-            | methods::GET_THEME
-            | methods::CREATE_THEME
-            | methods::UPDATE_THEME
-            | methods::DELETE_THEME
-            | methods::USE_THEME
-    )
+    AGENT_ALLOWED_METHODS.contains(&method)
 }
 
 pub mod capability_errors {

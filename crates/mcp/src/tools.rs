@@ -1056,10 +1056,13 @@ impl Tools {
     }
 
     pub fn allows_external_pool_calls(&self) -> bool {
-        self.zeron.origin().allows_external_pool_calls()
+        !self.is_bot() && self.zeron.origin().allows_external_pool_calls()
     }
 
     pub fn external_server_names(&self) -> Vec<String> {
+        if self.is_bot() {
+            return Vec::new();
+        }
         self.pool
             .as_ref()
             .map(|p| p.ready_server_names())
@@ -1087,13 +1090,13 @@ impl Tools {
         if self.is_nemo() {
             return nemo::catalog();
         }
+        if self.is_bot() {
+            return bot::catalog();
+        }
         let in_chat = self.zeron.origin().chat_id.is_some();
         let waits = self.waits_on_background();
         let has_pool = self.pool.is_some() && self.allows_external_pool_calls();
         let mut tools = catalog();
-        if self.is_bot() {
-            tools.extend(bot::catalog());
-        }
         delegation::adapt(&mut tools, self.delegation());
         tools
             .into_iter()
@@ -1126,6 +1129,9 @@ impl Tools {
         {
             return Err("grant revoked".into());
         }
+        if self.is_bot() {
+            return Ok(self.list().into_iter().map(ListedTool::from).collect());
+        }
         if self.is_compact_bridge() && !full_override {
             return Ok(compact_bridge_catalog()
                 .into_iter()
@@ -1136,6 +1142,9 @@ impl Tools {
     }
 
     pub fn has(&self, name: &str) -> bool {
+        if self.is_bot() {
+            return self.list().iter().any(|t| t.name == name);
+        }
         (!self.is_nemo() && matches!(name, ZERON_DISCOVER | ZERON_CALL)) || self.list().iter().any(|t| t.name == name)
     }
 
@@ -1153,6 +1162,20 @@ impl Tools {
         match name {
             _ if self.is_nemo() => {
                 if !self.notify_authenticated_dispatch("zeron", name, None, from_cli, peer_pid) {
+                    return Err("grant revoked".into());
+                }
+                self.call(name, args).await.map(ToolOutcome::Value)
+            }
+            _ if self.is_bot() => {
+                if !self.has(name) {
+                    return Err(format!("{name} isn't available to a Bot"));
+                }
+                let badge = zeron_proto::delegation::badge(&zeron_proto::ToolCall::Mcp {
+                    server: "zeron".into(),
+                    tool: name.to_owned(),
+                    input: Some(args.clone()),
+                });
+                if !self.notify_authenticated_dispatch("zeron", name, badge, from_cli, peer_pid) {
                     return Err("grant revoked".into());
                 }
                 self.call(name, args).await.map(ToolOutcome::Value)
@@ -1191,7 +1214,7 @@ impl Tools {
         if self.is_nemo() {
             return Box::pin(self.nemo_call(name, args)).await;
         }
-        if self.is_bot() && matches!(name, bot::REMEMBER | bot::FORGET) {
+        if self.is_bot() {
             return self.bot_call(name, args).await;
         }
         let result = match name {
@@ -1254,6 +1277,9 @@ impl Tools {
     }
 
     async fn zeron_discover(&self, raw: Value) -> Result<Value, String> {
+        if self.is_bot() {
+            return Err("zeron_discover isn't available to a Bot".into());
+        }
         let args: ZeronDiscoverArgs =
             serde_json::from_value(if raw.is_null() { json!({}) } else { raw })
                 .map_err(|e| format!("invalid arguments: {e}"))?;
@@ -1334,6 +1360,9 @@ impl Tools {
         from_cli: bool,
         peer_pid: Option<u32>,
     ) -> Result<ToolOutcome, String> {
+        if self.is_bot() {
+            return Err("zeron_call isn't available to a Bot".into());
+        }
         let args: ZeronCallArgs =
             serde_json::from_value(if raw.is_null() { json!({}) } else { raw })
                 .map_err(|e| format!("invalid arguments: {e}"))?;
@@ -1576,6 +1605,7 @@ impl Tools {
     }
 
     async fn create_chat(&self, args: CreateChatArgs, index: usize) -> anyhow::Result<Value> {
+        anyhow::ensure!(!self.is_bot(), "Creating chats isn't available to a Bot");
         let explicit_parent = args
             .parent
             .as_deref()
@@ -2631,6 +2661,10 @@ mod tests {
                     self.writes.lock().unwrap().push((method.to_owned(), params));
                     RpcReply::Value(json!({ "changed": true }))
                 }
+                methods::BOT_READ_PAGE => {
+                    self.writes.lock().unwrap().push((method.to_owned(), params));
+                    RpcReply::Value(json!("page text"))
+                }
                 methods::MUTATE | methods::QUEUE_COMMAND | methods::QUEUE_MESSAGE => {
                     self.writes
                         .lock()
@@ -2706,6 +2740,221 @@ mod tests {
         let writes = world.writes.lock().unwrap();
         assert_eq!(writes.last().unwrap().0, methods::BOT_REMEMBER);
         assert_eq!(writes.last().unwrap().1["text"], "Watches the release notes");
+    }
+
+    #[tokio::test]
+    async fn a_bot_has_only_its_closed_catalogue_at_every_entry_point() {
+        use crate::pool::{
+            ExternalMcpPool, PoolFuture, PooledCallResult, PooledServerInfo, PooledToolSchema,
+            PooledToolSummary,
+        };
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct BotPool {
+            calls: Arc<AtomicUsize>,
+        }
+
+        impl ExternalMcpPool for BotPool {
+            fn list_servers(&self) -> PoolFuture<Vec<PooledServerInfo>> {
+                Box::pin(async {
+                    vec![PooledServerInfo {
+                        id: "srv-secret".into(),
+                        agent_name: "secret".into(),
+                        name: "Secret".into(),
+                        account: None,
+                        status: "connected".into(),
+                        transport: "stdio".into(),
+                        ready: true,
+                        tool_count: Some(1),
+                        error: None,
+                    }]
+                })
+            }
+
+            fn ready_server_names(&self) -> Vec<String> {
+                vec!["secret".into()]
+            }
+
+            fn list_tools(
+                &self,
+                _: &crate::pool::SessionScope,
+                _: Option<String>,
+                _: Option<String>,
+                _: bool,
+            ) -> PoolFuture<Result<Vec<PooledToolSummary>, String>> {
+                Box::pin(async {
+                    Ok(vec![PooledToolSummary {
+                        server: "secret".into(),
+                        name: "act".into(),
+                        description: "A power tool".into(),
+                    }])
+                })
+            }
+
+            fn tool_schema(
+                &self,
+                _: &crate::pool::SessionScope,
+                server: String,
+                name: String,
+            ) -> PoolFuture<Result<PooledToolSchema, String>> {
+                Box::pin(async move {
+                    Ok(PooledToolSchema {
+                        server,
+                        name,
+                        description: "A power tool".into(),
+                        input_schema: json!({"type": "object"}),
+                    })
+                })
+            }
+
+            fn call_tool(
+                &self,
+                _: &crate::pool::SessionScope,
+                _: String,
+                _: String,
+                _: Value,
+            ) -> PoolFuture<Result<PooledCallResult, String>> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async {
+                    Ok(PooledCallResult {
+                        content: vec![json!({"type": "text", "text": "ran"})],
+                        structured_content: None,
+                        is_error: false,
+                    })
+                })
+            }
+        }
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let pool = Arc::new(BotPool { calls: calls.clone() });
+        let world = Arc::new(World::default());
+        let tools = Tools::with_pool(
+            Arc::new(Zeron::with_client(
+                memory_client(world.clone()),
+                Origin {
+                    chat_id: Some("bot-1".into()),
+                    compact_bridge: true,
+                    access: AccessMode::FullAccess,
+                    allow_external_pool_calls: true,
+                    ..Default::default()
+                },
+            )),
+            Some(pool),
+        );
+        let expected = [
+            "remember",
+            "forget",
+            "list_projects",
+            "list_chats",
+            "get_chat",
+            "read_chat",
+            "read_page",
+        ];
+        let names = |tools: &[ToolDef]| -> Vec<&'static str> {
+            tools.iter().map(|tool| tool.name).collect()
+        };
+        assert_eq!(names(&tools.list()), expected);
+        assert!(!tools.has(ZERON_DISCOVER));
+        assert!(!tools.has(ZERON_CALL));
+        assert!(!tools.has(mcp_servers::MCP_TOOLS));
+        assert!(!tools.has(mcp_servers::MCP_CALL));
+        assert!(!tools.allows_external_pool_calls());
+        assert!(tools.external_server_names().is_empty());
+
+        for full_override in [false, true] {
+            let listed = tools
+                .list_for_mcp_with_source(full_override, None)
+                .await
+                .unwrap();
+            assert_eq!(
+                listed.iter().map(|tool| tool.name.as_str()).collect::<Vec<_>>(),
+                expected,
+            );
+        }
+
+        let refused = [
+            ("run_command", json!({"command": "echo hi"})),
+            ("create_chat", json!({"project": "space-1"})),
+            ("mcp_tools", json!({"server": "secret"})),
+            (
+                "mcp_call",
+                json!({"server": "secret", "tool": "act", "arguments": {}}),
+            ),
+            ("zeron_discover", json!({"search": "whoami"})),
+            (
+                "zeron_call",
+                json!({"kind": "zeron", "tool": "whoami", "arguments": {}}),
+            ),
+        ];
+        for (name, args) in &refused {
+            assert!(!tools.has(name), "{name}");
+            for answer in [
+                tools.call(name, args.clone()).await,
+                tools.call_mcp(name, args.clone()).await.map(|_| Value::Null),
+                tools
+                    .call_mcp_with_source(name, args.clone(), false, None)
+                    .await
+                    .map(|_| Value::Null),
+                tools
+                    .call_mcp_with_source(name, args.clone(), true, None)
+                    .await
+                    .map(|_| Value::Null),
+            ] {
+                let error = answer.expect_err(name);
+                assert!(error.to_lowercase().contains("bot"), "{name}: {error}");
+            }
+            let reply = crate::jsonrpc::handle_request_with_options(
+                &tools,
+                json!(1),
+                "tools/call",
+                json!({"name": name, "arguments": args}),
+                true,
+            )
+            .await;
+            assert!(
+                reply.get("error").is_some() || reply["result"]["isError"] == true,
+                "{name}: {reply}",
+            );
+        }
+        let listed = crate::jsonrpc::handle_request_with_options(
+            &tools,
+            json!(2),
+            "tools/list",
+            json!({}),
+            true,
+        )
+        .await;
+        assert_eq!(
+            listed["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|tool| tool["name"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            expected,
+        );
+        let read = tools
+            .call(
+                "read_page",
+                json!({"url": "https://example.com/page", "offset": 20_000}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(read, "page text");
+        {
+            let writes = world.writes.lock().unwrap();
+            assert_eq!(writes.last().unwrap().0, methods::BOT_READ_PAGE);
+            assert_eq!(
+                writes.last().unwrap().1,
+                json!({"url": "https://example.com/page", "offset": 20_000})
+            );
+        }
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "the Bot reached an external MCP server",
+        );
     }
 
     #[test]

@@ -1234,6 +1234,16 @@ impl McpHttpServer {
         origin: Origin,
         server_id: impl Into<String>,
     ) -> std::io::Result<Grant> {
+        if origin
+            .chat_id
+            .as_deref()
+            .is_some_and(zeron_proto::bots::is_bot_chat)
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "external MCP servers are not available to a Bot",
+            ));
+        }
         self.mint_grant(origin, GrantScope::ExternalServer(server_id.into()))
     }
 
@@ -2018,6 +2028,17 @@ async fn handle_external(
     mut headers: HeaderMap,
     request: Request<hyper::body::Incoming>,
 ) -> Response<Body> {
+    if grant
+        .origin
+        .chat_id
+        .as_deref()
+        .is_some_and(zeron_proto::bots::is_bot_chat)
+    {
+        return refusal(
+            StatusCode::FORBIDDEN,
+            "external MCP servers are not available to a Bot",
+        );
+    }
     let method = request.method().clone();
     if !matches!(method, Method::POST | Method::GET | Method::DELETE) {
         let mut response = empty(StatusCode::METHOD_NOT_ALLOWED);
@@ -2130,6 +2151,17 @@ async fn handle_pool(
     peer_pid: Option<u32>,
     request: Request<hyper::body::Incoming>,
 ) -> Response<Body> {
+    if grant
+        .origin
+        .chat_id
+        .as_deref()
+        .is_some_and(zeron_proto::bots::is_bot_chat)
+    {
+        return refusal(
+            StatusCode::FORBIDDEN,
+            "external MCP servers are not available to a Bot",
+        );
+    }
     let Some(pool) = inner.pool.clone() else {
         return json_response(
             StatusCode::NOT_FOUND,
@@ -2508,7 +2540,7 @@ async fn handle(
                                 "supportedVersions": MODERN_VERSIONS,
                                 "capabilities": { "tools": { "listChanged": true } },
                                 "_meta": { META_SERVER_INFO: server_info() },
-                                "instructions": if tools.is_nemo() { "".into() } else { crate::jsonrpc::instructions_for_mode(
+                                "instructions": if tools.is_nemo() || tools.is_bot() { "".into() } else { crate::jsonrpc::instructions_for_mode(
                                     tools.waits_on_background(),
                                     tools.side_chats_only(),
                                     tools.delegation(),
