@@ -516,6 +516,13 @@ impl ChatDocHandle {
                 continue;
             }
             for part in &entry.parts {
+                // A question can still be answered, as a new turn. An approval can't: what asked for it is gone.
+                if let MessagePart::Input { request_id, questions, resolved: false, .. } = part
+                    && zeron_proto::is_approval(questions)
+                {
+                    let cancelled = crate::sessions::by_helm(zeron_proto::AskState::Cancelled);
+                    chips_changed |= self.doc.resolve_input(request_id, &[], cancelled)?;
+                }
                 if let MessagePart::Tool {
                     id,
                     subagent_status: Some(SubagentStatus::Running),
@@ -2728,8 +2735,10 @@ impl DocHost {
             SessionCommandPayload::RespondInput {
                 request_id,
                 answers,
+                by,
             } => {
-                if sessions.respond_input(chat_id, request_id, answers.clone())? {
+                let by = by.unwrap_or(zeron_proto::AnsweredBy::Person);
+                if sessions.respond_input(chat_id, request_id, answers.clone(), by)? {
                     return Ok((SessionCommandStatus::Applied, None));
                 }
                 let questions = handle.doc.read_entries_shared().ok().and_then(|entries| {
@@ -2755,8 +2764,22 @@ impl DocHost {
                         Some("no pending input request".into()),
                     ));
                 };
+                if zeron_proto::is_approval(&questions) {
+                    let cancelled = crate::sessions::by_helm(zeron_proto::AskState::Cancelled);
+                    handle.doc.resolve_input(request_id, &[], cancelled)?;
+                    handle.publish_messages();
+                    return Ok((
+                        SessionCommandStatus::Rejected,
+                        Some("this request was cancelled when its turn stopped".into()),
+                    ));
+                }
+                let outcome = zeron_proto::AskOutcome {
+                    state: zeron_proto::ask_state(&questions, answers),
+                    by,
+                    at: now_ms(),
+                };
                 if answers.is_empty() {
-                    handle.doc.resolve_input(request_id, answers)?;
+                    handle.doc.resolve_input(request_id, answers, outcome)?;
                     return Ok((
                         SessionCommandStatus::Applied,
                         Some("closed unanswered".into()),
@@ -2774,7 +2797,7 @@ impl DocHost {
                 request.prompt = respond_input_prompt(&questions, answers);
                 request.resume = None;
                 request.attachments = Vec::new();
-                if let Err(err) = handle.doc.resolve_input(request_id, answers) {
+                if let Err(err) = handle.doc.resolve_input(request_id, answers, outcome) {
                     tracing::warn!(chat = %chat_id, request = %request_id, error = %err,
                         "orphaned input resolve failed");
                 }

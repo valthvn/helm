@@ -748,7 +748,7 @@
       "next": "下一步",
       "submit": "提交",
       "deny": "拒绝",
-      "always_allow": "始终允许",
+      "always_allow": "在此任务中允许",
       "allow": "允许",
       "listening": "正在听取",
       "placeholder": {

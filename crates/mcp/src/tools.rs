@@ -2223,6 +2223,7 @@ impl Tools {
             .queue_command(
                 &chat.id,
                 &SessionCommandPayload::RespondInput {
+                    by: None,
                     request_id: request_id.clone(),
                     answers,
                 },

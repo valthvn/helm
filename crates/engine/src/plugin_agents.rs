@@ -149,7 +149,7 @@ impl AgentHost for EngineAgentHost {
         if crate::delegation::is_leave(&self.doc_host, chat, request) {
             return Err("That chat asks the person's leave for this: only they can give it".into());
         }
-        let payload = SessionCommandPayload::RespondInput { request_id: request.to_owned(), answers };
+        let payload = SessionCommandPayload::RespondInput { request_id: request.to_owned(), answers, by: Some(zeron_proto::AnsweredBy::Agent) };
         self.doc_host.queue_command(chat, payload).map_err(|e| e.to_string())
     }
 

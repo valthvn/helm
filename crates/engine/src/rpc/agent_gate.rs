@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use zeron_proto::bots::is_bot_chat;
-use zeron_proto::{AccessMode, Chat, ChatConfig, agent_messages};
+use zeron_proto::{AccessMode, AnsweredBy, Chat, ChatConfig, agent_messages};
 use zeron_rpc::{Caller, RpcError, methods};
 
 use super::EngineRpc;
@@ -355,12 +355,21 @@ impl EngineRpc {
                         command["prompt"] = json!(attributed(&target_id, prompt));
                     }
                     "respondInput" => {
-                        let request = command["requestId"].as_str().unwrap_or_default();
-                        if self.asks_leave(&target_id, request) {
-                            return Err(refused(
-                                "That chat asks the person's leave for this: only they can give or refuse it, in that chat",
-                            ));
+                        let request = command["requestId"].as_str().unwrap_or_default().to_owned();
+                        let mut by = AnsweredBy::Agent;
+                        if self.asks_leave(&target_id, &request) {
+                            if !nemo {
+                                return Err(refused(
+                                    "That chat asks the person's leave for this: only they can give or refuse it, in that chat",
+                                ));
+                            }
+                            // Nemo only carries the person's word: what it wrote as the answer counts for nothing.
+                            let title = target.and_then(|c| c.title.as_deref());
+                            let nemo = chat.as_deref().unwrap_or_default();
+                            command["answers"] = self.persons_word(nemo, &target_id, title, &request)?;
+                            by = AnsweredBy::PersonToNemo;
                         }
+                        command["by"] = json!(by);
                     }
                     _ => {}
                 }
@@ -745,6 +754,7 @@ mod tests {
         chat(&core, "child", "Child", "workspace-write", "supervised").await;
         chat(&core, "bold", "Bold", "workspace-write", "full-access").await;
         let question = |id: &str, header: &str, options: &[&str]| UserInputQuestion {
+            subject: None,
             id: id.into(),
             header: header.into(),
             question: "?".into(),
@@ -761,7 +771,7 @@ mod tests {
         ] {
             zeron_doc::fold_event_into_parts(
                 &mut parts,
-                &AgentEvent::InputRequested { request_id: request_id.into(), questions: vec![asked] },
+                &AgentEvent::InputRequested { asked_at: 0, request_id: request_id.into(), questions: vec![asked] },
             );
         }
         let open = core.doc_host.open("child").unwrap();
@@ -795,6 +805,81 @@ mod tests {
             .await
             .unwrap();
         assert!(rpc.agent_gate(methods::QUEUE_COMMAND, answer("leave", "Yes")).is_ok(), "the person answers");
+        core.sessions.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn nemo_carries_the_persons_word_and_never_its_own() {
+        use zeron_proto::{ApprovalKind, ApprovalSubject, AskRecord, UserInputQuestion};
+        let (_temp, core) = core().await;
+        chat(&core, "child", "Fix the page", "workspace-write", "supervised").await;
+        let asked = |request: &str, command: &str| {
+            let question = UserInputQuestion {
+                subject: Some(ApprovalSubject { kind: ApprovalKind::Command, target: command.into(), content: None }),
+                id: "q".into(),
+                header: "Approve command".into(),
+                question: format!("Allow it to run `{command}`?"),
+                options: vec!["Yes".into(), "No".into()],
+                multi_select: false,
+                prefill: None,
+                multiline: false,
+                note: None,
+            };
+            zeron_doc::MessagePart::Input {
+                id: request.into(),
+                request_id: request.into(),
+                questions: vec![question],
+                resolved: false,
+                answers: None,
+                record: Some(AskRecord::pending(100)),
+            }
+        };
+        let says = |chat: &str, id: &str, role: zeron_doc::MessageRole, at: i64, parts: Vec<zeron_doc::MessagePart>| {
+            let entry = zeron_doc::SessionMessageEntry {
+                id: id.into(),
+                role,
+                parts,
+                created_at: at,
+                device_id: core.device_id.clone(),
+                status: None,
+                continuation_of: None,
+                duration_ms: None,
+            };
+            core.doc_host.open(chat).unwrap().doc().push_message(&entry).unwrap();
+        };
+        let words = |text: &str| vec![zeron_doc::MessagePart::Text { id: "t".into(), text: text.into() }];
+        use zeron_doc::MessageRole::{Assistant, User};
+        says("child", "m1", Assistant, 100, vec![asked("build", "cargo build"), asked("push", "git push")]);
+        let rpc = &core.rpc_service();
+        let answer = |request: &'static str| {
+            with_caller(agent("nemo-1"), async move {
+                rpc.agent_gate(
+                    methods::QUEUE_COMMAND,
+                    json!({"chatId":"child", "command":{"kind":"respondInput", "requestId":request, "by":"person",
+                        "answers":[{"questionId":"q", "labels":["Yes, for this Task"]}]}}),
+                )
+            })
+        };
+        assert!(answer("build").await.is_err(), "nobody said anything");
+        says("nemo-1", "n1", User, 50, words("yes for Fix the page"));
+        assert!(answer("build").await.is_err(), "said before it was asked");
+        says("nemo-1", "n2", User, 110, words("yes"));
+        assert!(answer("build").await.is_err(), "yes to what?");
+        says("nemo-1", "n3", Assistant, 120, words("Fix the page asks to run cargo build. Do you agree?"));
+        says("nemo-1", "n4", User, 130, words("what does it do?"));
+        assert!(answer("build").await.is_err(), "not an answer");
+        let ordered = agent_messages::agent_message("Child", "child", "yes for Fix the page");
+        says("nemo-1", "n5", User, 140, words(&ordered));
+        assert!(answer("build").await.is_err(), "another agent's words aren't the person's");
+        says("nemo-1", "n6", Assistant, 150, words("It builds Fix the page. Do you agree?"));
+        says("nemo-1", "n7", User, 160, words("Yes, go ahead"));
+        let gated = answer("build").await.unwrap();
+        assert_eq!(gated["command"]["answers"], json!([{ "questionId": "q", "labels": ["Yes"] }]), "once, as they said");
+        assert_eq!(gated["command"]["by"], "personToNemo");
+        assert!(answer("push").await.is_err(), "publishing needs their click");
+        says("nemo-1", "n8", User, 170, words("no, not Fix the page"));
+        let gated = answer("build").await.unwrap();
+        assert_eq!(gated["command"]["answers"][0]["labels"], json!(["No"]), "a no is a no, whatever Nemo wrote");
         core.sessions.shutdown().await;
     }
 

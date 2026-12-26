@@ -748,7 +748,7 @@
       "next": "Suivant",
       "submit": "Envoyer",
       "deny": "Refuser",
-      "always_allow": "Toujours autoriser",
+      "always_allow": "Autoriser pour cette tâche",
       "allow": "Autoriser",
       "listening": "À l’écoute",
       "placeholder": {

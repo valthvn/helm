@@ -1550,6 +1550,7 @@ impl Harness for EchoAnswerHarness {
         let (tx, rx) = tokio::sync::mpsc::channel::<Result<AgentEvent, HarnessError>>(16);
         tokio::spawn(async move {
             let answers = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                subject: None,
                 note: None,
                 id: "q1".into(),
                 header: "Pick".into(),
@@ -1634,6 +1635,7 @@ async fn closing_a_question_unanswered_declines_and_records_it() {
         handle.doc(),
         "cmd-close",
         SessionCommandPayload::RespondInput {
+            by: None,
             request_id,
             answers: vec![],
         },
@@ -1678,9 +1680,11 @@ async fn closing_a_dead_runs_question_records_it_without_a_new_turn() {
             id: "old-assistant".into(),
             role: MessageRole::Assistant,
             parts: vec![MessagePart::Input {
+                record: None,
                 id: "req-dead".into(),
                 request_id: "req-dead".into(),
                 questions: vec![zeron_proto::UserInputQuestion {
+                    subject: None,
                     note: None,
                     id: "q1".into(),
                     header: "Pick".into(),
@@ -1704,6 +1708,7 @@ async fn closing_a_dead_runs_question_records_it_without_a_new_turn() {
         handle.doc(),
         "cmd-close-dead",
         SessionCommandPayload::RespondInput {
+            by: None,
             request_id: "req-dead".into(),
             answers: vec![],
         },
@@ -1782,6 +1787,7 @@ async fn respond_input_resolves_pending_question() {
         handle.doc(),
         "cmd-answer-1",
         SessionCommandPayload::RespondInput {
+            by: None,
             request_id,
             answers: vec![zeron_proto::UserInputAnswer {
                 question_id: "q1".into(),
@@ -1851,6 +1857,7 @@ async fn wrong_id_respond_is_rejected_and_correct_answer_still_resumes() {
             let (tx, rx) = tokio::sync::mpsc::channel::<Result<AgentEvent, HarnessError>>(16);
             tokio::spawn(async move {
                 let answers = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                    subject: None,
                     note: None,
                     id: "q1".into(),
                     header: "Pick".into(),
@@ -1921,6 +1928,7 @@ async fn wrong_id_respond_is_rejected_and_correct_answer_still_resumes() {
         handle.doc(),
         "cmd-answer-bogus",
         SessionCommandPayload::RespondInput {
+            by: None,
             request_id: "bogus-id".into(),
             answers: vec![zeron_proto::UserInputAnswer {
                 question_id: "q1".into(),
@@ -1965,6 +1973,7 @@ async fn wrong_id_respond_is_rejected_and_correct_answer_still_resumes() {
         handle.doc(),
         "cmd-answer-right",
         SessionCommandPayload::RespondInput {
+            by: None,
             request_id,
             answers: vec![zeron_proto::UserInputAnswer {
                 question_id: "q1".into(),
@@ -2032,6 +2041,7 @@ async fn interrupt_unblocks_a_run_awaiting_input() {
                 let interrupt = controls.interrupt.clone();
                 tokio::spawn(async move {
                     let _ = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                        subject: None,
                         note: None,
                         id: "q1".into(),
                         header: "Pick".into(),
@@ -2170,6 +2180,7 @@ async fn harness_emitted_input_twin_is_dropped_and_answer_resumes() {
             let (tx, rx) = tokio::sync::mpsc::channel::<Result<AgentEvent, HarnessError>>(16);
             tokio::spawn(async move {
                 let question = zeron_proto::UserInputQuestion {
+                    subject: None,
                     note: None,
                     id: "q1".into(),
                     header: "Pick".into(),
@@ -2181,6 +2192,7 @@ async fn harness_emitted_input_twin_is_dropped_and_answer_resumes() {
                 };
                 let _ = tx
                     .send(Ok(AgentEvent::InputRequested {
+                        asked_at: 0,
                         request_id: "claude-ctrl-1".into(),
                         questions: vec![question.clone()],
                     }))
@@ -2274,6 +2286,7 @@ async fn harness_emitted_input_twin_is_dropped_and_answer_resumes() {
         handle.doc(),
         "cmd-answer-twin",
         SessionCommandPayload::RespondInput {
+            by: None,
             request_id,
             answers: vec![zeron_proto::UserInputAnswer {
                 question_id: "q1".into(),
@@ -3880,5 +3893,215 @@ async fn a_commands_whole_output_is_read_from_its_hosts_journal() {
         let error = diff(tool).await.expect_err(tool).to_string();
         assert!(error.contains("tool_diff.unavailable"), "{tool}: {error}");
     }
+    core.shutdown().await;
+}
+
+fn leave_question(command: &str) -> zeron_proto::UserInputQuestion {
+    zeron_proto::UserInputQuestion {
+        subject: Some(zeron_proto::ApprovalSubject {
+            kind: zeron_proto::ApprovalKind::Command,
+            target: command.into(),
+            content: None,
+        }),
+        note: None,
+        id: "q".into(),
+        header: "Approve command".into(),
+        question: format!("Allow the agent to run `{command}`?"),
+        options: vec!["Yes".into(), "No".into()],
+        prefill: None,
+        multiline: false,
+        multi_select: false,
+    }
+}
+
+/// Asks leave for each word of its prompt, one after the other, and says what it heard.
+struct LeaveHarness;
+#[async_trait]
+impl Harness for LeaveHarness {
+    fn id(&self) -> HarnessId {
+        HarnessId::Mock
+    }
+    fn display_name(&self) -> &str {
+        "Asking leave"
+    }
+    fn supports_steering(&self) -> bool {
+        false
+    }
+    fn steering_mode(&self) -> SteeringMode {
+        SteeringMode::TurnBoundary
+    }
+    fn reasoning_levels(&self) -> &[ReasoningLevel] {
+        &[]
+    }
+    async fn models(&self) -> Result<Vec<Model>, HarnessError> {
+        Ok(vec![])
+    }
+    async fn run(
+        &self,
+        request: RunRequest,
+        controls: RunControls,
+    ) -> Result<BoxStream<'static, Result<AgentEvent, HarnessError>>, HarnessError> {
+        let (tx, rx) = tokio::sync::mpsc::channel::<Result<AgentEvent, HarnessError>>(16);
+        tokio::spawn(async move {
+            let mut heard = Vec::new();
+            for command in request.prompt.split_whitespace() {
+                let answers = (controls.request_input)(vec![leave_question(command)]).await.unwrap_or_default();
+                heard.push(answers.first().and_then(|a| a.labels.first().cloned()).unwrap_or_else(|| "nobody".into()));
+            }
+            let _ = tx.send(Ok(AgentEvent::TextDelta { text: format!("heard {}", heard.join(" ")) })).await;
+            let _ = tx.send(Ok(done(DoneStatus::Completed))).await;
+        });
+        Ok(futures::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|event| (event, rx)) }).boxed())
+    }
+}
+
+type Asked = (String, String, Option<zeron_proto::AskRecord>);
+
+/// Every request in the chat, oldest first: its id, what it is about and its record.
+fn all_asked(core: &EngineCore) -> Vec<Asked> {
+    let parts = entries_now(core).into_iter().flat_map(|e| e.parts);
+    parts
+        .filter_map(|part| match part {
+            MessagePart::Input { request_id, questions, record, .. } => {
+                Some((request_id, questions[0].subject.clone().map(|s| s.target).unwrap_or_default(), record))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn said(core: &EngineCore, words: &str) -> bool {
+    entries_now(core)
+        .iter()
+        .any(|e| e.parts.iter().any(|p| matches!(p, MessagePart::Text { text, .. } if text == words)))
+}
+
+fn run_words(core: &EngineCore, message: &str, words: &str) {
+    let handle = core.doc_host.open(CHAT).unwrap();
+    queue_as_viewer(
+        handle.doc(),
+        &format!("cmd-{message}"),
+        SessionCommandPayload::Run { request: run_request(words), message_id: message.into() },
+    );
+}
+
+async fn answer_open(core: &EngineCore, target: &str, label: &str) {
+    let open = || {
+        all_asked(core).into_iter().find(|(_, about, record)| {
+            about == target && record.as_ref().is_some_and(|r| r.state == zeron_proto::AskState::Pending)
+        })
+    };
+    wait_for(|| open().is_some(), target).await;
+    let request_id = open().unwrap().0;
+    let handle = core.doc_host.open(CHAT).unwrap();
+    queue_as_viewer(
+        handle.doc(),
+        &format!("answer-{request_id}"),
+        SessionCommandPayload::RespondInput {
+            by: None,
+            answers: vec![zeron_proto::UserInputAnswer { question_id: "q".into(), labels: vec![label.into()] }],
+            request_id,
+        },
+    );
+}
+
+#[tokio::test]
+async fn what_is_allowed_for_a_task_isnt_asked_again_and_the_rest_is() {
+    use zeron_proto::{ALLOW_FOR_TASK, AnsweredBy, AskState};
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), Arc::new(LeaveHarness));
+    run_words(&core, "m-1", "build build test");
+    answer_open(&core, "build", ALLOW_FOR_TASK).await;
+    answer_open(&core, "test", "Yes").await;
+    wait_for(|| said(&core, "heard Yes Yes Yes"), "the first turn").await;
+    let states: Vec<_> = all_asked(&core)
+        .into_iter()
+        .map(|(_, about, record)| (about, record.map(|r| (r.state, r.by))))
+        .collect();
+    assert_eq!(
+        states,
+        [
+            ("build".to_owned(), Some((AskState::AcceptedForTask, Some(AnsweredBy::Person)))),
+            ("test".to_owned(), Some((AskState::Accepted, Some(AnsweredBy::Person)))),
+        ]
+    );
+    wait_for(
+        || core.sessions.session_status(CHAT).map(|s| s.status) == Some(SessionStatus::Idle),
+        "session to settle idle",
+    )
+    .await;
+
+    run_words(&core, "m-2", "test build");
+    answer_open(&core, "test", "No").await;
+    wait_for(|| said(&core, "heard No Yes"), "the second turn").await;
+    assert_eq!(all_asked(&core).len(), 3, "only what wasn't allowed for the Task is asked again");
+    core.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_request_nobody_answers_is_refused_and_the_turn_goes_on() {
+    use zeron_proto::{AnsweredBy, AskState};
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), Arc::new(LeaveHarness));
+    core.sessions.set_patience(Duration::from_millis(100));
+    run_words(&core, "m-1", "build test");
+    wait_for(|| said(&core, "heard nobody nobody"), "the turn to go on").await;
+    let asked = all_asked(&core);
+    assert_eq!(asked.len(), 2);
+    for (_, about, record) in asked {
+        let record = record.unwrap();
+        assert_eq!((record.state, record.by), (AskState::Expired, Some(AnsweredBy::Helm)), "{about}");
+        assert!(record.at.is_some_and(|at| at >= record.asked_at));
+    }
+    core.shutdown().await;
+}
+
+#[tokio::test]
+async fn an_approval_whose_turn_is_gone_is_cancelled_not_answered() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = assemble(dir.path(), Arc::new(LeaveHarness));
+    let handle = core.doc_host.open(CHAT).unwrap();
+    let left = |id: &str, request: &str| SessionMessageEntry {
+        id: id.into(),
+        role: MessageRole::Assistant,
+        parts: vec![MessagePart::Input {
+            record: Some(zeron_proto::AskRecord::pending(1)),
+            id: request.into(),
+            request_id: request.into(),
+            questions: vec![leave_question("build")],
+            resolved: false,
+            answers: None,
+        }],
+        created_at: 1,
+        device_id: core.device_id.clone(),
+        status: Some(MessageStatus::Complete),
+        continuation_of: None,
+        duration_ms: None,
+    };
+    let state = |request: &str| {
+        let found = all_asked(&core).into_iter().find(|(id, ..)| id == request);
+        found.and_then(|(_, _, record)| record).map(|r| r.state)
+    };
+    handle.doc().push_message(&left("old-1", "late")).unwrap();
+    queue_as_viewer(
+        handle.doc(),
+        "cmd-late",
+        SessionCommandPayload::RespondInput {
+            by: None,
+            request_id: "late".into(),
+            answers: vec![zeron_proto::UserInputAnswer { question_id: "q".into(), labels: vec!["Yes".into()] }],
+        },
+    );
+    wait_for(
+        || command_status(&core, "cmd-late").is_some_and(|(status, _)| status == SessionCommandStatus::Rejected),
+        "the late answer to be turned down",
+    )
+    .await;
+    assert_eq!(state("late"), Some(zeron_proto::AskState::Cancelled));
+
+    handle.doc().push_message(&left("old-2", "restart")).unwrap();
+    handle.mark_abandoned_streams("Helm restarted").unwrap();
+    assert_eq!(state("restart"), Some(zeron_proto::AskState::Cancelled));
+    assert_eq!(entries(&core).len(), 2, "neither starts a turn");
     core.shutdown().await;
 }

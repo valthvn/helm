@@ -10,6 +10,7 @@ use zeron_store::DocsStore;
 
 pub mod acp_registry;
 pub mod agent_accounts;
+mod asks;
 pub mod bots;
 
 pub fn build_id() -> &'static str {

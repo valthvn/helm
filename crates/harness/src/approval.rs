@@ -1,4 +1,4 @@
-use zeron_proto::{AccessMode, UserInputAnswer, UserInputQuestion};
+use zeron_proto::{AccessMode, ApprovalKind, ApprovalSubject, UserInputAnswer, UserInputQuestion};
 
 pub const ALLOW: &str = "Yes";
 pub const DENY: &str = "No";
@@ -22,6 +22,7 @@ pub fn allowed_without_asking(access: AccessMode, action: Action) -> bool {
 
 pub fn question(header: impl Into<String>, question: impl Into<String>) -> UserInputQuestion {
     UserInputQuestion {
+        subject: None,
         note: None,
         id: uuid::Uuid::new_v4().to_string(),
         header: header.into(),
@@ -39,27 +40,63 @@ pub fn approved(question: &UserInputQuestion, answers: &[UserInputAnswer]) -> bo
     })
 }
 
+fn about(mut question: UserInputQuestion, kind: ApprovalKind, target: &str) -> UserInputQuestion {
+    question.subject = (!target.is_empty()).then(|| ApprovalSubject { kind, target: target.to_owned(), content: None });
+    question
+}
+
+/// Why a request came back without a yes, in words for the agent.
+pub fn denial(answers: &[UserInputAnswer]) -> &'static str {
+    if answers.is_empty() {
+        "Nobody was there to allow this, so Helm refused it. It isn't the person's own answer. Don't look for another way: \
+         do what you still can, then say what you needed."
+    } else {
+        "The user did not allow this."
+    }
+}
+
+/// Something that leaves the computer or can't be taken back, for an agent acting through a connected service: always
+/// put to the person, with exactly who it goes to and what it says.
+pub fn act(agent: &str, kind: ApprovalKind, target: &str, content: &str) -> UserInputQuestion {
+    let verb = match kind {
+        ApprovalKind::Publish => "publish to",
+        ApprovalKind::Delete => "delete",
+        ApprovalKind::Pay => "pay",
+        _ => "send to",
+    };
+    let shown = if content.is_empty() { String::new() } else { format!("\n\n{content}\n\n") };
+    let mut asked = question("Approve action", format!("{agent} wants to {verb} {target}. {shown}Allow it?"));
+    asked.subject = Some(ApprovalSubject {
+        kind,
+        target: target.to_owned(),
+        content: (!content.is_empty()).then(|| content.to_owned()),
+    });
+    asked
+}
+
 pub fn command(agent: &str, command: &str) -> UserInputQuestion {
     let command = command.trim();
-    question(
+    let asked = question(
         "Approve command",
         if command.is_empty() {
             format!("{agent} wants to run a command. Allow it?")
         } else {
             format!("{agent} wants to run `{command}`. Allow it?")
         },
-    )
+    );
+    about(asked, ApprovalKind::Command, command)
 }
 
 pub fn edit(agent: &str, paths: &[&str]) -> UserInputQuestion {
-    question(
+    let asked = question(
         "Approve file change",
         if paths.is_empty() {
             format!("{agent} wants to modify files. Allow it?")
         } else {
             format!("{agent} wants to modify {}. Allow it?", paths.join(", "))
         },
-    )
+    );
+    about(asked, ApprovalKind::Edit, &paths.join(", "))
 }
 
 pub fn tool(agent: &str, tool: &str, detail: Option<&str>) -> UserInputQuestion {
@@ -101,5 +138,29 @@ mod tests {
         assert!(!approved(&q, &answer(&["No"])));
         assert!(!approved(&q, &answer(&["sure, go ahead"])));
         assert!(!approved(&q, &[]));
+    }
+
+    #[test]
+    fn a_request_says_what_it_is_about_or_isnt_for_the_whole_task() {
+        use zeron_proto::{ALLOW_FOR_TASK, AskState, ask_state, is_approval, needs_click};
+        let answer = |q: &UserInputQuestion, label: &str| {
+            vec![UserInputAnswer { question_id: q.id.clone(), labels: vec![label.into()] }]
+        };
+        let test = command("Codex", " cargo test ");
+        assert_eq!(test.subject.as_ref().unwrap().target, "cargo test");
+        for q in [test.clone(), edit("Codex", &["a.rs"])] {
+            assert_eq!(ask_state(&[q.clone()], &answer(&q, ALLOW_FOR_TASK)), AskState::AcceptedForTask);
+            assert!(!needs_click(&[q]));
+        }
+        let mail = act("Scout", ApprovalKind::Send, "ana@example.com", "Hello");
+        assert!(is_approval(&[mail.clone()]));
+        assert!(mail.question.contains("ana@example.com") && mail.question.contains("Hello"));
+        for q in [command("Codex", ""), edit("Codex", &[]), tool("Codex", "Fetch", None), mail] {
+            assert_eq!(ask_state(&[q.clone()], &answer(&q, ALLOW_FOR_TASK)), AskState::Refused);
+            assert!(needs_click(&[q]));
+        }
+        for risky in ["git push origin main", "rm -rf build", "cd x && npm publish"] {
+            assert!(needs_click(&[command("Codex", risky)]), "{risky}");
+        }
     }
 }

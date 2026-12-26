@@ -43,5 +43,5 @@ What an **Agent** may do without asking the person: Read only, Supervised, Auto-
 _Avoid_: Sandbox, permission mode, auto-approve
 
 **Approval**:
-The person's answer to an **Agent** that asked before acting. No **Agent** gives one.
+The person's answer to an **Agent** that asked before acting: once, or for the same request again in this **Task**. No **Agent** gives one; **Nemo** may only carry a plain yes or no the person said to it. Left unanswered for 30 minutes, it is a refusal.
 _Avoid_: Permission, confirmation

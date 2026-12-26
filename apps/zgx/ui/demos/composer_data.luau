@@ -282,7 +282,7 @@ function M.long_draft(): string
 		"Dictating, the track unrolls from the microphone to the attach button and the clock turns amber in the last ten seconds.",
 		"Offline is a line above the trays, not a banner: a dot and a sentence.",
 		"The footer still folds a step at a time at narrow widths: Plan goes first, then the mode's name, then the branch.",
-		"An approval is the pill, not a dialog: the command in its own face, Deny · Always allow · Allow on the controls' line.",
+		"An approval is the pill, not a dialog: the command in its own face, Deny · Allow for this Task · Allow on the controls' line.",
 	}
 	for i = 1, 24 do
 		table.insert(lines, `- {seen[(i - 1) % #seen + 1]}`)

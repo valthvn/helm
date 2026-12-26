@@ -748,7 +748,7 @@
       "next": "Next",
       "submit": "Submit",
       "deny": "Deny",
-      "always_allow": "Always allow",
+      "always_allow": "Allow for this Task",
       "allow": "Allow",
       "listening": "Listening",
       "placeholder": {

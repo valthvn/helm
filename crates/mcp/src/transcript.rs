@@ -2,6 +2,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use zeron_doc::{MessagePart, MessageRole, MessageStatus, SessionMessageEntry};
 use zeron_proto::ToolCall;
+use zeron_proto::AskState;
 use zeron_proto::view::{InputOutcome, input_outcome};
 
 #[derive(Debug, Clone, Copy)]
@@ -120,6 +121,7 @@ fn render_one(entry: &SessionMessageEntry, options: RenderOptions) -> RenderedMe
                 questions,
                 resolved,
                 answers,
+                record,
                 ..
             } => {
                 if !*resolved {
@@ -132,7 +134,14 @@ fn render_one(entry: &SessionMessageEntry, options: RenderOptions) -> RenderedMe
                         InputOutcome::Answered(lines) => {
                             tools.extend(lines.iter().map(|line| format!("question: {line}")));
                         }
-                        InputOutcome::Closed(line) => tools.push(format!("question: {line}")),
+                        InputOutcome::Closed(mut line) => {
+                            match record.as_ref().map(|r| r.state) {
+                                Some(AskState::Expired) => line.answer = "Nobody answered in time".into(),
+                                Some(AskState::Cancelled) => line.answer = "Cancelled".into(),
+                                _ => {}
+                            }
+                            tools.push(format!("question: {line}"));
+                        }
                         InputOutcome::Pending | InputOutcome::Unrecorded => {}
                     }
                 }
@@ -273,6 +282,7 @@ mod tests {
                         text: "done".into(),
                     },
                     MessagePart::Input {
+                        record: None,
                         id: "i".into(),
                         request_id: "req-1".into(),
                         questions: vec![],
@@ -301,6 +311,7 @@ mod tests {
     #[test]
     fn answered_questions_join_the_tool_ledger() {
         let question = |id: &str, header: &str| zeron_proto::UserInputQuestion {
+            subject: None,
             note: None,
             id: id.into(),
             header: header.into(),
@@ -312,6 +323,7 @@ mod tests {
         };
         let input =
             |id: &str, answers: Option<Vec<zeron_proto::UserInputAnswer>>| MessagePart::Input {
+                record: None,
                 id: id.into(),
                 request_id: id.into(),
                 questions: vec![question("q", "Recherche")],

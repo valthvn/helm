@@ -498,7 +498,7 @@ return {
 	["ds.composer.next"] = "Next",
 	["ds.composer.submit"] = "Submit",
 	["ds.composer.deny"] = "Deny",
-	["ds.composer.always_allow"] = "Always allow",
+	["ds.composer.always_allow"] = "Allow for this Task",
 	["ds.composer.allow"] = "Allow",
 	["ds.composer.listening"] = "Listening",
 	["ds.composer.placeholder.answer_picked"] = "Type your own answer, or leave this blank to use the selected option",

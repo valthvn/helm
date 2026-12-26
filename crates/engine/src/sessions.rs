@@ -13,8 +13,8 @@ use zeron_harness::{CancellationToken, Harness, RunControls, SteerMessage, TurnC
 use zeron_proto::bots::is_bot_chat;
 use zeron_proto::nemo::is_nemo_chat;
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, RunRequest, Session, SessionStatus, UserInputAnswer,
-    UserInputQuestion,
+    AgentEvent, AnsweredBy, ApprovalSubject, AskOutcome, AskRecord, AskState, DoneStatus, HarnessId, RunRequest,
+    Session, SessionStatus, UserInputAnswer, UserInputQuestion,
 };
 
 use crate::doc_host::{ChatDocHandle, DocHost};
@@ -40,7 +40,17 @@ pub enum SteerOutcome {
 
 struct PendingInput {
     turn_gen: u64,
+    questions: Vec<UserInputQuestion>,
     tx: oneshot::Sender<Vec<UserInputAnswer>>,
+}
+
+fn yes(questions: &[UserInputQuestion]) -> Vec<UserInputAnswer> {
+    let answer = |q: &UserInputQuestion| UserInputAnswer { question_id: q.id.clone(), labels: vec!["Yes".into()] };
+    questions.iter().map(answer).collect()
+}
+
+pub(crate) fn by_helm(state: AskState) -> AskOutcome {
+    AskOutcome { state, by: AnsweredBy::Helm, at: now_ms() }
 }
 
 type PendingInputs = Arc<Mutex<HashMap<String, PendingInput>>>;
@@ -227,6 +237,7 @@ struct RunHandle {
     cancel: watch::Sender<bool>,
     engine_tx: mpsc::UnboundedSender<AgentEvent>,
     pending_inputs: PendingInputs,
+    allowed_for_task: Arc<Mutex<std::collections::HashSet<ApprovalSubject>>>,
     routed_steers: Arc<Mutex<RoutedSteerLedger>>,
     fork_history_sent: Arc<std::sync::atomic::AtomicBool>,
     retiring: Arc<std::sync::atomic::AtomicBool>,
@@ -360,6 +371,7 @@ struct Inner {
     revivals_starting: Mutex<std::collections::HashSet<String>>,
     cancelled_sends: Mutex<HashMap<String, std::collections::HashSet<String>>>,
     user_stops: Mutex<HashMap<String, u64>>,
+    patience: crate::asks::Patience,
     ipc_port: std::sync::atomic::AtomicU16,
     ipc_ready: tokio::sync::Notify,
     ipc_expected: std::sync::atomic::AtomicBool,
@@ -556,6 +568,7 @@ impl SessionsEngine {
                 revivals_starting: Mutex::new(std::collections::HashSet::new()),
                 cancelled_sends: Mutex::new(HashMap::new()),
                 user_stops: Mutex::new(HashMap::new()),
+                patience: Default::default(),
                 ipc_port: std::sync::atomic::AtomicU16::new(0),
                 ipc_expected: std::sync::atomic::AtomicBool::new(
                     IPC_EXPECTED.load(std::sync::atomic::Ordering::Acquire),
@@ -1687,16 +1700,32 @@ impl SessionsEngine {
             turn
         };
 
+        let allowed_for_task = Arc::new(Mutex::new(crate::asks::allowed_for_task(
+            &handle.doc().read_entries_shared().unwrap_or_default(),
+        )));
         let request_input = {
+            let inner = Arc::downgrade(&self.inner);
+            // A Bot that asks anything holds its next Routines back; elsewhere a question can wait for its answer.
+            let bot = is_bot_chat(chat_id);
+            let allowed_for_task = allowed_for_task.clone();
+            let gave_up_in = Arc::new(std::sync::atomic::AtomicU64::new(u64::MAX));
             let pending = pending_inputs.clone();
             let engine_tx = engine_tx.clone();
             let turn_state = turn_state.clone();
             let turn_for_input = turn.clone();
             Box::new(move |questions: Vec<UserInputQuestion>| {
                 let (mut tx, rx) = oneshot::channel();
-                let (answer_tx, answer_rx) = oneshot::channel();
-                let request_id = new_id();
+                let approval = zeron_proto::is_approval(&questions);
+                if approval
+                    && let Some(subject) = &questions[0].subject
+                    && lock(&allowed_for_task).contains(subject)
                 {
+                    let _ = tx.send(yes(&questions));
+                    return rx;
+                }
+                let (answer_tx, mut answer_rx) = oneshot::channel();
+                let request_id = new_id();
+                let turn_gen = {
                     let st = lock(&turn_state);
                     // Prefer the harness's active turn generation when tracked so a question
                     // raised immediately by a preserved post-Stop steer (G+1) before drive_run
@@ -1711,27 +1740,57 @@ impl SessionsEngine {
                         request_id.clone(),
                         PendingInput {
                             turn_gen,
+                            questions: questions.clone(),
                             tx: answer_tx,
                         },
                     );
-                }
+                    turn_gen
+                };
                 let _ = engine_tx.send(AgentEvent::InputRequested {
                     request_id: request_id.clone(),
                     questions,
+                    asked_at: now_ms(),
                 });
                 let pending = pending.clone();
                 let engine_tx = engine_tx.clone();
+                let gave_up_in = gave_up_in.clone();
+                let patience = (approval || bot)
+                    .then(|| inner.upgrade())
+                    .flatten()
+                    .map(|inner| inner.patience.get(gave_up_in.load(std::sync::atomic::Ordering::Relaxed) == turn_gen));
                 tokio::spawn(async move {
-                    tokio::select! {
-                        answer = answer_rx => if let Ok(answer) = answer { let _ = tx.send(answer); },
-                        _ = tx.closed() => {
-                            lock(&pending).remove(&request_id);
-                            let _ = engine_tx.send(AgentEvent::InputResolved {
-                                request_id,
-                                answers: Some(Vec::new()),
-                            });
+                    let nobody_there = async {
+                        match patience {
+                            Some(patience) => tokio::time::sleep(patience).await,
+                            None => std::future::pending().await,
                         }
+                    };
+                    let state = tokio::select! {
+                        answer = &mut answer_rx => {
+                            if let Ok(answer) = answer {
+                                let _ = tx.send(answer);
+                            }
+                            return;
+                        }
+                        _ = tx.closed() => AskState::Cancelled,
+                        _ = nobody_there => AskState::Expired,
+                    };
+                    if lock(&pending).remove(&request_id).is_none() {
+                        // Answered at that very moment.
+                        if let Ok(answer) = answer_rx.await {
+                            let _ = tx.send(answer);
+                        }
+                        return;
                     }
+                    if state == AskState::Expired {
+                        gave_up_in.store(turn_gen, std::sync::atomic::Ordering::Relaxed);
+                        let _ = tx.send(Vec::new());
+                    }
+                    let _ = engine_tx.send(AgentEvent::InputResolved {
+                        request_id,
+                        answers: Some(Vec::new()),
+                        outcome: Some(by_helm(state)),
+                    });
                 });
                 rx
             })
@@ -1809,6 +1868,7 @@ impl SessionsEngine {
                 cancel: cancel_tx,
                 engine_tx,
                 pending_inputs,
+                allowed_for_task,
                 routed_steers: Arc::new(Mutex::new(RoutedSteerLedger::default())),
                 fork_history_sent: fork_history_sent.clone(),
                 retiring: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -2473,22 +2533,37 @@ impl SessionsEngine {
         chat_id: &str,
         request_id: &str,
         answers: Vec<UserInputAnswer>,
+        by: AnsweredBy,
     ) -> Result<bool, EngineError> {
         let target = lock(&self.inner.runs)
             .get(chat_id)
-            .map(|h| (h.pending_inputs.clone(), h.engine_tx.clone()));
-        let Some((pending, engine_tx)) = target else {
+            .map(|h| (h.pending_inputs.clone(), h.engine_tx.clone(), h.allowed_for_task.clone()));
+        let Some((pending, engine_tx, allowed_for_task)) = target else {
             return Ok(false);
         };
         let Some(resolver) = lock(&pending).remove(request_id) else {
             return Ok(false);
         };
-        let _ = resolver.tx.send(answers.clone());
+        let state = zeron_proto::ask_state(&resolver.questions, &answers);
+        if state == AskState::AcceptedForTask
+            && let Some(subject) = resolver.questions.first().and_then(|q| q.subject.clone())
+        {
+            lock(&allowed_for_task).insert(subject);
+        }
+        // An agent only ever hears yes or no: what is allowed for the Task is kept here, the same for every agent.
+        let said = if state == AskState::AcceptedForTask { yes(&resolver.questions) } else { answers.clone() };
+        let _ = resolver.tx.send(said);
         let _ = engine_tx.send(AgentEvent::InputResolved {
             request_id: request_id.to_string(),
             answers: Some(answers),
+            outcome: Some(AskOutcome { state, by, at: now_ms() }),
         });
         Ok(true)
+    }
+
+    /// How long an agent's request waits for the person. For tests.
+    pub fn set_patience(&self, patience: std::time::Duration) {
+        self.inner.patience.set(patience);
     }
 
     pub fn recover_stale(&self) -> Result<usize, EngineError> {
@@ -8026,11 +8101,14 @@ async fn drive_run(
             };
             for part in folded.iter_mut() {
                 if let MessagePart::Input {
-                    resolved, answers, ..
+                    resolved, answers, record, ..
                 } = part
                 {
                     if !*resolved {
                         *answers = Some(Vec::new());
+                        record
+                            .get_or_insert_with(|| AskRecord::pending(0))
+                            .settle(by_helm(AskState::Cancelled));
                     }
                     *resolved = true;
                 }
@@ -9600,10 +9678,12 @@ mod tests {
     #[test]
     fn turn_tail_flags_open_questions_and_finished_turns() {
         let asked = |id: &str| AgentEvent::InputRequested {
+            asked_at: 0,
             request_id: id.into(),
             questions: vec![],
         };
         let answered = |id: &str| AgentEvent::InputResolved {
+            outcome: None,
             request_id: id.into(),
             answers: None,
         };
@@ -10925,6 +11005,7 @@ mod tests {
                 cancel: cancel_tx,
                 engine_tx,
                 pending_inputs: Arc::new(Mutex::new(HashMap::new())),
+                allowed_for_task: Default::default(),
                 routed_steers: ledger.clone(),
                 fork_history_sent: Arc::new(std::sync::atomic::AtomicBool::new(false)),
                 retiring: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -11007,6 +11088,7 @@ mod tests {
                 "req-gen1".into(),
                 PendingInput {
                     turn_gen: 1,
+                    questions: Vec::new(),
                     tx: tx1,
                 },
             );
@@ -11014,6 +11096,7 @@ mod tests {
                 "req-gen2".into(),
                 PendingInput {
                     turn_gen: 2,
+                    questions: Vec::new(),
                     tx: tx2,
                 },
             );
