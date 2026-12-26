@@ -19,6 +19,7 @@ M.TITLE = "Projects"
 search.index(M.ID, ui.t("settings.projects.title"), ui.t("settings.projects.terms"), {
 	{ key = "projects", title = ui.t("settings.projects.yours.label"), terms = ui.t("settings.projects.yours.terms") },
 	{ key = "projects", title = ui.t("settings.projects.rename_one.label"), terms = ui.t("settings.projects.rename_one.terms") },
+	{ key = "projects", title = ui.t("settings.projects.access.label"), terms = ui.t("settings.projects.access.terms") },
 	{ key = "projects", title = ui.t("settings.projects.remove_one.label"), terms = ui.t("settings.projects.remove_one.terms") },
 })
 
@@ -31,6 +32,8 @@ local removing_name = ui.state("settings_project_removing_name", "")
 local said_last = ""
 local removing_open = ui.state("settings_project_removing_open", false)
 local removing_busy = ui.state("settings_project_removing_busy", false)
+
+local LEVELS = { "read_only", "supervised", "edits", "auto", "full" }
 
 local RUNNING: { [string]: boolean } = { working = true, waiting = true, input = true }
 
@@ -352,6 +355,49 @@ local function project_row(_p: Row, _i: number, p: State<Row>): Node
 			face(),
 		}
 	end
+	local function set_level(level: string?)
+		menu_open:set(false)
+		local now = p:peek()
+		local said = false
+		for _, m in now.members or { now } do
+			sessions.set_project_access(m.id, level):after(function() end, function(err: any)
+				if not said then
+					said = true
+					toast.show { title = ui.t("settings.projects.access.couldnt"):get(), body = why(err), tone = "danger" }
+				end
+			end)
+		end
+	end
+	local levels: { [any]: any } = {
+		heading = ui.t("settings.projects.access.heading"),
+		Menu.Row {
+			bare = true,
+			role = "radio",
+			label = locale.s("settings.projects.access.none"),
+			checked = function(): boolean
+				return p:get().access == nil
+			end,
+			on_click = function()
+				set_level(nil)
+			end,
+		},
+	}
+	for _, level in LEVELS do
+		table.insert(
+			levels,
+			Menu.Row {
+				bare = true,
+				role = "radio",
+				label = locale.s(`ds.composer.access.{level}`),
+				checked = function(): boolean
+					return p:get().access == level
+				end,
+				on_click = function()
+					set_level(level)
+				end,
+			}
+		)
+	end
 	local menu = ui.menu(Menu.panel {
 		open = menu_open,
 		anchor = more,
@@ -393,6 +439,8 @@ local function project_row(_p: Row, _i: number, p: State<Row>): Node
 			),
 		},
 		Menu.Rule {},
+		Menu.Group(levels),
+		Menu.Rule {},
 		Menu.Group {
 			Menu.Row {
 				icon = "trash-bin-minimalistic",
@@ -420,6 +468,9 @@ local function project_row(_p: Row, _i: number, p: State<Row>): Node
 					n += all[m.id] or 0
 				end
 				local count = if n == 0 then ui.t("settings.projects.no_sessions"):get() else ui.t("settings.projects.sessions", { n = n }):get()
+				if now.access then
+					count = `{count} · {ui.t(`ds.composer.access.{now.access}`):get()}`
+				end
 				local where = now.path
 				return if where and where ~= "" then `{count} · {where}` else count
 			end,

@@ -100,6 +100,13 @@ pub struct Space {
     pub github_repo: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<SpaceIcon>,
+    /// The level the person gave this copy of the project. Their new Tasks start with it, and Nemo's never go past it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::agent::project_access"
+    )]
+    pub access: Option<crate::AccessMode>,
     pub created_at: DateTime<Utc>,
 }
 

@@ -1510,6 +1510,7 @@ impl Tools {
                 "name": s.display_name(),
                 "path": s.path,
                 "git": s.git_detected,
+                "access": s.access.unwrap_or_default(),
             })).collect::<Vec<_>>()
         }))
     }
@@ -1662,6 +1663,16 @@ impl Tools {
             Some(project) => Some(self.zeron.resolve_project(project).await?),
             None => None,
         };
+        // In its own project a Task has the level the person gave it. Anywhere else, the project's own one holds too.
+        let mut limited_by_project = false;
+        if let Some(space) = &space
+            && own.as_ref().and_then(|own| own.space_id.as_deref()) != Some(space.id.as_str())
+            && let Some(level) = space.access
+            && level.capped_at(ceiling) != ceiling
+        {
+            ceiling = level;
+            limited_by_project = true;
+        }
         let device_id = self.zeron.local_device_id().await?;
         let own_model = own
             .as_ref()
@@ -1731,10 +1742,14 @@ impl Tools {
             None if args.sandbox.as_deref() == Some("read-only") => AccessMode::ReadOnly,
             None => delegation::inherited_access(ceiling, modes),
         };
-        let access = asked_access.capped_at(ceiling);
+        let access = match asked_access.capped_at(ceiling) {
+            access if access == asked_access => access,
+            access => delegation::inherited_access(access, modes),
+        };
         let capped = (access != asked_access).then(|| {
             format!(
-                "This chat runs in {}, so the new chat runs with no more (asked {}).",
+                "{} {}, so the new chat runs with no more (asked {}).",
+                if limited_by_project { "The person set this project to" } else { "This chat runs in" },
                 ceiling.label(),
                 asked_access.label(),
             )
@@ -2512,6 +2527,7 @@ mod tests {
         catalog_error: Option<&'static str>,
         reads: Mutex<Vec<(String, Value)>>,
         stats: Option<Value>,
+        project_access: Option<&'static str>,
     }
 
     fn stream(item: Value) -> RpcReply {
@@ -2546,7 +2562,7 @@ mod tests {
                     "gitDetected": true, "createdAt": "2026-09-01T00:00:00Z"
                 }, {
                     "id": "space-unique", "deviceId": "dev-local", "path": "/repo/unique",
-                    "gitDetected": true, "createdAt": "2026-09-01T00:00:00Z"
+                    "access": self.project_access, "gitDetected": true, "createdAt": "2026-09-01T00:00:00Z"
                 }])),
                 methods::WATCH_CHATS => {
                     let mut chats = json!([
@@ -3764,6 +3780,37 @@ mod tests {
             .find(|(_, w)| w["op"] == "createChat")
             .unwrap();
         assert!(last.1["config"].get("access").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_projects_level_holds_whoever_comes_from_elsewhere() {
+        let world = Arc::new(World {
+            project_access: Some("supervised"),
+            extra_chats: vec![json!({
+                "id": "chat-inside", "deviceId": "dev-local", "title": "Inside",
+                "archived": false, "spaceId": "space-unique",
+                "config": { "harness": "claude-code" }, "createdAt": "2026-09-01T00:00:00Z"
+            })],
+            ..Default::default()
+        });
+        let nemo = tools_from(&world, "nemo-dev-local");
+        let start = |project: &str, access: Option<&str>| {
+            let mut args = json!({ "project": project, "title": "T", "prompt": "Do it" });
+            if let Some(access) = access {
+                args["access"] = json!(access);
+            }
+            args
+        };
+        let usual = nemo.call("start_task", start("space-unique", None)).await.unwrap();
+        assert_eq!(usual["access"], "supervised", "{usual}");
+        assert!(usual["accessCapped"].is_null(), "nothing wider was asked: {usual}");
+        let wider = nemo.call("start_task", start("space-unique", Some("full-access"))).await.unwrap();
+        assert_eq!(wider["access"], "supervised");
+        assert!(wider["accessCapped"].as_str().unwrap().contains("this project"), "{wider}");
+        let elsewhere = nemo.call("start_task", start("space-1", None)).await.unwrap();
+        assert_eq!(elsewhere["access"], "full-access");
+        let own = tools_from(&world, "chat-inside").call("create_chat", json!({})).await.unwrap();
+        assert_eq!(own["access"], "full-access", "the person gave this Task more than its project's usual");
     }
 
     #[tokio::test]

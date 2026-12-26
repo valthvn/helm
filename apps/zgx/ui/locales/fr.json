@@ -1875,7 +1875,14 @@
       "empty_body": "Ajoute un dossier pour y lancer des tâches.",
       "nothing_found": "Aucun projet ne correspond",
       "nothing_found_body": "Essaie un autre nom ou un autre dossier.",
-      "offline_title": "Impossible d’afficher tes projets"
+      "offline_title": "Impossible d’afficher tes projets",
+      "access": {
+        "label": "Niveau d'accès",
+        "terms": "niveau accès permission autorisation surveillé lecture seule complet demander",
+        "heading": "Les nouvelles tâches commencent en",
+        "none": "Dernier niveau choisi",
+        "couldnt": "Impossible de changer le niveau d'accès"
+      }
     },
     "about": {
       "title": "À propos et mises à jour",

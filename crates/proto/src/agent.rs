@@ -436,6 +436,12 @@ impl AccessMode {
     }
 }
 
+/// A project's own level. One this build doesn't know, set by a newer peer, asks before everything.
+pub fn project_access<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<AccessMode>, D::Error> {
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(raw.map(|raw| serde_json::from_value(raw).unwrap_or(AccessMode::Supervised)))
+}
+
 /// How an [`AccessMode`] travels. Older builds require a `sandbox`, which nothing here reads: it never
 /// decided what a run could do. Their `autoApprove` isn't read either, so it can't widen a mode.
 pub(crate) mod access_wire {

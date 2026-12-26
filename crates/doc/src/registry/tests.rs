@@ -282,6 +282,7 @@ fn space(id: &str, device_id: &str, path: &str) -> Space {
         repository_id: None,
         github_repo: None,
         icon: None,
+        access: None,
         created_at: ts(1_500),
     }
 }
@@ -579,6 +580,29 @@ fn a_malformed_space_icon_is_no_icon_not_a_lost_row() {
     assert_eq!(row.icon, None);
     ws.write(KIND_SPACES, "sp-1", OpKind::Update, fields([("icon", json!({ "image": "file:///etc/passwd" }))]));
     assert_eq!(ws.space("sp-1").unwrap().unwrap().icon, None);
+}
+
+#[test]
+fn a_projects_level_is_its_own_copys_and_an_unknown_one_asks() {
+    use zeron_proto::AccessMode;
+    let mut ws = RegistryDoc::new("dev-a");
+    for id in ["sp-1", "sp-2"] {
+        let mut copy = space(id, "dev-a", &format!("/home/u/{id}"));
+        copy.repository_id = Some("commit:abc".into());
+        ws.upsert_space(&copy).unwrap();
+    }
+    let level = |ws: &RegistryDoc, id: &str| ws.space(id).unwrap().expect("the row stays").access;
+    assert_eq!(level(&ws, "sp-1"), None);
+    assert!(ws.set_space_access("sp-1", Some(AccessMode::Supervised)).unwrap());
+    assert_eq!(level(&ws, "sp-1"), Some(AccessMode::Supervised));
+    assert_eq!(level(&ws, "sp-2"), None, "another copy of the repository keeps its own");
+    ws.upsert_space(&space("sp-1", "dev-a", "/home/u/sp-1")).unwrap();
+    assert_eq!(level(&ws, "sp-1"), Some(AccessMode::Supervised), "a rescan keeps it");
+    ws.write(KIND_SPACES, "sp-1", OpKind::Update, fields([("access", json!("from-the-future"))]));
+    assert_eq!(level(&ws, "sp-1"), Some(AccessMode::Supervised));
+    assert!(ws.set_space_access("sp-1", None).unwrap());
+    assert_eq!(level(&ws, "sp-1"), None);
+    assert!(!ws.set_space_access("nope", None).unwrap());
 }
 
 #[test]

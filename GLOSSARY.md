@@ -39,7 +39,7 @@ _Avoid_: Voice session, voice mode
 ### What an agent may do
 
 **Access level**:
-What an **Agent** may do without asking the person: Read only, Supervised, Auto-accept edits, Auto or Full access. A **Task** has exactly one. An **Agent** that can't be held to a level is never run in a wider one.
+What an **Agent** may do without asking the person: Read only, Supervised, Auto-accept edits, Auto or Full access. A **Task** has exactly one. An **Agent** that can't be held to a level is never run in a wider one. A project can have one too: what its new **Tasks** start with, and the widest **Nemo** can give there.
 _Avoid_: Sandbox, permission mode, auto-approve
 
 **Approval**:

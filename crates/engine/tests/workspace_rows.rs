@@ -239,6 +239,18 @@ async fn the_workspace_rows_follow_what_the_interface_asks() {
     );
     assert_eq!(space().icon.and_then(|i| i.emoji).as_deref(), Some("🚀"));
 
+    mutate(serde_json::json!({ "op": "setSpaceAccess", "spaceId": "space-1", "access": "supervised" }))
+        .await
+        .expect("set a project's level");
+    assert_eq!(space().access, Some(zeron_proto::AccessMode::Supervised));
+    for bad in [
+        serde_json::json!({ "op": "setSpaceAccess", "spaceId": "space-1", "access": "everything" }),
+        serde_json::json!({ "op": "setSpaceAccess", "spaceId": "nope", "access": "supervised" }),
+    ] {
+        assert!(mutate(bad).await.is_err());
+    }
+    assert_eq!(space().access, Some(zeron_proto::AccessMode::Supervised));
+
     mutate(serde_json::json!({ "op": "renameDevice", "deviceId": "dev-a", "name": "My laptop" }))
         .await
         .expect("rename device");
@@ -492,6 +504,7 @@ async fn legacy_workspace_doc_migrates_instantly_on_first_boot() {
                 repository_id: None,
                 github_repo: None,
                 icon: None,
+                access: None,
                 created_at: now,
             })
             .unwrap();

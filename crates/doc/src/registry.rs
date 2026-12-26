@@ -723,6 +723,9 @@ impl RegistryDoc {
         if let Some(icon) = &space.icon {
             set.insert("icon".into(), json!(icon));
         }
+        if let Some(access) = space.access {
+            set.insert("access".into(), json!(access));
+        }
         self.write(KIND_SPACES, &space.id.clone(), OpKind::Upsert, set);
         Ok(())
     }
@@ -742,6 +745,16 @@ impl RegistryDoc {
     pub fn set_space_icon(&mut self, space_id: &str, icon: Option<&zeron_proto::SpaceIcon>) -> Result<bool, DocError> {
         let value = icon.map_or(Value::Null, |icon| json!(icon));
         Ok(self.write_look_field(space_id, "icon", value))
+    }
+
+    /// Written on this copy of the project alone: a level given on one device says nothing of another.
+    pub fn set_space_access(&mut self, space_id: &str, access: Option<zeron_proto::AccessMode>) -> Result<bool, DocError> {
+        if !self.row_exists(KIND_SPACES, space_id) {
+            return Ok(false);
+        }
+        let value = access.map_or(Value::Null, |access| json!(access));
+        self.write(KIND_SPACES, space_id, OpKind::Update, fields([("access", value)]));
+        Ok(true)
     }
 
     pub fn set_space_git(

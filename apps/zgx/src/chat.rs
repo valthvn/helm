@@ -2208,8 +2208,19 @@ pub(crate) fn made(params: &Json) {
     CHATS.with(|c| c.made(id, row));
 }
 
+/// The engine's name for the interface's access mode.
+pub(crate) fn access_wire(key: &str) -> &'static str {
+    match key {
+        "full" => "full-access",
+        "edits" => "auto-accept-edits",
+        "auto" => "auto",
+        "read_only" => "read-only",
+        _ => "supervised",
+    }
+}
+
 /// The interface's name for an access mode. One it doesn't know asks before everything, as the engine takes it.
-fn access_key(mode: Option<&str>) -> &'static str {
+pub(crate) fn access_key(mode: Option<&str>) -> &'static str {
     match mode {
         None | Some("full-access") => "full",
         Some("auto-accept-edits") => "edits",

@@ -1131,6 +1131,7 @@
       "key_provider": "提供方",
       "key_body": "{agent} 会用这个密钥调用 {name} 的模型。",
       "key_field": "API 密钥",
+      "key_base_url": "Base URL（可选）",
       "key_kept": "保存在此电脑上 {agent} 的设置中。",
       "key_name_label": "名称",
       "key_name_placeholder": "工作、个人…",
@@ -1138,7 +1139,6 @@
       "rename_title": "重命名 API 密钥",
       "rename_hint": "留空则使用默认名称。",
       "key_name_optional": "名称（可选）",
-      "key_base_url": "Base URL（可选）",
       "experimental": "实验性"
     },
     "command_palette": {
@@ -1875,7 +1875,14 @@
       "empty_body": "添加一个文件夹，即可在其中开始任务。",
       "nothing_found": "没有匹配的项目",
       "nothing_found_body": "试试其他名称或文件夹。",
-      "offline_title": "无法显示你的项目"
+      "offline_title": "无法显示你的项目",
+      "access": {
+        "label": "访问级别",
+        "terms": "访问 级别 权限 监督 只读 完全 询问",
+        "heading": "新任务的初始级别",
+        "none": "上次选择的级别",
+        "couldnt": "无法更改访问级别"
+      }
     },
     "about": {
       "title": "关于与更新",
@@ -3493,7 +3500,6 @@
       "stop": "立即停止"
     }
   },
-  "account": {},
   "plugins": {
     "words": {
       "place": {

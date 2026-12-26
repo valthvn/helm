@@ -957,6 +957,7 @@ mod tests {
             repository_id: None,
             github_repo: None,
             icon: None,
+            access: None,
             created_at: Utc::now(),
         }
     }

@@ -96,3 +96,5 @@ read-only one changes nothing in Helm (ADR 0005).
 
 A child asked for no access mode gets the broadest of its harness's modes no wider than its parent's. A mode asked for
 and not supported is refused.
+A new chat in another project than its creator's, and any of Nemo's, is also held to that project's own level when the
+person gave it one (`Space::access`).

@@ -76,7 +76,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "prompt": { "type": "string", "description": "The whole request for the agent, which hasn't seen this conversation: the goal, what matters to the person, and how to tell it is done." },
                 "agent": { "type": "string", "description": "An agent's id (list_agents). Omit it unless the person asked for one, or its quota matters." },
                 "model": { "type": "string", "description": "Only when the person asked for one." },
-                "access": { "type": "string", "enum": ["read-only", "supervised", "auto-accept-edits", "auto", "full-access"], "description": "What the agent may do without asking the person. Omit it for full access, the usual. read-only: it reads and searches the project, the rest is refused. supervised: it asks before every change and command. auto-accept-edits: it edits the project and asks for the rest. Only when the person wants to be asked; not every agent can." },
+                "access": { "type": "string", "enum": ["read-only", "supervised", "auto-accept-edits", "auto", "full-access"], "description": "What the agent may do without asking the person. Omit it for the project's own level (list_projects), which is also the widest you can give. read-only: it reads and searches the project, the rest is refused. supervised: it asks before every change and command. auto-accept-edits: it edits the project and asks for the rest. Only when the person wants to be asked; not every agent can." },
                 "replaces": { "type": "string", "description": "A task this one takes the place of." },
                 "small": { "type": "string", "enum": SMALL_TASK_TITLES, "description": "For a job of a few minutes with nothing to choose, such as adding a line to a document: it goes to the project's shared task of that name instead of a new one." }
             }, "required": ["project", "title", "prompt"] }),
@@ -445,6 +445,10 @@ impl Tools {
                     })
                 })
                 .filter(|chat| {
+                    let has = chat.config.as_ref().map(|config| config.access).unwrap_or_default();
+                    space.access.is_none_or(|level| has.capped_at(level) == has)
+                })
+                .filter(|chat| {
                     !session_for(&sessions, chat)
                         .is_some_and(|session| session.paused_for_quota())
                 })
@@ -515,6 +519,7 @@ impl Tools {
             "agent": created["harness"],
             "access": created["access"],
             "state": if waits { "waits for the person" } else { "working" },
+            "accessCapped": created["accessCapped"],
             "stopped": replaced,
             "warning": created["warning"],
             "note": if waits { ASKED } else { "Under way. Tell the person in one sentence, then end your turn: you're told when it ends." },

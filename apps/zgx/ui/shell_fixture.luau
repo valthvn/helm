@@ -1360,6 +1360,22 @@ ui.command {
 ui.command { id = "fixture.icons_outdated", title = "Fixture: an engine without project icons", menu = "Fixture", run = function()
 	icons_refused = "outdated"
 end }
+stub.set_project_access = function(id: string, access: string?): any
+	note(`set_project_access:{id}:{access or "none"}`)
+	for _, p in model.projects do
+		if p.id == id then
+			p.access = access
+		end
+	end
+	publish()
+	return {
+		after = function(_, ok: (any) -> (), _fail: any)
+			ui.after(0, function()
+				ok(nil)
+			end)
+		end,
+	}
+end
 stub.set_project_icon = function(id: string, icon: any): any
 	local i = icon or {}
 	if icons_refused then

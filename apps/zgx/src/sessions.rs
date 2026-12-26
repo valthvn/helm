@@ -782,6 +782,19 @@ pub fn install(cx: &mut WindowContext, host: &ScriptHost) {
             }
         }
     });
+    host.async_action("sessions.set_project_access", move |args| {
+        let id = args.field("id").map(text).unwrap_or_default();
+        let access = args.field("access").map(text).filter(|v| !v.is_empty());
+        let params = json!({ "op": "setSpaceAccess", "spaceId": id, "access": access.as_deref().map(crate::chat::access_wire) });
+        let allowed = crate::plugins::preview::refuse("sessions.set_project_access");
+        async move {
+            allowed?;
+            match engine::get().call("Mutate", params).await {
+                Ok(_) => Ok(Value::Nil),
+                Err(error) => Err(fail(&error).to_string()),
+            }
+        }
+    });
     host.async_action("sessions.link", move |id| {
         let id = text(&id);
         async move {
@@ -1183,6 +1196,7 @@ impl Sessions {
                     ("repository", p["repositoryId"].as_str().filter(|r| !r.is_empty()).map_or(Value::Nil, Value::from)),
                     ("created", p["createdAt"].as_str().and_then(unix_seconds).map_or(Value::Nil, |at| Value::from(at as f64))),
                     ("icon", project_icon(&p["icon"])),
+                    ("access", p["access"].as_str().map_or(Value::Nil, |mode| Value::from(crate::chat::access_key(Some(mode))))),
                 ]))
             })
             .collect();

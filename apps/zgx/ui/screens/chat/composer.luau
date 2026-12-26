@@ -208,6 +208,24 @@ local function Composer(props: Props?): Node
 			was:set(id)
 		end
 	end)
+	-- A project's own level is what its new tasks start with. It is never taken for the person's last pick, which comes back with a project that has none.
+	local leveled: string? = nil
+	local function level_key(): (string, string?)
+		local level = sessions.project_access(project:get())
+		return `{project:get() or ""}|{level or ""}`, level
+	end
+	ui.effect(function()
+		if session_id:get() ~= nil then
+			leveled = nil
+			return
+		end
+		local key, level = level_key()
+		if was:get() ~= nil or key == leveled then
+			return
+		end
+		leveled = key
+		access:set(level or defaults:peek().access or "full")
+	end)
 	local plugin_default = ui.shared("plugins.new_chat_model", nil :: any)
 	ui.effect(function()
 		local asked = plugin_default:get()
@@ -276,8 +294,12 @@ local function Composer(props: Props?): Node
 			end
 			local d = table.clone(defaults:peek()) :: any
 			local changed = false
+			local key, level = level_key()
 			for _, k in FIELDS do
 				local v = picked[k]
+				if k == "access" and (level ~= nil or key ~= leveled) then
+					continue
+				end
 				if not equal(d[k], v) then
 					d[k] = v
 					changed = true
