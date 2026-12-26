@@ -751,7 +751,12 @@ impl WorkspaceHost {
     }
 
     pub fn set_chat_config(&self, chat_id: &str, config: &ChatConfig) -> Result<bool, EngineError> {
-        Ok(self.mutate(|doc| doc.set_chat_config(chat_id, config))?)
+        let mut config = config.clone();
+        if zeron_proto::bots::is_bot_chat(chat_id) {
+            (config.sandbox, config.access) = zeron_proto::bots::BOT_ACCESS;
+            config.unrecognized_sandbox = None;
+        }
+        Ok(self.mutate(|doc| doc.set_chat_config(chat_id, &config))?)
     }
 
     pub fn delete_chat(&self, chat_id: &str) -> Result<bool, EngineError> {

@@ -4168,8 +4168,9 @@ impl AcpHarness {
     ) -> Result<BoxStream<'static, Result<AgentEvent, HarnessError>>, HarnessError> {
         let access = self.access_for(&request).ok_or_else(|| {
             HarnessError::Protocol(format!(
-                "{} cannot run in Auto or a stricter access mode. Choose another agent or explicitly select Full access.",
-                self.spec.display_name
+                "{} can't run in {}. Choose another access mode or agent.",
+                self.spec.display_name,
+                request.access.label()
             ))
         })?;
         let (guards, mut child, stderr_tail, sign_in_prompted) = match spawned {

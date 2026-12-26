@@ -10,9 +10,9 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use zeron_doc::{MessagePart, MessageRole};
-use zeron_proto::bots::{Bot, BotsSnapshot, Outcome, Routine, RoutineRun, When, chat_id_for_bot};
+use zeron_proto::bots::{BOT_ACCESS, Bot, BotsSnapshot, Outcome, Routine, RoutineRun, When, chat_id_for_bot};
 use zeron_proto::{
-    AccessMode, ChatConfig, DelegatedStatus, DoneStatus, HarnessId, ReasoningLevel, SandboxLevel,
+    ChatConfig, DelegatedStatus, DoneStatus, HarnessId, ReasoningLevel,
     Session, SessionStatus, WakeItem, WakeKind, WakeNotice, delegation,
 };
 
@@ -376,8 +376,8 @@ fn config_for(bot: &Bot) -> ChatConfig {
         unrecognized_reasoning: None,
         unrecognized_sandbox: None,
         model_options: Default::default(),
-        sandbox: SandboxLevel::ReadOnly,
-        access: AccessMode::Supervised,
+        sandbox: BOT_ACCESS.0,
+        access: BOT_ACCESS.1,
         plan: false,
     }
 }
@@ -667,6 +667,16 @@ impl Inner {
         }
     }
 
+    /// A Bot asks before it acts, so its agent has to be one that can ask.
+    fn can_ask(&self, harness: HarnessId) -> Result<(), EngineError> {
+        match self.parts.sessions.unasking_agent(harness) {
+            Some(name) => Err(refuse(format!(
+                "{name} can't ask before it acts, so it can't run a Bot. Choose another agent"
+            ))),
+            None => Ok(()),
+        }
+    }
+
     fn update<T>(
         &self,
         change: impl FnOnce(&mut State) -> Result<T, EngineError>,
@@ -745,6 +755,7 @@ impl Inner {
     ) -> Result<(Bot, Vec<Routine>), EngineError> {
         self.available()?;
         let new = clean_new(new)?;
+        self.can_ask(new.harness)?;
         let project = self.project(new.project_id.as_deref())?;
         let prepared = routines
             .into_iter()
@@ -818,6 +829,9 @@ impl Inner {
         let new = clean_new(new)?;
         let project = self.project(new.project_id.as_deref())?;
         let old = self.bot(bot_id).ok_or_else(|| refuse("no such Bot"))?;
+        if old.harness != new.harness {
+            self.can_ask(new.harness)?;
+        }
         let next = Bot {
             id: old.id.clone(),
             name: new.name,
@@ -1533,7 +1547,7 @@ mod tests {
     use futures::StreamExt;
     use futures::stream::BoxStream;
     use zeron_harness::{Harness, HarnessError, RunControls};
-    use zeron_proto::{AgentEvent, Model, SteeringMode, UserInputAnswer, UserInputQuestion};
+    use zeron_proto::{AccessMode, AgentEvent, Model, SteeringMode, UserInputAnswer, UserInputQuestion};
 
     use crate::{EngineCore, EngineProfile, HarnessRegistry};
 

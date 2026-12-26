@@ -3,12 +3,14 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::{HarnessId, ReasoningLevel};
+use crate::{AccessMode, HarnessId, ReasoningLevel, SandboxLevel};
 
 pub const BOT_CHAT_PREFIX: &str = "bot-";
 /// Marks a run as belonging to a Bot's own conversation.
 pub const BOT_ENV: &str = "HELM_ADE_BOT";
 pub const MIN_EVERY_MINUTES: u32 = 5;
+/// What every Bot runs with. It is Helm's to set, not the conversation's.
+pub const BOT_ACCESS: (SandboxLevel, AccessMode) = (SandboxLevel::ReadOnly, AccessMode::Supervised);
 
 pub fn chat_id_for_bot(bot_id: &str) -> String {
     format!("{BOT_CHAT_PREFIX}{bot_id}")

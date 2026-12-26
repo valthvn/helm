@@ -1842,6 +1842,7 @@ impl Tools {
             "harness": harness,
             "model": model,
             "reasoning": reasoning,
+            "access": access,
             "title": args.title,
             "parentChatId": parent_chat_id,
         });

@@ -1041,6 +1041,20 @@ pub(crate) fn asks_leave(doc_host: &DocHost, chat: &str) -> bool {
     open_question(doc_host, chat).is_some_and(|(_, questions)| zeron_proto::is_approval(&questions))
 }
 
+/// Whether the request `request` of `chat` is its agent asking leave to act, not a choice to make.
+pub(crate) fn is_leave(doc_host: &DocHost, chat: &str, request: &str) -> bool {
+    doc_host
+        .open(chat)
+        .ok()
+        .and_then(|handle| handle.doc().read_entries_shared().ok())
+        .is_some_and(|entries| {
+            entries.iter().flat_map(|e| e.parts.iter()).any(|part| {
+                matches!(part, MessagePart::Input { request_id, questions, .. }
+                    if request_id == request && zeron_proto::is_approval(questions))
+            })
+        })
+}
+
 pub(crate) fn current_turn(doc_host: &DocHost, chat: &str) -> String {
     doc_host
         .open(chat)

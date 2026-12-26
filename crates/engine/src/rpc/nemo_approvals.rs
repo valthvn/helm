@@ -103,17 +103,8 @@ impl EngineRpc {
     }
 
     /// Whether the question `request` of `task` is its agent asking leave to do something, not a choice to make.
-    fn asks_leave(&self, task: &str, request: &str) -> bool {
-        self.doc_host
-            .open(task)
-            .ok()
-            .and_then(|handle| handle.doc().read_entries_shared().ok())
-            .is_some_and(|entries| {
-                entries.iter().flat_map(|e| e.parts.iter()).any(|part| {
-                    matches!(part, MessagePart::Input { request_id, questions, .. }
-                        if request_id == request && zeron_proto::is_approval(questions))
-                })
-            })
+    pub(super) fn asks_leave(&self, task: &str, request: &str) -> bool {
+        crate::delegation::is_leave(&self.doc_host, task, request)
     }
 
     /// For what Nemo asks of the engine, once `agent_gate` has let it through: None goes on, a reply says that the person

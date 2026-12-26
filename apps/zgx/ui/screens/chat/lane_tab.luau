@@ -628,6 +628,9 @@ local function composer(chat: string, view: any, name: string, focus: State<numb
 		access_auto = function(): boolean
 			return store.offers_auto(model:get())
 		end,
+		access_refused = function(mode: string): string?
+			return store.access_refused(model:get(), mode)
+		end,
 		plan = plan,
 		model = model,
 		effort = effort,

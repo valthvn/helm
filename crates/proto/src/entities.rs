@@ -212,10 +212,20 @@ struct WireChatConfig {
     #[serde(default)]
     model_options: serde_json::Map<String, serde_json::Value>,
     sandbox: WireSandbox,
-    #[serde(default, skip_serializing_if = "AccessMode::is_full_access")]
+    #[serde(
+        default,
+        skip_serializing_if = "AccessMode::is_full_access",
+        deserialize_with = "access_or_supervised"
+    )]
     access: AccessMode,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     plan: bool,
+}
+
+/// A mode this build doesn't know, set by a newer peer, asks before everything: it never becomes full access.
+fn access_or_supervised<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<AccessMode, D::Error> {
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(raw).unwrap_or(AccessMode::Supervised))
 }
 
 #[derive(Serialize, Deserialize)]

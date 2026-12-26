@@ -69,7 +69,8 @@ waits on, and for how long, is on its hover card.
 ## Questions and approvals
 
 A child's question wakes a waiting parent after 5 s, with its request id for `respond_to_input`; answered or dismissed
-first, the wake is dropped. An approval is never an agent's to give here. Both show on the child's row in the
+first, the wake is dropped. An approval is never an agent's to give or refuse: the engine turns down any agent or plugin
+that answers one. Both show on the child's row in the
 parent's Subagents tray (an approval with Allow once and Deny, a short question with its options to press), whose rows come first and whose tab and pill wear the ask, and on the parent's own
 row in the sidebar. Nothing opens itself.
 
@@ -87,6 +88,10 @@ message that chat sent, or there is no other way. Standalone chats (`kind: "chat
 the same cases. Reading chats is open.
 
 ## Access
+
+An agent never runs in a wider mode than the one asked for: one it can't honour becomes the nearest stricter it offers,
+else the run is refused (`AccessMode::honored_by`). A Bot always runs read-only and Supervised
+(`zeron_proto::bots::BOT_ACCESS`), whatever its conversation's row says. An agent in no known chat runs no command.
 
 A child asked for no access mode gets the broadest of its harness's modes no wider than its parent's. A mode asked for
 and not supported is refused.

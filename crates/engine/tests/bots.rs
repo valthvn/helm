@@ -25,6 +25,44 @@ struct Scripted {
     stage: Arc<Stage>,
 }
 
+/// An agent that never asks before it acts.
+struct Bold;
+
+#[async_trait]
+impl Harness for Bold {
+    fn id(&self) -> HarnessId {
+        HarnessId::Pi
+    }
+
+    fn display_name(&self) -> &str {
+        "Bold"
+    }
+
+    fn supports_steering(&self) -> bool {
+        false
+    }
+
+    fn steering_mode(&self) -> SteeringMode {
+        SteeringMode::TurnBoundary
+    }
+
+    fn reasoning_levels(&self) -> &[ReasoningLevel] {
+        &[]
+    }
+
+    async fn models(&self) -> Result<Vec<Model>, HarnessError> {
+        Ok(Vec::new())
+    }
+
+    async fn run(
+        &self,
+        _: RunRequest,
+        _: RunControls,
+    ) -> Result<BoxStream<'static, Result<AgentEvent, HarnessError>>, HarnessError> {
+        unreachable!("a Bot never runs on it")
+    }
+}
+
 #[async_trait]
 impl Harness for Scripted {
     fn id(&self) -> HarnessId {
@@ -201,6 +239,25 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
         .unwrap(),
     );
     let routine_id = routine["id"].as_str().unwrap();
+
+    let mut wider = core.workspace.chat_config(chat_id).unwrap();
+    wider.access = zeron_proto::AccessMode::FullAccess;
+    wider.sandbox = zeron_proto::SandboxLevel::DangerFullAccess;
+    value(
+        rpc.handle(
+            methods::MUTATE,
+            json!({ "op": "setChatConfig", "chatId": chat_id, "config": wider }),
+        )
+        .await
+        .unwrap(),
+    );
+    let kept = core.workspace.chat_config(chat_id).unwrap();
+    assert_eq!((kept.sandbox, kept.access), zeron_proto::bots::BOT_ACCESS);
+    // As a row written by an older Helm would be.
+    let mut row = core.workspace.chat(chat_id).unwrap().unwrap();
+    row.config = Some(wider);
+    core.workspace.import_chat_row(&row).unwrap();
+
     let mut changes = core.bots.watch();
     changes.borrow_and_update();
 
@@ -237,6 +294,11 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
     let requests = stage.requests.lock().unwrap();
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
+    assert_eq!(
+        (request.sandbox, request.access),
+        zeron_proto::bots::BOT_ACCESS,
+        "whatever its conversation's row says"
+    );
     assert!(request.prompt.starts_with("[Helm routine]"));
     assert!(request.prompt.contains("This is Helm, not the person."));
     assert!(request.prompt.contains("Check for new pull requests."));
@@ -459,5 +521,30 @@ async fn the_person_reads_and_removes_a_bots_memory() {
         .unwrap(),
     );
     assert_eq!(removed["lines"], json!(["Prefers short summaries"]));
+    core.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_bot_is_never_given_an_agent_that_cannot_ask() {
+    let temp = tempfile::tempdir().unwrap();
+    let registry = HarnessRegistry::new();
+    registry.register(Arc::new(Scripted {
+        stage: Arc::default(),
+    }));
+    registry.register(Arc::new(Bold));
+    let core = EngineCore::assemble(
+        &temp.path().join("data"),
+        Arc::new(registry),
+        HarnessId::Codex,
+    )
+    .unwrap();
+    core.sessions.set_no_ipc_port();
+    let rpc = core.rpc_service();
+    let scout = |harness: &str| json!({ "name": "Scout", "face": "scout", "mission": "Watch.", "harness": harness });
+    assert!(failure(rpc.handle(methods::CREATE_BOT, scout("pi")).await).contains("can't ask"));
+    let bot = value(rpc.handle(methods::CREATE_BOT, scout("codex")).await.unwrap());
+    let mut change = scout("pi");
+    change["botId"] = bot["id"].clone();
+    assert!(failure(rpc.handle(methods::CHANGE_BOT, change).await).contains("can't ask"));
     core.shutdown().await;
 }

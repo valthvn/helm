@@ -74,6 +74,8 @@ export type Props = {
 	running: State<boolean>?,
 	access: State<string?>?,
 	access_auto: (() -> boolean)?,
+	-- Why a mode can't be chosen here, as a text key; nil when it can.
+	access_refused: ((mode: string) -> string?)?,
 	plan: State<boolean>?,
 	model: State<string?>,
 	effort: State<string?>,
@@ -216,27 +218,29 @@ local function worded(t: { [string]: any }, words: { [string]: string }): any
 	return out
 end
 
-local function ACCESS(auto: boolean, chosen: string?): { Dropdown.Item }
-	local items = {
-		worded({ value = "supervised", icon = "access-supervised" }, {
-			label = "ds.composer.access.supervised",
-			description = "ds.composer.access.supervised_hint",
-		}),
-		worded({ value = "edits", icon = "access-edits" }, {
-			label = "ds.composer.access.edits",
-			description = "ds.composer.access.edits_hint",
-		}),
-	}
-	if auto or chosen == "auto" then
-		table.insert(items, worded({ value = "auto", icon = "shield-check", disabled = not auto }, {
-			label = if auto then "ds.composer.access.auto" else "ds.composer.access.auto_unavailable",
-			description = if auto then "ds.composer.access.auto_hint" else "ds.composer.access.auto_unavailable_hint",
-		}))
+local ACCESS_MODES = {
+	{ value = "supervised", icon = "access-supervised" },
+	{ value = "edits", icon = "access-edits" },
+	{ value = "auto", icon = "shield-check" },
+	{ value = "full", icon = "access-full" },
+}
+
+-- A mode the agent can't run in stays listed, disabled with the reason; Auto, which few have, only shows where it is.
+local function ACCESS(refused: (string) -> string?, chosen: string?): { Dropdown.Item }
+	local items = {}
+	for _, mode in ACCESS_MODES do
+		local why = refused(mode.value)
+		if mode.value ~= "auto" or not why or chosen == "auto" then
+			local key = `ds.composer.access.{mode.value}`
+			table.insert(
+				items,
+				worded({ value = mode.value, icon = mode.icon, disabled = why ~= nil }, {
+					label = if why and mode.value == "auto" then "ds.composer.access.auto_unavailable" else key,
+					description = why or `{key}_hint`,
+				})
+			)
+		end
 	end
-	table.insert(items, worded({ value = "full", icon = "access-full" }, {
-		label = "ds.composer.access.full",
-		description = "ds.composer.access.full_hint",
-	}))
 	return items
 end
 
@@ -849,11 +853,20 @@ return ui.component(function(props: Props): Node
 	local function disabled(): boolean
 		return read(props.disabled) == true
 	end
+	local function access_refused(mode: string): string?
+		if props.access_refused then
+			return props.access_refused(mode)
+		end
+		if mode == "auto" and not (props.access_auto and props.access_auto()) then
+			return "ds.composer.access.auto_unavailable_hint"
+		end
+		return nil
+	end
 	local function access_blocked(): boolean
-		return props.access ~= nil
-			and props.access_auto ~= nil
-			and props.access:get() == "auto"
-			and not props.access_auto()
+		if not props.access or not (props.access_refused or props.access_auto) then
+			return false
+		end
+		return access_refused(props.access:get() or "full") ~= nil
 	end
 	local function dictating(): boolean
 		return props.dictating ~= nil and props.dictating:get()
@@ -1273,7 +1286,7 @@ return ui.component(function(props: Props): Node
 			value = props.access,
 			items = function(): { Dropdown.Item }
 				local chosen = props.access and props.access:get()
-				return ACCESS(props.access_auto ~= nil and props.access_auto(), chosen)
+				return ACCESS(access_refused, chosen)
 			end,
 			tone = "chip",
 			-- What limits the agent is said in words; full access is the way it is.
@@ -1337,7 +1350,7 @@ return ui.component(function(props: Props): Node
 				right = 0,
 				top = 0,
 				bottom = 0,
-				tooltip = Tooltip { locale.t("ds.composer.send_auto_unavailable") },
+				tooltip = Tooltip { locale.t("ds.composer.send_access_unavailable") },
 			},
 		},
 		send_control()

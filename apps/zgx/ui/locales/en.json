@@ -50,6 +50,7 @@
     "tomorrow_time": "Tomorrow {time}",
     "yesterday_time": "Yesterday, {time}",
     "date_time": "{date}, {time}",
+    "access_fixed": "A Bot always asks before it acts.",
     "placeholder": "Write to {name}",
     "tab": {
       "conversation": "Conversation",
@@ -702,6 +703,7 @@
         "auto_hint": "The agent's reviewer approves safe actions; risky ones ask.",
         "auto_unavailable": "Auto unavailable",
         "auto_unavailable_hint": "This agent doesn't support Auto. Choose another access mode or agent.",
+        "unavailable_hint": "This agent can't work this way. Choose another access mode or agent.",
         "full": "Full access",
         "full_hint": "Run commands and edits without asking."
       },
@@ -738,7 +740,7 @@
       "dictate": "Dictate",
       "queue_message": "Queue message",
       "send_message": "Send message",
-      "send_auto_unavailable": "Auto isn't available for this agent. Choose another access mode to send.",
+      "send_access_unavailable": "This agent can't work with this access. Choose another access mode to send.",
       "stop": "Stop",
       "back": "Back",
       "next": "Next",

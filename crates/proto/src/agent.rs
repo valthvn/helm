@@ -402,21 +402,14 @@ impl AccessMode {
         *self == AccessMode::FullAccess
     }
 
+    /// The mode an agent offering `modes` runs in when asked for this one: this one, else the nearest stricter.
+    /// None when all it offers is wider, which a run never takes in its place.
     pub fn honored_by(self, modes: &[AccessMode]) -> Option<AccessMode> {
-        if modes.contains(&self) {
-            return Some(self);
-        }
-        if self == AccessMode::Auto {
-            return [AccessMode::AutoAcceptEdits, AccessMode::Supervised]
-                .into_iter()
-                .find(|mode| modes.contains(mode));
-        }
-        if matches!(self, AccessMode::Supervised | AccessMode::AutoAcceptEdits)
-            && modes.contains(&AccessMode::Auto)
-        {
-            return Some(AccessMode::Auto);
-        }
-        Some(AccessMode::FullAccess)
+        Self::WITH_AUTO
+            .into_iter()
+            .rev()
+            .skip_while(|mode| *mode != self)
+            .find(|mode| modes.contains(mode))
     }
 
     pub fn label(self) -> &'static str {
@@ -1281,6 +1274,19 @@ mod tests {
     }
 
     #[test]
+    fn an_access_mode_from_a_newer_peer_asks_before_everything() {
+        let config = |access: serde_json::Value| {
+            serde_json::from_value::<crate::ChatConfig>(serde_json::json!({
+                "harness": "codex", "model": null, "reasoning": null, "sandbox": "workspace-write", "access": access,
+            }))
+            .unwrap()
+            .access
+        };
+        assert_eq!(config("reviewed".into()), AccessMode::Supervised);
+        assert_eq!(config("full-access".into()), AccessMode::FullAccess);
+    }
+
+    #[test]
     fn auto_ranks_between_auto_accept_edits_and_full_access() {
         let ws = SandboxLevel::WorkspaceWrite;
         for max in [AccessMode::Supervised, AccessMode::AutoAcceptEdits] {
@@ -1317,7 +1323,6 @@ mod tests {
         assert_eq!(Auto.honored_by(&[Supervised, FullAccess]), Some(Supervised));
         assert_eq!(Auto.honored_by(&[FullAccess]), None);
         assert_eq!(Auto.honored_by(&[]), None);
-        assert_eq!(Supervised.honored_by(&[FullAccess]), Some(FullAccess));
         assert_eq!(
             AutoAcceptEdits.honored_by(&AccessMode::ALL),
             Some(AutoAcceptEdits)
@@ -1325,15 +1330,16 @@ mod tests {
     }
 
     #[test]
-    fn stricter_modes_run_in_auto_when_only_auto_is_offered() {
+    fn a_mode_never_runs_as_a_wider_one() {
         use AccessMode::*;
         let auto_and_full = [Auto, FullAccess];
-        assert_eq!(Supervised.honored_by(&auto_and_full), Some(Auto));
-        assert_eq!(AutoAcceptEdits.honored_by(&auto_and_full), Some(Auto));
+        assert_eq!(Supervised.honored_by(&auto_and_full), None);
+        assert_eq!(AutoAcceptEdits.honored_by(&auto_and_full), None);
         assert_eq!(Auto.honored_by(&auto_and_full), Some(Auto));
         assert_eq!(FullAccess.honored_by(&auto_and_full), Some(FullAccess));
-        assert_eq!(Supervised.honored_by(&[FullAccess]), Some(FullAccess));
-        assert_eq!(AutoAcceptEdits.honored_by(&[FullAccess]), Some(FullAccess));
+        assert_eq!(Supervised.honored_by(&[FullAccess]), None);
+        assert_eq!(AutoAcceptEdits.honored_by(&[FullAccess]), None);
+        assert_eq!(AutoAcceptEdits.honored_by(&[Supervised, FullAccess]), Some(Supervised));
     }
 
     #[test]
