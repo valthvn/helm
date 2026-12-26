@@ -21,7 +21,7 @@ use zeron_proto::bots::Outcome;
 use zeron_proto::delegation::wake_notice;
 use zeron_proto::nemo::{Approval, Asking};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel, SessionStatus, SteeringMode,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SessionStatus, SteeringMode,
     UserInputQuestion, WakeKind,
 };
 use zeron_rpc::{RpcService, methods};
@@ -135,8 +135,8 @@ impl Harness for Scripted {
     fn reasoning_levels(&self) -> &[ReasoningLevel] {
         &[]
     }
-    fn access_modes(&self) -> &[zeron_proto::AccessMode] {
-        &[zeron_proto::AccessMode::Supervised, zeron_proto::AccessMode::FullAccess]
+    fn access_modes(&self) -> Vec<zeron_proto::AccessMode> {
+        vec![zeron_proto::AccessMode::Supervised, zeron_proto::AccessMode::FullAccess]
     }
 
     async fn models(&self) -> Result<Vec<Model>, HarnessError> {
@@ -312,8 +312,6 @@ impl Ship {
             reasoning: None,
             model_options: Default::default(),
             cwd: self.dir.path().to_string_lossy().into_owned(),
-            sandbox: SandboxLevel::ReadOnly,
-            auto_approve: false,
             access: Default::default(),
             plan: false,
             code_mode: false,

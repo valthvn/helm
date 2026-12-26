@@ -9,11 +9,14 @@ pub enum Action {
     Other,
 }
 
+/// The answer in read only: no, without bothering the person.
+pub const READ_ONLY: &str = "This Task is read only: Helm refuses anything but reading and searching the project.";
+
 pub fn allowed_without_asking(access: AccessMode, action: Action) -> bool {
     match access {
         AccessMode::FullAccess => true,
         AccessMode::AutoAcceptEdits => action == Action::Edit,
-        AccessMode::Auto | AccessMode::Supervised => false,
+        AccessMode::Auto | AccessMode::Supervised | AccessMode::ReadOnly => false,
     }
 }
 

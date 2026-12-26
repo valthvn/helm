@@ -1,6 +1,6 @@
 use futures::StreamExt;
 use zeron_harness::{AcpHarness, CancellationToken, Harness, RunControls};
-use zeron_proto::{AgentEvent, DoneStatus, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, DoneStatus, RunRequest};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -41,8 +41,6 @@ async fn main() -> anyhow::Result<()> {
         reasoning: None,
         model_options: Default::default(),
         cwd: std::env::current_dir()?.to_string_lossy().into_owned(),
-        sandbox: SandboxLevel::ReadOnly,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

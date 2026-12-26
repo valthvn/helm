@@ -9,7 +9,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use zeron_harness::{AcpHarness, CancellationToken, Harness, RunControls, SteerMessage};
 use zeron_proto::{
-    AgentEvent, DoneStatus, RunRequest, SandboxLevel, UserInputAnswer, UserInputQuestion,
+    AgentEvent, DoneStatus, RunRequest, UserInputAnswer, UserInputQuestion,
 };
 
 const QUIET_MS: u64 = 1200;
@@ -43,8 +43,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

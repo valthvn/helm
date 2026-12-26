@@ -13,7 +13,7 @@ use zeron_engine::{EngineCore, HarnessRegistry, RunJournal};
 use zeron_harness::mock::MockHarness;
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SessionStatus, SteeringMode, ToolCall,
 };
 use zeron_store::DocsStore;
@@ -30,8 +30,6 @@ fn run_request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -2504,8 +2502,6 @@ async fn real_claude_sees_uploaded_image_inline() {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.to_string_lossy().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,

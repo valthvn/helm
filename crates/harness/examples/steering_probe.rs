@@ -5,7 +5,7 @@ use zeron_harness::{
     AcpHarness, CancellationToken, ClaudeHarness, CodexHarness, CursorHarness, Harness,
     OpencodeHarness, RunControls, SteerMessage,
 };
-use zeron_proto::{AgentEvent, DoneStatus, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, DoneStatus, RunRequest};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -46,8 +46,6 @@ async fn main() -> anyhow::Result<()> {
         reasoning: None,
         model_options: Default::default(),
         cwd: workspace.path().to_string_lossy().into_owned(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

@@ -14,7 +14,7 @@ use zeron_doc::{MessageRole, MessageStatus, SessionCommandPayload};
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SteeringMode, WorktreeSpec,
 };
 use zeron_rpc::methods;
@@ -143,8 +143,6 @@ impl Place {
             reasoning: None,
             model_options: Default::default(),
             cwd: if first { project.clone() } else { self.cwd(chat).to_string_lossy().into_owned() },
-            sandbox: SandboxLevel::WorkspaceWrite,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,

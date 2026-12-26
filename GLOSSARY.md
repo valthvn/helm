@@ -35,3 +35,13 @@ _Avoid_: Cron, schedule, job
 **Call**:
 A live spoken conversation with the **Orchestrator**, open until the person ends it.
 _Avoid_: Voice session, voice mode
+
+### What an agent may do
+
+**Access level**:
+What an **Agent** may do without asking the person: Read only, Supervised, Auto-accept edits, Auto or Full access. A **Task** has exactly one. An **Agent** that can't be held to a level is never run in a wider one.
+_Avoid_: Sandbox, permission mode, auto-approve
+
+**Approval**:
+The person's answer to an **Agent** that asked before acting. No **Agent** gives one.
+_Avoid_: Permission, confirmation

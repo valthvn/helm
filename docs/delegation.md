@@ -90,8 +90,9 @@ the same cases. Reading chats is open.
 ## Access
 
 An agent never runs in a wider mode than the one asked for: one it can't honour becomes the nearest stricter it offers,
-else the run is refused (`AccessMode::honored_by`). A Bot always runs read-only and Supervised
-(`zeron_proto::bots::BOT_ACCESS`), whatever its conversation's row says. An agent in no known chat runs no command.
+else the run is refused (`AccessMode::honored_by`). A Bot always runs Supervised
+(`zeron_proto::bots::BOT_ACCESS`), whatever its conversation's row says. An agent in no known chat runs no command, and a
+read-only one changes nothing in Helm (ADR 0005).
 
 A child asked for no access mode gets the broadest of its harness's modes no wider than its parent's. A mode asked for
 and not supported is refused.

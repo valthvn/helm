@@ -7,7 +7,7 @@ use futures::StreamExt;
 use tokio::sync::{mpsc, oneshot};
 
 use zeron_harness::{CancellationToken, CursorHarness, Harness, RunControls, SteerMessage};
-use zeron_proto::{AgentEvent, DoneStatus, HarnessId, RunRequest, SandboxLevel, ToolCall};
+use zeron_proto::{AgentEvent, DoneStatus, HarnessId, RunRequest, ToolCall};
 
 fn fixture_path() -> PathBuf {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -35,8 +35,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: String::new(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

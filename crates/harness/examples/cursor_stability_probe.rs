@@ -5,7 +5,7 @@ use std::{
 };
 use tokio::sync::{mpsc, oneshot};
 use zeron_harness::{CancellationToken, CursorHarness, Harness, RunControls};
-use zeron_proto::{AgentEvent, DoneStatus, RunRequest, SandboxLevel};
+use zeron_proto::{AgentEvent, DoneStatus, RunRequest};
 
 async fn turn(
     harness: &CursorHarness,
@@ -38,8 +38,6 @@ async fn turn(
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.into(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -167,8 +165,6 @@ async fn parked(harness: &CursorHarness, count: usize) {
         reasoning: None,
         model_options: Default::default(),
         cwd: workspace.path().to_str().unwrap().into(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -289,8 +285,6 @@ async fn burst(harness: &CursorHarness, count: usize, cancel: bool) {
         reasoning: None,
         model_options: Default::default(),
         cwd: workspace.path().to_str().unwrap().into(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -432,8 +426,6 @@ async fn history(harness: &CursorHarness, count: usize) {
         reasoning: None,
         model_options: Default::default(),
         cwd: workspace.path().to_str().unwrap().into(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

@@ -11,7 +11,7 @@ use zeron_doc::{
 use zeron_engine::{EngineCore, HarnessRegistry, RunJournal};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SteeringMode,
 };
 use zeron_store::DocsStore;
@@ -29,8 +29,6 @@ fn run_request(prompt: &str, cwd: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -1307,8 +1305,6 @@ async fn real_claude_remembers_codeword_across_engine_restart() {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.clone(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,

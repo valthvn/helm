@@ -366,17 +366,11 @@ pub enum ReasoningLevel {
     Ultrathink,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum SandboxLevel {
-    ReadOnly,
-    WorkspaceWrite,
-    DangerFullAccess,
-}
-
+/// What an agent may do without asking the person: the one permission setting of a run, a Task and a project.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AccessMode {
+    ReadOnly,
     Supervised,
     AutoAcceptEdits,
     Auto,
@@ -385,35 +379,45 @@ pub enum AccessMode {
 }
 
 impl AccessMode {
-    pub const ALL: [AccessMode; 3] = [
-        AccessMode::Supervised,
-        AccessMode::AutoAcceptEdits,
-        AccessMode::FullAccess,
-    ];
-
-    pub const WITH_AUTO: [AccessMode; 4] = [
+    /// From the strictest to the widest.
+    pub const ALL: [AccessMode; 5] = [
+        AccessMode::ReadOnly,
         AccessMode::Supervised,
         AccessMode::AutoAcceptEdits,
         AccessMode::Auto,
         AccessMode::FullAccess,
     ];
 
+    fn rank(self) -> usize {
+        Self::ALL.iter().position(|mode| *mode == self).unwrap_or(0)
+    }
+
     pub fn is_full_access(&self) -> bool {
         *self == AccessMode::FullAccess
+    }
+
+    pub fn is_read_only(&self) -> bool {
+        *self == AccessMode::ReadOnly
     }
 
     /// The mode an agent offering `modes` runs in when asked for this one: this one, else the nearest stricter.
     /// None when all it offers is wider, which a run never takes in its place.
     pub fn honored_by(self, modes: &[AccessMode]) -> Option<AccessMode> {
-        Self::WITH_AUTO
-            .into_iter()
-            .rev()
-            .skip_while(|mode| *mode != self)
-            .find(|mode| modes.contains(mode))
+        modes
+            .iter()
+            .copied()
+            .filter(|mode| mode.rank() <= self.rank())
+            .max_by_key(|mode| mode.rank())
+    }
+
+    /// The stricter of the two.
+    pub fn capped_at(self, max: AccessMode) -> AccessMode {
+        if self.rank() > max.rank() { max } else { self }
     }
 
     pub fn label(self) -> &'static str {
         match self {
+            AccessMode::ReadOnly => "Read only",
             AccessMode::Supervised => "Supervised",
             AccessMode::AutoAcceptEdits => "Auto-accept edits",
             AccessMode::Auto => "Auto",
@@ -423,6 +427,7 @@ impl AccessMode {
 
     pub fn description(self) -> &'static str {
         match self {
+            AccessMode::ReadOnly => "Read and search the project; everything else is refused.",
             AccessMode::Supervised => "Ask before commands and file changes.",
             AccessMode::AutoAcceptEdits => "Apply edits, ask before other actions.",
             AccessMode::Auto => "The agent's reviewer approves safe actions; risky ones ask.",
@@ -431,37 +436,37 @@ impl AccessMode {
     }
 }
 
-impl SandboxLevel {
-    pub const ALL: [SandboxLevel; 3] = [
-        SandboxLevel::ReadOnly,
-        SandboxLevel::WorkspaceWrite,
-        SandboxLevel::DangerFullAccess,
-    ];
+/// How an [`AccessMode`] travels. Older builds require a `sandbox`, which nothing here reads: it never
+/// decided what a run could do. Their `autoApprove` isn't read either, so it can't widen a mode.
+pub(crate) mod access_wire {
+    use super::AccessMode;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    pub fn label(self) -> &'static str {
-        match self {
-            SandboxLevel::ReadOnly => "read-only",
-            SandboxLevel::WorkspaceWrite => "workspace-write",
-            SandboxLevel::DangerFullAccess => "danger-full-access",
-        }
+    #[derive(Serialize)]
+    struct Sent {
+        sandbox: &'static str,
+        #[serde(skip_serializing_if = "AccessMode::is_full_access")]
+        access: AccessMode,
     }
-}
 
-pub fn cap_access(
-    (sandbox, access): (SandboxLevel, AccessMode),
-    (max_sandbox, max_access): (SandboxLevel, AccessMode),
-) -> (SandboxLevel, AccessMode, bool) {
-    fn rank<T: PartialEq>(all: &[T], x: &T) -> usize {
-        all.iter().position(|y| y == x).unwrap_or(0)
+    #[derive(Deserialize)]
+    struct Received {
+        #[serde(default)]
+        access: Option<serde_json::Value>,
     }
-    let sandbox_over = rank(&SandboxLevel::ALL, &sandbox) > rank(&SandboxLevel::ALL, &max_sandbox);
-    let access_over =
-        rank(&AccessMode::WITH_AUTO, &access) > rank(&AccessMode::WITH_AUTO, &max_access);
-    (
-        if sandbox_over { max_sandbox } else { sandbox },
-        if access_over { max_access } else { access },
-        sandbox_over || access_over,
-    )
+
+    pub fn serialize<S: Serializer>(access: &AccessMode, serializer: S) -> Result<S::Ok, S::Error> {
+        let sandbox = if access.is_read_only() { "read-only" } else { "workspace-write" };
+        Sent { sandbox, access: *access }.serialize(serializer)
+    }
+
+    /// Absent is full access, the default. A mode this build doesn't know, set by a newer peer, asks before everything.
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<AccessMode, D::Error> {
+        Ok(match Received::deserialize(deserializer)?.access {
+            None => AccessMode::default(),
+            Some(raw) => serde_json::from_value(raw).unwrap_or(AccessMode::Supervised),
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -522,10 +527,7 @@ pub struct RunRequest {
     #[serde(default)]
     pub model_options: serde_json::Map<String, serde_json::Value>,
     pub cwd: String,
-    pub sandbox: SandboxLevel,
-    #[serde(default)]
-    pub auto_approve: bool,
-    #[serde(default, skip_serializing_if = "AccessMode::is_full_access")]
+    #[serde(flatten, with = "access_wire")]
     pub access: AccessMode,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plan: bool,
@@ -561,12 +563,9 @@ impl RunRequest {
         self.env.contains_key(crate::bots::BOT_ENV)
     }
 
-    pub fn effective_access(&self) -> AccessMode {
-        if self.auto_approve {
-            AccessMode::FullAccess
-        } else {
-            self.access
-        }
+    /// Whether the agent gets the MCP servers Helm hands it and none of the person's own.
+    pub fn only_given_mcp(&self) -> bool {
+        self.zeron_mcp_only || self.access.is_read_only()
     }
 
     /// Fills what a sender left unset from the chat's own config: a client that could not read
@@ -594,8 +593,6 @@ impl std::fmt::Debug for RunRequest {
             reasoning,
             model_options,
             cwd,
-            sandbox,
-            auto_approve,
             access,
             plan,
             code_mode,
@@ -616,8 +613,6 @@ impl std::fmt::Debug for RunRequest {
             .field("reasoning", reasoning)
             .field("model_options", model_options)
             .field("cwd", cwd)
-            .field("sandbox", sandbox)
-            .field("auto_approve", auto_approve)
             .field("access", access)
             .field("plan", plan)
             .field("code_mode", code_mode)
@@ -1216,13 +1211,13 @@ mod tests {
     }
 
     #[test]
-    fn chat_config_round_trips_a_provider_and_sandbox_from_a_newer_peer() {
+    fn chat_config_round_trips_a_provider_from_a_newer_peer() {
         let raw = serde_json::json!({
             "harness": "nova-code",
             "model": "nova-2",
             "reasoning": "high",
             "modelOptions": {},
-            "sandbox": "network-jail",
+            "sandbox": "workspace-write",
             "access": "supervised",
             "plan": true,
         });
@@ -1232,12 +1227,6 @@ mod tests {
         assert_ne!(config.harness, HarnessId::ClaudeCode);
         assert_eq!(config.model.as_deref(), Some("nova-2"));
         assert_eq!(config.reasoning, Some(ReasoningLevel::High));
-        assert_eq!(
-            config.sandbox,
-            SandboxLevel::ReadOnly,
-            "the strictest typed fallback"
-        );
-        assert_eq!(config.sandbox_wire(), "network-jail");
         assert_eq!(config.access, AccessMode::Supervised);
         assert!(config.plan);
         assert_eq!(serde_json::to_value(&config).unwrap(), raw);
@@ -1287,27 +1276,32 @@ mod tests {
     }
 
     #[test]
+    fn the_old_settings_are_neither_read_nor_able_to_widen_a_level() {
+        let config = |raw: serde_json::Value| serde_json::from_value::<crate::ChatConfig>(raw).unwrap();
+        let saved = serde_json::json!({ "harness": "codex", "model": null, "reasoning": null, "sandbox": "danger-full-access", "access": "supervised" });
+        assert_eq!(config(saved).access, AccessMode::Supervised);
+        let saved = serde_json::json!({ "harness": "codex", "model": null, "reasoning": null, "sandbox": "workspace-write" });
+        assert_eq!(config(saved).access, AccessMode::FullAccess);
+
+        let request: RunRequest = serde_json::from_value(serde_json::json!({
+            "prompt": "p", "model": null, "reasoning": null, "cwd": ".", "resume": null,
+            "sandbox": "danger-full-access", "autoApprove": true, "access": "read-only",
+        }))
+        .unwrap();
+        assert_eq!(request.access, AccessMode::ReadOnly);
+        let sent = serde_json::to_value(&request).unwrap();
+        assert_eq!((&sent["access"], &sent["sandbox"]), (&"read-only".into(), &"read-only".into()), "older builds require a sandbox");
+        assert!(sent.get("autoApprove").is_none());
+    }
+
+    #[test]
     fn auto_ranks_between_auto_accept_edits_and_full_access() {
-        let ws = SandboxLevel::WorkspaceWrite;
-        for max in [AccessMode::Supervised, AccessMode::AutoAcceptEdits] {
-            assert_eq!(
-                cap_access((ws, AccessMode::Auto), (ws, max)),
-                (ws, max, true)
-            );
+        for max in [AccessMode::ReadOnly, AccessMode::Supervised, AccessMode::AutoAcceptEdits] {
+            assert_eq!(AccessMode::Auto.capped_at(max), max);
         }
-        assert_eq!(
-            cap_access((ws, AccessMode::FullAccess), (ws, AccessMode::Auto)),
-            (ws, AccessMode::Auto, true)
-        );
-        for asked in [
-            AccessMode::Supervised,
-            AccessMode::AutoAcceptEdits,
-            AccessMode::Auto,
-        ] {
-            assert_eq!(
-                cap_access((ws, asked), (ws, AccessMode::Auto)),
-                (ws, asked, false)
-            );
+        assert_eq!(AccessMode::FullAccess.capped_at(AccessMode::Auto), AccessMode::Auto);
+        for asked in [AccessMode::ReadOnly, AccessMode::Supervised, AccessMode::AutoAcceptEdits, AccessMode::Auto] {
+            assert_eq!(asked.capped_at(AccessMode::Auto), asked);
         }
         assert_eq!(
             serde_json::to_string(&AccessMode::Auto).unwrap(),
@@ -1318,8 +1312,9 @@ mod tests {
     #[test]
     fn auto_falls_back_to_the_nearest_stricter_mode() {
         use AccessMode::*;
-        assert_eq!(Auto.honored_by(&AccessMode::WITH_AUTO), Some(Auto));
-        assert_eq!(Auto.honored_by(&AccessMode::ALL), Some(AutoAcceptEdits));
+        assert_eq!(Auto.honored_by(&AccessMode::ALL), Some(Auto));
+        assert_eq!(Auto.honored_by(&[Supervised, AutoAcceptEdits, FullAccess]), Some(AutoAcceptEdits));
+        assert_eq!(Supervised.honored_by(&[ReadOnly, FullAccess]), Some(ReadOnly));
         assert_eq!(Auto.honored_by(&[Supervised, FullAccess]), Some(Supervised));
         assert_eq!(Auto.honored_by(&[FullAccess]), None);
         assert_eq!(Auto.honored_by(&[]), None);

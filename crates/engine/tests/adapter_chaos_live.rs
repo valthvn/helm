@@ -7,7 +7,7 @@ use zeron_harness::{
     AcpHarness, ClaudeHarness, CodexHarness, CursorHarness, Harness, OpencodeHarness, PiHarness,
 };
 use zeron_proto::{
-    AgentEvent, ChatConfig, HarnessId, ReasoningLevel, RunRequest, SandboxLevel, SessionStatus,
+    AgentEvent, ChatConfig, HarnessId, ReasoningLevel, RunRequest, SessionStatus,
 };
 
 struct Suite {
@@ -94,8 +94,6 @@ impl Suite {
             reasoning: None,
             model_options: Default::default(),
             cwd: self.cwd.clone(),
-            sandbox: SandboxLevel::DangerFullAccess,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -166,9 +164,7 @@ impl Suite {
                     model: self.model.clone(),
                     reasoning: None,
                     unrecognized_reasoning: None,
-                    unrecognized_sandbox: None,
                     model_options: Default::default(),
-                    sandbox: SandboxLevel::DangerFullAccess,
                     access: Default::default(),
                     plan: false,
                 },
@@ -899,7 +895,6 @@ async fn scenario(suite: &Suite, name: &str, round: usize) -> Vec<String> {
             let mut request = suite.request(&format!(
                 "Run this exact shell command: echo approved > approval.txt . Then say hi to my cat {token}."
             ));
-            request.auto_approve = false;
             chat.send(request);
             let deadline = Instant::now() + Duration::from_secs(300);
             let mut answered = std::collections::HashSet::new();
@@ -1112,8 +1107,6 @@ fn restart_request(name: &str, cwd: &str, prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.into(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -1205,9 +1198,7 @@ async fn restart_durability() {
                 model: std::env::var("HELM_ADE_TEST_MODEL").ok(),
                 reasoning: None,
                 unrecognized_reasoning: None,
-                unrecognized_sandbox: None,
                 model_options: Default::default(),
-                sandbox: SandboxLevel::DangerFullAccess,
                 access: Default::default(),
                 plan: false,
             },

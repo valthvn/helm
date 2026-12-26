@@ -9,7 +9,7 @@ use zeron_harness::{
     CancellationToken, Harness, HarnessError, OpencodeHarness, RunControls, SteerMessage,
 };
 use zeron_proto::{
-    AccessMode, AgentEvent, DoneStatus, ReasoningLevel, RunRequest, SandboxLevel, ToolCall,
+    AccessMode, AgentEvent, DoneStatus, ReasoningLevel, RunRequest, ToolCall,
     UserInputAnswer,
 };
 
@@ -242,8 +242,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::DangerFullAccess,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -888,7 +886,10 @@ async fn a_model_switch_rides_the_next_prompt() {
 async fn supervised_plan_run_names_the_plan_agent_and_asks_before_commands() {
     let fake = FakeOpencode::start().await;
     let driver = harness(&fake);
-    assert_eq!(driver.access_modes(), AccessMode::ALL);
+    assert_eq!(
+        driver.access_modes(),
+        [AccessMode::ReadOnly, AccessMode::Supervised, AccessMode::AutoAcceptEdits, AccessMode::FullAccess]
+    );
     assert!(driver.supports_plan());
     let (mut controls, _steer, _token) = controls();
     let asked = Arc::new(Mutex::new(Vec::new()));
@@ -909,7 +910,6 @@ async fn supervised_plan_run_names_the_plan_agent_and_asks_before_commands() {
         rx
     });
     let mut opening = request("plan the cleanup");
-    opening.auto_approve = false;
     opening.access = AccessMode::Supervised;
     opening.plan = true;
     let mut stream = driver.run(opening, controls).await.expect("run starts");
@@ -1526,7 +1526,6 @@ async fn live_access_modes_against_a_real_opencode() {
         run.cwd = project.to_string_lossy().into_owned();
         run.model = Some(model.clone());
         run.env = env;
-        run.auto_approve = false;
         run.access = access;
         let (mut controls, _steer, _token) = controls();
         let asked = Arc::new(Mutex::new(Vec::new()));

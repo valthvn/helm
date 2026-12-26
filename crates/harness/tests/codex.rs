@@ -11,7 +11,7 @@ use zeron_harness::{
     CancellationToken, CodexHarness, Harness, HarnessError, RunControls, SteerMessage,
 };
 use zeron_proto::{
-    AccessMode, AgentEvent, DoneStatus, HarnessId, ReasoningLevel, RunRequest, SandboxLevel,
+    AccessMode, AgentEvent, DoneStatus, HarnessId, ReasoningLevel, RunRequest,
     TodoItem, TodoStatus, ToolCall, UserInputAnswer, UserInputQuestion,
 };
 
@@ -96,8 +96,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: Some(ReasoningLevel::Ultra),
         model_options: serde_json::Map::new(),
         cwd: String::new(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -709,7 +707,6 @@ async fn approvals_round_trip_as_input_requests() {
         turn: Default::default(),
     };
     let mut req = request("scenario:approve");
-    req.auto_approve = false;
     req.access = AccessMode::Supervised;
     let events = run_to_end(&harness(), req, controls).await;
 
@@ -743,7 +740,6 @@ async fn approvals_round_trip_as_input_requests() {
 async fn approval_no_answer_becomes_decline() {
     let (controls, _steer, _token) = controls("No");
     let mut req = request("scenario:decline");
-    req.auto_approve = false;
     req.access = AccessMode::Supervised;
     let events = run_to_end(&harness(), req, controls).await;
 
@@ -790,7 +786,6 @@ fn recording_controls(
 async fn auto_accept_edits_applies_file_changes_and_asks_before_the_rest() {
     let (controls, asked, _steer) = recording_controls("No");
     let mut req = request("scenario:auto-edits");
-    req.auto_approve = false;
     req.access = AccessMode::AutoAcceptEdits;
     let events = run_to_end(&harness(), req, controls).await;
 
@@ -817,7 +812,6 @@ async fn plan_mode_rides_each_turn_and_leaving_it_is_explicit() {
     req.plan = true;
     let mut stream = harness().run(req, controls).await.expect("run starts");
     let mut build = request("");
-    build.auto_approve = false;
     build.access = AccessMode::Supervised;
     let mut steers = vec![
         SteerMessage {

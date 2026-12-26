@@ -454,6 +454,8 @@ return {
 	["ds.lightbox.open"] = "Open image",
 	["ds.lightbox.position"] = "{i} of {n}",
 	["ds.composer.access.label"] = "Access",
+	["ds.composer.access.read_only"] = "Read only",
+	["ds.composer.access.read_only_hint"] = "Read and search the project; everything else is refused.",
 	["ds.composer.access.supervised"] = "Supervised",
 	["ds.composer.access.supervised_hint"] = "Ask before commands and file changes.",
 	["ds.composer.access.edits"] = "Auto-accept edits",

@@ -9,7 +9,7 @@ use zeron_harness::{
     CancellationToken, Harness, MuseHarness, RunControls, SteerMessage, TurnControl,
 };
 use zeron_proto::{
-    AccessMode, AgentEvent, DoneStatus, HarnessId, RunRequest, SandboxLevel, ToolCall,
+    AccessMode, AgentEvent, DoneStatus, HarnessId, RunRequest, ToolCall,
     UserInputAnswer, UserInputQuestion,
 };
 
@@ -37,8 +37,6 @@ fn request(dir: &Path, scenario: &str, prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: work.display().to_string(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: AccessMode::Supervised,
         plan: false,
         code_mode: false,
@@ -279,7 +277,7 @@ async fn auto_approve_unsandboxes_and_a_runs_own_api_key_reaches_muse() {
     let dir = tempfile::tempdir().unwrap();
     let harness = harness(dir.path());
     let mut request = request(dir.path(), "simple", "hi");
-    request.auto_approve = true;
+    request.access = zeron_proto::AccessMode::FullAccess;
     request
         .env
         .insert("META_API_KEY".into(), "from-the-run".into());

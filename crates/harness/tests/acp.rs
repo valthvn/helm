@@ -11,7 +11,7 @@ use zeron_harness::{
     AcpHarness, CancellationToken, Harness, HarnessError, RunControls, SteerMessage,
 };
 use zeron_proto::{
-    AccessMode, AgentEvent, DoneStatus, HarnessId, ReasoningLevel, RunRequest, SandboxLevel,
+    AccessMode, AgentEvent, DoneStatus, HarnessId, ReasoningLevel, RunRequest,
     SteeringMode, TodoItem, TodoStatus, ToolCall, UserInputAnswer,
 };
 
@@ -41,8 +41,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -391,12 +389,11 @@ async fn resumed_first_class_model_is_switched_before_prompt() {
 #[test]
 fn grok_runtime_is_not_shared_across_always_approve_and_auto() {
     let auto = RunRequest {
-        auto_approve: false,
         access: AccessMode::Auto,
         ..request("p")
     };
     let approved = RunRequest {
-        auto_approve: true,
+        access: AccessMode::FullAccess,
         ..auto.clone()
     };
     let grok = AcpHarness::grok();
@@ -412,7 +409,6 @@ async fn grok_refuses_supervised_and_edits_rather_than_run_in_auto() {
         let (controls, _steer, _token) = controls();
         let mut req = request("scenario:permission-meta");
         req.access = access;
-        req.auto_approve = false;
         let refused = harness().run(req, controls).await.err().expect("no wider mode is taken");
         assert!(refused.to_string().contains(access.label()), "{access:?}: {refused}");
     }
@@ -427,7 +423,6 @@ async fn grok_resume_only_agent_gets_the_mode_on_session_resume() {
         let (controls, _steer, _token) = controls();
         let mut req = request("scenario:permission-meta");
         req.access = access;
-        req.auto_approve = false;
         req.resume = Some("s-loaded".into());
         req.env
             .insert("FAKE_RESUME_ONLY".into(), "s-loaded".into());
@@ -447,7 +442,6 @@ async fn auto_asks_about_a_reviewer_escalated_read() {
         let (controls, asked) = answering_controls(Some(answer));
         let mut req = request("scenario:auto-read-escalation");
         req.access = AccessMode::Auto;
-        req.auto_approve = false;
         let events = run_to_end(&harness(), req, controls).await;
         let asked = asked.lock().unwrap().clone();
         assert_eq!(asked.len(), 1, "{answer}: {asked:?} {events:?}");
@@ -465,40 +459,37 @@ async fn auto_asks_about_a_reviewer_escalated_read() {
 async fn grok_session_carries_its_permission_mode() {
     const AUTO: &str = "mode=auto client=extension";
     const YOLO: &str = "mode=yolo client=none";
-    for (access, auto_approve, resume, expected) in [
-        (AccessMode::Auto, false, None, AUTO),
-        (AccessMode::Auto, false, Some("s-loaded"), AUTO),
-        (AccessMode::FullAccess, false, None, YOLO),
-        (AccessMode::FullAccess, false, Some("s-loaded"), YOLO),
-        (AccessMode::Auto, true, None, YOLO),
+    for (access, resume, expected) in [
+        (AccessMode::Auto, None, AUTO),
+        (AccessMode::Auto, Some("s-loaded"), AUTO),
+        (AccessMode::FullAccess, None, YOLO),
+        (AccessMode::FullAccess, Some("s-loaded"), YOLO),
     ] {
         let (controls, _steer, _token) = controls();
         let mut req = request("scenario:permission-meta");
         req.access = access;
-        req.auto_approve = auto_approve;
         req.resume = resume.map(Into::into);
         let events = run_to_end(&harness(), req, controls).await;
         assert!(
             events.contains(&AgentEvent::TextDelta {
                 text: expected.into()
             }),
-            "{access:?} auto_approve {auto_approve} resume {resume:?}: {events:?}"
+            "{access:?} resume {resume:?}: {events:?}"
         );
     }
 }
 
 #[tokio::test]
 async fn permission_requests_auto_accept_the_preferred_allow_option() {
-    for auto_approve in [true, false] {
+    {
         let (controls, _steer, _token) = controls();
         let mut req = request("scenario:permission");
-        req.auto_approve = auto_approve;
         let events = run_to_end(&harness(), req, controls).await;
         assert!(
             events.contains(&AgentEvent::TextDelta {
                 text: "approved".into()
             }),
-            "auto_approve {auto_approve}: {events:?}"
+            "{events:?}"
         );
         assert_eq!(dones(&events), vec![(DoneStatus::Completed, None)]);
     }
@@ -1332,7 +1323,7 @@ async fn antigravity_models_group_effort_variants_into_one_row() {
 
 #[test]
 fn only_antigravity_offers_access_modes_beyond_full_access() {
-    assert_eq!(AcpHarness::antigravity().access_modes(), AccessMode::WITH_AUTO);
+    assert_eq!(AcpHarness::antigravity().access_modes(), AccessMode::ALL[1..]);
     assert_eq!(
         AcpHarness::grok().access_modes(),
         [AccessMode::Auto, AccessMode::FullAccess]
@@ -1358,7 +1349,6 @@ fn only_antigravity_offers_access_modes_beyond_full_access() {
 #[test]
 fn a_new_access_mode_needs_a_new_agent_where_it_is_honored() {
     let full = RunRequest {
-        auto_approve: false,
         ..request("hi")
     };
     let supervised = RunRequest {
@@ -1366,11 +1356,6 @@ fn a_new_access_mode_needs_a_new_agent_where_it_is_honored() {
         ..full.clone()
     };
     assert!(!AcpHarness::antigravity().reconfigures_in_place(&full, &supervised));
-    let auto_approved = RunRequest {
-        auto_approve: true,
-        ..supervised.clone()
-    };
-    assert!(AcpHarness::antigravity().reconfigures_in_place(&full, &auto_approved));
     assert!(!AcpHarness::grok().reconfigures_in_place(&full, &supervised));
 }
 
@@ -1407,7 +1392,6 @@ fn answering_controls(
 
 async fn antigravity_permissions(
     access: AccessMode,
-    auto_approve: bool,
     workspace: &str,
     answer: Option<&'static str>,
 ) -> (Vec<String>, Vec<String>, Vec<(DoneStatus, Option<String>)>) {
@@ -1420,7 +1404,6 @@ async fn antigravity_permissions(
     req.reasoning = Some(ReasoningLevel::Medium);
     req.cwd = workspace.path().display().to_string();
     req.access = access;
-    req.auto_approve = auto_approve;
     let (controls, asked) = answering_controls(answer);
     let events = run_to_end(&antigravity_harness(), req, controls).await;
     let texts = events
@@ -1436,19 +1419,15 @@ async fn antigravity_permissions(
 
 #[tokio::test]
 async fn antigravity_full_access_runs_in_yolo_and_allows_every_permission_unasked() {
-    for (access, auto_approve) in [
-        (AccessMode::FullAccess, false),
-        (AccessMode::FullAccess, true),
-        (AccessMode::Supervised, true),
-    ] {
+    for access in [AccessMode::FullAccess] {
         let (texts, asked, done) =
-            antigravity_permissions(access, auto_approve, "full", Some("No")).await;
+            antigravity_permissions(access, "full", Some("No")).await;
         assert_eq!(
             texts,
             [
                 "sets:model=gemini-3.7-flash-medium;mode=yolo; perms:read=always;edit=always;execute=always;"
             ],
-            "{access:?} auto_approve {auto_approve}"
+            "{access:?}"
         );
         assert!(asked.is_empty(), "{asked:?}");
         assert_eq!(done, vec![(DoneStatus::Completed, None)]);
@@ -1458,7 +1437,7 @@ async fn antigravity_full_access_runs_in_yolo_and_allows_every_permission_unaske
 #[tokio::test]
 async fn antigravity_supervised_stays_in_default_and_asks_before_edits_and_commands() {
     let (texts, asked, done) =
-        antigravity_permissions(AccessMode::Supervised, false, "supervised", Some("No")).await;
+        antigravity_permissions(AccessMode::Supervised, "supervised", Some("No")).await;
     assert_eq!(
         texts,
         ["sets:model=gemini-3.7-flash-medium; perms:read=once;edit=no;execute=no;"]
@@ -1473,7 +1452,7 @@ async fn antigravity_supervised_stays_in_default_and_asks_before_edits_and_comma
     assert_eq!(done, vec![(DoneStatus::Completed, None)]);
 
     let (texts, asked, _) =
-        antigravity_permissions(AccessMode::Supervised, false, "supervised", Some("Yes")).await;
+        antigravity_permissions(AccessMode::Supervised, "supervised", Some("Yes")).await;
     assert_eq!(
         texts,
         ["sets:model=gemini-3.7-flash-medium; perms:read=once;edit=once;execute=once;"]
@@ -1481,7 +1460,7 @@ async fn antigravity_supervised_stays_in_default_and_asks_before_edits_and_comma
     assert_eq!(asked.len(), 2, "{asked:?}");
 
     let (texts, _, _) =
-        antigravity_permissions(AccessMode::Supervised, false, "supervised", None).await;
+        antigravity_permissions(AccessMode::Supervised, "supervised", None).await;
     assert_eq!(
         texts,
         ["sets:model=gemini-3.7-flash-medium; perms:read=once;edit=no;execute=no;"]
@@ -1491,7 +1470,7 @@ async fn antigravity_supervised_stays_in_default_and_asks_before_edits_and_comma
 #[tokio::test]
 async fn antigravity_auto_accept_edits_allows_edits_and_asks_before_commands() {
     let (texts, asked, done) =
-        antigravity_permissions(AccessMode::AutoAcceptEdits, false, "edits", Some("No")).await;
+        antigravity_permissions(AccessMode::AutoAcceptEdits, "edits", Some("No")).await;
     assert_eq!(
         texts,
         ["sets:model=gemini-3.7-flash-medium; perms:read=once;edit=once;execute=no;"]
@@ -1503,7 +1482,7 @@ async fn antigravity_auto_accept_edits_allows_edits_and_asks_before_commands() {
 #[tokio::test]
 async fn antigravity_supervised_leaves_yolo_or_does_not_start() {
     let (texts, _, done) =
-        antigravity_permissions(AccessMode::Supervised, false, "yolo-current", Some("No")).await;
+        antigravity_permissions(AccessMode::Supervised, "yolo-current", Some("No")).await;
     assert_eq!(
         texts,
         ["sets:model=gemini-3.7-flash-medium;mode=default; perms:read=once;edit=no;execute=no;"]
@@ -1512,7 +1491,6 @@ async fn antigravity_supervised_leaves_yolo_or_does_not_start() {
 
     let (texts, asked, done) = antigravity_permissions(
         AccessMode::Supervised,
-        false,
         "yolo-current-reject-mode-",
         Some("Yes"),
     )
@@ -2836,7 +2814,6 @@ async fn fx_selects_models_and_enforces_policy_on_new_and_loaded_sessions() {
         let mut req = request("hello");
         req.model = Some("model-b".into());
         req.resume = resume;
-        req.auto_approve = false;
         req.access = AccessMode::Supervised;
         let (control, sender, _) = controls();
         drop(sender);
@@ -2890,7 +2867,6 @@ async fn fx_permissions_follow_zeron_access_mode() {
         );
         let mut req = request("permission");
         req.model = Some("model-b".into());
-        req.auto_approve = false;
         req.access = access;
         let (control, asked) = answering_controls(answer);
         let events = run_to_end(&harness, req, control).await;
@@ -2999,13 +2975,8 @@ async fn a_discarded_warm_start_is_ended() {
 
 #[tokio::test]
 async fn auto_without_a_safe_fallback_refuses_before_launch() {
-    let (_, capped, _) = zeron_proto::cap_access(
-        (SandboxLevel::WorkspaceWrite, AccessMode::FullAccess),
-        (SandboxLevel::WorkspaceWrite, AccessMode::Auto),
-    );
     let req = RunRequest {
-        auto_approve: false,
-        access: capped,
+        access: AccessMode::Auto,
         ..request("must not run")
     };
     for agent in [AcpHarness::devin(), AcpHarness::hermes()] {
@@ -3027,16 +2998,11 @@ async fn auto_without_a_safe_fallback_refuses_before_launch() {
     };
     assert!(AcpHarness::antigravity().reconfigures_in_place(&req, &req));
     assert!(!AcpHarness::antigravity().reconfigures_in_place(&req, &edits));
-    let explicit = RunRequest {
-        auto_approve: true,
+    let full = RunRequest {
+        access: AccessMode::FullAccess,
         ..req
     };
-    let full = RunRequest {
-        auto_approve: false,
-        access: AccessMode::FullAccess,
-        ..explicit.clone()
-    };
-    assert!(AcpHarness::devin().reconfigures_in_place(&full, &explicit));
+    assert!(AcpHarness::devin().reconfigures_in_place(&full, &full));
 }
 
 #[cfg(unix)]
@@ -3608,7 +3574,6 @@ for raw in sys.stdin:
     let harness = AcpHarness::antigravity().with_executable(&bin);
     let mut req = request("hello world");
     req.access = AccessMode::Auto;
-    req.auto_approve = false;
     req.system_instructions = Some("<zeron_cli>test</zeron_cli>".into());
     req.env
         .insert("GEMINI_HOME".into(), gemini.to_string_lossy().into_owned());
@@ -3638,7 +3603,6 @@ for raw in sys.stdin:
     .unwrap();
     let mut req2 = request("hello file");
     req2.access = AccessMode::Auto;
-    req2.auto_approve = false;
     req2.env
         .insert("GEMINI_HOME".into(), gemini.to_string_lossy().into_owned());
     req2.env
@@ -3669,7 +3633,6 @@ for raw in sys.stdin:
     .unwrap();
     let mut req3 = request("hello keychain");
     req3.access = AccessMode::Auto;
-    req3.auto_approve = false;
     req3.env.insert(
         "GEMINI_HOME".into(),
         gemini_legacy.to_string_lossy().into_owned(),
@@ -3703,7 +3666,6 @@ for raw in sys.stdin:
     .unwrap();
     let mut req4 = request("hello cloud");
     req4.access = AccessMode::Auto;
-    req4.auto_approve = false;
     req4.env.insert(
         "GEMINI_HOME".into(),
         gemini_cloud.to_string_lossy().into_owned(),
@@ -3732,7 +3694,6 @@ for raw in sys.stdin:
     .unwrap();
     let mut req4b = request("hello cloud future");
     req4b.access = AccessMode::Auto;
-    req4b.auto_approve = false;
     req4b.env.insert(
         "GEMINI_HOME".into(),
         gemini_cloud.to_string_lossy().into_owned(),
@@ -3767,7 +3728,6 @@ for raw in sys.stdin:
     .unwrap();
     let mut req5 = request("hello elapsed");
     req5.access = AccessMode::Auto;
-    req5.auto_approve = false;
     req5.env.insert(
         "GEMINI_HOME".into(),
         gemini_elapsed.to_string_lossy().into_owned(),
@@ -3798,7 +3758,6 @@ for raw in sys.stdin:
     .unwrap();
     let mut req5b = request("hello migrated");
     req5b.access = AccessMode::Auto;
-    req5b.auto_approve = false;
     req5b.env.insert(
         "GEMINI_HOME".into(),
         gemini_elapsed.to_string_lossy().into_owned(),
@@ -4509,7 +4468,6 @@ for raw in sys.stdin:
     };
     let mut req = request("dangerous command");
     req.model = None;
-    req.auto_approve = false;
     req.access = zeron_proto::AccessMode::Supervised;
     let mut stream = harness.run(req, controls).await.unwrap();
     let mut events = Vec::new();
@@ -4836,7 +4794,6 @@ for raw in sys.stdin:
     });
     let mut req = request("first");
     req.access = AccessMode::Supervised;
-    req.auto_approve = false;
     let mut stream = harness.run(req.clone(), controls).await.unwrap();
     let mut events = Vec::new();
     let mut sent_config_steer = false;

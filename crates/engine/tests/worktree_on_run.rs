@@ -12,7 +12,7 @@ use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
     AgentEvent, DoneStatus, HarnessId, Model, ProjectActionDraft, ProjectActionIcon,
-    ReasoningLevel, RunRequest, SandboxLevel, SteeringMode, WorktreeSpec,
+    ReasoningLevel, RunRequest, SteeringMode, WorktreeSpec,
 };
 
 const CHAT: &str = "chat-worktree-run";
@@ -107,8 +107,6 @@ fn run_payload(message_id: &str, repo_path: &str, space_id: Option<&str>) -> Ses
             reasoning: None,
             model_options: Default::default(),
             cwd: repo_path.into(),
-            sandbox: SandboxLevel::WorkspaceWrite,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,

@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use chrono::{TimeZone, Utc};
 use zeron_proto::{
-    AccessMode, AgentUsageWindow, ModelOption, ModelOptionChoice, NativeTurnOutcome, SandboxLevel,
+    AccessMode, AgentUsageWindow, ModelOption, ModelOptionChoice, NativeTurnOutcome,
 };
 
 use super::*;
@@ -430,7 +430,7 @@ async fn agents_setting_a_model_checks_it_against_the_catalog_and_is_told_with_b
     let config = f.host.chats()[0].config.clone().unwrap();
     assert_eq!((config.model.as_deref(), config.reasoning), (Some("sonnet"), Some(ReasoningLevel::High)));
     assert_eq!(config.model_options["fast"], "on");
-    assert_eq!((config.sandbox, config.access), (SandboxLevel::DangerFullAccess, AccessMode::default()), "the rest is kept");
+    assert_eq!(config.access, AccessMode::default(), "the rest is kept");
     f.agents.observe_chats(&f.host.chats());
     tokio::task::yield_now().await;
     let told = f.told();

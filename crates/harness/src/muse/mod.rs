@@ -13,7 +13,7 @@ use futures::{StreamExt, stream::BoxStream};
 use serde_json::json;
 use tokio::sync::mpsc;
 use zeron_proto::{
-    AccessMode, AgentEvent, HarnessId, Model, ReasoningLevel, RunRequest, SteeringMode,
+    AgentEvent, HarnessId, Model, ReasoningLevel, RunRequest, SteeringMode,
 };
 
 use crate::{Harness, HarnessError, RunControls};
@@ -118,8 +118,8 @@ impl MuseHarness {
             Mode::ReadOnly
         } else {
             Mode::Session {
-                sandbox: !full_access(&request)
-                    && request.sandbox != zeron_proto::SandboxLevel::DangerFullAccess,
+                sandbox: !request.access.is_full_access(),
+                read_only: request.access.is_read_only(),
                 code_mode: request.code_mode,
             }
         };
@@ -188,9 +188,6 @@ impl Harness for MuseHarness {
     }
     fn reasoning_levels(&self) -> &[ReasoningLevel] {
         &[]
-    }
-    fn access_modes(&self) -> &[AccessMode] {
-        &[AccessMode::Supervised, AccessMode::FullAccess]
     }
     fn installed(&self) -> bool {
         self.resolve_executable().is_ok()
@@ -264,14 +261,9 @@ impl Harness for MuseHarness {
     }
 }
 
-pub(super) fn full_access(request: &RunRequest) -> bool {
-    request.auto_approve || request.access.is_full_access()
-}
-
 fn launch_matches(live: &RunRequest, next: &RunRequest) -> bool {
     live.cwd == next.cwd
-        && full_access(live) == full_access(next)
-        && live.sandbox == next.sandbox
+        && live.access == next.access
         && live.code_mode == next.code_mode
         && live.env == next.env
         && live.mcp == next.mcp

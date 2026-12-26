@@ -14,7 +14,6 @@ use zeron_engine::{
 use zeron_harness::mock::MockHarness;
 use zeron_proto::{
     AgentAccountsSnapshot, AgentEvent, AgentLoginMode, AgentLoginStatus, DoneStatus, HarnessId,
-    SandboxLevel,
 };
 use zeron_rpc::methods;
 
@@ -904,8 +903,6 @@ async fn titling_e2e_names_chat_and_renames_worktree_branch() {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: worktree.path.clone(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -955,8 +952,6 @@ async fn titling_e2e_names_chat_and_renames_worktree_branch() {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: worktree.path.clone(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

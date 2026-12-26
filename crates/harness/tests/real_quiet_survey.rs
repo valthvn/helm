@@ -5,7 +5,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use zeron_harness::{AcpHarness, CancellationToken, Harness, RunControls, SteerMessage};
 use zeron_proto::{
-    AgentEvent, DoneStatus, RunRequest, SandboxLevel, UserInputAnswer, UserInputQuestion,
+    AgentEvent, DoneStatus, RunRequest, UserInputAnswer, UserInputQuestion,
 };
 
 const POST_DONE_WINDOW: Duration = Duration::from_secs(20);
@@ -56,8 +56,6 @@ async fn probe_once(harness: Box<dyn Harness>) -> ProbeOutcome {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd: std::env::var("HOME").unwrap_or_else(|_| "/tmp".into()),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

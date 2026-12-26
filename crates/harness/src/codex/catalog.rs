@@ -1,4 +1,4 @@
-use zeron_proto::{Model, ModelOption, ModelOptionChoice, ReasoningLevel, SandboxLevel};
+use zeron_proto::{Model, ModelOption, ModelOptionChoice, ReasoningLevel};
 
 pub(crate) const REASONING_LEVELS: &[ReasoningLevel] = &[
     ReasoningLevel::Minimal,
@@ -23,26 +23,34 @@ pub(crate) fn to_effort(reasoning: Option<ReasoningLevel>) -> Option<&'static st
     })
 }
 
-pub(crate) fn sandbox_mode(sandbox: SandboxLevel) -> &'static str {
+/// What Codex's own sandbox lets a command do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Sandbox {
+    ReadOnly,
+    WorkspaceWrite,
+    DangerFullAccess,
+}
+
+pub(crate) fn sandbox_mode(sandbox: Sandbox) -> &'static str {
     match sandbox {
-        SandboxLevel::ReadOnly => "read-only",
-        SandboxLevel::WorkspaceWrite => "workspace-write",
-        SandboxLevel::DangerFullAccess => "danger-full-access",
+        Sandbox::ReadOnly => "read-only",
+        Sandbox::WorkspaceWrite => "workspace-write",
+        Sandbox::DangerFullAccess => "danger-full-access",
     }
 }
 
-pub(crate) fn sandbox_policy_type(sandbox: SandboxLevel) -> &'static str {
+pub(crate) fn sandbox_policy_type(sandbox: Sandbox) -> &'static str {
     match sandbox {
-        SandboxLevel::ReadOnly => "readOnly",
-        SandboxLevel::WorkspaceWrite => "workspaceWrite",
-        SandboxLevel::DangerFullAccess => "dangerFullAccess",
+        Sandbox::ReadOnly => "readOnly",
+        Sandbox::WorkspaceWrite => "workspaceWrite",
+        Sandbox::DangerFullAccess => "dangerFullAccess",
     }
 }
 
-pub(crate) fn sandbox_policy_value(sandbox: SandboxLevel) -> serde_json::Value {
+pub(crate) fn sandbox_policy_value(sandbox: Sandbox) -> serde_json::Value {
     let mut policy = serde_json::Map::new();
     policy.insert("type".into(), sandbox_policy_type(sandbox).into());
-    if matches!(sandbox, SandboxLevel::WorkspaceWrite) {
+    if matches!(sandbox, Sandbox::WorkspaceWrite) {
         policy.insert("networkAccess".into(), true.into());
     }
     serde_json::Value::Object(policy)

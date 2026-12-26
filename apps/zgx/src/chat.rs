@@ -2214,6 +2214,7 @@ fn access_key(mode: Option<&str>) -> &'static str {
         None | Some("full-access") => "full",
         Some("auto-accept-edits") => "edits",
         Some("auto") => "auto",
+        Some("read-only") => "read_only",
         Some(_) => "supervised",
     }
 }
@@ -3505,7 +3506,6 @@ fn run_request(config: &Json, cwd: &str) -> Json {
         "modelOptions": config.get("modelOptions").cloned().unwrap_or(json!({})),
         "cwd": cwd,
         "sandbox": "workspace-write",
-        "autoApprove": false,
         "resume": null,
     });
     if let Some(access) = config.get("access") {
@@ -3841,6 +3841,7 @@ fn merged_config(config: &Json, args: &Value) -> Json {
     }
     if let Some(access) = field("access") {
         match access.as_str() {
+            "read_only" => c["access"] = json!("read-only"),
             "supervised" => c["access"] = json!("supervised"),
             "edits" => c["access"] = json!("auto-accept-edits"),
             "auto" => c["access"] = json!("auto"),

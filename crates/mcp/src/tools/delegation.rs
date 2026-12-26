@@ -59,17 +59,9 @@ impl Started {
     }
 }
 
+/// A child starts with its parent's level, or the nearest stricter one its agent has.
 pub(super) fn inherited_access(ceiling: AccessMode, modes: &[AccessMode]) -> AccessMode {
-    if ceiling.is_full_access() {
-        return ceiling;
-    }
-    let rank = |mode: &AccessMode| AccessMode::WITH_AUTO.iter().position(|m| m == mode).unwrap_or(0);
-    modes
-        .iter()
-        .filter(|mode| rank(mode) <= rank(&ceiling))
-        .max_by_key(|mode| rank(mode))
-        .copied()
-        .unwrap_or(ceiling)
+    ceiling.honored_by(modes).unwrap_or(ceiling)
 }
 
 const CREATE_CHAT: &str = "Delegate work to a child of your chat (kind subagent, the default): any connected provider (see list_harnesses), whichever you run on. Put the whole task in `prompt`. It runs in the background: this returns a taskId at once, you carry on or end your turn, your chat then reads as waiting, and Helm wakes you with the result. Don't wait or poll. `mode: \"wait\"` blocks instead: only for something short you can't go on without. For several at once use create_chats. Delegation is one level deep: a chat that has a parent cannot create chats. kind side is a side conversation for the person; kind chat is a standalone session with no parent: only when the person asks for one, or the work has to live outside this chat. Without a project or cwd it works in your own folder; name a project to put it elsewhere.";
@@ -335,7 +327,8 @@ mod tests {
     #[test]
     fn inherited_access_steps_down_to_what_the_agent_has() {
         use AccessMode::*;
-        assert_eq!(inherited_access(FullAccess, &[Supervised]), FullAccess);
+        assert_eq!(inherited_access(FullAccess, &[Supervised]), Supervised);
+        assert_eq!(inherited_access(FullAccess, &[]), FullAccess);
         assert_eq!(inherited_access(Auto, &[Supervised, AutoAcceptEdits, FullAccess]), AutoAcceptEdits);
         assert_eq!(inherited_access(Auto, &[Supervised, Auto, FullAccess]), Auto);
         assert_eq!(inherited_access(AutoAcceptEdits, &[Supervised, FullAccess]), Supervised);

@@ -3,7 +3,7 @@ use futures::StreamExt;
 use futures::stream::BoxStream;
 
 use zeron_proto::{
-    AccessMode, AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SteeringMode,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SteeringMode,
     UserInputQuestion,
 };
 
@@ -306,9 +306,6 @@ impl Harness for MockHarness {
     }
     fn reasoning_levels(&self) -> &[ReasoningLevel] {
         &[ReasoningLevel::Medium]
-    }
-    fn access_modes(&self) -> &[AccessMode] {
-        &AccessMode::ALL
     }
     fn supports_plan(&self) -> bool {
         true

@@ -271,27 +271,17 @@ fn option_is_on(options: &serde_json::Map<String, Value>, key: &str) -> bool {
     }
 }
 
-fn access(request: &RunRequest) -> AccessMode {
-    if request.auto_approve {
-        AccessMode::FullAccess
-    } else {
-        request.access
-    }
-}
-
+/// Full access keeps asking and Helm answers yes, so that a Task can change level without a new process.
 fn access_permission_mode(request: &RunRequest) -> &'static str {
-    if request.auto_approve {
-        return "bypassPermissions";
-    }
     match request.access {
         AccessMode::AutoAcceptEdits => "acceptEdits",
         AccessMode::Auto => "auto",
-        AccessMode::Supervised | AccessMode::FullAccess => "default",
+        AccessMode::ReadOnly | AccessMode::Supervised | AccessMode::FullAccess => "default",
     }
 }
 
 fn permission_mode(request: &RunRequest) -> &'static str {
-    if request.plan {
+    if request.plan && !request.access.is_read_only() {
         "plan"
     } else {
         access_permission_mode(request)
@@ -300,14 +290,15 @@ fn permission_mode(request: &RunRequest) -> &'static str {
 
 fn strictness(mode: &str) -> u8 {
     match mode {
-        "bypassPermissions" => 0,
-        "auto" => 1,
-        "acceptEdits" => 2,
-        "default" => 3,
-        _ => 4,
+        "auto" => 0,
+        "acceptEdits" => 1,
+        "default" => 2,
+        _ => 3,
     }
 }
 
+/// All that Claude Code is started with in read only.
+const READ_ONLY_TOOLS: &str = "Read,Glob,Grep,AskUserQuestion,TodoWrite";
 const EDIT_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 /// Web tools a Bot may use without a prompt in its Supervised run. File reads stay within the
 /// working directory by Claude Code's default, and outside it they ask.
@@ -315,7 +306,6 @@ const BOT_READ_TOOLS: &str = "WebSearch,WebFetch";
 
 fn bot_read_tools(request: &RunRequest) -> Option<&'static str> {
     (request.is_bot_run()
-        && !request.auto_approve
         && request.access == AccessMode::Supervised)
         .then_some(BOT_READ_TOOLS)
 }
@@ -476,12 +466,8 @@ impl ClaudeHarness {
         if !denied.is_empty() {
             args.push(format!("--disallowedTools={}", denied.join(",")));
         }
-        if request.auto_approve {
-            args.push(if request.plan {
-                "--allow-dangerously-skip-permissions".into()
-            } else {
-                "--dangerously-skip-permissions".into()
-            });
+        if request.access.is_read_only() && !request.orchestrates() {
+            args.push(format!("--tools={READ_ONLY_TOOLS}"));
         }
         let mut settings = serde_json::Map::new();
         if option_is_on(&request.model_options, "fastMode") {
@@ -550,7 +536,7 @@ impl ClaudeHarness {
             if request.orchestrates() {
                 cmd.args(["--tools", "", "--setting-sources", ""]);
             }
-            if request.zeron_mcp_only || request.orchestrates() {
+            if request.only_given_mcp() || request.orchestrates() {
                 if !managed_mcp_config() {
                     if config.args.is_empty() {
                         cmd.args(["--mcp-config", "{\"mcpServers\":{}}"]);
@@ -869,7 +855,7 @@ impl Harness for ClaudeHarness {
         true
     }
     fn configured_mcp_servers(&self, request: &RunRequest) -> Vec<crate::process::KnownServer> {
-        if request.zeron_mcp_only || request.orchestrates() {
+        if request.only_given_mcp() || request.orchestrates() {
             return Vec::new();
         }
         let cwd = if request.cwd.is_empty() {
@@ -923,18 +909,15 @@ impl Harness for ClaudeHarness {
         live.cwd == next.cwd
             && Self::launch_args(live) == Self::launch_args(next)
             && caps_context_at_200k(live) == caps_context_at_200k(next)
-            && access(live) == access(next)
+            && live.access == next.access
             && live.system_instructions == next.system_instructions
             && live.disable_native_subagents == next.disable_native_subagents
     }
     fn reconfigures_in_place(&self, live: &RunRequest, next: &RunRequest) -> bool {
         live.cwd == next.cwd
-            && live.auto_approve == next.auto_approve
+            && live.access.is_read_only() == next.access.is_read_only()
             && caps_context_at_200k(live) == caps_context_at_200k(next)
             && strictness(permission_mode(next)) <= strictness(permission_mode(live))
-    }
-    fn access_modes(&self) -> &[AccessMode] {
-        &AccessMode::WITH_AUTO
     }
     fn supports_plan(&self) -> bool {
         true
@@ -1157,7 +1140,6 @@ impl Harness for ClaudeHarness {
         request.mcp = None;
         request.extra_mcp.clear();
         request.model_options.clear();
-        request.auto_approve = false;
         request.access = AccessMode::default();
         request.plan = false;
         request.system_instructions = None;
@@ -2145,6 +2127,11 @@ fn handle_control_request(
         return;
     }
     if req.request.tool_name != "AskUserQuestion" {
+        if config.access.is_read_only() {
+            let line = control_response_line(&req.request_id, deny_response(approval::READ_ONLY));
+            let _ = stdin_tx.send(StdinMsg::Line(line));
+            return;
+        }
         let body = req.request;
         let allow = {
             let after_plan = access_permission_mode(config);
@@ -2162,7 +2149,7 @@ fn handle_control_request(
             body.display_name.as_deref(),
             body.description.as_deref(),
             &body.input,
-            access(config),
+            config.access,
         );
         let Some(question) = question else {
             let line = control_response_line(&req.request_id, allow(body.input));
@@ -2341,8 +2328,6 @@ mod tests {
             reasoning: None,
             model_options: serde_json::Map::new(),
             cwd: String::new(),
-            sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-            auto_approve: false,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -2381,8 +2366,6 @@ mod tests {
             reasoning: None,
             model_options: serde_json::Map::new(),
             cwd: String::new(),
-            sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-            auto_approve: false,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -2451,8 +2434,6 @@ mod tests {
             reasoning: None,
             model_options: serde_json::Map::new(),
             cwd: String::new(),
-            sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-            auto_approve: false,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -2485,8 +2466,6 @@ mod tests {
                 reasoning: None,
                 model_options: serde_json::Map::new(),
                 cwd: String::new(),
-                sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-                auto_approve: false,
                 access: Default::default(),
                 plan: false,
                 code_mode: false,
@@ -2529,8 +2508,6 @@ mod tests {
             reasoning: None,
             model_options: serde_json::Map::new(),
             cwd: String::new(),
-            sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-            auto_approve: true,
             access: AccessMode::FullAccess,
             plan: false,
             code_mode: false,
@@ -2569,7 +2546,7 @@ mod access_tests {
     use super::*;
     use serde_json::json;
 
-    fn request(access: AccessMode, auto_approve: bool, plan: bool) -> RunRequest {
+    fn request(access: AccessMode, plan: bool) -> RunRequest {
         RunRequest {
             mcp: None,
             prompt: "hi".into(),
@@ -2578,8 +2555,6 @@ mod access_tests {
             reasoning: None,
             model_options: serde_json::Map::new(),
             cwd: "/work".into(),
-            sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-            auto_approve,
             access,
             plan,
             code_mode: false,
@@ -2612,66 +2587,52 @@ mod access_tests {
     #[test]
     fn modes_launch_with_their_permission_mode() {
         use AccessMode::*;
-        let cases: [(AccessMode, bool, bool, &[&str]); 10] = [
-            (
-                FullAccess,
-                true,
-                false,
-                &[
-                    "--permission-mode",
-                    "bypassPermissions",
-                    "--dangerously-skip-permissions",
-                ],
-            ),
-            (FullAccess, false, false, &["--permission-mode", "default"]),
-            (
-                Supervised,
-                true,
-                false,
-                &[
-                    "--permission-mode",
-                    "bypassPermissions",
-                    "--dangerously-skip-permissions",
-                ],
-            ),
-            (
-                AutoAcceptEdits,
-                false,
-                false,
-                &["--permission-mode", "acceptEdits"],
-            ),
-            (Supervised, false, false, &["--permission-mode", "default"]),
-            (
-                FullAccess,
-                true,
-                true,
-                &[
-                    "--permission-mode",
-                    "plan",
-                    "--allow-dangerously-skip-permissions",
-                ],
-            ),
-            (AutoAcceptEdits, false, true, &["--permission-mode", "plan"]),
-            (Supervised, false, true, &["--permission-mode", "plan"]),
-            (Auto, false, false, &["--permission-mode", "auto"]),
-            (Auto, false, true, &["--permission-mode", "plan"]),
+        let cases = [
+            (FullAccess, false, "default"),
+            (FullAccess, true, "plan"),
+            (AutoAcceptEdits, false, "acceptEdits"),
+            (AutoAcceptEdits, true, "plan"),
+            (Supervised, false, "default"),
+            (Supervised, true, "plan"),
+            (Auto, false, "auto"),
+            (Auto, true, "plan"),
+            (ReadOnly, false, "default"),
+            (ReadOnly, true, "default"),
         ];
-        for (access, auto_approve, plan, expected) in cases {
+        for (access, plan, expected) in cases {
             assert_eq!(
-                permission_args(&request(access, auto_approve, plan)),
-                expected,
-                "{access:?} auto_approve={auto_approve} plan={plan}"
+                permission_args(&request(access, plan)),
+                ["--permission-mode", expected],
+                "{access:?} plan={plan}"
             );
         }
         assert_eq!(
-            access_permission_mode(&request(AutoAcceptEdits, false, true)),
+            access_permission_mode(&request(AutoAcceptEdits, true)),
             "acceptEdits"
         );
     }
 
     #[test]
+    fn read_only_starts_with_its_reading_tools_and_no_server_of_the_persons() {
+        let asked = request(AccessMode::ReadOnly, false);
+        assert!(ClaudeHarness::launch_args(&asked).contains(&format!("--tools={READ_ONLY_TOOLS}")));
+        for closed in ["Bash", "Edit", "Write", "WebFetch", "Agent", "Task"] {
+            assert!(!READ_ONLY_TOOLS.split(',').any(|tool| tool == closed), "{closed}");
+        }
+        let command = ClaudeHarness::build_command(std::path::Path::new("/bin/claude"), &asked, false);
+        let args: Vec<_> = command.as_std().get_args().filter_map(|arg| arg.to_str()).collect();
+        assert!(managed_mcp_config() || args.contains(&"--strict-mcp-config"), "{args:?}");
+
+        let supervised = request(AccessMode::Supervised, false);
+        assert!(!ClaudeHarness::launch_args(&supervised).iter().any(|arg| arg.starts_with("--tools")));
+        let harness = ClaudeHarness::new();
+        assert!(!harness.reconfigures_in_place(&asked, &supervised), "its tools are set at launch");
+        assert!(!harness.reconfigures_in_place(&supervised, &asked));
+    }
+
+    #[test]
     fn bot_runs_get_only_the_fixed_read_only_tools() {
-        let mut supervised = request(AccessMode::Supervised, false, false);
+        let mut supervised = request(AccessMode::Supervised, false);
         assert!(
             !ClaudeHarness::launch_args(&supervised)
                 .iter()
@@ -2699,7 +2660,7 @@ mod access_tests {
                 .any(|arg| arg.contains("skip-permissions") || arg.contains("Bash"))
         );
 
-        let mut full = request(AccessMode::FullAccess, false, false);
+        let mut full = request(AccessMode::FullAccess, false);
         full.env.insert(zeron_proto::bots::BOT_ENV.into(), "1".into());
         assert!(
             !ClaudeHarness::launch_args(&full)
@@ -2712,31 +2673,29 @@ mod access_tests {
     fn mode_changes_reconfigure_the_live_process() {
         use AccessMode::*;
         let harness = ClaudeHarness::new();
-        let full = request(FullAccess, false, false);
-        let supervised = request(Supervised, false, false);
+        let full = request(FullAccess, false);
+        let supervised = request(Supervised, false);
         assert!(!harness.same_runtime(&full, &supervised));
         assert!(harness.reconfigures_in_place(&full, &supervised));
-        let planning = request(Supervised, false, true);
+        let planning = request(Supervised, true);
         assert!(!harness.same_runtime(&supervised, &planning));
         assert!(harness.reconfigures_in_place(&planning, &supervised));
         assert!(!harness.reconfigures_in_place(&supervised, &planning));
-        let auto_edits = request(AutoAcceptEdits, false, false);
+        let auto_edits = request(AutoAcceptEdits, false);
         assert!(harness.reconfigures_in_place(&supervised, &auto_edits));
         assert!(!harness.reconfigures_in_place(&auto_edits, &supervised));
-        let auto_mode = request(Auto, false, false);
+        let auto_mode = request(Auto, false);
         assert!(harness.reconfigures_in_place(&auto_edits, &auto_mode));
         assert!(!harness.reconfigures_in_place(&auto_mode, &auto_edits));
-        let auto_planning = request(FullAccess, true, true);
-        let auto = request(FullAccess, true, false);
+        let auto_planning = request(FullAccess, true);
+        let auto = request(FullAccess, false);
         assert!(harness.reconfigures_in_place(&auto_planning, &auto));
-        assert!(!harness.reconfigures_in_place(&full, &auto));
-        assert!(harness.same_runtime(&auto, &request(Supervised, true, false)));
-        assert_eq!(harness.access_modes(), &AccessMode::WITH_AUTO);
+        assert_eq!(harness.access_modes(), AccessMode::ALL);
         assert!(harness.supports_plan());
     }
 
     fn with_options(model: &str, options: Value) -> RunRequest {
-        let mut r = request(AccessMode::FullAccess, true, false);
+        let mut r = request(AccessMode::FullAccess, false);
         r.model = Some(model.into());
         r.model_options = options.as_object().cloned().unwrap_or_default();
         r
@@ -2983,8 +2942,6 @@ mod mcp_injection_tests {
             reasoning: None,
             model_options: serde_json::Map::new(),
             cwd: String::new(),
-            sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-            auto_approve: false,
             access: AccessMode::FullAccess,
             plan: false,
             code_mode: false,

@@ -19,14 +19,14 @@ use tokio::sync::mpsc;
 
 use zeron_proto::{
     AccessMode, AgentEvent, DoneStatus, HarnessId, Model, ModelOption, ModelOptionChoice,
-    ReasoningLevel, RunRequest, SandboxLevel, SlashCommand, SteeringMode, UserInputAnswer,
+    ReasoningLevel, RunRequest, SlashCommand, SteeringMode, UserInputAnswer,
     UserInputQuestion,
 };
 
 use crate::jsonrpc::{Incoming, RpcClient, transport_lost};
 use crate::process::{Child, Command, Stdio};
 use crate::{Harness, HarnessError, RunControls};
-use catalog::{REASONING_LEVELS, sandbox_mode, sandbox_policy_value, static_models, to_effort};
+use catalog::{REASONING_LEVELS, Sandbox, sandbox_mode, sandbox_policy_type, sandbox_policy_value, static_models, to_effort};
 use normalize::{
     ChildRoute, Phase, ReasoningStream, delta_text, item_id, item_type, notification_thread_id,
     route_child_notification, settle_turn_error, turn_error_message, turn_id, usage_event,
@@ -91,6 +91,14 @@ fn own_tools_off() -> serde_json::Map<String, Value> {
     .chain(off.map(|key| (key.to_owned(), Value::Bool(false))))
     .chain(agent_tools_off())
     .collect()
+}
+
+/// Read only leaves Codex its shell, which its read-only sandbox holds, and closes what that sandbox doesn't.
+fn beyond_reading_off() -> impl Iterator<Item = (String, Value)> {
+    let off = ["apps", "browser_use", "computer_use", "js_repl", "image_generation", "memories"];
+    off.into_iter()
+        .map(|feature| (format!("features.{feature}"), Value::Bool(false)))
+        .chain([("web_search".to_owned(), Value::from("disabled"))])
 }
 
 fn codex_mcp_overrides(mcp: &zeron_proto::McpServer) -> Vec<(String, Value)> {
@@ -432,37 +440,48 @@ fn service_tier(request: &RunRequest) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn run_access(request: &RunRequest) -> AccessMode {
-    if request.auto_approve {
-        AccessMode::FullAccess
-    } else {
-        request.access
-    }
-}
-
 /// Supervised Bots get live web search without changing their sandbox or command approvals.
 fn bot_web_search(request: &RunRequest, title_only: bool) -> Option<&'static str> {
     (!title_only
         && !request.orchestrates()
         && request.is_bot_run()
-        && request.effective_access() == AccessMode::Supervised)
+        && request.access == AccessMode::Supervised)
         .then_some("live")
 }
 
-fn permissions(access: AccessMode, title_only: bool) -> (&'static str, SandboxLevel) {
+fn permissions(access: AccessMode, title_only: bool) -> (&'static str, Sandbox) {
     match access {
-        _ if title_only => ("never", SandboxLevel::ReadOnly),
-        AccessMode::FullAccess => ("never", SandboxLevel::DangerFullAccess),
-        AccessMode::Auto => ("on-request", SandboxLevel::WorkspaceWrite),
-        AccessMode::AutoAcceptEdits => ("untrusted", SandboxLevel::WorkspaceWrite),
-        AccessMode::Supervised => ("untrusted", SandboxLevel::ReadOnly),
+        _ if title_only => ("never", Sandbox::ReadOnly),
+        AccessMode::ReadOnly => ("never", Sandbox::ReadOnly),
+        AccessMode::FullAccess => ("never", Sandbox::DangerFullAccess),
+        AccessMode::Auto => ("on-request", Sandbox::WorkspaceWrite),
+        AccessMode::AutoAcceptEdits => ("untrusted", Sandbox::WorkspaceWrite),
+        AccessMode::Supervised => ("untrusted", Sandbox::ReadOnly),
     }
+}
+
+/// Codex may be set to run a thread otherwise than Helm asked: by a managed policy, or a version that dropped
+/// `untrusted`. A thread that would ask less, or write more, doesn't start.
+fn holds_to(thread: &Value, policy: &str, sandbox: Sandbox) -> Result<(), HarnessError> {
+    let asks_less = policy == "untrusted"
+        && thread["approvalPolicy"].as_str().is_some_and(|answered| answered != policy);
+    let writes_more = [Sandbox::WorkspaceWrite, Sandbox::DangerFullAccess]
+        .into_iter()
+        .any(|wider| wider > sandbox && thread["sandbox"]["type"] == sandbox_policy_type(wider));
+    if asks_less || writes_more {
+        return Err(HarnessError::Protocol(
+            "Codex would do more without asking than this Task allows, so Helm didn't start it. \
+             Check Codex's own settings, or choose another access mode or agent."
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 fn approvals_reviewer(access: AccessMode, title_only: bool) -> Option<&'static str> {
     match access {
         _ if title_only => None,
-        AccessMode::FullAccess => None,
+        AccessMode::ReadOnly | AccessMode::FullAccess => None,
         AccessMode::Auto => Some("auto_review"),
         AccessMode::Supervised | AccessMode::AutoAcceptEdits => Some("user"),
     }
@@ -730,9 +749,6 @@ impl Harness for CodexHarness {
     fn stops_turn_in_place(&self) -> bool {
         true
     }
-    fn access_modes(&self) -> &[AccessMode] {
-        &AccessMode::WITH_AUTO
-    }
     fn supports_plan(&self) -> bool {
         true
     }
@@ -741,7 +757,7 @@ impl Harness for CodexHarness {
             && live.model == next.model
             && to_effort(live.reasoning) == to_effort(next.reasoning)
             && service_tier(live) == service_tier(next)
-            && run_access(live) == run_access(next)
+            && live.access == next.access
             && live.plan == next.plan
             && live.code_mode == next.code_mode
             && live.zeron_mcp_only == next.zeron_mcp_only
@@ -749,10 +765,11 @@ impl Harness for CodexHarness {
             && live.disable_native_subagents == next.disable_native_subagents
     }
     fn reconfigures_in_place(&self, live: &RunRequest, next: &RunRequest) -> bool {
-        let same_transport = (live.effective_access() == zeron_proto::AccessMode::FullAccess)
-            == (next.effective_access() == zeron_proto::AccessMode::FullAccess);
+        let same_transport = (live.access == zeron_proto::AccessMode::FullAccess)
+            == (next.access == zeron_proto::AccessMode::FullAccess);
         live.cwd == next.cwd
             && same_transport
+            && live.access.is_read_only() == next.access.is_read_only()
             && live.code_mode == next.code_mode
             && live.zeron_mcp_only == next.zeron_mcp_only
             && (next.model.is_some() || live.model.is_none())
@@ -824,10 +841,9 @@ impl Harness for CodexHarness {
         true
     }
 
-    async fn prewarm(&self, key: &str, mut request: RunRequest) -> Result<(), HarnessError> {
+    async fn prewarm(&self, key: &str, request: RunRequest) -> Result<(), HarnessError> {
         self.discard_warm(key).await;
         let exe = self.launch_executable().await?;
-        request.sandbox = permissions(run_access(&request), request.orchestrates()).1;
         let mut server = spawn_app_server(&exe, &request)?;
         let mut opt_out = true;
         loop {
@@ -917,7 +933,6 @@ impl Harness for CodexHarness {
         request.mcp = None;
         request.extra_mcp.clear();
         request.model_options.clear();
-        request.auto_approve = false;
         request.access = AccessMode::Supervised;
         request.plan = false;
         request.system_instructions = None;
@@ -951,7 +966,7 @@ fn spawn_retire(warm: WarmServer, kill_grace: Duration) {
 impl CodexHarness {
     async fn run_with_mode(
         &self,
-        mut request: RunRequest,
+        request: RunRequest,
         controls: RunControls,
         title_only: bool,
         idle: bool,
@@ -973,7 +988,6 @@ impl CodexHarness {
             ));
         }
         let exe = self.launch_executable().await?;
-        request.sandbox = permissions(run_access(&request), title_only || request.orchestrates()).1;
         let initialized = warm.is_some();
         let AppServer {
             child,
@@ -1389,8 +1403,8 @@ async fn run_session(session: Session) {
     let request_input = Arc::new(request_input);
 
     let orchestrates = request.orchestrates();
-    let (approval_policy, sandbox) = permissions(run_access(&request), title_only || orchestrates);
-    let reviewer = |live: &RunRequest| approvals_reviewer(run_access(live), title_only);
+    let (approval_policy, sandbox) = permissions(request.access, title_only || orchestrates);
+    let reviewer = |live: &RunRequest| approvals_reviewer(live.access, title_only);
     let start_tier = service_tier(&request);
 
     let start_params = {
@@ -1444,7 +1458,7 @@ async fn run_session(session: Session) {
                 .expect("thread/start config overrides are an object")
                 .extend(codex_extra_mcp_overrides(&request.extra_mcp));
         }
-        if !title_only && request.zeron_mcp_only {
+        if !title_only && request.only_given_mcp() {
             p.entry("config")
                 .or_insert_with(|| json!({}))
                 .as_object_mut()
@@ -1457,6 +1471,13 @@ async fn run_session(session: Session) {
                 .as_object_mut()
                 .expect("thread/start config overrides are an object")
                 .insert("features.code_mode".into(), true.into());
+        }
+        if !title_only && !orchestrates && request.access.is_read_only() {
+            p.entry("config")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("thread/start config overrides are an object")
+                .extend(beyond_reading_off());
         }
         if let Some(web_search) = bot_web_search(&request, title_only) {
             p.entry("config")
@@ -1596,7 +1617,7 @@ async fn run_session(session: Session) {
         }
 
         let mut start_params = start_params.clone();
-        if title_only || request.zeron_mcp_only || orchestrates {
+        if title_only || request.only_given_mcp() || orchestrates {
             let config = client
                 .request(
                     "config/read",
@@ -1660,6 +1681,7 @@ async fn run_session(session: Session) {
                 .request("thread/start", Value::Object(start_params.clone()))
                 .await?
         };
+        holds_to(&thread, approval_policy, sandbox)?;
         let thread_id = thread["thread"]["id"].as_str().unwrap_or("").to_owned();
         let mut children = subagents::Subagents::new(thread_id.clone());
         children.restore(&thread["thread"]);
@@ -1713,7 +1735,7 @@ async fn run_session(session: Session) {
         let mut p = serde_json::Map::new();
         p.insert("threadId".into(), Value::String(thread_id.clone()));
         p.insert("input".into(), prompt_input(text));
-        let (approval_policy, sandbox) = permissions(run_access(live), title_only || orchestrates);
+        let (approval_policy, sandbox) = permissions(live.access, title_only || orchestrates);
         p.insert("approvalPolicy".into(), approval_policy.into());
         p.insert("sandboxPolicy".into(), sandbox_policy_value(sandbox));
         if let Some(reviewer) = reviewer(live) {
@@ -2256,8 +2278,8 @@ async fn run_session(session: Session) {
                         id,
                         &method,
                         &params,
-                        run_access(&live),
-                        (run_access(&live) == AccessMode::Supervised && live.is_bot_run())
+                        live.access,
+                        (live.access == AccessMode::Supervised && live.is_bot_run())
                             .then_some(Path::new(&live.cwd)),
                         &request_input,
                         &request_slots,
@@ -3435,6 +3457,10 @@ fn handle_server_request(
         client.respond(&id, reply(params, true));
         return;
     }
+    if access.is_read_only() {
+        client.respond(&id, reply(params, false));
+        return;
+    }
     if crate::approval::allowed_without_asking(access, approval_action(method)) {
         client.respond(&id, reply(params, true));
         return;
@@ -3636,8 +3662,6 @@ mod tests {
             reasoning: None,
             model_options: serde_json::Map::new(),
             cwd: "/repo".into(),
-            sandbox: SandboxLevel::WorkspaceWrite,
-            auto_approve: false,
             access,
             plan,
             code_mode: false,
@@ -3675,6 +3699,10 @@ mod tests {
             ("untrusted", "read-only", json!({"type": "readOnly"}))
         );
         assert_eq!(
+            wire(AccessMode::ReadOnly, false),
+            ("never", "read-only", json!({"type": "readOnly"}))
+        );
+        assert_eq!(
             wire(AccessMode::Auto, false),
             (
                 "on-request",
@@ -3686,19 +3714,31 @@ mod tests {
         assert_eq!(approvals_reviewer(AccessMode::AutoAcceptEdits, false), Some("user"));
         assert_eq!(approvals_reviewer(AccessMode::Supervised, false), Some("user"));
         assert_eq!(approvals_reviewer(AccessMode::FullAccess, false), None);
-        for access in AccessMode::WITH_AUTO {
+        for access in AccessMode::ALL {
             assert_eq!(approvals_reviewer(access, true), None);
         }
-        for access in AccessMode::WITH_AUTO {
+        for access in AccessMode::ALL {
             assert_eq!(
                 wire(access, true),
                 ("never", "read-only", json!({"type": "readOnly"}))
             );
         }
-        let mut request = run_request(AccessMode::Supervised, false);
-        assert_eq!(run_access(&request), AccessMode::Supervised);
-        request.auto_approve = true;
-        assert_eq!(run_access(&request), AccessMode::FullAccess);
+    }
+
+    #[test]
+    fn a_thread_that_would_ask_less_or_write_more_does_not_start() {
+        let thread = |policy: Value, sandbox: &str| json!({"approvalPolicy": policy, "sandbox": {"type": sandbox}});
+        let held = |thread: Value, access| {
+            let (policy, sandbox) = permissions(access, false);
+            holds_to(&thread, policy, sandbox).is_ok()
+        };
+        assert!(held(thread("untrusted".into(), "readOnly"), AccessMode::Supervised));
+        assert!(!held(thread("on-request".into(), "readOnly"), AccessMode::Supervised));
+        assert!(!held(thread("never".into(), "workspaceWrite"), AccessMode::AutoAcceptEdits));
+        assert!(!held(thread("untrusted".into(), "workspaceWrite"), AccessMode::Supervised));
+        assert!(!held(thread("never".into(), "dangerFullAccess"), AccessMode::ReadOnly));
+        assert!(held(thread("on-request".into(), "readOnly"), AccessMode::FullAccess), "stricter is fine");
+        assert!(held(json!({}), AccessMode::Supervised), "an answer that names neither");
     }
 
     #[test]
@@ -4030,7 +4070,7 @@ mod tests {
         let auto_edits = run_request(AccessMode::AutoAcceptEdits, false);
         assert!(harness.reconfigures_in_place(&supervised, &auto_edits));
         let mut auto = run_request(AccessMode::Supervised, false);
-        auto.auto_approve = true;
+        auto.access = zeron_proto::AccessMode::FullAccess;
         assert!(harness.same_runtime(&live, &auto));
         let mut moved = run_request(AccessMode::Supervised, false);
         moved.cwd = "/elsewhere".into();
@@ -4043,7 +4083,7 @@ mod tests {
         zeron_only.zeron_mcp_only = true;
         assert!(!harness.same_runtime(&live, &zeron_only));
         assert!(!harness.reconfigures_in_place(&live, &zeron_only));
-        assert_eq!(harness.access_modes(), &AccessMode::WITH_AUTO);
+        assert_eq!(harness.access_modes(), AccessMode::ALL);
         assert!(harness.supports_plan());
     }
 

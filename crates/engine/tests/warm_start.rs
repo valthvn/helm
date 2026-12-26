@@ -7,7 +7,7 @@ use futures::stream::BoxStream;
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
-    AccessMode, AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AccessMode, AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SteeringMode,
 };
 
@@ -68,7 +68,6 @@ fn launches_alike(a: &RunRequest, b: &RunRequest) -> bool {
         && a.cwd == b.cwd
         && a.access == b.access
         && a.plan == b.plan
-        && a.auto_approve == b.auto_approve
         && a.mcp == b.mcp
         && a.env == b.env
         && a.resume == b.resume
@@ -179,8 +178,6 @@ fn ask(model: &str, cwd: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: cwd.into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -855,7 +852,6 @@ async fn nemo_s_brain_is_started_when_the_person_is_about_to_speak_and_goes_on_f
         let mut request = ask("mock-1", &chat.cwd.unwrap());
         request.model = config.model;
         request.reasoning = config.reasoning;
-        request.sandbox = config.sandbox;
         request.harness = Some(config.harness);
         request.prompt = prompt.into();
         request

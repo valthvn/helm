@@ -13,7 +13,7 @@ use zeron_doc::{
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SteeringMode,
 };
 
@@ -119,8 +119,6 @@ fn run_payload(message_id: &str, pending_ref: &str) -> SessionCommandPayload {
             reasoning: None,
             model_options: Default::default(),
             cwd: "~".into(),
-            sandbox: SandboxLevel::WorkspaceWrite,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,

@@ -2,7 +2,7 @@
 
 use super::*;
 use zeron_proto::nemo::{Brain, BrainSettings, CHAT_PREFIX, CHAT_TITLE, NemoChat, Showing, can_be_brain};
-use zeron_proto::{Chat, SandboxLevel};
+use zeron_proto::{Chat};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -60,9 +60,7 @@ fn config_of(brain: &Brain) -> ChatConfig {
         model: brain.model.clone(),
         reasoning: brain.reasoning,
         unrecognized_reasoning: None,
-        unrecognized_sandbox: None,
         model_options: Default::default(),
-        sandbox: SandboxLevel::ReadOnly,
         access: Default::default(),
         plan: false,
     }

@@ -89,8 +89,8 @@ impl Harness for Scripted {
         true
     }
 
-    fn access_modes(&self) -> &[zeron_proto::AccessMode] {
-        &[zeron_proto::AccessMode::Supervised]
+    fn access_modes(&self) -> Vec<zeron_proto::AccessMode> {
+        vec![zeron_proto::AccessMode::Supervised]
     }
 
     async fn models(&self) -> Result<Vec<Model>, HarnessError> {
@@ -242,7 +242,6 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
 
     let mut wider = core.workspace.chat_config(chat_id).unwrap();
     wider.access = zeron_proto::AccessMode::FullAccess;
-    wider.sandbox = zeron_proto::SandboxLevel::DangerFullAccess;
     value(
         rpc.handle(
             methods::MUTATE,
@@ -252,7 +251,7 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
         .unwrap(),
     );
     let kept = core.workspace.chat_config(chat_id).unwrap();
-    assert_eq!((kept.sandbox, kept.access), zeron_proto::bots::BOT_ACCESS);
+    assert_eq!(kept.access, zeron_proto::bots::BOT_ACCESS);
     // As a row written by an older Helm would be.
     let mut row = core.workspace.chat(chat_id).unwrap().unwrap();
     row.config = Some(wider);
@@ -295,7 +294,7 @@ async fn a_due_routine_runs_in_the_bots_conversation_and_records_its_outcome() {
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
     assert_eq!(
-        (request.sandbox, request.access),
+        request.access,
         zeron_proto::bots::BOT_ACCESS,
         "whatever its conversation's row says"
     );

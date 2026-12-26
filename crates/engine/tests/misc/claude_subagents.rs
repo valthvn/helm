@@ -5,7 +5,7 @@ use std::time::Duration;
 use zeron_doc::{MessagePart, MessageRole, MessageStatus, SessionMessageEntry, SubagentStatus};
 use zeron_engine::{EngineCore, EngineProfile, HarnessRegistry, SteerOutcome};
 use zeron_harness::ClaudeHarness;
-use zeron_proto::{HarnessId, RunRequest, SandboxLevel, SessionStatus};
+use zeron_proto::{HarnessId, RunRequest, SessionStatus};
 
 const CHAT: &str = "claude-subagents";
 const CHIP: &str = "forked-command-fanout-a4d8fe55a62c09757";
@@ -19,8 +19,6 @@ fn request(dir: &Path, scenario: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: dir.display().to_string(),
-        sandbox: SandboxLevel::ReadOnly,
-        auto_approve: false,
         access: Default::default(),
         plan: false,
         code_mode: false,

@@ -422,10 +422,7 @@ impl Harness for OpencodeHarness {
         live.cwd == next.cwd
             && (next.model.is_some() || live.model.is_none())
             && (next.reasoning.is_some() || live.reasoning.is_none())
-            && access(live) == access(next)
-    }
-    fn access_modes(&self) -> &[AccessMode] {
-        &AccessMode::ALL
+            && live.access == next.access
     }
     fn supports_plan(&self) -> bool {
         true
@@ -506,7 +503,7 @@ impl Harness for OpencodeHarness {
                 request.mcp.as_ref(),
                 &request.extra_mcp,
                 &request.env,
-                access(&request),
+                request.access,
             )
             .await?;
         let (event_tx, event_rx) = mpsc::channel::<Result<AgentEvent, HarnessError>>(256);
@@ -1698,7 +1695,7 @@ async fn run_session(session: Session) {
     let directory = (!request.cwd.is_empty()).then(|| request.cwd.clone());
     let dir = directory.as_deref();
 
-    let access = access(&request);
+    let access = request.access;
     let mut plan = request.plan;
     let agent = if plan {
         Some(PLAN_AGENT)
@@ -3561,12 +3558,14 @@ async fn handle_bus_event(ctx: BusCtx<'_>) -> BusOutcome {
             } else {
                 crate::approval::Action::Other
             };
-            let ask = (!crate::approval::allowed_without_asking(access, action)).then(|| {
+            let refuse = access.is_read_only();
+            let ask = (!refuse && !crate::approval::allowed_without_asking(access, action)).then(|| {
                 let question = permission_question(props, dir);
                 (question.clone(), (request_input)(vec![question]))
             });
             tokio::spawn(async move {
                 let reply = match ask {
+                    None if refuse => "reject",
                     None => "once",
                     Some((question, answers)) => {
                         let answers = answers.await.unwrap_or_default();
@@ -4063,7 +4062,7 @@ fn permission_question(props: &Value, dir: Option<&str>) -> UserInputQuestion {
             .and_then(Value::as_str)
     };
     match permission {
-        "bash" => crate::approval::command(
+        "bash" | "shell" => crate::approval::command(
             AGENT,
             &metadata("command").map_or_else(|| patterns.join(" && "), str::to_owned),
         ),
@@ -5060,14 +5059,6 @@ fn mcp_configs(
     Ok(inline)
 }
 
-fn access(request: &RunRequest) -> AccessMode {
-    if request.auto_approve {
-        AccessMode::FullAccess
-    } else {
-        request.access
-    }
-}
-
 fn is_edit_permission(permission: &str) -> bool {
     matches!(
         permission,
@@ -5081,6 +5072,22 @@ const UNASKED_PERMISSIONS: [&str; 10] = [
     "read", "glob", "grep", "list", "lsp", "todoread", "todowrite", "question", "task", "skill",
 ];
 
+/// What stays open in read only, in OpenCode 1's names.
+const READ_PERMISSIONS: [&str; 9] = [
+    "read", "glob", "grep", "list", "lsp", "todoread", "todowrite", "question", "skill",
+];
+
+/// OpenCode 2 names its actions otherwise (`shell`, `subagent`) and allows whatever no rule names, so its rules
+/// start from asking for everything. Helm's own tools are held by the engine.
+const V2_UNASKED: [&str; 8] = ["read", "glob", "grep", "question", "skill", "subagent", "execute", "zeron_*"];
+
+/// OpenCode's own care for secrets, which a rule allowing `read` would undo.
+const V2_SECRETS: [(&str, &str); 3] = [("*.env", "ask"), ("*.env.*", "ask"), ("*.env.example", "allow")];
+
+fn v2_rule(action: &str, resource: &str, effect: &str) -> Value {
+    json!({"action": action, "resource": resource, "effect": effect})
+}
+
 const PLAN_FILES: &str = "*opencode/plans/*.md";
 
 fn access_config(
@@ -5089,11 +5096,11 @@ fn access_config(
     protocol: Protocol,
 ) -> Result<String, HarnessError> {
     let mut config = inline_config(inherited)?;
-    let supervised = access == AccessMode::Supervised;
-    let mut asked: Vec<&str> = ASKED_PERMISSIONS.to_vec();
-    if supervised {
-        asked.push("edit");
+    if access.is_read_only() {
+        read_only_config(&mut config, protocol)?;
+        return Ok(config.to_string());
     }
+    let supervised = access == AccessMode::Supervised;
     let object = config.as_object_mut().expect("inline config is an object");
     match protocol {
         Protocol::V1 => {
@@ -5117,8 +5124,11 @@ fn access_config(
             if !supervised {
                 set("edit", "allow");
             }
-            for permission in asked {
+            for permission in ASKED_PERMISSIONS {
                 set(permission, "ask");
+            }
+            if supervised {
+                set("edit", "ask");
             }
             if supervised {
                 let plan = object
@@ -5142,11 +5152,16 @@ fn access_config(
             }
         }
         Protocol::V2 => {
-            let rule = |action: &str, resource: &str, effect: &str| -> Value {
-                json!({"action": action, "resource": resource, "effect": effect})
-            };
-            permission_list(object, "OPENCODE_CONFIG_CONTENT")?
-                .extend(asked.into_iter().map(|action| rule(action, "*", "ask")));
+            let rule = v2_rule;
+            let rules = permission_list(object, "OPENCODE_CONFIG_CONTENT")?;
+            let denied: Vec<Value> = rules.iter().filter(|rule| rule["effect"] == "deny").cloned().collect();
+            rules.push(rule("*", "*", "ask"));
+            rules.extend(V2_UNASKED.map(|action| rule(action, "*", "allow")));
+            rules.extend(V2_SECRETS.map(|(resource, effect)| rule("read", resource, effect)));
+            if !supervised {
+                rules.push(rule("edit", "*", "allow"));
+            }
+            rules.extend(denied);
             if supervised {
                 let plan = object
                     .entry("agents")
@@ -5169,6 +5184,61 @@ fn access_config(
         }
     }
     Ok(config.to_string())
+}
+
+/// Denies all but reading, for every agent of the run and over what its own rules allow.
+fn read_only_config(config: &mut Value, protocol: Protocol) -> Result<(), HarnessError> {
+    let object = config.as_object_mut().expect("inline config is an object");
+    let (own, agents) = match protocol {
+        Protocol::V1 => ("permission", "agent"),
+        Protocol::V2 => ("permissions", "agents"),
+    };
+    let rules = match protocol {
+        Protocol::V1 => {
+            let mut rules = serde_json::Map::from_iter([("*".to_owned(), json!("deny"))]);
+            rules.extend(READ_PERMISSIONS.map(|permission| (permission.to_owned(), json!("allow"))));
+            rules.extend(
+                object
+                    .get(own)
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                    .filter(|(name, rule)| *name != "*" && **rule == json!("deny"))
+                    .map(|(name, rule)| (name.clone(), rule.clone())),
+            );
+            for closed in ["edit", "bash", "task", "webfetch", "websearch", "external_directory"] {
+                rules.insert(closed.into(), json!("deny"));
+            }
+            Value::Object(rules)
+        }
+        Protocol::V2 => {
+            let denied = object.get(own).and_then(Value::as_array).into_iter().flatten();
+            Value::Array(
+                std::iter::once(v2_rule("*", "*", "deny"))
+                    .chain(["read", "glob", "grep", "question", "skill"].map(|action| v2_rule(action, "*", "allow")))
+                    .chain(V2_SECRETS.map(|(resource, effect)| {
+                        v2_rule("read", resource, if effect == "ask" { "deny" } else { effect })
+                    }))
+                    .chain(denied.filter(|rule| rule["effect"] == "deny").cloned())
+                    .collect(),
+            )
+        }
+    };
+    object.insert(own.into(), rules.clone());
+    let named = object.entry(agents).or_insert_with(|| json!({}));
+    let named = named.as_object_mut().ok_or_else(|| {
+        HarnessError::Protocol(format!("OPENCODE_CONFIG_CONTENT.{agents} must be an object"))
+    })?;
+    for agent in ["build", "plan"] {
+        named.entry(agent).or_insert_with(|| json!({}));
+    }
+    for (name, agent) in named.iter_mut() {
+        let agent = agent.as_object_mut().ok_or_else(|| {
+            HarnessError::Protocol(format!("OPENCODE_CONFIG_CONTENT.{agents}.{name} must be an object"))
+        })?;
+        agent.insert(own.into(), rules.clone());
+    }
+    Ok(())
 }
 
 fn permission_object<'a>(
@@ -5443,7 +5513,7 @@ http.createServer((req, res) => {
             r#"{"model": "keep"}"#.to_owned(),
         )]
         .into();
-        for access in AccessMode::ALL {
+        for access in crate::access::offered(HarnessId::Opencode) {
             let mut server = Server::spawn_with_env(
                 &exe,
                 fixture.path().to_str(),
@@ -5466,6 +5536,7 @@ http.createServer((req, res) => {
                     assert_eq!((edit, bash), (&json!("allow"), &json!("ask")))
                 }
                 AccessMode::Supervised => assert_eq!((edit, bash), (&json!("ask"), &json!("ask"))),
+                AccessMode::ReadOnly => assert_eq!((edit, bash), (&json!("deny"), &json!("deny"))),
                 AccessMode::Auto => unreachable!("OpenCode has no auto mode to offer"),
             }
         }

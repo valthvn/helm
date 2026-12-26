@@ -390,8 +390,9 @@ pub trait Harness: Send + Sync {
             && live.access == next.access
             && live.plan == next.plan
     }
-    fn access_modes(&self) -> &[AccessMode] {
-        &[AccessMode::FullAccess]
+    /// The access levels it has, from the strictest to the widest: its row in [`access`].
+    fn access_modes(&self) -> Vec<AccessMode> {
+        access::offered(self.id())
     }
     fn supports_plan(&self) -> bool {
         false
@@ -488,6 +489,7 @@ pub trait Harness: Send + Sync {
     ) -> Result<BoxStream<'static, Result<AgentEvent, HarnessError>>, HarnessError>;
 }
 
+pub mod access;
 pub mod acp;
 pub mod acp_registry;
 pub(crate) mod adapter_install;

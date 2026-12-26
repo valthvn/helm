@@ -9,7 +9,7 @@ use zeron_doc::{CommandBasedOn, SessionCommandEntry, SessionCommandPayload, Sess
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::{
-    AgentEvent, ChatConfig, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, ChatConfig, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SessionStatus, SteeringMode,
 };
 use zeron_rpc::methods;
@@ -127,8 +127,6 @@ fn run_request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,
@@ -435,9 +433,7 @@ async fn chat_config_selects_the_run_harness() {
                 model: None,
                 reasoning: None,
                 unrecognized_reasoning: None,
-                unrecognized_sandbox: None,
                 model_options: Default::default(),
-                sandbox: SandboxLevel::WorkspaceWrite,
                 access: Default::default(),
                 plan: false,
             }),

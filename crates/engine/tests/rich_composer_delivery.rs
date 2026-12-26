@@ -15,7 +15,7 @@ use zeron_engine::{EngineCore, HarnessRegistry, SteerOutcome};
 use zeron_harness::{Harness, HarnessError, RunControls};
 use zeron_proto::invocation::Invocation;
 use zeron_proto::{
-    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest, SandboxLevel,
+    AgentEvent, DoneStatus, HarnessId, Model, ReasoningLevel, RunRequest,
     SteeringMode,
 };
 use zeron_rpc::RpcService;
@@ -153,8 +153,6 @@ fn request(prompt: &str) -> RunRequest {
         reasoning: None,
         model_options: Default::default(),
         cwd: "/tmp".into(),
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

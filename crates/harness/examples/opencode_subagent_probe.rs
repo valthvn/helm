@@ -1,7 +1,7 @@
 use futures::StreamExt;
 use tokio::sync::{mpsc, oneshot};
 use zeron_harness::{CancellationToken, Harness, OpencodeHarness, RunControls};
-use zeron_proto::{AgentEvent, RunRequest, SandboxLevel, UserInputAnswer};
+use zeron_proto::{AgentEvent, RunRequest, UserInputAnswer};
 
 #[tokio::main]
 async fn main() {
@@ -43,8 +43,6 @@ async fn main() {
         reasoning: None,
         model_options: serde_json::Map::new(),
         cwd,
-        sandbox: SandboxLevel::WorkspaceWrite,
-        auto_approve: true,
         access: Default::default(),
         plan: false,
         code_mode: false,

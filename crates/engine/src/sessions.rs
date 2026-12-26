@@ -1439,8 +1439,7 @@ impl SessionsEngine {
             return Err(EngineError::Other("Nemo runs on Claude Code or Codex".into()));
         }
         if is_bot_chat(chat_id) {
-            (request.sandbox, request.access) = zeron_proto::bots::BOT_ACCESS;
-            request.auto_approve = false;
+            request.access = zeron_proto::bots::BOT_ACCESS;
         }
         zeron_proto::invocation::validate_harness_invocations(&request.prompt, harness_id)
             .map_err(EngineError::Other)?;
@@ -2725,8 +2724,6 @@ impl SessionsEngine {
                     reasoning: None,
                     model_options: Default::default(),
                     cwd,
-                    sandbox: zeron_proto::SandboxLevel::WorkspaceWrite,
-                    auto_approve: false,
                     access: Default::default(),
                     plan: false,
                     code_mode: false,
@@ -3591,7 +3588,7 @@ impl Inner {
         harness_id: HarnessId,
         request: &RunRequest,
     ) -> ZeronToolsMode {
-        self.zeron_tools_mode_for_access(chat_id, harness_id, request.effective_access())
+        self.zeron_tools_mode_for_access(chat_id, harness_id, request.access)
     }
 
     pub(super) fn zeron_tools_mode_for_access(
@@ -3600,6 +3597,9 @@ impl Inner {
         harness_id: HarnessId,
         access: zeron_proto::AccessMode,
     ) -> ZeronToolsMode {
+        if access.is_read_only() {
+            return ZeronToolsMode::None;
+        }
         if is_nemo_chat(chat_id) || is_bot_chat(chat_id) {
             let served = lock(&self.mcp_endpoint).is_some()
                 || self.ipc_port.load(std::sync::atomic::Ordering::Relaxed) != 0;
@@ -3700,7 +3700,7 @@ impl Inner {
         side_chats_only: bool,
         waits: bool,
     ) -> ZeronToolsSetup {
-        let access = request.effective_access();
+        let access = request.access;
         let cwd = Some(request.cwd.clone());
         let mode = self.zeron_tools_mode_for_access(chat_id, harness_id, access);
         if is_bot_chat(chat_id) {
@@ -4044,10 +4044,10 @@ impl Inner {
         harness_id: HarnessId,
         request: &RunRequest,
     ) -> [u8; 32] {
-        if is_nemo_chat(chat_id) || is_bot_chat(chat_id) {
+        let access = request.access;
+        if is_nemo_chat(chat_id) || is_bot_chat(chat_id) || access.is_read_only() {
             return extra_mcp_digest(&[]);
         }
-        let access = request.effective_access();
         let mode = self.zeron_tools_mode_for_access(chat_id, harness_id, access);
         let include = self.include_managed_external_mcp_for(mode, access);
         let mut out = self
@@ -5169,14 +5169,12 @@ fn subagent_chip_update(event: &AgentEvent) -> Option<&'static str> {
     }
 }
 
-fn access_unavailable(
-    request: &RunRequest,
-    offered: &[zeron_proto::AccessMode],
-) -> Option<zeron_harness::HarnessError> {
-    (!request.auto_approve && request.access.honored_by(offered).is_none()).then(|| {
-        zeron_harness::HarnessError::Protocol(format!(
-            "This agent can't run in {}, and Helm never gives it more. Choose another access mode or agent.",
-            request.access.label()
+fn access_unavailable(request: &RunRequest, harness: &dyn zeron_harness::Harness) -> Option<zeron_harness::HarnessError> {
+    request.access.honored_by(&harness.access_modes()).is_none().then(|| {
+        zeron_harness::HarnessError::Protocol(zeron_harness::access::refusal(
+            harness.display_name(),
+            harness.id(),
+            request.access,
         ))
     })
 }
@@ -6043,7 +6041,7 @@ async fn drive_run(
             taken = inner.take_warm(&chat_id, harness_id) => taken,
         }
     };
-    let expected_access = request.effective_access();
+    let expected_access = request.access;
     let expected_tools_mode = inner.zeron_tools_mode_for_access(&chat_id, harness_id, expected_access);
     let expected_extra_mcp_key = inner.expected_extra_mcp_key(&chat_id, harness_id, &request);
     let expected_instructions = inner.zeron_system_instructions(
@@ -6287,7 +6285,7 @@ async fn drive_run(
     let mut entry_id = new_id();
     let mut segment_started = now_ms();
     let mut writer: Option<SegmentWriter<'_>> = None;
-    let prepared = if let Some(refused) = access_unavailable(&request, harness.access_modes()) {
+    let prepared = if let Some(refused) = access_unavailable(&request, harness.as_ref()) {
         Err(refused)
     } else if harness_id == HarnessId::Cursor {
         cursor_unstarted_history(
@@ -8611,7 +8609,7 @@ mod tests {
         assert_eq!(doc.read_entries().unwrap().len(), 4);
     }
 
-    use zeron_proto::{HarnessId, RunRequest, SandboxLevel};
+    use zeron_proto::{HarnessId, RunRequest};
 
     #[tokio::test]
     async fn generated_image_failure_is_sanitized_even_inside_subagents() {
@@ -9017,17 +9015,17 @@ mod tests {
     #[test]
     fn a_mode_is_refused_where_it_would_become_a_wider_one() {
         use zeron_proto::AccessMode::{self, *};
-        let asking = |access: AccessMode, auto_approve: bool| RunRequest {
-            access,
-            auto_approve,
-            ..request()
-        };
-        assert!(access_unavailable(&asking(Auto, false), &[FullAccess]).is_some());
-        assert!(access_unavailable(&asking(Auto, true), &[FullAccess]).is_none());
-        assert!(access_unavailable(&asking(Auto, false), &AccessMode::ALL).is_none());
-        assert!(access_unavailable(&asking(Auto, false), &AccessMode::WITH_AUTO).is_none());
-        assert!(access_unavailable(&asking(Supervised, false), &[FullAccess]).is_some());
-        assert!(access_unavailable(&asking(AutoAcceptEdits, false), &[Auto, FullAccess]).is_some());
+        let asking = |access: AccessMode| RunRequest { access, ..request() };
+        let pi = zeron_harness::PiHarness::new();
+        assert!(access_unavailable(&asking(FullAccess), &pi).is_none());
+        for access in [ReadOnly, Supervised, AutoAcceptEdits, Auto] {
+            let refused = access_unavailable(&asking(access), &pi).expect("Pi only has full access");
+            assert!(refused.to_string().contains(access.label()), "{refused}");
+        }
+        let grok = zeron_harness::AcpHarness::grok();
+        assert!(access_unavailable(&asking(AutoAcceptEdits), &grok).is_some(), "auto is wider");
+        let opencode = zeron_harness::OpencodeHarness::new();
+        assert!(access_unavailable(&asking(Auto), &opencode).is_none(), "it runs in the stricter edits level");
     }
 
     fn request() -> RunRequest {
@@ -9039,8 +9037,6 @@ mod tests {
             reasoning: Some(zeron_proto::ReasoningLevel::High),
             model_options: serde_json::Map::new(),
             cwd: "/tmp".into(),
-            sandbox: SandboxLevel::WorkspaceWrite,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,
@@ -9266,7 +9262,6 @@ mod tests {
         let config = RuntimeConfig::new(HarnessId::ClaudeCode, &initial, claude());
 
         let mut follow_up = initial.clone();
-        follow_up.sandbox = SandboxLevel::DangerFullAccess;
         follow_up.model_options.clear();
         follow_up.worktree = None;
         assert!(config.can_route(HarnessId::ClaudeCode, &follow_up));
@@ -10448,8 +10443,6 @@ mod tests {
                 reasoning: None,
                 model_options: Default::default(),
                 cwd: "/tmp".into(),
-                sandbox: zeron_proto::SandboxLevel::DangerFullAccess,
-                auto_approve: true,
                 access: zeron_proto::AccessMode::FullAccess,
                 plan: false,
                 code_mode: false,
@@ -10535,7 +10528,6 @@ mod tests {
             }
 
             let mut sandboxed_req = full_req.clone();
-            sandboxed_req.auto_approve = false;
             sandboxed_req.access = zeron_proto::AccessMode::Auto;
             let codex_auto = sessions.inner.build_zeron_tools(
                 "chat-1",
@@ -10631,8 +10623,6 @@ mod tests {
                         reasoning: None,
                         model_options: Default::default(),
                         cwd: "/tmp".into(),
-                        sandbox: zeron_proto::SandboxLevel::DangerFullAccess,
-                        auto_approve: true,
                         access: zeron_proto::AccessMode::FullAccess,
                         plan: false,
                         code_mode: false,
@@ -10903,8 +10893,6 @@ mod tests {
             reasoning: None,
             model_options: Default::default(),
             cwd,
-            sandbox: zeron_proto::SandboxLevel::DangerFullAccess,
-            auto_approve: true,
             access: Default::default(),
             plan: false,
             code_mode: false,

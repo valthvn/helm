@@ -4,7 +4,7 @@ use zeron_doc::{
 };
 use zeron_engine::{EngineCore, HarnessRegistry};
 use zeron_harness::CursorHarness;
-use zeron_proto::{HarnessId, RunRequest, SandboxLevel};
+use zeron_proto::{HarnessId, RunRequest};
 
 const CHAT: &str = "cursor-live-audit";
 fn setup(path: &std::path::Path) -> EngineCore {
@@ -77,8 +77,6 @@ fn start(core: &EngineCore, cwd: &std::path::Path, prompt: String) {
                     reasoning: None,
                     model_options: Default::default(),
                     cwd: cwd.to_str().unwrap().into(),
-                    sandbox: SandboxLevel::DangerFullAccess,
-                    auto_approve: true,
                     access: Default::default(),
                     plan: false,
                     code_mode: false,

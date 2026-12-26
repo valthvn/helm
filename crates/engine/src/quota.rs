@@ -10,7 +10,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use zeron_proto::bots::is_bot_chat;
-use zeron_proto::{AgentAccountsSnapshot, Chat, ChatConfig, HarnessId, Session, cap_access, nemo::is_lead_chat};
+use zeron_proto::{AgentAccountsSnapshot, Chat, ChatConfig, HarnessId, Session, nemo::is_lead_chat};
 
 use crate::delegation::{self, NewTask};
 use crate::{AgentAccounts, DocHost, EngineError, HarnessRegistry, SessionsEngine, WorkspaceHost};
@@ -259,7 +259,6 @@ impl Quota {
             .ok_or_else(|| refuse(format!("{} isn't ready on this computer", harness.as_str())))?;
         let access = from.access.honored_by(&agent.access_modes);
         let access = access
-            .filter(|access| !cap_access((from.sandbox, *access), (from.sandbox, from.access)).2)
             .ok_or_else(|| {
                 refuse(format!("{} can't work with what this task is allowed ({})", agent.name, from.access.label()))
             })?;
@@ -268,9 +267,7 @@ impl Quota {
             model,
             reasoning: None,
             unrecognized_reasoning: None,
-            unrecognized_sandbox: None,
             model_options: Default::default(),
-            sandbox: from.sandbox,
             access,
             plan: from.plan && agent.supports_plan,
         })

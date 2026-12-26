@@ -73,10 +73,7 @@ struct AcpAgentSpec {
     skill_dirs: fn() -> Vec<PathBuf>,
     hidden_commands: &'static [&'static str],
     drops_unstarted_cancelled_prompt: bool,
-    access_modes: &'static [AccessMode],
 }
-
-const FULL_ACCESS_ONLY: &[AccessMode] = &[AccessMode::FullAccess];
 
 fn identity_transform(_reasoning: Option<ReasoningLevel>, text: &str) -> String {
     text.to_owned()
@@ -186,7 +183,6 @@ fn grok_spec() -> AcpAgentSpec {
         skill_dirs: Vec::new,
         hidden_commands: &[],
         drops_unstarted_cancelled_prompt: true,
-        access_modes: &[AccessMode::Auto, AccessMode::FullAccess],
     }
 }
 
@@ -261,7 +257,6 @@ fn devin_spec() -> AcpAgentSpec {
         skill_dirs: Vec::new,
         hidden_commands: &[],
         drops_unstarted_cancelled_prompt: false,
-        access_modes: FULL_ACCESS_ONLY,
     }
 }
 
@@ -292,7 +287,6 @@ fn registry_spec(agent: zeron_proto::RegistryAgent, name: &str) -> AcpAgentSpec 
         skill_dirs: Vec::new,
         hidden_commands: &[],
         drops_unstarted_cancelled_prompt: false,
-        access_modes: &[AccessMode::Supervised, AccessMode::FullAccess],
     }
 }
 
@@ -323,7 +317,6 @@ fn fx_spec() -> AcpAgentSpec {
         skill_dirs: Vec::new,
         hidden_commands: &[],
         drops_unstarted_cancelled_prompt: false,
-        access_modes: &[AccessMode::Supervised, AccessMode::FullAccess],
     }
 }
 
@@ -397,7 +390,6 @@ fn hermes_spec() -> AcpAgentSpec {
         skill_dirs: Vec::new,
         hidden_commands: &[],
         drops_unstarted_cancelled_prompt: false,
-        access_modes: FULL_ACCESS_ONLY,
     }
 }
 
@@ -1700,7 +1692,6 @@ fn antigravity_spec() -> AcpAgentSpec {
         skill_dirs: antigravity_skill_dirs,
         hidden_commands: &[],
         drops_unstarted_cancelled_prompt: false,
-        access_modes: &AccessMode::WITH_AUTO,
     }
 }
 
@@ -2174,11 +2165,7 @@ impl AcpHarness {
     }
 
     fn access_for(&self, request: &RunRequest) -> Option<AccessMode> {
-        if request.auto_approve {
-            Some(AccessMode::FullAccess)
-        } else {
-            request.access.honored_by(self.spec.access_modes)
-        }
+        request.access.honored_by(&crate::access::offered(self.spec.id))
     }
 
     pub fn devin() -> Self {
@@ -3894,9 +3881,6 @@ impl Harness for AcpHarness {
     fn reasoning_levels(&self) -> &[ReasoningLevel] {
         self.spec.reasoning_levels
     }
-    fn access_modes(&self) -> &[AccessMode] {
-        self.spec.access_modes
-    }
 
     fn installed(&self) -> bool {
         if let Some(p) = &self.executable {
@@ -4167,11 +4151,7 @@ impl AcpHarness {
         spawned: Option<Spawned>,
     ) -> Result<BoxStream<'static, Result<AgentEvent, HarnessError>>, HarnessError> {
         let access = self.access_for(&request).ok_or_else(|| {
-            HarnessError::Protocol(format!(
-                "{} can't run in {}. Choose another access mode or agent.",
-                self.spec.display_name,
-                request.access.label()
-            ))
+            HarnessError::Protocol(crate::access::refusal(self.spec.display_name, self.spec.id, request.access))
         })?;
         let (guards, mut child, stderr_tail, sign_in_prompted) = match spawned {
             Some(spawned) => spawned,

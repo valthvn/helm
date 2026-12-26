@@ -2056,7 +2056,6 @@ impl DocHost {
             self.request_from_chat_row(chat_id, &prompt)
                 .map(|mut current| {
                     if let Some(previous) = &previous {
-                        current.auto_approve = previous.auto_approve;
                         current.worktree = previous.worktree.clone();
                     }
                     current
@@ -2641,9 +2640,7 @@ impl DocHost {
                         model: request.model.clone(),
                         reasoning: request.reasoning,
                         unrecognized_reasoning: None,
-                        unrecognized_sandbox: None,
                         model_options: request.model_options.clone(),
-                        sandbox: request.sandbox,
                         access: request.access,
                         plan: request.plan,
                     };
@@ -3142,11 +3139,6 @@ impl DocHost {
                 .map(|c| c.model_options.clone())
                 .unwrap_or_default(),
             cwd: chat.cwd.unwrap_or_default(),
-            sandbox: config
-                .as_ref()
-                .map(|c| c.sandbox)
-                .unwrap_or(zeron_proto::SandboxLevel::WorkspaceWrite),
-            auto_approve: false,
             access: config.as_ref().map(|c| c.access).unwrap_or_default(),
             plan: config.as_ref().is_some_and(|c| c.plan),
             code_mode: false,
