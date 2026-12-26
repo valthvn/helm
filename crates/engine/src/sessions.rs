@@ -1641,7 +1641,7 @@ impl SessionsEngine {
         };
         let side_chats_only = self.inner.side_chats_only(chat_id, harness_id);
         let code_mode = self.inner.registry.code_mode(harness_id);
-        let zeron_mcp_only = self.inner.zeron_mcp_only(harness_id);
+        let zeron_mcp_only = self.inner.zeron_mcp_only(chat_id, harness_id);
         let delegation = self.inner.delegation(chat_id);
 
         let mut resume_injected = false;
@@ -1966,7 +1966,7 @@ impl SessionsEngine {
         harness_id: HarnessId,
         started: bool,
     ) -> bool {
-        if started == self.inner.zeron_mcp_only(harness_id)
+        if started == self.inner.zeron_mcp_only(chat_id, harness_id)
             || self.turn_in_flight(chat_id)
             || self.holds_background_work(chat_id)
         {
@@ -3516,8 +3516,11 @@ impl Inner {
             .is_some_and(|handle| handle.continues_with_sent_message())
     }
 
-    pub(super) fn zeron_mcp_only(&self, harness_id: HarnessId) -> bool {
-        self.registry.zeron_mcp_only(harness_id)
+    /// Whether a chat's agent loads Helm's tools alone. Always for a Bot: a server or connector the person gave their
+    /// agent, their mail for instance, can send without Helm knowing.
+    pub(super) fn zeron_mcp_only(&self, chat_id: &str, harness_id: HarnessId) -> bool {
+        (is_bot_chat(chat_id) && zeron_harness::supports_zeron_mcp_only(harness_id))
+            || self.registry.zeron_mcp_only(harness_id)
     }
 
     fn side_chats_only(&self, chat_id: &str, harness_id: HarnessId) -> bool {
@@ -10460,6 +10463,10 @@ mod tests {
                 false,
             );
             assert!(!bot_setup.include_managed_external_mcp);
+            for harness in [HarnessId::Codex, HarnessId::ClaudeCode] {
+                assert!(sessions.inner.zeron_mcp_only("bot-1", harness), "a Bot's agent loads Helm's tools alone");
+                assert!(!sessions.inner.zeron_mcp_only("task-1", harness), "a Task keeps the person's setting");
+            }
             assert_eq!(
                 bot_setup
                     .mcp
