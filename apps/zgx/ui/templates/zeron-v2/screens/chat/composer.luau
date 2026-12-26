@@ -930,6 +930,12 @@ local function Composer(): Node
 			access_auto = function(): boolean
 				return store.offers_auto(model:get())
 			end,
+			access_refused = function(mode: string): string?
+				if route.is_bot(session_id:get()) then
+					return if mode == "supervised" then nil else "bots.access_fixed"
+				end
+				return store.access_refused(model:get(), mode)
+			end,
 			plan = plan,
 			model = model,
 			effort = effort,
