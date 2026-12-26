@@ -100,7 +100,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
         },
         ToolDef {
             name: ANSWER_TASK,
-            description: "Answer the question a task is waiting on (read_task shows it), with what the person said or what you already know from them.",
+            description: "Answer the question a task is waiting on (read_task shows it), with what the person said or what you already know from them. When it asks leave to act (options Yes and No), only pass on the yes or no the person just gave you for that task: Helm checks it was said.",
             input_schema: json!({ "type": "object", "properties": {
                 "task": task,
                 "answers": { "type": "array", "items": { "type": "object", "properties": {
@@ -326,7 +326,7 @@ impl Tools {
         let listed = self.list_projects().await?;
         Ok(json!({
             "projects": listed["projects"].as_array().into_iter().flatten().map(|p| json!({
-                "id": p["id"], "name": p["name"], "path": p["path"],
+                "id": p["id"], "name": p["name"], "path": p["path"], "access": p["access"],
             })).collect::<Vec<_>>()
         }))
     }

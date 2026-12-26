@@ -706,6 +706,7 @@ async fn scenario(suite: &Suite, name: &str, round: usize) -> Vec<String> {
                     AgentEvent::InputRequested {
                         request_id,
                         questions,
+                        ..
                     } => Some((request_id, questions)),
                     _ => None,
                 });
@@ -715,7 +716,7 @@ async fn scenario(suite: &Suite, name: &str, round: usize) -> Vec<String> {
                     if !suite
                         .core
                         .sessions
-                        .respond_input(&chat.id, &request_id, answers)
+                        .respond_input(&chat.id, &request_id, answers, zeron_proto::AnsweredBy::Person)
                         .unwrap()
                     {
                         chat.errors
@@ -906,6 +907,7 @@ async fn scenario(suite: &Suite, name: &str, round: usize) -> Vec<String> {
                         AgentEvent::InputRequested {
                             request_id,
                             questions,
+                            ..
                         } => Some((request_id, questions)),
                         _ => None,
                     })
@@ -917,6 +919,7 @@ async fn scenario(suite: &Suite, name: &str, round: usize) -> Vec<String> {
                         &chat.id,
                         &request_id,
                         answer_all(&questions),
+                        zeron_proto::AnsweredBy::Person,
                     );
                     answered.insert(request_id);
                 }

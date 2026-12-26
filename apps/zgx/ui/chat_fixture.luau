@@ -853,6 +853,22 @@ ui.command {
 }
 
 ui.command {
+	id = "ask_approval_for_task",
+	title = "The agent asks to run a command it may be allowed for the Task",
+	run = function()
+		if opened then
+			publish(opened, {
+				ask = {
+					request = "r1",
+					kind = "approval",
+					approval = { title = "Run this command?", command = "cargo test", for_task = true },
+				},
+			})
+		end
+	end,
+}
+
+ui.command {
 	id = "reply_without_time",
 	title = "A reply with no time",
 	run = function()

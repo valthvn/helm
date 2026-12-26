@@ -1311,6 +1311,15 @@ impl Inner {
         said.unwrap_or_default()
     }
 
+    fn went_unanswered(&self, chat: &str, since: &str) -> bool {
+        self.parts
+            .doc_host
+            .open(chat)
+            .ok()
+            .and_then(|handle| handle.doc().read_entries_shared().ok())
+            .is_some_and(|entries| crate::asks::went_unanswered(&entries, since))
+    }
+
     async fn finish_run(
         &self,
         bot: &Bot,
@@ -1376,7 +1385,12 @@ impl Inner {
                             return Some((Outcome::Failed, String::new()));
                         }
                         let reply = self.reply_to(&bot.chat_id, message_id);
-                        return Some((routines::outcome_from_reply(&reply), reply));
+                        let outcome = if self.went_unanswered(&bot.chat_id, message_id) {
+                            Outcome::WaitingForPerson
+                        } else {
+                            routines::outcome_from_reply(&reply)
+                        };
+                        return Some((outcome, reply));
                     }
                 }
             }
@@ -1453,7 +1467,14 @@ impl Inner {
                 (Outcome::Failed, String::new())
             }
         };
-        self.record_and_notify(&claim.bot, &claim.routine, clock.now(), outcome, &reply);
+        if outcome == Outcome::WaitingForPerson && self.went_unanswered(&claim.bot.chat_id, &message_id) {
+            // The person was told when it asked: once is enough.
+            if let Err(error) = self.record_run(&claim.routine.id, clock.now(), outcome) {
+                tracing::warn!(routine = %claim.routine.id, %error, "a Routine outcome couldn't be saved");
+            }
+        } else {
+            self.record_and_notify(&claim.bot, &claim.routine, clock.now(), outcome, &reply);
+        }
         lock(&self.running).remove(&claim.bot.id);
     }
 
@@ -1761,6 +1782,7 @@ mod tests {
             let (tx, rx) = tokio::sync::mpsc::channel(8);
             tokio::spawn(async move {
                 let question = UserInputQuestion {
+                    subject: None,
                     note: None,
                     id: "q1".into(),
                     header: "Decision".into(),
@@ -2547,6 +2569,7 @@ mod tests {
                 &bot.chat_id,
                 &request_id,
                 vec![UserInputAnswer { question_id: "q1".into(), labels: vec!["Yes".into()] }],
+                zeron_proto::AnsweredBy::Person,
             )
             .unwrap();
         let finished = wait_for_snapshot(reopened.watch(), |snapshot| {
@@ -2566,6 +2589,47 @@ mod tests {
             posted.lock().unwrap().iter().map(|(title, _, _)| title.as_str()).collect::<Vec<_>>(),
             ["Scout needs your answer", "Scout found something"]
         );
+        core.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_routine_nobody_answers_ends_as_needs_you_and_the_next_one_runs() {
+        let temp = tempfile::tempdir().unwrap();
+        let core = core(&temp, Some(Arc::new(Asking)));
+        project(&core, &temp);
+        core.sessions.set_patience(Duration::from_millis(100));
+        let start = at("2026-06-01T12:00:00Z");
+        let bot = core.bots.create_bot(new_bot(), start).unwrap();
+        let routine = core
+            .bots
+            .add_routine(&bot.id, "Check".into(), When::Every { minutes: 5 }, true, start)
+            .unwrap();
+        let expired = || {
+            let entries = core.doc_host.open(&bot.chat_id).unwrap().doc().read_entries().unwrap();
+            let parts = entries.iter().flat_map(|entry| entry.parts.iter());
+            parts
+                .filter(|part| {
+                    matches!(part, MessagePart::Input { record: Some(record), .. }
+                        if record.state == zeron_proto::AskState::Expired)
+                })
+                .count()
+        };
+        for run in 1..=2 {
+            core.bots.run_routine_now(&routine.id, Utc::now()).unwrap();
+            tokio::time::timeout(Duration::from_secs(10), async {
+                while expired() < run || lock(&core.bots.inner.running).contains(&bot.id) {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("run {run} must end on its own"));
+            let snapshot = core.bots.watch().borrow().clone();
+            assert_eq!(
+                snapshot.routines[0].last_run.as_ref().map(|last| last.outcome),
+                Some(Outcome::WaitingForPerson),
+                "run {run}"
+            );
+        }
         core.shutdown().await;
     }
 

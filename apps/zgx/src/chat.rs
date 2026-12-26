@@ -3168,7 +3168,8 @@ impl View {
                 .ok_or("missing")?
         };
         let answers: Vec<Json> = match decision.as_str() {
-            "once" | "always" => single(&questions, "Yes"),
+            "always" => single(&questions, zeron_proto::ALLOW_FOR_TASK),
+            "once" => single(&questions, "Yes"),
             "deny" if is_approval(&questions) => single(&questions, "No"),
             "deny" => Vec::new(),
             _ => {
@@ -6069,6 +6070,9 @@ fn ask_value(part: &Json, answered: usize) -> Option<Value> {
         }
         if let Some(d) = detail {
             fields.push(("detail", Value::from(d.as_str())));
+        }
+        if matches!(q["subject"]["kind"].as_str(), Some("command" | "edit")) {
+            fields.push(("for_task", Value::Bool(true)));
         }
         return Some(Value::record([
             ("request", Value::from(request)),

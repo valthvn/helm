@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use zeron_proto::{
-    AgentEvent, SUBAGENT_INPUT_KEEP, ToolCall, ToolDiff, ToolReview, UserInputAnswer,
+    AgentEvent, AskRecord, SUBAGENT_INPUT_KEEP, ToolCall, ToolDiff, ToolReview, UserInputAnswer,
     UserInputQuestion,
 };
 
@@ -271,6 +271,9 @@ pub enum MessagePart {
         resolved: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         answers: Option<Vec<UserInputAnswer>>,
+        /// What became of it. None in what was written before it was kept.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        record: Option<AskRecord>,
     },
     Error {
         id: String,
@@ -580,6 +583,7 @@ pub fn fold_event_into_parts(out: &mut Vec<MessagePart>, event: &AgentEvent) {
         AgentEvent::InputRequested {
             request_id,
             questions,
+            asked_at,
         } => {
             let id = format!("in-{request_id}");
             if !out.iter().any(|p| p.id() == id) {
@@ -589,18 +593,21 @@ pub fn fold_event_into_parts(out: &mut Vec<MessagePart>, event: &AgentEvent) {
                     questions: questions.clone(),
                     resolved: false,
                     answers: None,
+                    record: (*asked_at > 0).then(|| AskRecord::pending(*asked_at)),
                 });
             }
         }
         AgentEvent::InputResolved {
             request_id,
             answers,
+            outcome,
         } => {
             for p in out.iter_mut() {
                 if let MessagePart::Input {
                     request_id: rid,
                     resolved,
                     answers: recorded,
+                    record,
                     ..
                 } = p
                     && rid == request_id
@@ -608,6 +615,9 @@ pub fn fold_event_into_parts(out: &mut Vec<MessagePart>, event: &AgentEvent) {
                     *resolved = true;
                     if let Some(answers) = answers {
                         *recorded = Some(answers.clone());
+                    }
+                    if let Some(outcome) = outcome {
+                        record.get_or_insert_with(|| AskRecord::pending(0)).settle(*outcome);
                     }
                 }
             }
@@ -1000,6 +1010,7 @@ mod tests {
     #[test]
     fn input_resolution_records_what_the_run_received() {
         let asked = |id: &str| AgentEvent::InputRequested {
+            asked_at: 0,
             request_id: id.into(),
             questions: vec![],
         };
@@ -1018,6 +1029,7 @@ mod tests {
         fold_event_into_parts(
             &mut parts,
             &AgentEvent::InputResolved {
+                outcome: None,
                 request_id: "answered".into(),
                 answers: Some(picked.clone()),
             },
@@ -1025,6 +1037,7 @@ mod tests {
         fold_event_into_parts(
             &mut parts,
             &AgentEvent::InputResolved {
+                outcome: None,
                 request_id: "closed".into(),
                 answers: Some(vec![]),
             },
@@ -1032,6 +1045,7 @@ mod tests {
         fold_event_into_parts(
             &mut parts,
             &AgentEvent::InputResolved {
+                outcome: None,
                 request_id: "legacy".into(),
                 answers: None,
             },
@@ -1050,6 +1064,7 @@ mod tests {
             vec![(true, Some(picked)), (true, Some(vec![])), (true, None)]
         );
         let bare = MessagePart::Input {
+            record: None,
             id: "i".into(),
             request_id: "i".into(),
             questions: vec![],

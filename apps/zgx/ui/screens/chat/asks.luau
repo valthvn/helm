@@ -177,7 +177,10 @@ function M.bind(b: Bind): { [string]: any }
 				b.chosen:set(now)
 			end, function() end)
 		end),
-		can_always = false,
+		can_always = function(): boolean
+			local a = approval:get()
+			return a ~= nil and a.for_task == true
+		end,
 		on_approve = function(scope: string)
 			local id, a = b.id(), ask:peek()
 			if id and a then

@@ -70,7 +70,7 @@ waits on, and for how long, is on its hover card.
 
 A child's question wakes a waiting parent after 5 s, with its request id for `respond_to_input`; answered or dismissed
 first, the wake is dropped. An approval is never an agent's to give or refuse: the engine turns down any agent or plugin
-that answers one. Both show on the child's row in the
+that answers one. Nemo alone may carry the person's own word (ADR 0006). Both show on the child's row in the
 parent's Subagents tray (an approval with Allow once and Deny, a short question with its options to press), whose rows come first and whose tab and pill wear the ask, and on the parent's own
 row in the sidebar. Nothing opens itself.
 

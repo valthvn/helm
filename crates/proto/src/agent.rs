@@ -1005,10 +1005,139 @@ pub struct UserInputQuestion {
     pub multiline: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// Exactly what an approval is about, when it can be said. The words shown are made from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<ApprovalSubject>,
 }
 
 pub fn is_approval(questions: &[UserInputQuestion]) -> bool {
     matches!(questions, [q] if q.options == ["Yes", "No"] && q.header.starts_with("Approve"))
+}
+
+/// The answer that also covers the same request, word for word, for the rest of the Task.
+pub const ALLOW_FOR_TASK: &str = "Yes, for this Task";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ApprovalKind {
+    Command,
+    Edit,
+    Send,
+    Publish,
+    Delete,
+    Pay,
+    /// One this build doesn't know, asked by a newer one.
+    #[serde(other)]
+    Unknown,
+}
+
+impl ApprovalKind {
+    /// What leaves the computer or can't be taken back: each one is the person's own click, never a spoken yes nor one for the Task.
+    pub fn is_protected(self) -> bool {
+        !matches!(self, ApprovalKind::Command | ApprovalKind::Edit)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalSubject {
+    pub kind: ApprovalKind,
+    /// The whole command, the file, the recipient.
+    pub target: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+}
+
+/// Words of a command that send, publish or delete. A command can hide it: this only decides when a spoken yes isn't enough.
+const RISKY_WORDS: [&str; 25] = [
+    "push", "publish", "deploy", "release", "upload", "send", "mail", "sendmail", "curl", "wget", "ssh", "scp", "rsync",
+    "gh", "rm", "rmdir", "unlink", "shred", "delete", "destroy", "drop", "truncate", "reset", "clean", "sudo",
+];
+
+/// Whether these questions are an approval that only a click gives: a protected act, a command that may send, publish or
+/// delete, or one that doesn't say exactly what it is about.
+pub fn needs_click(questions: &[UserInputQuestion]) -> bool {
+    let [question] = questions else { return true };
+    match &question.subject {
+        None => true,
+        Some(subject) if subject.kind == ApprovalKind::Command => subject
+            .target
+            .to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| RISKY_WORDS.contains(&word)),
+        Some(subject) => subject.kind.is_protected(),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AskState {
+    Pending,
+    Accepted,
+    /// Accepted, and the same request again for the rest of the Task.
+    AcceptedForTask,
+    Refused,
+    /// A question, not an approval, was answered.
+    Answered,
+    /// Nobody was there: taken as a refusal.
+    Expired,
+    /// The turn or Helm stopped first.
+    #[serde(other)]
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AnsweredBy {
+    Person,
+    /// The person's own yes or no, said to Nemo.
+    PersonToNemo,
+    Agent,
+    #[serde(other)]
+    Helm,
+}
+
+/// What became of something an agent asked. Times are milliseconds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AskRecord {
+    pub state: AskState,
+    #[serde(default)]
+    pub asked_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<AnsweredBy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
+}
+
+impl AskRecord {
+    pub fn pending(asked_at: i64) -> Self {
+        Self { state: AskState::Pending, asked_at, by: None, at: None }
+    }
+
+    pub fn settle(&mut self, outcome: AskOutcome) {
+        *self = Self { state: outcome.state, asked_at: self.asked_at, by: Some(outcome.by), at: Some(outcome.at) };
+    }
+}
+
+/// What these answers make of the request.
+pub fn ask_state(questions: &[UserInputQuestion], answers: &[UserInputAnswer]) -> AskState {
+    if !is_approval(questions) {
+        return if answers.is_empty() { AskState::Refused } else { AskState::Answered };
+    }
+    let said = |label: &str| {
+        answers
+            .iter()
+            .any(|a| a.question_id == questions[0].id && a.labels.iter().any(|l| l.eq_ignore_ascii_case(label)))
+    };
+    let whole_task = questions[0].subject.as_ref().is_some_and(|s| !s.kind.is_protected());
+    if said(ALLOW_FOR_TASK) && whole_task {
+        AskState::AcceptedForTask
+    } else if said("Yes") {
+        AskState::Accepted
+    } else {
+        AskState::Refused
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1016,6 +1145,14 @@ pub fn is_approval(questions: &[UserInputQuestion]) -> bool {
 pub struct UserInputAnswer {
     pub question_id: String,
     pub labels: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AskOutcome {
+    pub state: AskState,
+    pub by: AnsweredBy,
+    pub at: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1112,12 +1249,17 @@ pub enum AgentEvent {
     InputRequested {
         request_id: String,
         questions: Vec<UserInputQuestion>,
+        /// When, in milliseconds. 0 in what was written before it was kept.
+        #[serde(default)]
+        asked_at: i64,
     },
     #[serde(rename_all = "camelCase")]
     InputResolved {
         request_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         answers: Option<Vec<UserInputAnswer>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outcome: Option<AskOutcome>,
     },
     #[serde(rename_all = "camelCase")]
     Steered {

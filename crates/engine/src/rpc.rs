@@ -2476,10 +2476,13 @@ impl RpcService for EngineRpc {
                     for part in &mut entry.parts {
                         match part {
                             zeron_doc::MessagePart::Input {
-                                resolved, answers, ..
+                                resolved, answers, record, ..
                             } => {
                                 if !*resolved {
                                     *answers = Some(Vec::new());
+                                    record
+                                        .get_or_insert_with(|| zeron_proto::AskRecord::pending(0))
+                                        .settle(crate::sessions::by_helm(zeron_proto::AskState::Cancelled));
                                 }
                                 *resolved = true;
                             }

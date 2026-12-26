@@ -42,6 +42,9 @@ pub enum SessionCommandPayload {
     RespondInput {
         request_id: String,
         answers: Vec<UserInputAnswer>,
+        /// Whose word it is, stamped by the engine on what an agent sends. None is the person.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        by: Option<zeron_proto::AnsweredBy>,
     },
 }
 

@@ -214,6 +214,7 @@ async fn real_omp_command_after_a_turn_asks_and_takes_the_answer() {
                     question_id,
                     labels: vec!["live-answer".into()],
                 }],
+                zeron_proto::AnsweredBy::Person,
             )
             .unwrap()
     );

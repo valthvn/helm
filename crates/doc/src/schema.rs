@@ -68,6 +68,8 @@ struct DocPartJson {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     answers: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    record: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     source_chat_id: Option<String>,
@@ -210,12 +212,14 @@ fn to_doc_part(part: &MessagePart) -> Result<DocPartJson, DocError> {
             questions,
             resolved,
             answers,
+            record,
         } => DocPartJson {
             id: request_id.clone(),
             kind: "input".into(),
             questions: Some(serde_json::to_value(questions)?),
             resolved: Some(*resolved),
             answers: answers.as_ref().map(serde_json::to_value).transpose()?,
+            record: record.as_ref().map(serde_json::to_value).transpose()?,
             ..Default::default()
         },
         MessagePart::Error { id, message } => DocPartJson {
@@ -312,6 +316,7 @@ fn from_doc_part(p: DocPartJson) -> MessagePart {
                 .unwrap_or_default(),
             resolved: p.resolved.unwrap_or(false),
             answers: p.answers.and_then(|a| serde_json::from_value(a).ok()),
+            record: p.record.and_then(|r| serde_json::from_value(r).ok()),
         },
         "error" => MessagePart::Error {
             id: p.id,
@@ -1206,6 +1211,7 @@ impl SessionDoc {
         &self,
         request_id: &str,
         answers: &[zeron_proto::UserInputAnswer],
+        outcome: zeron_proto::AskOutcome,
     ) -> Result<bool, DocError> {
         let messages = self.doc.get_list("messages");
         for i in 0..messages.len() {
@@ -1234,6 +1240,15 @@ impl SessionDoc {
                     Some(loro::ValueOrContainer::Value(LoroValue::String(s))) if s.as_str() == request_id
                 );
                 if is_input && id_matches {
+                    let mut record = match part.get("record") {
+                        Some(loro::ValueOrContainer::Value(value)) => {
+                            serde_json::from_value(serde_json::to_value(value)?).ok()
+                        }
+                        _ => None,
+                    }
+                    .unwrap_or_else(|| zeron_proto::AskRecord::pending(0));
+                    record.settle(outcome);
+                    part.insert("record", loro_value_from_json(&serde_json::to_value(record)?))?;
                     part.insert("resolved", true)?;
                     part.insert(
                         "answers",
@@ -1475,6 +1490,9 @@ fn push_part(parts: &LoroList, part: &MessagePart) -> Result<(), DocError> {
     }
     if let Some(answers) = &doc_part.answers {
         map.insert("answers", loro_value_from_json(answers))?;
+    }
+    if let Some(record) = &doc_part.record {
+        map.insert("record", loro_value_from_json(record))?;
     }
     if let Some(message) = &doc_part.message {
         map.insert("message", message.as_str())?;
@@ -2001,6 +2019,9 @@ fn update_part_fields(map: &LoroMap, part: &MessagePart) -> Result<(), DocError>
     }
     if let Some(answers) = &doc_part.answers {
         map.insert("answers", loro_value_from_json(answers))?;
+    }
+    if let Some(record) = &doc_part.record {
+        map.insert("record", loro_value_from_json(record))?;
     }
     if let Some(message) = &doc_part.message {
         map.insert("message", message.as_str())?;
@@ -2988,6 +3009,7 @@ mod tests {
     #[test]
     fn resolve_input_stamps_the_part_in_place() {
         let input = |id: &str| MessagePart::Input {
+            record: None,
             id: id.into(),
             request_id: id.into(),
             questions: vec![],
@@ -3010,9 +3032,14 @@ mod tests {
             question_id: "q".into(),
             labels: vec!["B".into()],
         }];
-        assert!(!doc.resolve_input("nope", &picked).unwrap());
-        assert!(doc.resolve_input("r1", &picked).unwrap());
-        assert!(doc.resolve_input("r2", &[]).unwrap());
+        let said = zeron_proto::AskOutcome {
+            state: zeron_proto::AskState::Accepted,
+            by: zeron_proto::AnsweredBy::Person,
+            at: 7,
+        };
+        assert!(!doc.resolve_input("nope", &picked, said).unwrap());
+        assert!(doc.resolve_input("r1", &picked, said).unwrap());
+        assert!(doc.resolve_input("r2", &[], said).unwrap());
         let entries = doc.read_entries().unwrap();
         assert!(matches!(
             &entries[0].parts[0],
@@ -3027,6 +3054,7 @@ mod tests {
     #[test]
     fn input_answers_round_trip_and_old_parts_read_as_unrecorded() {
         let answered = MessagePart::Input {
+            record: None,
             id: "r1".into(),
             request_id: "r1".into(),
             questions: vec![],

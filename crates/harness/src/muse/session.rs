@@ -789,6 +789,7 @@ impl Runner {
         let questions: Vec<UserInputQuestion> = raw
             .iter()
             .map(|q| UserInputQuestion {
+                subject: None,
                 note: None,
                 id: string(q, "id").into(),
                 header: string(q, "header").into(),
@@ -982,6 +983,7 @@ mod tests {
 
     fn question(multi: bool) -> UserInputQuestion {
         UserInputQuestion {
+            subject: None,
             note: None,
             id: "q".into(),
             header: "h".into(),

@@ -1087,6 +1087,7 @@ mod context_update_tests {
     fn a_window_finds_a_question_older_than_its_slice() {
         let mut entries = window_entries(&["asks", "after"]);
         entries[0].parts.push(MessagePart::Input {
+            record: None,
             id: "p".into(),
             request_id: "r1".into(),
             questions: Vec::new(),

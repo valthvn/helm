@@ -347,7 +347,6 @@ fn approval_question(
     })
 }
 
-const APPROVAL_DENIED: &str = "The user did not allow this.";
 
 pub struct ClaudeHarness {
     executable: Option<PathBuf>,
@@ -2163,7 +2162,7 @@ fn handle_control_request(
             let response = if approval::approved(&question, &answers) {
                 allow(body.input)
             } else {
-                deny_response(APPROVAL_DENIED)
+                deny_response(approval::denial(&answers))
             };
             let line = control_response_line(&req.request_id, response);
             let _ = stdin_tx.send(StdinMsg::Line(line));
@@ -2198,6 +2197,7 @@ fn parse_questions(input: &Value) -> Vec<UserInputQuestion> {
             let field =
                 |keys: [&str; 2]| keys.iter().find_map(|k| q.get(*k).and_then(Value::as_str));
             UserInputQuestion {
+                subject: None,
                 note: None,
                 id: uuid::Uuid::new_v4().to_string(),
                 header: field(["header", "title"]).unwrap_or("Question").into(),

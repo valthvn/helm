@@ -1797,6 +1797,7 @@ async fn stop_turn_never_cancels_preserved_post_stop_turn_input_request() {
                     .await;
                 // Turn 1 (gen 1) opens input question Q1.
                 let q1_rx = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                    subject: None,
                     id: "q1".into(),
                     header: "Q1".into(),
                     question: "Confirm turn 1?".into(),
@@ -1833,6 +1834,7 @@ async fn stop_turn_never_cancels_preserved_post_stop_turn_input_request() {
                     }))
                     .await;
                 let q2_rx = (controls.request_input)(vec![zeron_proto::UserInputQuestion {
+                    subject: None,
                     id: "q2".into(),
                     header: "Q2".into(),
                     question: "Confirm turn 2?".into(),
@@ -1920,6 +1922,7 @@ async fn stop_turn_never_cancels_preserved_post_stop_turn_input_request() {
             if let AgentEvent::InputRequested {
                 request_id,
                 questions,
+                ..
             } = je.event
                 && questions.iter().any(|q| q.id == "q2")
             {
@@ -1939,6 +1942,7 @@ async fn stop_turn_never_cancels_preserved_post_stop_turn_input_request() {
                     question_id: "q2".into(),
                     labels: vec!["yes-turn-2".into()],
                 }],
+                zeron_proto::AnsweredBy::Person,
             )
             .unwrap(),
         "Q2 must still be open and accept user response"

@@ -3501,6 +3501,7 @@ fn user_input_questions(params: &Value) -> Vec<(String, UserInputQuestion)> {
                 if id.is_empty() { format!("q{ix}") } else { id }
             };
             let question = UserInputQuestion {
+                subject: None,
                 note: None,
                 id: new_message_id(),
                 header: {

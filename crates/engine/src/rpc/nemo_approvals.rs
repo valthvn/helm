@@ -9,7 +9,7 @@ use zeron_proto::{WakeKind, WakeNotice, agent_messages, delegation as wakes};
 use zeron_rpc::{Caller, methods};
 
 use super::*;
-use crate::nemo::{Asked, names};
+use crate::nemo::{Asked, has_short_title, names};
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,6 +100,65 @@ impl EngineRpc {
             })
             .find(|text| wakes::wake_notice(text).is_none() && agent_messages::agent_message_sender(text).is_none())
             .unwrap_or_default()
+    }
+
+    /// The person's own yes or no to an approval, when they said it to Nemo: a plain one, after the task asked, with the
+    /// task named by them or by Nemo just before. Whatever sends, publishes, deletes or pays needs their click.
+    pub(super) fn persons_word(&self, nemo: &str, task: &str, title: Option<&str>, request: &str) -> Result<Value, RpcError> {
+        let read = |chat: &str| {
+            let handle = self.doc_host.open(chat).map_err(failed)?;
+            handle.doc().read_entries_shared().map_err(failed)
+        };
+        let asked = read(task)?.iter().rev().flat_map(|e| e.parts.iter()).find_map(|part| match part {
+            MessagePart::Input { request_id, questions, record, resolved: false, .. } if request_id == request => {
+                Some((questions.clone(), record.as_ref().map_or(i64::MAX, |r| r.asked_at)))
+            }
+            _ => None,
+        });
+        let Some((questions, asked_at)) = asked else {
+            return Err(failed("The task no longer asks this"));
+        };
+        if zeron_proto::needs_click(&questions) {
+            return Err(failed(
+                "This may send, publish or delete something, or doesn't say exactly what it does: a spoken yes isn't enough. \
+                 Ask the person to answer it in the task",
+            ));
+        }
+        let text = |entry: &zeron_doc::SessionMessageEntry| {
+            let texts = entry.parts.iter().filter_map(|part| match part {
+                MessagePart::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            });
+            texts.collect::<Vec<_>>().join("\n")
+        };
+        let entries = read(nemo)?;
+        let said = entries.iter().rposition(|e| {
+            let words = text(e);
+            e.role == MessageRole::User
+                && wakes::wake_notice(&words).is_none()
+                && agent_messages::agent_message_sender(&words).is_none()
+        });
+        let word = said.filter(|at| entries[*at].created_at > asked_at).and_then(|at| {
+            let words = text(&entries[at]);
+            let mut before = entries[..at].iter().rev().take_while(|e| e.role == MessageRole::Assistant).map(|e| text(e));
+            let command = questions[0].subject.as_ref().map(|s| s.target.as_str()).filter(|c| !c.is_empty());
+            let named = names(&words, task, title)
+                || has_short_title(&words, title)
+                || before.any(|said| {
+                    let quoted = command.is_some_and(|c| said.contains(c));
+                    names(&said, task, title) || (quoted && has_short_title(&said, title))
+                });
+            crate::asks::plain_answer(&words).filter(|_| named)
+        });
+        let Some(yes) = word else {
+            return Err(failed(format!(
+                "Only the person can answer this. Tell them the task's whole title and, word for word, what it asks: {}. Then end your turn, \
+                 and call this again once they have plainly said yes or no",
+                wakes::quoted_result(&questions[0].question)
+            )));
+        };
+        let label = if yes { "Yes" } else { "No" };
+        Ok(json!([{ "questionId": questions[0].id, "labels": [label] }]))
     }
 
     /// Whether the question `request` of `task` is its agent asking leave to do something, not a choice to make.
@@ -324,7 +383,8 @@ impl EngineRpc {
             "interrupt" => ask(Asking::Stop, &target, title, None),
             "respondInput" => {
                 if self.asks_leave(&target, command["requestId"].as_str().unwrap_or_default()) {
-                    return Err(failed("The task asks the person's leave for this: only they can give it, in the task"));
+                    // `agent_gate` put the person's own word in it, or refused.
+                    return Ok(None);
                 }
                 if own {
                     return Ok(None);

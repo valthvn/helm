@@ -79,6 +79,7 @@ async fn play(
     }
     if prompt.starts_with("ask") || prompt.starts_with("approve") {
         let question = UserInputQuestion {
+            subject: None,
             id: "q1".into(),
             header: if prompt.starts_with("approve") { "Approve command".into() } else { "Branch".into() },
             question: "Which branch?".into(),
@@ -699,6 +700,7 @@ async fn answer(rig: &Rig, child: &str, label: &str) {
         .queue_command(
             child,
             SessionCommandPayload::RespondInput {
+                by: None,
                 request_id,
                 answers: vec![UserInputAnswer {
                     question_id: "q1".into(),

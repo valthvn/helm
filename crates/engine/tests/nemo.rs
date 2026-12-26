@@ -103,6 +103,7 @@ async fn play(id: HarnessId, stage: &Stage, request: &RunRequest, controls: &mut
     }
     if body == "ask" {
         let question = UserInputQuestion {
+            subject: None,
             id: "colour".into(),
             header: "Colour".into(),
             question: "Which colour?".into(),
