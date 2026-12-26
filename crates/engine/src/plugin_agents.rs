@@ -138,6 +138,9 @@ impl AgentHost for EngineAgentHost {
     }
 
     fn answer(&self, chat: &str, request: &str, answers: Vec<UserInputAnswer>) -> Result<String, String> {
+        if crate::delegation::is_leave(&self.doc_host, chat, request) {
+            return Err("That chat asks the person's leave for this: only they can give it".into());
+        }
         let payload = SessionCommandPayload::RespondInput { request_id: request.to_owned(), answers };
         self.doc_host.queue_command(chat, payload).map_err(|e| e.to_string())
     }

@@ -84,6 +84,16 @@ function M.offers_auto(model: string?): boolean
 	end
 	return true
 end
+-- Why the model's agent can't run in an access mode, as a text key; nil when it can.
+function M.access_refused(model: string?, mode: string): string?
+	local harness = if model then string.match(model, "^([^/]+)/") else nil
+	for _, h in (M.catalog:get() :: any).harnesses do
+		if h.id == harness and h.access then
+			return if table.find(h.access, mode) then nil else "ds.composer.access.unavailable_hint"
+		end
+	end
+	return nil
+end
 local function quietly(p: any)
 	p:after(function() end, function() end)
 end

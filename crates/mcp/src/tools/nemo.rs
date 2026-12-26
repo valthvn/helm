@@ -76,6 +76,7 @@ pub(super) fn catalog() -> Vec<ToolDef> {
                 "prompt": { "type": "string", "description": "The whole request for the agent, which hasn't seen this conversation: the goal, what matters to the person, and how to tell it is done." },
                 "agent": { "type": "string", "description": "An agent's id (list_agents). Omit it unless the person asked for one, or its quota matters." },
                 "model": { "type": "string", "description": "Only when the person asked for one." },
+                "access": { "type": "string", "enum": ["supervised", "auto-accept-edits", "auto", "full-access"], "description": "What the agent may do without asking the person. Omit it for full access, the usual. supervised: it asks before every change and command. auto-accept-edits: it edits the project and asks for the rest. Only when the person wants to be asked; not every agent can." },
                 "replaces": { "type": "string", "description": "A task this one takes the place of." },
                 "small": { "type": "string", "enum": SMALL_TASK_TITLES, "description": "For a job of a few minutes with nothing to choose, such as adding a line to a document: it goes to the project's shared task of that name instead of a new one." }
             }, "required": ["project", "title", "prompt"] }),
@@ -203,6 +204,7 @@ struct StartTaskArgs {
     prompt: String,
     agent: Option<String>,
     model: Option<String>,
+    access: Option<String>,
     replaces: Option<String>,
     small: Option<String>,
 }
@@ -438,6 +440,11 @@ impl Tools {
                     })
                 })
                 .filter(|chat| {
+                    args.access.as_deref().is_none_or(|access| {
+                        chat.config.as_ref().is_some_and(|config| json!(config.access) == access)
+                    })
+                })
+                .filter(|chat| {
                     !session_for(&sessions, chat)
                         .is_some_and(|session| session.paused_for_quota())
                 })
@@ -469,6 +476,7 @@ impl Tools {
                     "title": task.title,
                     "project": space.display_name(),
                     "agent": task.config.as_ref().map(|config| config.harness),
+                    "access": task.config.as_ref().map(|config| config.access),
                     "state": if waits { "waits for the person" } else { "working" },
                     "stopped": null,
                     "warning": null,
@@ -492,6 +500,7 @@ impl Tools {
                     model: args.model,
                     title: Some(title),
                     prompt: Some(args.prompt),
+                    access: args.access,
                     replaces,
                     ..Default::default()
                 },
@@ -504,6 +513,7 @@ impl Tools {
             "title": created["title"],
             "project": created["project"]["name"],
             "agent": created["harness"],
+            "access": created["access"],
             "state": if waits { "waits for the person" } else { "working" },
             "stopped": replaced,
             "warning": created["warning"],

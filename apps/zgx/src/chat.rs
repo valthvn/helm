@@ -2208,6 +2208,16 @@ pub(crate) fn made(params: &Json) {
     CHATS.with(|c| c.made(id, row));
 }
 
+/// The interface's name for an access mode. One it doesn't know asks before everything, as the engine takes it.
+fn access_key(mode: Option<&str>) -> &'static str {
+    match mode {
+        None | Some("full-access") => "full",
+        Some("auto-accept-edits") => "edits",
+        Some("auto") => "auto",
+        Some(_) => "supervised",
+    }
+}
+
 fn catalog_of(listed: &[Json], by: &HashMap<String, Vec<Json>>, done: bool) -> Value {
     let any = by.values().any(|l| !l.is_empty());
     let state = if any || done { "ready" } else { "looking" };
@@ -2226,6 +2236,18 @@ fn catalog_of(listed: &[Json], by: &HashMap<String, Vec<Json>>, done: bool) -> V
             (
                 "auto",
                 Value::Bool(h["accessModes"].as_array().is_some_and(|m| m.iter().any(|x| x == "auto"))),
+            ),
+            (
+                "access",
+                Value::List(
+                    h["accessModes"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|mode| Value::from(access_key(mode.as_str())))
+                        .collect::<Vec<_>>()
+                        .into(),
+                ),
             ),
         ]));
         for m in list {
@@ -6095,12 +6117,7 @@ fn session_value(chats: &Chats, open: &Open, offline: bool) -> Value {
         Some(m) => Value::from(chats.label_of(harness, Some(m)).unwrap_or_else(|| m.to_owned()).as_str()),
         None => chats.label_of(harness, None).map_or(Value::Nil, |l| Value::from(l.as_str())),
     };
-    let access = match config["access"].as_str() {
-        Some("supervised") => "supervised",
-        Some("auto-accept-edits") => "edits",
-        Some("auto") => "auto",
-        _ => "full",
-    };
+    let access = access_key(config["access"].as_str());
     let fast = fast_in(&config["modelOptions"]);
     let options = options_value(&config["modelOptions"]);
     let answered = if open.answering.is_some() { open.answers.len() } else { 0 };

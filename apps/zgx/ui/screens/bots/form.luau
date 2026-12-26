@@ -175,9 +175,28 @@ local function raw_model(harness_id: string, chosen: string?): string?
 	return chosen
 end
 
+-- A Bot asks before it acts, so only the agents that can ask are offered.
+local function asks(h: any): boolean
+	return h.access == nil or table.find(h.access, "supervised") ~= nil
+end
+
+local function asking_agents(): { any }
+	local out: { any } = {}
+	for _, h in store.catalog:get().harnesses :: { any } do
+		if asks(h) then
+			table.insert(out, h)
+		end
+	end
+	return out
+end
+
 local function starting_harness(): string
-	local first = store.catalog:peek().harnesses[1]
-	return if first and first.id then first.id else "claude-code"
+	for _, h in store.catalog:peek().harnesses :: { any } do
+		if asks(h) and h.id then
+			return h.id
+		end
+	end
+	return "claude-code"
 end
 
 local function catalog_default(harness_id: string): any?
@@ -279,13 +298,20 @@ function M.from_task(task: sessions.Chat, request: string)
 			end
 		end
 	end
+	for _, h in store.catalog:peek().harnesses :: { any } do
+		if h.id == harness_id and not asks(h) then
+			harness_id = nil
+			break
+		end
+	end
+	local kept = harness_id ~= nil
 	harness_id = harness_id or starting_harness()
 	reset_form()
 	name:set(if title ~= "" then title else first)
 	mission:set(first)
 	project:set(task.project or "none")
 	harness:set(harness_id)
-	if task.model then
+	if task.model and kept then
 		model:set(picker_model(harness_id, task.model))
 	else
 		fill_default_model:set(true)
@@ -863,7 +889,7 @@ function M.Dialog(): Node
 							options = function(): { any }
 								local out: { any } = {}
 								local listed = false
-								for _, h in store.catalog:get().harnesses :: { any } do
+								for _, h in asking_agents() do
 									table.insert(out, { value = h.id, label = h.label, mark = h.mark, icon = h.icon })
 									listed = listed or h.id == harness:get()
 								end
@@ -888,11 +914,19 @@ function M.Dialog(): Node
 							model = model,
 							effort = effort,
 							w_full = true,
-							harnesses = function(): any
-								return store.catalog:get().harnesses
-							end,
+							harnesses = asking_agents,
 							models = function(): any
-								return store.catalog:get().models
+								local agents = {}
+								for _, h in asking_agents() do
+									agents[h.id] = true
+								end
+								local out: { any } = {}
+								for _, m in store.catalog:get().models :: { any } do
+									if agents[m.harness] then
+										table.insert(out, m)
+									end
+								end
+								return out
 							end,
 							loading = function(): boolean
 								return store.catalog:get().complete ~= true

@@ -913,6 +913,17 @@ impl SessionsEngine {
         lock(&self.inner.statuses).get(chat_id).cloned()
     }
 
+    /// The name of an agent that can't run in Supervised. None when it can, or when this computer doesn't know it.
+    pub(crate) fn unasking_agent(&self, harness: HarnessId) -> Option<String> {
+        self.inner
+            .registry
+            .descriptors()
+            .into_iter()
+            .find(|agent| agent.id == harness)
+            .filter(|agent| !agent.access_modes.contains(&zeron_proto::AccessMode::Supervised))
+            .map(|agent| agent.name)
+    }
+
     pub fn steers_mid_turn(&self, harness: HarnessId) -> bool {
         self.inner
             .registry
@@ -1426,6 +1437,10 @@ impl SessionsEngine {
             .map_err(EngineError::Other)?;
         if is_nemo_chat(chat_id) && !zeron_proto::nemo::can_be_brain(harness_id) {
             return Err(EngineError::Other("Nemo runs on Claude Code or Codex".into()));
+        }
+        if is_bot_chat(chat_id) {
+            (request.sandbox, request.access) = zeron_proto::bots::BOT_ACCESS;
+            request.auto_approve = false;
         }
         zeron_proto::invocation::validate_harness_invocations(&request.prompt, harness_id)
             .map_err(EngineError::Other)?;
@@ -5154,14 +5169,15 @@ fn subagent_chip_update(event: &AgentEvent) -> Option<&'static str> {
     }
 }
 
-fn auto_unavailable(
+fn access_unavailable(
     request: &RunRequest,
     offered: &[zeron_proto::AccessMode],
 ) -> Option<zeron_harness::HarnessError> {
     (!request.auto_approve && request.access.honored_by(offered).is_none()).then(|| {
-        zeron_harness::HarnessError::Protocol(
-            "This agent can't run in Auto. Choose another access mode or agent.".into(),
-        )
+        zeron_harness::HarnessError::Protocol(format!(
+            "This agent can't run in {}, and Helm never gives it more. Choose another access mode or agent.",
+            request.access.label()
+        ))
     })
 }
 
@@ -6271,7 +6287,7 @@ async fn drive_run(
     let mut entry_id = new_id();
     let mut segment_started = now_ms();
     let mut writer: Option<SegmentWriter<'_>> = None;
-    let prepared = if let Some(refused) = auto_unavailable(&request, harness.access_modes()) {
+    let prepared = if let Some(refused) = access_unavailable(&request, harness.access_modes()) {
         Err(refused)
     } else if harness_id == HarnessId::Cursor {
         cursor_unstarted_history(
@@ -8999,18 +9015,19 @@ mod tests {
     }
 
     #[test]
-    fn auto_is_refused_where_it_would_become_full_access() {
+    fn a_mode_is_refused_where_it_would_become_a_wider_one() {
         use zeron_proto::AccessMode::{self, *};
         let asking = |access: AccessMode, auto_approve: bool| RunRequest {
             access,
             auto_approve,
             ..request()
         };
-        assert!(auto_unavailable(&asking(Auto, false), &[FullAccess]).is_some());
-        assert!(auto_unavailable(&asking(Auto, true), &[FullAccess]).is_none());
-        assert!(auto_unavailable(&asking(Auto, false), &AccessMode::ALL).is_none());
-        assert!(auto_unavailable(&asking(Auto, false), &AccessMode::WITH_AUTO).is_none());
-        assert!(auto_unavailable(&asking(Supervised, false), &[FullAccess]).is_none());
+        assert!(access_unavailable(&asking(Auto, false), &[FullAccess]).is_some());
+        assert!(access_unavailable(&asking(Auto, true), &[FullAccess]).is_none());
+        assert!(access_unavailable(&asking(Auto, false), &AccessMode::ALL).is_none());
+        assert!(access_unavailable(&asking(Auto, false), &AccessMode::WITH_AUTO).is_none());
+        assert!(access_unavailable(&asking(Supervised, false), &[FullAccess]).is_some());
+        assert!(access_unavailable(&asking(AutoAcceptEdits, false), &[Auto, FullAccess]).is_some());
     }
 
     fn request() -> RunRequest {

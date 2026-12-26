@@ -14,7 +14,7 @@ local PrivateText = require("@self/private_text")
 local context_usage = require("@self/context_usage")
 local locale = require("@self/locale")
 
-export type Harness = { id: string, label: string, mark: Mark.Name, icon: string?, auto: boolean? }
+export type Harness = { id: string, label: string, mark: Mark.Name, icon: string?, auto: boolean?, access: { string }? }
 export type Choice = { id: string, label: string }
 export type Option = { id: string, label: string, default: string, choices: { Choice } }
 export type Provider = { id: string, name: string }

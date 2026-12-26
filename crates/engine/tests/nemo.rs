@@ -135,6 +135,10 @@ impl Harness for Scripted {
     fn reasoning_levels(&self) -> &[ReasoningLevel] {
         &[]
     }
+    fn access_modes(&self) -> &[zeron_proto::AccessMode] {
+        &[zeron_proto::AccessMode::Supervised, zeron_proto::AccessMode::FullAccess]
+    }
+
     async fn models(&self) -> Result<Vec<Model>, HarnessError> {
         let model = |id: &str, label: &str, reasoning_levels: Vec<ReasoningLevel>| Model {
             default: false,
@@ -434,6 +438,25 @@ async fn one_conversation_starts_and_follows_tasks_in_every_project() {
     ship.working("bigger title").await;
     ship.until("the change is told", |s| s.told().len() == 2).await;
     assert!(ship.told()[1].2.contains("did bigger title"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nemo_starts_a_task_with_less_access_when_asked_to() {
+    let ship = Ship::new().await;
+    let careful = ship
+        .uses(
+            "start_task",
+            json!({ "project": "site", "title": "Careful", "prompt": "hold careful", "agent": "codex", "access": "supervised" }),
+        )
+        .await;
+    assert_eq!(careful["access"], "supervised");
+    let row = ship.core.workspace.chat(careful["task"].as_str().unwrap()).unwrap().unwrap();
+    assert_eq!(row.config.unwrap().access, zeron_proto::AccessMode::Supervised);
+
+    let refused = ship
+        .say(r#"use start_task {"project":"site","title":"x","prompt":"y","agent":"codex","access":"auto"}"#)
+        .await;
+    assert!(refused.starts_with("refused") && refused.contains("cannot run Auto"), "{refused}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

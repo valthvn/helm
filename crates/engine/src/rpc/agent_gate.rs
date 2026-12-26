@@ -208,9 +208,10 @@ impl EngineRpc {
             )
         };
         if command {
-            let full = calling.as_ref().is_none_or(|c| {
-                c.ceiling.is_none_or(|(_, access)| access == AccessMode::FullAccess)
-            });
+            let full = calling
+                .as_ref()
+                .and_then(|c| c.ceiling)
+                .is_some_and(|(_, access)| access == AccessMode::FullAccess);
             if !full {
                 return Err(refused(
                     "A command runs as the person, unconfined: only a chat with full access runs one. Ask the person to give this chat full access, or to run it themselves",
@@ -321,19 +322,10 @@ impl EngineRpc {
                         command["prompt"] = json!(attributed(&target_id, prompt));
                     }
                     "respondInput" => {
-                        let approves = command["answers"].as_array().into_iter().flatten().any(|answer| {
-                            answer["labels"]
-                                .as_array()
-                                .into_iter()
-                                .flatten()
-                                .any(|l| l.as_str().is_some_and(|l| l.trim().eq_ignore_ascii_case("yes")))
-                        });
-                        let full = calling.as_ref().is_none_or(|c| {
-                            c.ceiling.is_none_or(|(_, access)| access == AccessMode::FullAccess)
-                        });
-                        if approves && !full {
+                        let request = command["requestId"].as_str().unwrap_or_default();
+                        if self.asks_leave(&target_id, request) {
                             return Err(refused(
-                                "This chat isn't in full access, so it can't approve what another chat asks: tell the person, who answers it in that chat",
+                                "That chat asks the person's leave for this: only they can give or refuse it, in that chat",
                             ));
                         }
                     }
@@ -474,11 +466,11 @@ mod tests {
             .await
             .unwrap();
             assert_eq!(allowed, as_from("free", method), "{method}");
-            with_caller(Caller::Agent { chat: None }, async {
+            let nobody = with_caller(Caller::Agent { chat: None }, async {
                 rpc.agent_gate(method, open.clone())
             })
-            .await
-            .unwrap();
+            .await;
+            assert!(nobody.is_err(), "an agent in no known chat has no access to go by: {method}");
             assert_eq!(rpc.agent_gate(method, open.clone()).unwrap(), open);
         }
         let dir = tempfile::tempdir().unwrap();
@@ -645,23 +637,62 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_a_full_access_agent_approves_another_chats_request() {
+    async fn no_agent_answers_an_approval_but_a_question_is_theirs_to_answer() {
+        use zeron_proto::{AgentEvent, UserInputQuestion};
         let (_temp, core) = core().await;
-        chat(&core, "careful", "Careful", "workspace-write", "supervised").await;
+        chat(&core, "child", "Child", "workspace-write", "supervised").await;
         chat(&core, "bold", "Bold", "workspace-write", "full-access").await;
+        let question = |id: &str, header: &str, options: &[&str]| UserInputQuestion {
+            id: id.into(),
+            header: header.into(),
+            question: "?".into(),
+            options: options.iter().map(|o| (*o).to_owned()).collect(),
+            multi_select: false,
+            prefill: None,
+            multiline: false,
+            note: None,
+        };
+        let mut parts = Vec::new();
+        for (request_id, asked) in [
+            ("leave", question("q", "Approve command", &["Yes", "No"])),
+            ("choice", question("q", "Colour", &["Red", "Blue"])),
+        ] {
+            zeron_doc::fold_event_into_parts(
+                &mut parts,
+                &AgentEvent::InputRequested { request_id: request_id.into(), questions: vec![asked] },
+            );
+        }
+        let open = core.doc_host.open("child").unwrap();
+        open.doc()
+            .push_message(&zeron_doc::SessionMessageEntry {
+                id: "m1".into(),
+                role: zeron_doc::MessageRole::Assistant,
+                parts,
+                created_at: 1,
+                device_id: core.device_id.clone(),
+                status: None,
+                continuation_of: None,
+                duration_ms: None,
+            })
+            .unwrap();
         let rpc = core.rpc_service();
-        let answer = |label: &str| {
-            json!({"chatId":"child", "command":{"kind":"respondInput", "requestId":"r",
+        let answer = |request: &str, label: &str| {
+            json!({"chatId":"child", "command":{"kind":"respondInput", "requestId":request,
                 "answers":[{"questionId":"q", "labels":[label]}]}})
         };
-        let refused = with_caller(agent("careful"), async { rpc.agent_gate(methods::QUEUE_COMMAND, answer("Yes")) }).await;
-        assert!(refused.is_err());
-        with_caller(agent("careful"), async { rpc.agent_gate(methods::QUEUE_COMMAND, answer("No")) })
+        for who in [agent("bold"), Caller::Agent { chat: None }] {
+            for label in ["Yes", "No"] {
+                let refused = with_caller(who.clone(), async {
+                    rpc.agent_gate(methods::QUEUE_COMMAND, answer("leave", label))
+                })
+                .await;
+                assert!(refused.is_err(), "{who:?} {label}");
+            }
+        }
+        with_caller(agent("bold"), async { rpc.agent_gate(methods::QUEUE_COMMAND, answer("choice", "Red")) })
             .await
             .unwrap();
-        with_caller(agent("bold"), async { rpc.agent_gate(methods::QUEUE_COMMAND, answer("yes")) })
-            .await
-            .unwrap();
+        assert!(rpc.agent_gate(methods::QUEUE_COMMAND, answer("leave", "Yes")).is_ok(), "the person answers");
         core.sessions.shutdown().await;
     }
 

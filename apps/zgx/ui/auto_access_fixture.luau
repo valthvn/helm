@@ -8,6 +8,8 @@ ds.setup()
 local HARNESSES: { ds.Harness } = { { id = "claude", label = "Claude", mark = "claude" } }
 local MODELS: { ds.Model } = { { value = "sonnet", label = "Sonnet", harness = "claude" } }
 local access_auto = ui.shared("test_composer_auto", true)
+-- What the agent can run in, once a test says it: nil leaves it to access_auto.
+local offered = ui.shared("test_composer_offered", nil :: { [string]: boolean }?)
 local sent = ui.shared("test_composer_sent", "")
 local PROJECTS: { Composer.Project } = {
 	{ value = "atlas", label = "Atlas", hue = "violet" },
@@ -28,6 +30,13 @@ return ui.column {
 		access = ui.shared("test_composer_access", "auto" :: string?),
 		access_auto = function(): boolean
 			return access_auto:get()
+		end,
+		access_refused = function(mode: string): string?
+			local can = offered:get()
+			if can == nil then
+				return if mode == "auto" and not access_auto:get() then "ds.composer.access.auto_unavailable_hint" else nil
+			end
+			return if can[mode] then nil else "ds.composer.access.unavailable_hint"
 		end,
 		model = ui.state("test_composer_model", "sonnet" :: string?),
 		effort = ui.state("test_composer_effort", "medium" :: string?),
