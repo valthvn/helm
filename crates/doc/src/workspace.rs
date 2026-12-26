@@ -957,7 +957,7 @@ mod tests {
             "model": "nova-2",
             "reasoning": "persistent",
             "modelOptions": {},
-            "sandbox": "network-jail",
+            "sandbox": "workspace-write",
             "access": "supervised",
             "plan": true
         });

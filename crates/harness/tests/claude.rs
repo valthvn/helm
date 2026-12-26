@@ -2541,7 +2541,7 @@ async fn a_warm_start_launched_otherwise_is_never_used() {
         ("fast", |r| {
             r.model_options.insert("fastMode".into(), true.into());
         }),
-        ("access", |r| r.access = zeron_proto::AccessMode::Supervised),
+        ("access", |r| r.access = zeron_proto::AccessMode::ReadOnly),
         ("plan", |r| r.plan = true),
         ("folder", |r| r.cwd = std::env::temp_dir().to_string_lossy().into_owned()),
         ("mcp", |r| {

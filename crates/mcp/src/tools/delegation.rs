@@ -327,7 +327,8 @@ mod tests {
     #[test]
     fn inherited_access_steps_down_to_what_the_agent_has() {
         use AccessMode::*;
-        assert_eq!(inherited_access(FullAccess, &[Supervised]), FullAccess);
+        assert_eq!(inherited_access(FullAccess, &[Supervised]), Supervised);
+        assert_eq!(inherited_access(FullAccess, &[]), FullAccess);
         assert_eq!(inherited_access(Auto, &[Supervised, AutoAcceptEdits, FullAccess]), AutoAcceptEdits);
         assert_eq!(inherited_access(Auto, &[Supervised, Auto, FullAccess]), Auto);
         assert_eq!(inherited_access(AutoAcceptEdits, &[Supervised, FullAccess]), Supervised);

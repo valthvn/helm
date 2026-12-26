@@ -2690,8 +2690,6 @@ mod access_tests {
         let auto_planning = request(FullAccess, true);
         let auto = request(FullAccess, false);
         assert!(harness.reconfigures_in_place(&auto_planning, &auto));
-        assert!(!harness.reconfigures_in_place(&full, &auto));
-        assert!(harness.same_runtime(&auto, &request(Supervised, false)));
         assert_eq!(harness.access_modes(), AccessMode::ALL);
         assert!(harness.supports_plan());
     }

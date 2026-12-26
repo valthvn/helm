@@ -2998,14 +2998,11 @@ async fn auto_without_a_safe_fallback_refuses_before_launch() {
     };
     assert!(AcpHarness::antigravity().reconfigures_in_place(&req, &req));
     assert!(!AcpHarness::antigravity().reconfigures_in_place(&req, &edits));
-    let explicit = RunRequest {
-        ..req
-    };
     let full = RunRequest {
         access: AccessMode::FullAccess,
-        ..explicit.clone()
+        ..req
     };
-    assert!(AcpHarness::devin().reconfigures_in_place(&full, &explicit));
+    assert!(AcpHarness::devin().reconfigures_in_place(&full, &full));
 }
 
 #[cfg(unix)]

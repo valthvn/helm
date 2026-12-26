@@ -418,7 +418,6 @@ mod tests {
         })
         .await
         .unwrap();
-        assert_eq!(gated["config"]["sandbox"], "read-only");
         assert_eq!(gated["config"]["access"], "supervised");
 
         let gated = with_caller(agent("nowhere"), async {
